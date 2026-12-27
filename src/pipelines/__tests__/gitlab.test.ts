@@ -115,6 +115,12 @@ describe('gitlabApi', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('lists only a few of the latest, and tells whether there are more', async () => {
+    const { send, api: gl } = api(() => Array.from({ length: 20 }, () => PIPE));
+    expect((await gl.listRuns({ few: true })).hasMore).toBe(true);
+    expect(send.mock.calls[0][0].path).toBe(`${P}/pipelines?per_page=20&page=1`);
+  });
+
   it('finds pipelines by ref, state and being of a merge request', () => {
     const { api: gl } = api(() => []);
     const matches = (filter: Partial<RunsFilter>) => gl.queriesFor({ refs: [], requestsOnly: false, states: [], ...filter }).map(q => q.match);

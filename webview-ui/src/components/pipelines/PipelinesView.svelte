@@ -54,6 +54,9 @@
   });
   const hasMore = $derived(wanted === null ? data?.state === 'ready' && data.hasMore : search.hasMore);
 
+  // The host says when the rest of the first page is here.
+  const filling = $derived(data?.state === 'ready' && data.coveredFrom !== undefined && !data.problem);
+
   // The newest run is shown until the user picks one. It stays when a newer
   // one comes in, as they may be reading its log.
   let newest = $state<string | null>(null);
@@ -234,7 +237,7 @@
           {@render filterBar(data, narrow ? null : () => void toggleList())}
           <div class="list-pane" onscroll={autoLoad}>
             {#if shownRuns.length === 0}
-              {#if !search.loading}
+              {#if !search.loading && !filling}
                 <!-- Only a text is looked for in no more than what is here. -->
                 <div class="no-matches">{hasMore ? t('pipelines.noLoadedMatches', { count: loaded.length }) : t('pipelines.noMatches')}</div>
               {/if}
@@ -245,8 +248,8 @@
             {#if search.problem}
               <div class="search-problem" role="status">{problemText(search.problem, data.host)}</div>
             {/if}
-            {#if hasMore || search.loading || search.problem}
-              <LoadMoreButton label={t(search.loading ? 'pipelines.searching' : 'pipelines.loadMore')} loading={asking || search.loading} onclick={loadMore} />
+            {#if hasMore || filling || search.loading || search.problem}
+              <LoadMoreButton label={t(search.loading || filling ? 'pipelines.searching' : 'pipelines.loadMore')} loading={asking || filling || search.loading} onclick={loadMore} />
             {/if}
           </div>
         </div>

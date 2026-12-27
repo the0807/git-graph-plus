@@ -64,6 +64,10 @@ interface RepoState {
   /** The one shown, once it has answered. */
   shown: { remote: string; project: Project; connection: Connection | null } | null;
   list: RunList;
+  /** While only the very latest runs are here: see PipelinesData. */
+  coveredFrom: string | null;
+  /** The list the very latest were asked for, which is done once. */
+  peeked: RunList | null;
   /** What the user looks for among all runs. */
   finding: { key: string; search: RunSearch } | null;
   /** The runs found that way. */
@@ -89,7 +93,7 @@ interface RepoState {
 }
 
 const newState = (): RepoState => ({
-  refs: null, graphShown: false, remotes: null, chosen: null, shown: null, list: new RunList(), finding: null, found: new Map(), problem: undefined, opened: null, wantMore: false,
+  refs: null, graphShown: false, remotes: null, chosen: null, shown: null, list: new RunList(), coveredFrom: null, peeked: null, finding: null, found: new Map(), problem: undefined, opened: null, wantMore: false,
   tip: null, pushed: [], search: null, posted: '', asked: false, missing: null, loadedAt: 0, loading: 0, heldAt: 0,
 });
 
@@ -145,12 +149,25 @@ export class PanelPipelines {
     const moved = !before || remoteState(before) !== remoteState(refs);
     state.refs = refs;
     if (before) runInBackground(this.expectMoved(state, movedRefs(before, refs)), 'pipeline status');
-    if (!state.graphShown && !this.inView) return;
+    if (!state.graphShown && !this.inView) {
+      // Whatever is wrong shows once the runs are asked for.
+      this.connectEarly(state).catch(() => {});
+      return;
+    }
     if (asked) {
       state.asked = true;
       this.look();
     }
     else if (moved) this.lookSoon();
+  }
+
+  /** Find the login while the graph is still being read. */
+  private async connectEarly(state: RepoState): Promise<void> {
+    if (!this.wanted || !state.refs) return;
+    const { projects } = await this.remotes(state);
+    const remote = defaultPipelineRemote(state.refs, [...projects.keys()]);
+    const project = remote !== null && projects.get(remote);
+    if (project && state === this.state) await this.connections.get(project, this.host.gitService);
   }
 
   /** The graph is drawn: nothing here may hold it up. */
@@ -174,7 +191,7 @@ export class PanelPipelines {
     }
     const { shown, loading } = this.state;
     // The first look: its answer is as good, and starting over would take longer.
-    if (loading > 0 && !this.state.list.runs.length) return;
+    if (loading > 0 && (!this.state.list.runs.length || this.state.coveredFrom !== null)) return;
     // The user may have signed in elsewhere since.
     if (shown && !shown.connection) this.connections.drop(shown.project);
     this.look();
@@ -359,6 +376,7 @@ export class PanelPipelines {
     }
     if (state.shown?.project.webUrl !== project.webUrl) {
       state.list = new RunList();
+      state.coveredFrom = null;
       state.finding = null;
       state.found.clear();
       state.problem = undefined;
@@ -374,9 +392,11 @@ export class PanelPipelines {
     if (until <= Date.now()) {
       this.blocked.delete(project.host);
       // Whoever waits for the first runs needn't wait for those of a commit too.
-      const showFirst = (connection: Connection, first: RunPage) => {
-        if (!current() || state.list.runs.length > 0 || state.opened !== null || first.runs.length === 0) return;
+      const showFirst = (connection: Connection, first: RunPage, few: boolean) => {
+        const waiting = state.list.runs.length === 0 || (!few && state.coveredFrom !== null);
+        if (!current() || !waiting || state.opened !== null || first.runs.length === 0) return;
         state.list.update([first], []);
+        state.coveredFrom = few && first.hasMore ? first.runs.at(-1)!.startedAt : null;
         state.shown = { remote, project, connection };
         state.missing = null;
         state.problem = undefined;
@@ -387,6 +407,7 @@ export class PanelPipelines {
         if (!current()) return;
         if ('pages' in answer) {
           state.list.update(answer.pages, answer.byCommit, answer);
+          state.coveredFrom = null;
           for (const run of state.list.runs) if (state.found.has(run.id)) state.found.set(run.id, run);
           state.shown = { remote, project, connection: answer.connection };
           state.missing = null;
@@ -461,22 +482,29 @@ export class PanelPipelines {
     }
   }
 
-  private ask(state: RepoState, project: Project, showFirst: (connection: Connection, first: RunPage) => void) {
+  private ask(state: RepoState, project: Project, showFirst: (connection: Connection, first: RunPage, few: boolean) => void) {
     return this.withLogin(project, async connection => {
       if (!('send' in connection)) return connection;
       // Also when it then fails: it says how to sign in.
       if (state.shown?.project === project) state.shown = { ...state.shown, connection };
-      return { connection, ...await this.askRuns(state, apiFor(project, connection, tagTest(() => state.refs)), !connection.missing, first => showFirst(connection, first)) };
+      return { connection, ...await this.askRuns(state, apiFor(project, connection, tagTest(() => state.refs)), !connection.missing, (first, few) => showFirst(connection, first, few)) };
     });
   }
 
-  private async askRuns(state: RepoState, api: PipelineApi, signedIn: boolean, showFirst: (first: RunPage) => void) {
+  private async askRuns(state: RepoState, api: PipelineApi, signedIn: boolean, showFirst: (first: RunPage, few: boolean) => void) {
     const { list } = state;
+    let done = false;
+    if (list.runs.length === 0 && state.peeked !== list) {
+      state.peeked = list;
+      // The whole page says what is wrong.
+      api.listRuns({ few: true }).then(few => { if (!done) showFirst(few, true); }).catch(() => {});
+    }
     const [first, next, tip] = await Promise.all([
       api.listRuns({}),
       state.wantMore ? api.listRuns({ page: list.pages + 1 }) : null,
       this.tipHash(state),
     ]);
+    done = true;
     const own = [tip, state.opened, ...state.pushed].filter((hash): hash is string => !!hash);
     // With older ones left out, some runs of a commit on the page may be
     // missing. Without a login there are too few requests to make sure.
@@ -490,7 +518,7 @@ export class PanelPipelines {
     const found = [...state.found.values()].filter(run => goesOn(run) && !list.get(run.id) && !first.runs.some(({ id }) => id === run.id));
     const unheard = [...new Set([...list.unheard(first.runs, held), ...found].map(run => run.hash))].slice(0, signedIn ? MAX_UNHEARD : 1);
     const asked = [...new Set([...unsettled, ...unheard])];
-    if (asked.length > 0) showFirst(first);
+    if (asked.length > 0) showFirst(first, false);
     const byCommit = await Promise.all(asked.map(hash => api.listRuns({ hash })));
     return { pages: next ? [first, next] : [first], byCommit: byCommit.flatMap(page => page.runs), asked, own };
   }
@@ -559,7 +587,7 @@ export class PanelPipelines {
     this.post(state, {
       remotes, remote, state: 'ready', forge, host, webUrl, login: connection?.missing ? loginOffer(connection.missing, host) : null,
       mayChange: connection !== null && (this.mayChange.get(connection) ?? false),
-      runs: state.list.runs, hasMore: state.list.hasMore, ...(state.problem && { problem: state.problem }),
+      runs: state.list.runs, hasMore: state.list.hasMore && state.coveredFrom === null, ...(state.coveredFrom !== null && { coveredFrom: state.coveredFrom }), ...(state.problem && { problem: state.problem }),
     });
   }
 

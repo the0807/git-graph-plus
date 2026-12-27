@@ -49,6 +49,15 @@ describe('runs of older commits', () => {
     expect(pipelineStore.stateOf(hash(1))).toBe('passed');
   });
 
+  it('answers only for newer commits while the rest of the first page is on its way', () => {
+    pipelineStore.receive(ready([run(1, { hash: hash(1) })], { coveredFrom: '2026-01-01T00:00:00Z' }));
+    // In another time zone: an hour before, and a second after.
+    expect(['2026-01-01T08:00:00+09:00', '2026-01-01T09:00:01+09:00'].map(at => pipelineStore.covers(at))).toEqual([false, true]);
+    expect(pipelineStore.searches(hash(2))).toBeNull();
+    pipelineStore.receive(ready([run(1, { hash: hash(1) })], { hasMore: true }));
+    expect(pipelineStore.covers('2020-01-01T00:00:00Z')).toBe(true);
+  });
+
   it('asks for a tall screen in parts', () => {
     for (let n = 100; n < 230; n++) pipelineStore.commits.want('origin', hash(n));
     vi.advanceTimersByTime(500);

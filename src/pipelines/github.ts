@@ -1,4 +1,4 @@
-import { assertId, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
+import { assertId, FEW_RUNS, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, quoted } from './graphql';
 import { isGithubCloud } from './project';
 import { searchQueries } from './run-search';
@@ -96,8 +96,8 @@ const STATUSES: Readonly<Record<PipelineState, readonly string[]>> = {
 };
 
 /** Where a page of runs is: all, those of a commit, or those that match. */
-export function githubRunsPath(project: Project, { page = 1, hash, match }: RunsQuery = {}): string {
-  return `${actionsPath(project)}/runs?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&head_sha=${encodeURIComponent(hash)}` : ''}${matchQuery(match)}`;
+export function githubRunsPath(project: Project, { page = 1, hash, match, few }: RunsQuery = {}): string {
+  return `${actionsPath(project)}/runs?per_page=${few ? FEW_RUNS : RUNS_PER_PAGE}&page=${page}${hash ? `&head_sha=${encodeURIComponent(hash)}` : ''}${matchQuery(match)}`;
 }
 
 /** GitHub Actions. */
@@ -152,7 +152,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
     },
     async listRuns(query) {
       const { workflow_runs: runs } = JSON.parse(await send({ method: 'GET', path: githubRunsPath(project, query) })) as { workflow_runs: Run[] };
-      return { runs: runs.map(toRun), hasMore: runs.length === RUNS_PER_PAGE };
+      return { runs: runs.map(toRun), hasMore: runs.length === (query.few ? FEW_RUNS : RUNS_PER_PAGE) };
     },
     queriesFor({ refs, requestsOnly, states }) {
       return searchQueries(refs.map(branch => ({ branch })), requestsOnly ? { event: 'pull_request' } : {}, states.flatMap(state => STATUSES[state]).map(status => ({ status })));

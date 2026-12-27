@@ -274,6 +274,17 @@ describe('PipelinesView', () => {
     expect(await reopen()).toEqual(['3', '2', '1']);
   });
 
+  it('says that more are coming while only the very latest are here', async () => {
+    const view = await show(ready([run(9)], { coveredFrom: '2026-01-01T00:00:00Z' }));
+    expect(view.button('Looking for more...')!.disabled).toBe(true);
+    await fireEvent.input(view.container.querySelector('.search-input')!, { target: { value: 'zzz' } });
+    expect(view.text()).not.toContain('No matching pipelines');
+    pipelineStore.data = ready([run(9), run(8)]);
+    await tick();
+    expect(view.button('Looking for more...')).toBeUndefined();
+    expect(view.text()).toContain('No matching pipelines');
+  });
+
   it('looks for what the filters want among all pipelines, with those here shown at once', async () => {
     branchStore.branches = [{ name: 'origin/old', remote: 'origin', current: false, ahead: 0, behind: 0, hash: 'a' }, { name: 'fork/x', remote: 'fork', current: false, ahead: 0, behind: 0, hash: 'a' }];
     const view = await show(ready([run(9, { ref: 'dev' }), run(8)], { hasMore: true }));

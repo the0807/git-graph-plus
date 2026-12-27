@@ -11,13 +11,15 @@
 
   interface Props {
     hash: string;
+    /** ISO 8601. */
+    committedAt: string;
     /** Whether the row is the graph's tab stop: then the icon is too. */
     tabStop: boolean;
   }
 
-  let { hash, tabStop }: Props = $props();
+  let { hash, committedAt, tabStop }: Props = $props();
 
-  const state = $derived(uiStore.showPipelineStatus ? pipelineStore.stateOf(hash) : null);
+  const state = $derived(uiStore.showPipelineStatus && pipelineStore.covers(committedAt) ? pipelineStore.stateOf(hash) : null);
 
   // The list of runs goes back only so far: ask for the rest as rows show up.
   const searched = $derived(uiStore.showPipelineStatus ? pipelineStore.searches(hash) : null);

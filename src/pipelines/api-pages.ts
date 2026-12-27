@@ -1,5 +1,7 @@
 /** How many runs one request asks for. */
 export const RUNS_PER_PAGE = 50;
+/** A forge can take longer the more runs it is asked for: these come first. */
+export const FEW_RUNS = 20;
 /** The most both forges give in one request. */
 const JOBS_PER_PAGE = 100;
 /** A stop for a pipeline with an absurd number of jobs. */

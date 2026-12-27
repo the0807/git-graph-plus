@@ -49,7 +49,8 @@ let pipelines: PanelPipelines;
 let connection: Connection | Disconnected;
 const connectTo = vi.fn(async (): Promise<Connection | Disconnected> => connection);
 
-const lists = () => sent.filter(r => r.path.includes('/runs?'));
+/** But for the few asked for beside the first page. */
+const lists = () => sent.filter(r => r.path.includes('/runs?') && !r.path.includes('per_page=20'));
 const data = () => posted.flatMap(m => (m.type === 'pipelinesData' ? [m.payload] : []));
 const last = () => data().at(-1)!;
 const ready = (d: PipelinesData = last()) => {
@@ -84,11 +85,12 @@ beforeEach(() => {
       const query = new URLSearchParams(path.split('?')[1]);
       if (path.includes('/runs?')) {
         const sha = query.get('head_sha');
-        const from = (Number(query.get('page')) - 1) * 50;
+        const size = Number(query.get('per_page'));
+        const from = (Number(query.get('page')) - 1) * size;
         const branch = query.get('branch');
         const status = query.get('status');
         const found = runs.filter(r => (!sha || r.head_sha === sha) && (!branch || r.head_branch === branch) && (!status || r.status === status || r.conclusion === status));
-        return JSON.stringify({ workflow_runs: found.slice(from, from + 50) });
+        return JSON.stringify({ workflow_runs: found.slice(from, from + size) });
       }
       if (path.includes('/jobs?')) return JSON.stringify({ jobs: [{ id: 7, name: 'test', status: 'completed', conclusion: 'failure', html_url: '' }] });
       if (path === '/repos/o/r') return JSON.stringify({ permissions: { push: mayPush } });
@@ -171,9 +173,58 @@ describe('PanelPipelines: the first look', () => {
     expect(ready().runs.map(r => r.id)).toEqual(Array.from({ length: 50 }, (_, i) => String(60 - i)));
     answer();
     await settle();
-    expect(data()).toHaveLength(2);
+    // The very latest, the page they are on, and the commit's.
+    expect(data()).toHaveLength(3);
     expect(ready().runs).toHaveLength(51);
     expect(ready()).toMatchObject({ hasMore: true });
+  });
+});
+
+describe('PanelPipelines: the very latest runs', () => {
+  let answer: () => void;
+  beforeEach(() => {
+    runs = Array.from({ length: 60 }, (_, i) => raw(60 - i));
+    const { send } = connection as Connection;
+    const held = new Promise<void>(resolve => { answer = resolve; });
+    (connection as Connection).send = async r => { if (r.path.includes('per_page=50')) await held; return send(r); };
+  });
+
+  it('shows them before the page they are on, and says how far back they go', async () => {
+    await show(60);
+    expect(ready()).toMatchObject({ hasMore: false, coveredFrom: raw(41).run_started_at });
+    expect(ready().runs).toHaveLength(20);
+    // The tab doesn't start over.
+    pipelines.setInView(true);
+    answer();
+    await settle();
+    // With that of HEAD, which is further back.
+    expect(ready().runs).toHaveLength(51);
+    expect([ready().hasMore, ready().coveredFrom]).toEqual([true, undefined]);
+    await pipelines.load({});
+    expect(sent.filter(r => r.path.includes('per_page=20'))).toHaveLength(1);
+    expect(connectTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('says what is wrong when the page then fails', async () => {
+    await show(60);
+    failure = new ForgeError('offline', 'x');
+    answer();
+    await settle();
+    expect(ready()).toMatchObject({ problem: { kind: 'offline' }, hasMore: false, coveredFrom: raw(41).run_started_at });
+    failure = null;
+    await pipelines.load({});
+    expect([ready().runs.length, ready().coveredFrom]).toEqual([51, undefined]);
+  });
+
+  it('finds the login while the graph is being read, but posts nothing yet', async () => {
+    pipelines.onRefs(refs(60));
+    await settle();
+    expect([connectTo.mock.calls.length, sent, data()]).toEqual([1, [], []]);
+    pipelines.onGraphShown();
+    await settle();
+    expect(connectTo).toHaveBeenCalledTimes(1);
+    expect(ready().runs).toHaveLength(20);
+    answer();
   });
 });
 

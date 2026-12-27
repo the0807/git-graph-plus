@@ -89,6 +89,8 @@ export type Send = (request: ApiRequest) => Promise<string>;
 export interface RunsQuery {
   page?: number;
   hash?: string;
+  /** Only the very latest, which are there sooner. */
+  few?: boolean;
   /** What else they have to match, as the forge calls it. */
   match?: Readonly<Record<string, string>>;
 }
@@ -171,6 +173,9 @@ export interface LoginOffer {
 export type PipelinesData = { remotes: string[]; remote: string | null } & (
   | {
     state: 'ready'; forge: PipelineForge; host: string; webUrl: string; runs: PipelineRun[]; hasMore: boolean; problem?: PipelineProblem;
+    /** The rest of the first page is on its way: only of commits made after this
+     *  are all runs here. */
+    coveredFrom?: string;
     /** Null once signed in. Without a login a public repository shows its
      *  runs and jobs, but no logs. */
     login: LoginOffer | null;

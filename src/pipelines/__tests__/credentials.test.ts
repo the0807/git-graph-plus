@@ -12,18 +12,22 @@ let accepts: string[];
 let refusal: ForgeErrorKind;
 let asked: string[];
 let deps: ConnectDeps;
+/** Whether to count the whole page too. */
+let counted: boolean;
 
 beforeEach(() => {
   accepts = [];
   refusal = 'unauthorized';
   asked = [];
+  counted = false;
   deps = {
     githubSession: vi.fn(async () => null),
     runCli: vi.fn(async () => 'missing' as const),
     savedLogin: vi.fn(async () => null),
     createRequest: () => async (url: string, { auth }: RequestOptions) => {
       const login = Object.entries(auth ?? {}).flat().join(' ');
-      asked.push(login);
+      // Beside the few latest runs, a login is tried on.
+      if (!url.includes('per_page=50') || counted) asked.push(login);
       if (accepts.includes(login)) return `${url} as ${login}`;
       throw new ForgeError(login ? refusal : 'not-found', 'no');
     },
@@ -137,6 +141,7 @@ describe('connect', () => {
   it('tries a login on the list of runs, which then needs no request of its own', async () => {
     deps.githubSession = async () => 'session';
     accepts = ['Authorization Bearer session'];
+    counted = true;
     const connected = async () => {
       const connection = await connect(github, deps);
       if (!('send' in connection)) throw new Error('not connected');
@@ -145,6 +150,8 @@ describe('connect', () => {
     };
     const list = { method: 'GET', path: '/repos/o/r/actions/runs?per_page=50&page=1' } as const;
     const { send } = await connected();
+    const few = { method: 'GET', path: '/repos/o/r/actions/runs?per_page=20&page=1' } as const;
+    expect(await send(few)).toBe(`https://api.github.com${few.path} as ${accepts[0]}`);
     expect(await send(list)).toBe(`https://api.github.com${list.path} as ${accepts[0]}`);
     expect(asked).toEqual([]);
     // Only once: by the next time there may be new runs.
@@ -155,6 +162,31 @@ describe('connect', () => {
     await later.send({ method: 'GET', path: '/x' });
     await later.send(list);
     expect(asked).toHaveLength(2);
+  });
+
+  it('asks the forge\'s program first while the editor is still starting, then the editor', async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (token: string) => void = () => {};
+      deps.githubSession = () => new Promise(resolve => { answer = resolve; });
+      deps.runCli = vi.fn(async () => ({ code: 0, stdout: 'cli\n', stderr: '' }));
+      accepts = ['Authorization Bearer cli'];
+      const connecting = connect(github, deps);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(asked).toEqual(['Authorization Bearer cli']);
+      expect(await connecting).toMatchObject({ missing: null });
+
+      asked = [];
+      accepts = ['Authorization Bearer session'];
+      const again = connect(github, deps);
+      await vi.advanceTimersByTimeAsync(300);
+      answer('session');
+      expect(await again).toMatchObject({ missing: null });
+      expect(asked).toEqual(['Authorization Bearer cli', 'Authorization Bearer session']);
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 
   it('goes on without the editor\'s account when the editor never answers', async () => {

@@ -50,6 +50,13 @@ class PipelineStore {
     return this.commits.of(hash) ? commitState(this.runsOf(hash)) : this.states.get(hash) ?? null;
   }
 
+  /** Whether all runs of a commit made then are here, or as many as the first
+   *  page has: one that passed may have others that failed. */
+  covers(committedAt: string): boolean {
+    const from = this.data?.state === 'ready' ? this.data.coveredFrom : undefined;
+    return from === undefined || Date.parse(committedAt) > Date.parse(from);
+  }
+
   /** The remote to ask for a commit's runs; null when there are none to find:
    *  the list has all there are, or nobody is signed in. A commit on the list
    *  may have older runs too. */

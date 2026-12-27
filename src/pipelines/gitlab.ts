@@ -1,4 +1,4 @@
-import { assertId, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
+import { assertId, FEW_RUNS, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, GRAPHQL_PATH, quoted } from './graphql';
 import { ForgeError } from './http';
 import { searchQueries } from './run-search';
@@ -71,8 +71,8 @@ const STATUSES: Readonly<Record<PipelineState, readonly string[]>> = {
 const projectPath = (project: Project) => `/projects/${encodeURIComponent(project.path)}`;
 
 /** Where a page of pipelines is: all, those of a commit, or those that match. */
-export function gitlabRunsPath(project: Project, { page = 1, hash, match }: RunsQuery = {}): string {
-  return `${projectPath(project)}/pipelines?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&sha=${encodeURIComponent(hash)}` : ''}${matchQuery(match)}`;
+export function gitlabRunsPath(project: Project, { page = 1, hash, match, few }: RunsQuery = {}): string {
+  return `${projectPath(project)}/pipelines?per_page=${few ? FEW_RUNS : RUNS_PER_PAGE}&page=${page}${hash ? `&sha=${encodeURIComponent(hash)}` : ''}${matchQuery(match)}`;
 }
 
 /** GitLab CI/CD. */
@@ -108,7 +108,7 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
   return {
     async listRuns(query) {
       const pipelines = JSON.parse(await send({ method: 'GET', path: gitlabRunsPath(project, query) })) as Pipeline[];
-      return { runs: pipelines.map(toRun), hasMore: pipelines.length === RUNS_PER_PAGE };
+      return { runs: pipelines.map(toRun), hasMore: pipelines.length === (query.few ? FEW_RUNS : RUNS_PER_PAGE) };
     },
     async runsOfCommits(hashes) {
       const found = await askCommits<{ nodes: PipelineNode[] }>(send, hashes, COMMITS_PER_QUERY, 'project',

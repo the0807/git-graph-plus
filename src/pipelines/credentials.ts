@@ -33,6 +33,9 @@ export interface ConnectDeps {
 
 /** The editor's account is on this computer: later than this it won't come. */
 const SESSION_TIMEOUT_MS = 5_000;
+/** As the editor starts, it answers only once its own extensions run: by then the
+ *  forge's program can have. */
+const SESSION_WAIT_MS = 300;
 const MAX_JSON_BYTES = 32 * 1024 * 1024;
 
 /** A job's log, of which only the end is needed. */
@@ -45,14 +48,15 @@ function httpSend(project: Project, auth: AuthHeader, request: ReturnType<typeof
   };
 }
 
-/** `send` for which the answer to a GET of `path` is already here. Given only
- *  to the very first request: later there may be a newer one. */
-function startingWith(path: string, answer: string, send: Send): Send {
-  let first: string | null = answer;
+/** `send` for which the answers to a GET of some paths are already here or on
+ *  their way. Given only to the very first requests, of which the one for `last`
+ *  ends that: later there may be newer ones. */
+function startingWith(answers: Map<string, Promise<string>>, last: string, send: Send): Send {
   return async request => {
-    const known = first;
-    first = null;
-    return known !== null && request.method === 'GET' && request.path === path ? known : send(request);
+    const known = request.method === 'GET' ? answers.get(request.path) : undefined;
+    if (known && request.path !== last) answers.delete(request.path);
+    else answers.clear();
+    return known ?? send(request);
   };
 }
 
@@ -72,6 +76,18 @@ async function editorLogin(session: Promise<string | null> | undefined): Promise
   }
 }
 
+/** Whether `work` takes longer than `ms`. */
+async function isLate(work: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<true>(resolve => { timer = setTimeout(() => resolve(true), ms); });
+  try {
+    // Its failure is for whoever uses its result.
+    return await Promise.race([work.then(() => false, () => false), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /**
@@ -84,15 +100,21 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 export async function connect(project: Project, deps: ConnectDeps): Promise<Connection | Disconnected> {
   const cli = FORGE_CLI[project.forge];
   const canSignIn = project.forge === 'github' && project.host === 'github.com' && deps.githubSession !== null;
-  const list = project.forge === 'github' ? githubRunsPath(project) : gitlabRunsPath(project);
+  const runsPath = project.forge === 'github' ? githubRunsPath : gitlabRunsPath;
+  const list = runsPath(project);
+  // A login is tried on the first of these; the other then needn't wait for it.
+  const paths = [runsPath(project, { few: true }), list];
   let refused: ForgeError | null = null;
 
   const attempt = async (send: Send, missing: Disconnected | null = null): Promise<Connection | null> => {
     try {
-      const answer = await send({ method: 'GET', path: list });
+      const answers = new Map(paths.map(path => [path, send({ method: 'GET', path })]));
+      // Whoever asks for it hears of a failure; of a refused login nobody does.
+      for (const pending of answers.values()) pending.catch(() => {});
+      const answer = await answers.get(paths[0])!;
       // The page to sign in on, of a server that shows nobody else anything.
       if (missing && project.forge === 'gitlab' && !answer.trimStart().startsWith('[')) return null;
-      return { missing, send: startingWith(list, answer, send) };
+      return { missing, send: startingWith(answers, list, send) };
     } catch (err) {
       // Another request says so again; this way the user hears how to sign in,
       // which ends it.
@@ -107,9 +129,14 @@ export async function connect(project: Project, deps: ConnectDeps): Promise<Conn
   };
   const withLogin = (auth: AuthHeader, missing?: Disconnected) => attempt(httpSend(project, auth, deps.createRequest()), missing);
 
-  if (canSignIn) {
-    const token = await editorLogin(deps.githubSession?.(false));
-    const found = token && await withLogin(bearer(token));
+  const editor = canSignIn ? editorLogin(deps.githubSession?.(false)) : Promise.resolve(null);
+  const withEditor = async () => {
+    const token = await editor;
+    return token ? withLogin(bearer(token)) : null;
+  };
+  const late = await isLate(editor, SESSION_WAIT_MS);
+  if (!late) {
+    const found = await withEditor();
     if (found) return found;
   }
 
@@ -118,6 +145,11 @@ export async function connect(project: Project, deps: ConnectDeps): Promise<Conn
     const found = project.forge === 'gitlab'
       ? await attempt(glabSend(project.host, deps.runCli))
       : await withLogin(bearer(signedIn.stdout.trim()));
+    if (found) return found;
+  }
+
+  if (late) {
+    const found = await withEditor();
     if (found) return found;
   }
 

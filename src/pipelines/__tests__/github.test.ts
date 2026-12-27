@@ -152,6 +152,12 @@ describe('githubApi', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('lists only a few of the latest, and tells whether there are more', async () => {
+    const { send, api: gh } = api(() => ({ workflow_runs: Array.from({ length: 20 }, () => RUN) }));
+    expect((await gh.listRuns({ few: true })).hasMore).toBe(true);
+    expect(send.mock.calls[0][0].path).toBe('/repos/o/r/actions/runs?per_page=20&page=1');
+  });
+
   it('finds runs by ref, pull request and state', async () => {
     const { send, api: gh } = api(() => ({ workflow_runs: [] }));
     const matches = (filter: Partial<RunsFilter>) => gh.queriesFor({ refs: [], requestsOnly: false, states: [], ...filter }).map(q => q.match);

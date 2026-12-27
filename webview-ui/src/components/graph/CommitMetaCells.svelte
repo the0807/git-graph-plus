@@ -26,7 +26,7 @@
 </script>
 
 {#if statusWidth > 0}
-  <div class="col-status" role="gridcell" style="width: {statusWidth}px;"><GraphPipelineStatus hash={commit.hash} {tabStop} /></div>
+  <div class="col-status" role="gridcell" style="width: {statusWidth}px;"><GraphPipelineStatus hash={commit.hash} committedAt={commit.committer.date} {tabStop} /></div>
 {/if}
 <div class="col-author" role="gridcell">
   {#if commit.hash !== UNCOMMITTED_HASH}
