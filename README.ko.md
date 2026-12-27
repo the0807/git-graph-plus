@@ -220,9 +220,10 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | 기능               | 설명 |
 | ------------------ | ---- |
 | **그래프 스타일**  | 레일과 머지 라인을 곡선 또는 직각 꺾임으로 표시 (`gitGraphPlus.graphStyle`) |
-| **색 구성**        | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 팔레트 `default`, `highContrast`, `colorblind` (`gitGraphPlus.graphColorScheme`), 또는 직접 지정한 레일 팔레트 (`gitGraphPlus.graphColors`) |
+| **색 구성**        | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 팔레트 `default`, `highContrast`, `colorblind` (`gitGraphPlus.graphColorScheme`), 또는 직접 지정한 레일 팔레트 (`gitGraphPlus.graphColors`). 기본 팔레트는 라이트 테마에서 더 진한 색을 사용 |
 | **브랜치 색상**    | 이름이 패턴과 일치하는 브랜치에 고정 색 지정 (`gitGraphPlus.branchColors`) |
 | **커밋 상세 레이아웃** | 상세 정보와 변경 파일을 탭으로 나누고 diff를 패널에서 보거나, 둘을 나란히 두고 diff를 에디터에서 열기 (`gitGraphPlus.commitDetails.layout`) |
+| **글꼴 & 크기**    | diff는 에디터의 글꼴과 크기를 그대로 따르고, 나머지 화면은 `editor.fontSize`에 맞춰 조금만 커지거나 작아짐 |
 | **아바타 & 날짜** | 작성자명 옆에 Gravatar/GitHub 아바타, 오프라인용 로컬 생성 아바타, 또는 이름만 표시; 절대/상대/사용자 정의 형식 날짜 |
 | **테마 & 언어**   | 라이트, 다크, 고대비 VS Code 테마 완벽 지원; 영어, 한국어, 중국어 간체 UI |
 

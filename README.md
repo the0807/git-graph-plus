@@ -220,9 +220,10 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | Feature            | Description |
 | ------------------ | ----------- |
 | **Graph Style**    | Rails and merge lines drawn with rounded curves or angular elbows (`gitGraphPlus.graphStyle`) |
-| **Color Schemes**  | Built-in `default`, `highContrast`, and `colorblind` palettes for rails, modal pills, and tag/worktree badges (`gitGraphPlus.graphColorScheme`), or your own rail palette (`gitGraphPlus.graphColors`) |
+| **Color Schemes**  | Built-in `default`, `highContrast`, and `colorblind` palettes for rails, modal pills, and tag/worktree badges (`gitGraphPlus.graphColorScheme`), or your own rail palette (`gitGraphPlus.graphColors`). The default palette is darker on light themes |
 | **Branch Colors**  | Fixed colors for branches whose name matches a pattern (`gitGraphPlus.branchColors`) |
 | **Commit Details Layout** | Details and changed files in separate tabs with the diff in the panel, or side by side with the diff opening in the editor (`gitGraphPlus.commitDetails.layout`) |
+| **Font & Size**    | Diffs use your editor's font and size; the rest of the interface grows or shrinks slightly with `editor.fontSize` |
 | **Avatars & Dates**     | Gravatar/GitHub avatars next to author names, locally generated ones for offline use, or names only; absolute, relative, or custom-format dates |
 | **Themes & Languages**  | Full support for light, dark, and high-contrast VS Code themes; English, Korean, and Simplified Chinese UI |
 
