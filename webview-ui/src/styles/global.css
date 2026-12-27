@@ -133,6 +133,17 @@ body {
   white-space: nowrap;
 }
 
+/* While something is dragged with the pointer (PointerDrag): the closed hand,
+   wherever it is, and no text selected on the way. */
+body.pointer-dragging,
+body.pointer-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* What is dragged, under the pointer. */
+.drag-ghost { opacity: 0.85; }
+
 /* Base button */
 button {
   background: var(--button-secondary-bg);

@@ -9,6 +9,7 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onHostMessage, requestFromHost } from '../../lib/utils/host-request';
   import { RebasePlan } from '../../lib/utils/rebase-plan.svelte';
+  import { RebaseRowDrag } from '../../lib/utils/rebase-row-drag';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { surfaceFailure } from '../../lib/utils/surface';
   import { getVsCodeApi, type ExtensionMessage } from '../../lib/vscode-api';
@@ -30,6 +31,8 @@
   const vscode = getVsCodeApi();
 
   const plan = new RebasePlan();
+  let list = $state<HTMLElement>();
+  const rowDrag = new RebaseRowDrag(plan, () => list);
   let loading = $state(true);
   // The commits couldn't be read (git failed or the host didn't answer).
   let loadFailed = $state(false);
@@ -89,6 +92,7 @@
 
     return () => {
       closed = true;
+      rowDrag.end();
       stopListening();
       req.cancel();
       window.removeEventListener('click', handleClickOutside);
@@ -160,19 +164,18 @@
       <AutosquashSwitch checked={plan.autosquash} onChange={(on) => plan.setAutosquash(on)} />
     {/if}
 
-    <div class="todo-list" class:drag-active={plan.dragIndex !== null} role="list">
+    <div class="todo-list" bind:this={list} role="list">
       {#each plan.todos as todo, index (todo.hash)}
         <RebaseTodoRow
           {todo}
+          {index}
           bind:newMessage={plan.todos[index].newMessage}
           role={plan.squashGroups[index]}
           selected={plan.selectedIndex === index}
           dragging={plan.dragIndex === index}
           onSelect={() => { plan.selectedIndex = index; }}
           onOpenMenu={(opener) => { menu = menu?.index === index ? null : { index, opener }; }}
-          onDragStart={() => plan.dragStart(index)}
-          onDragOver={(e) => plan.dragOver(e, index)}
-          onDragEnd={() => { plan.dragIndex = null; }}
+          onPointerDown={(e) => rowDrag.pointerDown(e, index)}
         />
       {/each}
     </div>
@@ -273,10 +276,6 @@
     overflow-y: auto;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
-  }
-
-  .todo-list.drag-active {
-    cursor: grabbing;
   }
 
   :global(.rebase-drop-warning) {

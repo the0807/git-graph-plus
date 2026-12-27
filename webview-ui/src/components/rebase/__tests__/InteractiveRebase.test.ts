@@ -30,6 +30,15 @@ function rebaseRequest() {
   ) as { data: { payload: { base: string | null; autostash?: boolean; todos: Array<{ action: string; hash: string; message?: string }> } } } | undefined;
 }
 
+/** Press on `from` and move to `to`, still held. */
+async function dragRow(from: Element, to: Element) {
+  const under = vi.spyOn(document, 'elementFromPoint').mockReturnValue(to);
+  const at = (type: string, x: number, y: number) => new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+  await fireEvent(from, at('pointerdown', 10, 50));
+  await fireEvent(window, at('pointermove', 10, 20));
+  under.mockRestore();
+}
+
 const baseProps = {
   base: 'baseHash1234567',
   branchName: 'feature/x',
@@ -325,15 +334,74 @@ describe('InteractiveRebase — reordering', () => {
     ]);
     await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
     const items = container.querySelectorAll<HTMLDivElement>('.todo-item');
-    await fireEvent.dragStart(items[1]);
-    await fireEvent.dragOver(items[0]);
-    await fireEvent.dragEnd(items[1]);
+    await dragRow(items[1], items[0]);
+    await fireEvent(window, new MouseEvent('pointerup'));
     await waitFor(() => {
       const hashes = Array.from(container.querySelectorAll('.todo-hash')).map(h => h.textContent?.trim());
       expect(hashes).toEqual(['c2', 'c1']);
     });
     // The selection moved with the dragged row (c2, now row 0).
     expect(container.querySelector('.todo-item.selected .todo-hash')?.textContent?.trim()).toBe('c2');
+  });
+
+  // A native drag leaves the pointer to the system, which shows an arrow.
+  it('shows the closed hand and the row under the pointer while one is dragged', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    await deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+    ]);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
+    const items = container.querySelectorAll<HTMLDivElement>('.todo-item');
+    expect(items[1].hasAttribute('draggable')).toBe(false);
+    await dragRow(items[1], items[0]);
+    expect(document.body.classList.contains('pointer-dragging')).toBe(true);
+    expect(document.querySelector('body > .todo-item.drag-ghost .todo-hash')?.textContent?.trim()).toBe('c2');
+    await fireEvent(window, new MouseEvent('pointerup'));
+    expect(document.body.classList.contains('pointer-dragging')).toBe(false);
+    expect(document.querySelector('.drag-ghost')).toBeNull();
+  });
+
+  it('Escape during a drag ends the drag, not the dialog', async () => {
+    const onClose = vi.fn();
+    const { container } = render(InteractiveRebase, { ...baseProps, onClose });
+    await deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+    ]);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
+    const items = container.querySelectorAll<HTMLDivElement>('.todo-item');
+    await dragRow(items[1], items[0]);
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(document.querySelector('.drag-ghost')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('a press in a message box selects its text instead of dragging the row', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    await deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+    ]);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
+    await fireEvent.keyDown(window, { key: 'r' });
+    const box = await waitFor(() => container.querySelector<HTMLTextAreaElement>('.todo-message-input')!);
+    await dragRow(box, container.querySelectorAll<HTMLDivElement>('.todo-item')[1]);
+    expect(document.querySelector('.drag-ghost')).toBeNull();
+  });
+
+  it('closing the dialog mid-drag takes the dragged row with it', async () => {
+    const { container, unmount } = render(InteractiveRebase, baseProps);
+    await deliverCommits([
+      commit({ hash: 'c1', subject: 'one' }),
+      commit({ hash: 'c2', subject: 'two' }),
+    ]);
+    await waitUntil(() => container.querySelectorAll('.todo-item').length === 2);
+    const items = container.querySelectorAll<HTMLDivElement>('.todo-item');
+    await dragRow(items[1], items[0]);
+    unmount();
+    expect(document.querySelector('.drag-ghost')).toBeNull();
+    expect(document.body.classList.contains('pointer-dragging')).toBe(false);
   });
 
   it('Shift+Arrow keeps the moved row selected', async () => {
@@ -365,9 +433,8 @@ describe('InteractiveRebase — reordering', () => {
     await fireEvent.click(Array.from(opts).find(o => o.textContent?.toLowerCase().includes('squash'))!);
     // Move it to position 0 via drag → guardFirstItem should reset to pick
     const items = container.querySelectorAll<HTMLDivElement>('.todo-item');
-    await fireEvent.dragStart(items[1]);
-    await fireEvent.dragOver(items[0]);
-    await fireEvent.dragEnd(items[1]);
+    await dragRow(items[1], items[0]);
+    await fireEvent(window, new MouseEvent('pointerup'));
     await waitFor(() => {
       const firstBadge = container.querySelectorAll<HTMLButtonElement>('.action-badge')[0];
       expect(firstBadge.textContent?.toLowerCase()).toContain('pick');

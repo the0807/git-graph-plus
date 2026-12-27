@@ -55,13 +55,13 @@ describe('BranchDrag', () => {
     pointer('pointermove', 60, 40);
     expect(drag.source).toBe('feature');
     expect(drag.over).toBe('main');
-    expect(document.body.classList.contains('branch-dragging')).toBe(true);
+    expect(document.body.classList.contains('pointer-dragging')).toBe(true);
     expect(document.querySelectorAll('.ref-badge')).toHaveLength(3); // the ghost clone
 
     pointer('pointerup', 60, 40);
     expect(onDrop).toHaveBeenCalledWith('feature', 'main', 60, 40);
     expect(drag.source).toBeNull();
-    expect(document.body.classList.contains('branch-dragging')).toBe(false);
+    expect(document.body.classList.contains('pointer-dragging')).toBe(false);
     expect(document.querySelectorAll('.ref-badge')).toHaveLength(2);
   });
 
@@ -90,7 +90,7 @@ describe('BranchDrag', () => {
     pointer('pointermove', 60, 40);
     window.dispatchEvent(new Event('blur'));
     expect(drag.source).toBeNull();
-    expect(document.body.classList.contains('branch-dragging')).toBe(false);
+    expect(document.body.classList.contains('pointer-dragging')).toBe(false);
     expect(document.querySelectorAll('.ref-badge')).toHaveLength(2);
   });
 

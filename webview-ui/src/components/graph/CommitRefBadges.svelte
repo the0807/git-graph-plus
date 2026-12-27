@@ -103,11 +103,6 @@
      < tag/stash/worktree (light tint) < current branch (strong tint + bold).
      The bar width is user-configurable via --badge-bar-width (see
      gitGraphPlus.branchBadgeBarThickness). */
-  /* While a branch label is dragged, show the grabbing cursor everywhere. */
-  :global(body.branch-dragging),
-  :global(body.branch-dragging *) {
-    cursor: grabbing !important;
-  }
 
   /* Drag-over target uses the same subtle fill as hover. */
   .ref-badge.drag-over {

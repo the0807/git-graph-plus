@@ -11,6 +11,8 @@
 
   interface Props {
     todo: TodoEntry;
+    /** Its place in the list. */
+    index: number;
     /** The message to reword or squash with. */
     newMessage: string | undefined;
     role: ReturnType<typeof squashRoles>[number];
@@ -18,12 +20,10 @@
     dragging: boolean;
     onSelect: () => void;
     onOpenMenu: (badge: HTMLElement) => void;
-    onDragStart: () => void;
-    onDragOver: (e: DragEvent) => void;
-    onDragEnd: () => void;
+    onPointerDown: (e: PointerEvent) => void;
   }
 
-  let { todo, newMessage = $bindable(), role, selected, dragging, onSelect, onOpenMenu, onDragStart, onDragOver, onDragEnd }: Props = $props();
+  let { todo, index, newMessage = $bindable(), role, selected, dragging, onSelect, onOpenMenu, onPointerDown }: Props = $props();
 
   const info = $derived(rebaseActionInfo(todo.action));
 </script>
@@ -37,10 +37,8 @@
   onmousedown={onSelect}
   class:squash-target={role === 'squash-target'}
   class:squash-member={role === 'squash-member'}
-  draggable="true"
-  ondragstart={onDragStart}
-  ondragover={onDragOver}
-  ondragend={onDragEnd}
+  data-todo-index={index}
+  onpointerdown={onPointerDown}
   role="listitem"
 >
   <span class="drag-handle" use:tooltip={t('rebase.dragToReorder')}>
@@ -134,10 +132,6 @@
 
   .drag-handle:hover {
     opacity: 0.8;
-  }
-
-  :global(.todo-list.drag-active) .drag-handle {
-    cursor: grabbing;
   }
 
   .action-wrapper {
@@ -259,5 +253,16 @@
 
   .dropped-text {
     text-decoration: line-through;
+  }
+
+  /* The copy under the pointer (PointerDrag). After the row's other states, and
+     hardly see-through: it lies over rows of the same layout, whose text would
+     mix with its own. */
+  .todo-item:global(.drag-ghost) {
+    background: var(--vscode-editorWidget-background, var(--bg-secondary));
+    opacity: 0.96;
+    border-bottom: none;
+    border-radius: var(--radius-control);
+    box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
   }
 </style>

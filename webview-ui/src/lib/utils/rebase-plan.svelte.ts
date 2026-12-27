@@ -64,11 +64,14 @@ export class RebasePlan {
     this.selectedIndex = index;
   }
 
-  dragOver(e: DragEvent, index: number): void {
-    e.preventDefault();
+  dragOver(index: number): void {
     if (this.dragIndex === null || this.dragIndex === index) return;
     this.todos = moveTodo(this.todos, this.dragIndex, index);
     this.dragStart(index);
+  }
+
+  dragEnd(): void {
+    this.dragIndex = null;
   }
 
   /** ↑/↓ select a row, with Shift move it, and a letter sets its action.
