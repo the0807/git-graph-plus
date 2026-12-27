@@ -11,6 +11,17 @@ import { stashRef } from '../../git/ref-names';
 import { hostActions } from '../../host/host-actions';
 
 /** The commit details panel: file lists, diffs, opening files and diffs in the editor, patches, signatures. */
+/** Tell the view that waits for this read when it fails. The error is still
+ *  thrown, to be reported as any other. */
+async function orElse<T>(read: Promise<T>, onFail: () => void): Promise<T> {
+  try {
+    return await read;
+  } catch (err) {
+    onFail();
+    throw err;
+  }
+}
+
 export const detailsHandlers = {
   getCommitDiff: async (ctx, message) => {
     // Guard against rapid clicks on different commits: only the most
@@ -30,12 +41,12 @@ export const detailsHandlers = {
 
   getFileDiff: async (ctx, message) => {
     const ticket = ctx.sequences.fileDiff.issue();
-    const diffs = await ctx.gitService.showCommitDiff(message.payload.hash, message.payload.file, message.payload.oldPath);
-    if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
-    ctx.post({
-      type: 'fileDiffData',
-      payload: { hash: message.payload.hash, file: message.payload.file, diff: diffForFile(diffs, message.payload.file) },
+    const { hash, file, oldPath } = message.payload;
+    const diffs = await orElse(ctx.gitService.showCommitDiff(hash, file, oldPath), () => {
+      if (ctx.sequences.fileDiff.isCurrent(ticket)) ctx.post({ type: 'fileDiffData', payload: { hash, file, diff: null, failed: true } });
     });
+    if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
+    ctx.post({ type: 'fileDiffData', payload: { hash, file, diff: diffForFile(diffs, file) } });
   },
 
   // A 3+ commit selection: the file list now, each file's per-commit
@@ -50,7 +61,9 @@ export const detailsHandlers = {
   getMultiCommitFileSections: async (ctx, message) => {
     const { file, commits } = message.payload;
     const ticket = ctx.sequences.fileDiff.issue();
-    const sections = await ctx.gitService.multiCommitFileSections(file, commits);
+    const sections = await orElse(ctx.gitService.multiCommitFileSections(file, commits), () => {
+      if (ctx.sequences.fileDiff.isCurrent(ticket)) ctx.post({ type: 'multiCommitFileSectionsData', payload: { file, commits, sections: [], failed: true } });
+    });
     if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
     ctx.post({ type: 'multiCommitFileSectionsData', payload: { file, commits, sections } });
   },
@@ -206,9 +219,10 @@ export const detailsHandlers = {
     const { ref1, ref2, file, oldPath } = message.payload;
     const paths = renamePaths(file, oldPath);
     const ticket = ctx.sequences.fileDiff.issue();
-    const diffs = ref2
-      ? await ctx.gitService.diffCommits(ref1, ref2, paths)
-      : await ctx.gitService.diffCommitToWorking(ref1, paths);
+    const read = ref2 ? ctx.gitService.diffCommits(ref1, ref2, paths) : ctx.gitService.diffCommitToWorking(ref1, paths);
+    const diffs = await orElse(read, () => {
+      if (ctx.sequences.fileDiff.isCurrent(ticket)) ctx.post({ type: 'fileDiffData', payload: { hash: '', file, diff: null, failed: true, compare: { ref1, ref2 } } });
+    });
     if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
     const diff = diffForFile(diffs, file);
     ctx.post({ type: 'fileDiffData', payload: { hash: '', file, diff, compare: { ref1, ref2 } } });

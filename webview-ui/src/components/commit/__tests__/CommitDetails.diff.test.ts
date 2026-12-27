@@ -294,6 +294,37 @@ describe('CommitDetails — reverse changes (committed view)', () => {
   });
 });
 
+describe('CommitDetails — waiting for a diff', () => {
+  async function openFile() {
+    const r = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'src/a.ts', status: 'M' }]);
+    await openChangesTab(r.container);
+    await waitUntil(() => r.container.querySelector('.file-item'));
+    expect(r.container.querySelector('.empty-state')).toBeNull();
+    await fireEvent.click(r.container.querySelector<HTMLButtonElement>('.file-item')!);
+    await waitUntil(() => r.container.querySelector('.empty-state .spinner'));
+    return r.container;
+  }
+
+  const answer = (payload: object) => window.dispatchEvent(new MessageEvent('message', {
+    data: { type: 'fileDiffData', payload: { hash: 'h1', file: 'src/a.ts', diff: null, ...payload } },
+  }));
+
+  it('says that it loads until the diff is there', async () => {
+    const container = await openFile();
+    deliverFileDiff('h1', 'src/a.ts', { file: 'src/a.ts', isBinary: false, isImage: false, hunks: [] });
+    await waitFor(() => expect(container.querySelector('.empty-state')).toBeNull());
+  });
+
+  it('says so when it could not be read, and stops waiting when there is none', async () => {
+    const container = await openFile();
+    answer({ failed: true });
+    await waitFor(() => expect(container.querySelector('.empty-state')?.textContent).toContain("Couldn't load this"));
+    answer({});
+    await waitFor(() => expect(container.querySelector('.empty-state')).toBeNull());
+  });
+});
+
 describe('CommitDetails — a file diff the host asks for', () => {
   afterEach(() => {
     uiStore.commitDetailFullscreen = false;

@@ -67,6 +67,8 @@
 
   const selectedDiff = $derived(changes.diffOf(selection.current));
   const selectedSections = $derived(changes.sectionsOf(selection.current));
+  // The combined layout shows no diff to wait for.
+  const waitingFor = $derived(selection.current && !combined ? changes.waitingFor(selection.current) : null);
 
   onMount(() => onHostMessage(msg => {
     if (msg.type === 'commitData') preview.receive(msg.payload.commit);
@@ -358,6 +360,10 @@
           onReverseHunk={canReverse ? postReverse : undefined}
           onReverseLines={canReverse ? postReverse : undefined}
         />
+      {:else if waitingFor === 'loading'}
+        <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
+      {:else if waitingFor === 'failed'}
+        <div class="empty-state">{t('common.loadFailed')}</div>
       {/if}
     </div>
 
@@ -383,6 +389,12 @@
 {/if}
 
 <style>
+  /* In the place of the diff, beside the files. */
+  .changes-tab-content > .empty-state {
+    flex: 1;
+    min-width: 0;
+  }
+
   .commit-details {
     height: 100%;
     display: flex;

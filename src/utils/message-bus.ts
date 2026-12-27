@@ -236,7 +236,7 @@ export type ExtensionMessage =
    *  a reset, a rebase stopped at a conflict), so the graph scrolls to it. */
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; revealHead?: boolean } }
   | { type: 'commitDiffData'; payload: { hash?: string; files: ChangedFile[] } }
-  | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; compare?: { ref1: string; ref2: string | null } } }
+  | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; failed?: boolean; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus>; requested: string[] } }
   | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }
@@ -286,7 +286,7 @@ export type ExtensionMessage =
   | { type: 'repoList'; payload: { repos: RepoInfo[]; active: string } }
   | { type: 'uncommittedDiffData'; payload: { staged: ChangedFile[]; unstaged: ChangedFile[] } }
   | { type: 'multiCommitFilesData'; payload: { files: MultiCommitFile[] } }
-  | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }> } }
+  | { type: 'multiCommitFileSectionsData'; payload: { file: string; commits: MultiCommitFileCommit[]; sections: Array<{ commit: string; diff: DiffData }>; failed?: boolean } }
   | { type: 'imageData'; payload: { ref: string; path: string; base64: string; mimeType: string } }
   | { type: 'avatarData'; payload: { email: string; mode: AvatarMode; dataUri: string | null } }
   | { type: 'conflictData'; payload: { operation: ConflictSource; files: ConflictFileStatus[] } }

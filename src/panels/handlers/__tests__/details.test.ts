@@ -41,6 +41,22 @@ describe('details handlers', () => {
     expect(h.posted).toEqual([{ type: 'uncommittedDiffData', payload: newer }]);
   });
 
+  it('tells the view waiting for a diff that it could not be read, besides the error', async () => {
+    const git = h.gitProxy as Record<string, Mock>;
+    git.showCommitDiff.mockRejectedValueOnce(new Error('bad object'));
+    git.diffCommits.mockRejectedValueOnce(new Error('bad object'));
+    git.multiCommitFileSections.mockRejectedValueOnce(new Error('bad object'));
+    const commits = [{ commit: 'h1' }];
+    await expect(send({ type: 'getFileDiff', payload: { hash: 'h1', file: 'a.ts' } })).rejects.toThrow('bad object');
+    await expect(send({ type: 'getCompareFileDiff', payload: { ref1: 'a', ref2: 'b', file: 'a.ts' } })).rejects.toThrow('bad object');
+    await expect(send({ type: 'getMultiCommitFileSections', payload: { file: 'a.ts', commits } })).rejects.toThrow('bad object');
+    expect(h.posted).toEqual([
+      { type: 'fileDiffData', payload: { hash: 'h1', file: 'a.ts', diff: null, failed: true } },
+      { type: 'fileDiffData', payload: { hash: '', file: 'a.ts', diff: null, failed: true, compare: { ref1: 'a', ref2: 'b' } } },
+      { type: 'multiCommitFileSectionsData', payload: { file: 'a.ts', commits, sections: [], failed: true } },
+    ]);
+  });
+
   it('a slow compare does not replace the file list of a newer compare', async () => {
     let releaseFirst!: (v: unknown) => void;
     (h.gitProxy as Record<string, Mock>).diffFiles
