@@ -25,10 +25,12 @@ const TIMEOUT_MS = 8_000;
 /** On Linux another program is often called `orca`: the screen reader. */
 const NAMES: Partial<Record<NodeJS.Platform, string[]>> = { win32: ['orca.exe'], linux: ['orca-ide', 'orca'] };
 
-/** The CLI that came with the running Orca; it isn't on the PATH. Orca names
- *  its folder in the environment only when it runs the worker in Bun. In
- *  Electron, `electronResources` (`process.resourcesPath`) is that folder. */
+/** The CLI that came with the running Orca, which names it since 1.4.324.
+ *  Before, it isn't on the PATH either, and Orca names its folder in the
+ *  environment only when it runs the worker in Bun. In Electron,
+ *  `electronResources` (`process.resourcesPath`) is that folder. */
 export function findOrcaCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, electronResources?: string): string | null {
+  if (env.ORCA_CLI_COMMAND && existsSync(env.ORCA_CLI_COMMAND)) return env.ORCA_CLI_COMMAND;
   const resources = env.ORCA_APP_RESOURCES_PATH || electronResources;
   if (!resources) return null;
   return (NAMES[platform] ?? ['orca']).map(name => join(resources, 'bin', name)).find(path => existsSync(path)) ?? null;

@@ -122,6 +122,11 @@ describe('orcaCli', () => {
     expect(findOrcaCli(env, 'linux')).toBe(join(dir, 'bin', 'orca-ide'));
     expect(findOrcaCli(env, 'win32')).toBe(join(dir, 'bin', 'orca.exe'));
     expect(findOrcaCli({}, 'darwin')).toBeNull();
+    // The one Orca names comes first, if it is there.
+    const named = join(dir, 'named');
+    expect(findOrcaCli({ ...env, ORCA_CLI_COMMAND: named }, 'darwin')).toBe(join(dir, 'bin', 'orca'));
+    writeFileSync(named, '');
+    expect(findOrcaCli({ ...env, ORCA_CLI_COMMAND: named }, 'darwin')).toBe(named);
   });
 
   it('is found through Electron when Orca does not name its folder', () => {
