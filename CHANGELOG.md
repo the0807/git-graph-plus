@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1 (2026-12-28)
+
+### Improvements
+- **Commit Details** - Selecting another commit fades in its details, file list and file count.
+- **Reflog Filters** - The dangling commits toggle and the branch filter are in the same places as in the graph's search bar.
+
+### Bug Fixes
+- **Commit Details Tab** - Selecting another commit keeps the tab you are on, so you can go through the changes of one commit after another. `gitGraphPlus.commitDetails.defaultTab` now applies when the panel opens.
+- **Badge Alignment** - The icon and the name in branch, tag and commit badges are centered. On Windows the icon sat too high and the name too low.
+
 ## 2.0.0 (2026-12-28)
 
 ### New Features
