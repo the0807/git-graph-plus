@@ -1,5 +1,0 @@
-/* codicon.css draws every icon at 16px. Before the components, so that the
-   size one gives its icon wins. */
-.codicon[class*='codicon-'] {
-  font-size: 1.6rem;
-}
