@@ -22,6 +22,10 @@ class GraphViewStore {
   /** The next log changes the graph, which is to move to it. */
   morph = false;
 
+  /** The height that rows are to fill by loading more on their own
+   *  (lib/utils/graph-fill.ts); 0 while they are not to. */
+  heightToFill = 0;
+
   /** Back to a new store's state, for test isolation only. */
   reset(): void {
     resetToFresh(this, new GraphViewStore());

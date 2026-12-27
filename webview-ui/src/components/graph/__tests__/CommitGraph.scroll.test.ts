@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
@@ -7,6 +7,7 @@ import { commitStore } from '../../../lib/stores/commits.svelte';
 import { rowFlashStore } from '../../../lib/stores/row-effects.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import type { CommitGraphData } from '../../../lib/types';
+import { FILL_LIMIT } from '../../../lib/utils/auto-load';
 import { renderCommitGraph, makeCommit, makeGraphData } from './CommitGraph.helpers';
 
 beforeEach(() => {
@@ -123,6 +124,76 @@ describe('CommitGraph auto-load history (issue #61)', () => {
 
     expect(onLoadMore).toHaveBeenCalledTimes(0);
     expect(commitStore.loadingMore).toBe(false);
+  });
+});
+
+describe('CommitGraph with rows that leave the view empty', () => {
+  // What Simplify makes of a long history: a few rows, and nothing to scroll.
+  function folded(currentLimit: number, rows = 2): CommitGraphData {
+    const commits = Array.from({ length: rows }, (_, i) => makeCommit(`h${i}`, `c${i}`, i < rows - 1 ? [`h${i + 1}`] : []));
+    return { ...makeGraphData(commits), hasMore: true, currentLimit };
+  }
+
+  const onLoadMore = vi.fn<(limit: number) => void>();
+  let clientHeight: MockInstance;
+  beforeEach(() => {
+    onLoadMore.mockClear();
+    uiStore.autoLoadHistory = true;
+    clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+  });
+  afterEach(() => { clientHeight.mockRestore(); });
+
+  async function show(data: CommitGraphData): Promise<void> {
+    commitStore.setData(data);
+    renderCommitGraph({ onLoadMore });
+    await tick();
+  }
+
+  it('loads on without a scroll, twice as far each time, until they fill it', async () => {
+    await show(folded(200));
+    expect(onLoadMore.mock.calls).toEqual([[400]]);
+    commitStore.setData(folded(400));
+    await tick();
+    expect(onLoadMore.mock.calls).toEqual([[400], [800]]);
+    commitStore.setData(folded(800, 100));
+    await tick();
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads on once Simplify folds the rows', async () => {
+    await show(folded(200, 100));
+    expect(onLoadMore).not.toHaveBeenCalled();
+    commitStore.setData({ ...folded(200), viewOnly: true });
+    await tick();
+    expect(onLoadMore.mock.calls).toEqual([[400]]);
+  });
+
+  it('does not ask again by itself after a load that failed', async () => {
+    await show(folded(200));
+    commitStore.setLoadingMore(false);
+    await tick();
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the rest to the button far down', async () => {
+    await show(folded(FILL_LIMIT));
+    expect(onLoadMore).not.toHaveBeenCalled();
+  });
+
+  it('waits with the setting off', async () => {
+    uiStore.autoLoadHistory = false;
+    await show(folded(200));
+    expect(onLoadMore).not.toHaveBeenCalled();
+  });
+
+  it('waits behind another tab, until it is shown', async () => {
+    clientHeight.mockReturnValue(0);
+    await show(folded(200));
+    expect(onLoadMore).not.toHaveBeenCalled();
+    clientHeight.mockReturnValue(600);
+    window.dispatchEvent(new Event('resize'));
+    await tick();
+    expect(onLoadMore.mock.calls).toEqual([[400]]);
   });
 });
 

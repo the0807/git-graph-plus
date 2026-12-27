@@ -48,10 +48,12 @@ export function revealHeadAfterOperation(selectionDropped: boolean, jumpToHead: 
 }
 
 /** Whether the graph is to move to `data` (lib/utils/graph-morph.ts): it changed,
- *  by the user or in a terminal. Not for more history at its end, nor for one
- *  commit's own history, which a jump brings. */
-function movesTo(data: CommitGraphData): boolean {
-  if (commitStore.commits.length === 0 || commitStore.loadingMore || data.slice) return false;
+ *  by the user or in a terminal. Not for more history at its end, unless that
+ *  `filled` a view with too few rows, nor for one commit's own history, which a
+ *  jump brings. */
+function movesTo(data: CommitGraphData, filled: boolean): boolean {
+  if (commitStore.commits.length === 0 || data.slice) return false;
+  if (commitStore.loadingMore && !filled) return false;
   // `loading`: another filter, which can change the badges alone, not in the log.
   return commitStore.loading || !sameGraph(commitStore, data);
 }
@@ -59,8 +61,8 @@ function movesTo(data: CommitGraphData): boolean {
 /** Show a new log: move the graph to it, drop a selection it no longer holds, and let failed
  *  signatures and pipelines be asked for again for rows still on screen. True when the selection
  *  was dropped. */
-export function applyLog(data: CommitGraphData): boolean {
-  graphViewStore.morph = movesTo(data);
+export function applyLog(data: CommitGraphData, filled = false): boolean {
+  graphViewStore.morph = movesTo(data, filled);
   commitStore.setData(data);
   const selectionDropped = pruneInvalidSelection();
   signatureStore.retryFailed();

@@ -17,7 +17,7 @@
   import { rowFlashStore } from '../../lib/stores/row-effects.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
-  import { isNearBottom, LOAD_MORE_COUNT } from '../../lib/utils/auto-load';
+  import { isNearBottom, LOAD_MORE_COUNT, nextFill } from '../../lib/utils/auto-load';
   import { BisectPick } from '../../lib/utils/bisect-pick.svelte';
   import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import { createBranchSetsCache } from '../../lib/utils/branch-sets';
@@ -250,10 +250,10 @@
   // identical request. The guards make it a no-op when there is nothing to load
   // or a request is already in flight; `loadingMore` is cleared by `setData`
   // when the response arrives, so it doubles as the in-flight flag.
-  function loadMore() {
+  function loadMore(limit = commitStore.currentLimit + LOAD_MORE_COUNT) {
     if (!commitStore.hasMore || commitStore.loadingMore) return;
     commitStore.setLoadingMore(true);
-    onLoadMore(commitStore.currentLimit + LOAD_MORE_COUNT);
+    onLoadMore(limit);
   }
 
   // Issue #61: unless gitGraphPlus.autoLoadHistory is off, fetch the next chunk
@@ -268,6 +268,25 @@
     if (isSearchActive) return;
     if (isNearBottom(container.scrollTop, container.clientHeight, container.scrollHeight)) loadMore();
   }
+
+  // Folded rows (Simplify, collapsed merges) can leave nothing to scroll, so no
+  // scroll asks for more. A new log is filled before it is shown (GraphFill),
+  // which goes by this height; what is shown already, as the height changes.
+  // Not as a request ends, or one that fails would be sent again and again.
+  const heightToFill = $derived(scroll.container && uiStore.autoLoadHistory && !isSearchActive ? scroll.height : 0);
+  $effect(() => {
+    graphViewStore.heightToFill = heightToFill;
+    return () => { graphViewStore.heightToFill = 0; };
+  });
+  $effect(() => {
+    void displayCommits;
+    const height = heightToFill;
+    untrack(() => {
+      if (commitStore.loading) return;
+      const next = nextFill(totalHeight, height, commitStore.currentLimit, scroll.container?.scrollTop);
+      if (next !== null) loadMore(next);
+    });
+  });
 
   // Derive the hovered row from the pointer's Y position over the whole scroll
   // surface. One coordinate-based handler covers the rows and the pinned meta
@@ -439,7 +458,7 @@
     </div>
 
     {#if commitStore.hasMore && !isSearchActive}
-      <LoadMoreButton label={t('graph.loadMore')} loading={commitStore.loadingMore} onclick={loadMore} />
+      <LoadMoreButton label={t('graph.loadMore')} loading={commitStore.loadingMore} onclick={() => loadMore()} />
     {/if}
   {/if}
 </div>

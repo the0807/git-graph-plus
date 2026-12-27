@@ -13,6 +13,7 @@ import { signatureStore } from '../stores/signatures.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { BisectState } from '../types';
 import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
+import { GraphFill } from './graph-fill';
 import type { GraphFilters } from './graph-filters.svelte';
 import type { OperationStatus } from './operation-status.svelte';
 
@@ -21,12 +22,15 @@ export class AppMessages {
   bisect = $state.raw<BisectState | null>(null);
   // A sidebar stash click before the first load, replayed once the graph is there.
   private pendingReveal: string | null = null;
+  private readonly fill: GraphFill;
 
   constructor(
     private readonly filters: GraphFilters,
     private readonly operation: OperationStatus,
     private readonly jumpToHead: () => void,
-  ) {}
+  ) {
+    this.fill = new GraphFill(filters.request);
+  }
 
   private settleReveal(): void {
     const hash = this.pendingReveal;
@@ -40,19 +44,22 @@ export class AppMessages {
       case 'logData':
         if (msg.payload.remoteFilter !== undefined) this.filters.remotes = msg.payload.remoteFilter;
         if (msg.payload.branches !== undefined) this.filters.branches = msg.payload.branches;
-        applyLog(msg.payload);
-        if (msg.payload.slice) showSlice(msg.payload.slice);
-        else {
-          // A normal payload ends the view of a slice.
-          uiStore.slice = null;
-          this.settleReveal();
-          if (msg.payload.reveal) showInGraph(msg.payload.reveal.hash, msg.payload.reveal.scrollOnly);
-        }
+        this.fill.receive(msg.payload, (filled) => {
+          applyLog(msg.payload, filled);
+          if (msg.payload.slice) showSlice(msg.payload.slice);
+          else {
+            // A normal payload ends the view of a slice.
+            uiStore.slice = null;
+            this.settleReveal();
+            if (msg.payload.reveal) showInGraph(msg.payload.reveal.hash, msg.payload.reveal.scrollOnly);
+          }
+        });
         break;
       case 'branchData':
         branchStore.setData(msg.payload);
         break;
       case 'fullRefresh':
+        this.fill.drop();
         this.filters.remotes = msg.payload.logData.remoteFilter ?? [];
         this.filters.branches = msg.payload.logData.branches ?? [];
         branchStore.setData(msg.payload.branchData);
@@ -74,6 +81,7 @@ export class AppMessages {
         // the repo left behind, and the host reports the new repo's own.
         if (uiStore.activeRepo && msg.payload.active !== uiStore.activeRepo) {
           this.operation.clear();
+          this.fill.drop();
           // So does an open modal: confirming it would act on the new repo.
           modalStore.closeAll();
           fileHistoryStore.close();
@@ -90,6 +98,7 @@ export class AppMessages {
         this.operation.pending = null;
         break;
       case 'notGitRepo':
+        this.fill.drop();
         commitStore.notGitRepo = true;
         commitStore.setLoading(false);
         break;
@@ -98,6 +107,7 @@ export class AppMessages {
         // Only a failed log read ends the graph's loading (or Load more's);
         // a fetch or stats failure meanwhile leaves it running.
         if (msg.payload.source === 'getLog') {
+          this.fill.fail();
           commitStore.setLoading(false);
           commitStore.setLoadingMore(false);
         }
