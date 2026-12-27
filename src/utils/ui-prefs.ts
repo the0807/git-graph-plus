@@ -8,10 +8,10 @@ const DIFF_MODES: readonly DiffMode[] = ['inline', 'side-by-side'];
 const FILE_VIEW_MODES: readonly FileViewMode[] = ['tree', 'list'];
 const FILE_SORT_KEYS: readonly FileSortKey[] = ['path', 'name', 'status'];
 
-export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 260, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false };
+export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 240, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false };
 
 /** How narrow and wide the list of pipelines can be made. */
-export const PIPELINE_LIST_WIDTH = { min: 240, max: 900 } as const;
+export const PIPELINE_LIST_WIDTH = { min: 220, max: 900 } as const;
 /** The same for the list of a run's jobs. */
 export const PIPELINE_JOBS_WIDTH = { min: 200, max: 700 } as const;
 

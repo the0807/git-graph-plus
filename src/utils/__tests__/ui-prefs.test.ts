@@ -21,7 +21,7 @@ describe('resolveUiPrefs', () => {
 
   it('keeps the widths of the lists of pipelines and jobs usable', () => {
     const width = (value: unknown) => resolveUiPrefs({ pipelineListWidth: value }).pipelineListWidth;
-    expect([1, 5000, 320.4, NaN, '300'].map(width)).toEqual([240, 900, 320, 260, 260]);
+    expect([1, 5000, 320.4, NaN, '300'].map(width)).toEqual([220, 900, 320, 240, 240]);
     const jobs = (value: unknown) => resolveUiPrefs({ pipelineJobsWidth: value }).pipelineJobsWidth;
     expect([1, 5000, 320.4, NaN].map(jobs)).toEqual([200, 700, 320, 280]);
   });

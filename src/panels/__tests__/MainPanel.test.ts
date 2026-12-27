@@ -105,7 +105,7 @@ describe('MainPanel ui prefs', () => {
     MainPanel.setGlobalState(memento({ diffMode: 7, fileViewMode: 'list' }));
     H.panel!.webview.postMessage.mockClear();
     await dispatch({ type: 'webviewReady' });
-    expect(postedOfType('setUiPrefs').at(-1)?.payload).toEqual({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 260, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false });
+    expect(postedOfType('setUiPrefs').at(-1)?.payload).toEqual({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 240, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false });
   });
 });
 
