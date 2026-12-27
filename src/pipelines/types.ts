@@ -89,11 +89,24 @@ export type Send = (request: ApiRequest) => Promise<string>;
 export interface RunsQuery {
   page?: number;
   hash?: string;
+  /** What else they have to match, as the forge calls it. */
+  match?: Readonly<Record<string, string>>;
+}
+
+/** What the user looks for among all of a remote's runs: those of any of these
+ *  branches and tags (of all without one), and in any of these states. */
+export interface RunsFilter {
+  refs: string[];
+  /** Only those of pull or merge requests. */
+  requestsOnly: boolean;
+  states: PipelineState[];
 }
 
 export interface PipelineApi {
   /** The latest first. */
   listRuns(query: RunsQuery): Promise<{ runs: PipelineRun[]; hasMore: boolean }>;
+  /** What to ask `listRuns` for to find these. The answers may hold others too. */
+  queriesFor(filter: RunsFilter): RunsQuery[];
   /** Of many commits with few requests; for the graph, so it leaves out the
    *  title and actor, and on GitHub a tag's name. */
   runsOfCommits(hashes: readonly string[]): Promise<PipelineRun[]>;

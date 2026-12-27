@@ -6,9 +6,10 @@ import type { Connection, Disconnected } from '../pipelines/credentials';
 import { assertHash } from '../pipelines/graphql';
 import { ForgeError } from '../pipelines/http';
 import { RunList, type RunPage } from '../pipelines/run-list';
+import { assertFilter, RunSearch } from '../pipelines/run-search';
 import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS } from '../pipelines/schedule';
 import { goesOn } from '../pipelines/status';
-import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope } from '../pipelines/types';
+import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope, RunsFilter } from '../pipelines/types';
 import { runInBackground } from '../utils/background';
 import { readCommitLinkSettings, readShowPipelineStatus } from '../utils/config';
 import { t } from '../utils/l10n';
@@ -63,6 +64,10 @@ interface RepoState {
   /** The one shown, once it has answered. */
   shown: { remote: string; project: Project; connection: Connection | null } | null;
   list: RunList;
+  /** What the user looks for among all runs. */
+  finding: { key: string; search: RunSearch } | null;
+  /** The runs found that way. */
+  found: Map<string, PipelineRun>;
   problem: PipelineProblem | undefined;
   /** An older commit opened from the graph, whose runs join the list. */
   opened: string | null;
@@ -84,7 +89,7 @@ interface RepoState {
 }
 
 const newState = (): RepoState => ({
-  refs: null, graphShown: false, remotes: null, chosen: null, shown: null, list: new RunList(), problem: undefined, opened: null, wantMore: false,
+  refs: null, graphShown: false, remotes: null, chosen: null, shown: null, list: new RunList(), finding: null, found: new Map(), problem: undefined, opened: null, wantMore: false,
   tip: null, pushed: [], search: null, posted: '', asked: false, missing: null, loadedAt: 0, loading: 0, heldAt: 0,
 });
 
@@ -354,6 +359,8 @@ export class PanelPipelines {
     }
     if (state.shown?.project.webUrl !== project.webUrl) {
       state.list = new RunList();
+      state.finding = null;
+      state.found.clear();
       state.problem = undefined;
       if (state.shown) state.opened = null;
       state.wantMore = false;
@@ -380,6 +387,7 @@ export class PanelPipelines {
         if (!current()) return;
         if ('pages' in answer) {
           state.list.update(answer.pages, answer.byCommit, answer);
+          for (const run of state.list.runs) if (state.found.has(run.id)) state.found.set(run.id, run);
           state.shown = { remote, project, connection: answer.connection };
           state.missing = null;
           state.wantMore = false;
@@ -478,7 +486,9 @@ export class PanelPipelines {
     const unsettled = own.filter(hash => !listed.has(hash) && (state.asked || isSearched(hash) || !list.isSettled(hash)));
     const held = state.asked || Date.now() - state.heldAt >= HELD_MS;
     if (held) state.heldAt = Date.now();
-    const unheard = [...new Set(list.unheard(first.runs, held).map(run => run.hash))].slice(0, signedIn ? MAX_UNHEARD : 1);
+    // They join the list to be followed.
+    const found = [...state.found.values()].filter(run => goesOn(run) && !list.get(run.id) && !first.runs.some(({ id }) => id === run.id));
+    const unheard = [...new Set([...list.unheard(first.runs, held), ...found].map(run => run.hash))].slice(0, signedIn ? MAX_UNHEARD : 1);
     const asked = [...new Set([...unsettled, ...unheard])];
     if (asked.length > 0) showFirst(first);
     const byCommit = await Promise.all(asked.map(hash => api.listRuns({ hash })));
@@ -511,6 +521,29 @@ export class PanelPipelines {
       }
     }
     if (state === this.state) this.host.post({ type: 'commitPipelines', payload: { remote, hashes: asked, runs } });
+  }
+
+  /** Look among all of a remote's runs, which the list has only the latest of. */
+  async search(remote: string, asked: RunsFilter, more: boolean): Promise<RunPage & { failed?: PipelineProblem }> {
+    const { state } = this;
+    const filter = assertFilter(asked);
+    const key = JSON.stringify([remote, filter]);
+    let of: Project | null = null;
+    try {
+      const page = await this.withApi(state, remote, async (api, project) => {
+        of = project;
+        const until = this.blocked.get(project.host) ?? 0;
+        if (until > Date.now()) throw new ForgeError('rate-limited', project.host, until);
+        const search = more && state.finding?.key === key ? state.finding.search : new RunSearch(api.queriesFor(filter));
+        await search.next(query => api.listRuns(query));
+        state.finding = { key, search };
+        return search.page;
+      });
+      if (state.shown?.remote === remote) for (const run of page.runs) state.found.set(run.id, run);
+      return page;
+    } catch (err) {
+      return { runs: [], hasMore: false, failed: of ? this.problemOf(err, of) : { kind: 'failed' } };
+    }
   }
 
   // --- Telling the webview ---
@@ -551,7 +584,7 @@ export class PanelPipelines {
   }
 
   private listed(state: RepoState, remote: string, runId: string): PipelineRun | undefined {
-    return state.shown?.remote === remote ? state.list.get(runId) : undefined;
+    return state.shown?.remote === remote ? state.list.get(runId) ?? state.found.get(runId) : undefined;
   }
 
   async jobs(remote: string, runId: string): Promise<PipelineJob[]> {

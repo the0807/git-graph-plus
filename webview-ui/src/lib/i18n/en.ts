@@ -792,6 +792,8 @@ export const en = {
   'pipelines.requestsHidden': 'Hide {name}s',
   'pipelines.stateFilter': 'Status',
   'pipelines.noMatches': 'No matching pipelines',
+  'pipelines.noLoadedMatches': 'None of the {count} pipelines loaded so far match',
+  'pipelines.searching': 'Looking for more...',
   'pipelines.loadMore': 'Load older pipelines',
   'pipelines.resizeList': 'Resize the list',
   'pipelines.none': 'No pipelines yet. They show up here once a push or a tag starts one.',

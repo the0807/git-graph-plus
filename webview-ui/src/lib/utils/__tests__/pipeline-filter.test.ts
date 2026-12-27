@@ -21,7 +21,7 @@ describe('PipelineFilter', () => {
     filter.toggleRef(refKey(runs[0]));
     expect(shown(filter)).toEqual(['3']);
     filter.toggleRef(refKey(runs[2]));
-    expect([shown(filter), filter.refCount(false), filter.refCount(true)]).toEqual([['3', '1'], 2, 0]);
+    expect([shown(filter), filter.refCount]).toEqual([['3', '1'], 2]);
     filter.toggleRef(refKey(runs[0]));
     expect(shown(filter)).toEqual(['1']);
     filter.toggleRef(refKey(runs[2]));
@@ -35,15 +35,27 @@ describe('PipelineFilter', () => {
     expect([shown(filter).length, filter.active]).toEqual([3, false]);
   });
 
-  it('shows only the pull requests, or leaves them out', () => {
+  it('shows only the pull requests, or leaves them out, also of a picked branch', () => {
     const filter = new PipelineFilter();
-    const mixed = [run(2, { ref: 'ann:main', refKind: 'request' }), ...runs];
-    const ids = (kind: 'requests' | 'no-requests') => { filter.scope = { kind }; return filter.apply(mixed, r => r.title).map(r => r.ref); };
-    expect([ids('requests'), ids('no-requests')]).toEqual([['ann:main'], ['v1', 'v1', 'main']]);
-    expect(filter.active).toBe(true);
-    filter.scope = { kind: 'requests' };
-    // The other menu's "all".
-    filter.clearRefs(false);
-    expect(filter.scope).toEqual({ kind: 'requests' });
+    const mixed = [run(5, { ref: 'ann:main', refKind: 'request' }), run(4, { refKind: 'request' }), ...runs];
+    const ids = (requests: PipelineFilter['requests']) => { filter.requests = requests; return filter.apply(mixed, r => r.title).map(r => r.id); };
+    expect([ids('only'), ids('hide'), filter.active]).toEqual([['5', '4'], ['3', '2', '1'], true]);
+    // Another's branch of that name is not this one.
+    filter.toggleRef('branch main');
+    expect([ids(null), ids('only'), ids('hide')]).toEqual([['4', '1'], ['4'], ['1']]);
+    ids(null);
+  });
+
+  it('tells the forge what is picked, but for what it does not know', () => {
+    const filter = new PipelineFilter();
+    filter.query = 'x';
+    filter.requests = 'hide';
+    expect(filter.wanted).toBeNull();
+    filter.requests = 'only';
+    filter.toggleRef('branch v1');
+    filter.toggleRef('tag v1');
+    filter.toggleState('failed');
+    expect(filter.wanted).toEqual({ refs: ['v1'], requestsOnly: true, states: ['failed'] });
+    filter.requests = null;
   });
 });

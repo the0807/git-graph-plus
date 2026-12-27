@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { gitlabApi } from '../gitlab';
 import { projectFor } from '../project';
-import type { ApiRequest } from '../types';
+import type { ApiRequest, RunsFilter } from '../types';
 
 const project = projectFor('git@gitlab.com:a/b/c.git')!;
 const P = '/projects/a%2Fb%2Fc';
@@ -113,5 +113,12 @@ describe('gitlabApi', () => {
       await expect(gl.cancel(id)).rejects.toThrow();
     }
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('finds pipelines by ref, state and being of a merge request', () => {
+    const { api: gl } = api(() => []);
+    const matches = (filter: Partial<RunsFilter>) => gl.queriesFor({ refs: [], requestsOnly: false, states: [], ...filter }).map(q => q.match);
+    expect(matches({ refs: ['v1'] })).toEqual([{ ref: 'v1' }]);
+    expect(matches({ requestsOnly: true, states: ['failed'] })).toEqual([{ source: 'merge_request_event', status: 'failed' }]);
   });
 });

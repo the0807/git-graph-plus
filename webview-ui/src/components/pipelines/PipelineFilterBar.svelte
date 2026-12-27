@@ -4,9 +4,9 @@
   import { remoteAddress, withRemoteAddress } from '../../lib/remote-address';
   import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
   import { t } from '../../lib/i18n/index.svelte';
-  import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
+  import { branchStore } from '../../lib/stores/branches.svelte';
   import { REF_ICONS } from '../../lib/pipeline-format';
-  import { refKey, type PipelineFilter, type PipelineScope } from '../../lib/utils/pipeline-filter.svelte';
+  import { refKey, type PipelineFilter } from '../../lib/utils/pipeline-filter.svelte';
   import BranchMenuMore from '../common/BranchMenuMore.svelte';
   import BranchMenuSearch from '../common/BranchMenuSearch.svelte';
   import FilterDropdown from '../common/FilterDropdown.svelte';
@@ -19,7 +19,7 @@
 
   interface Props {
     filter: PipelineFilter;
-    /** All loaded runs: their refs can be picked. */
+    /** All loaded runs. */
     runs: readonly PipelineRun[];
     shownCount: number;
     /** Little room: the filters show their icons only, to fit on one line. */
@@ -42,40 +42,30 @@
   // GitLab's own name for them; neither is translated.
   const requestName = $derived(forge === 'gitlab' ? 'MR' : 'PR');
 
-  const refs = $derived([...new Map(runs.filter(run => run.ref).map(run => [refKey(run), { key: refKey(run), name: run.ref, kind: run.refKind }])).values()]);
-  const branches = $derived([...refs.filter(ref => ref.kind === 'branch'), ...refs.filter(ref => ref.kind === 'tag')]);
-  const requests = $derived(refs.filter(ref => ref.kind === 'request'));
+  const option = (name: string, kind: PipelineRun['refKind']) => ({ key: refKey({ ref: name, refKind: kind }), name, kind });
+  const refs = $derived([...new Map(runs.filter(run => run.ref).map(run => [refKey(run), option(run.ref, run.refKind)])).values()]);
+  // Those with the latest runs come first, then all others the remote has. Only
+  // read by an open menu, as there can be thousands.
+  const branches = $derived.by(() => {
+    const recent = [...refs.filter(ref => ref.kind === 'branch'), ...refs.filter(ref => ref.kind === 'tag')];
+    const others = [
+      ...branchStore.branches.filter(b => b.remote && b.remote === remote).map(b => option(b.name.slice(b.remote!.length + 1), 'branch')),
+      ...branchStore.tags.map(tag => option(tag.name, 'tag')),
+    ];
+    return [...new Map([...recent, ...others].map(ref => [ref.key, ref])).values()];
+  });
   const branchMatches = $derived(filterBranchesByName(branches, filter.refQuery));
-  const requestMatches = $derived(filterBranchesByName(requests, filter.requestQuery));
 
-  const pickedBranches = $derived(filter.refCount(false));
-  const pickedRequests = $derived(filter.refCount(true));
-  const requestScope = $derived(filter.scope?.kind === 'refs' ? null : filter.scope?.kind ?? null);
-
-  function pick(scope: PipelineScope | null) {
-    filter.closeMenus();
-    filter.scope = scope;
-  }
-
-  const requestLabel = $derived(requestScope === 'requests' ? t('pipelines.requestsOnly', { name: requestName }) : requestScope === 'no-requests' ? t('pipelines.requestsHidden', { name: requestName }) : requestName);
+  const requestChoices = $derived([
+    { value: null, label: t('search.allBranches') },
+    { value: 'only', label: t('pipelines.requestsOnly', { name: requestName }) },
+    { value: 'hide', label: t('pipelines.requestsHidden', { name: requestName }) },
+  ] as const);
+  const requestLabel = $derived(requestChoices.find(choice => choice.value !== null && choice.value === filter.requests)?.label);
 
   function allBranches() {
     filter.closeMenus();
-    filter.clearRefs(false);
-  }
-
-  /** Picked branches stay. */
-  function allRequests() {
-    if (filter.scope?.kind !== 'refs') return hideRequests(false);
-    if (uiPrefs.hidePipelineRequests) uiPrefs.setHidePipelineRequests(false);
-    filter.closeMenus();
-    filter.clearRefs(true);
-  }
-
-  /** Kept until the user changes it; the other choices are for now. */
-  function hideRequests(hide: boolean) {
-    if (hide !== uiPrefs.hidePipelineRequests) uiPrefs.setHidePipelineRequests(hide);
-    pick(null);
+    filter.clearRefs();
   }
 
   function pickRemote(name: string) {
@@ -97,15 +87,6 @@
   }
 </script>
 
-{#snippet refOptions(matches: typeof refs)}
-  {#each matches.slice(0, BRANCH_MENU_LIMIT) as ref (ref.key)}
-    <FilterOption checked={filter.hasRef(ref.key)} onclick={() => filter.toggleRef(ref.key)} name={ref.name}>
-      <i class="codicon codicon-{REF_ICONS[ref.kind]}"></i>
-    </FilterOption>
-  {/each}
-  <BranchMenuMore total={matches.length} />
-{/snippet}
-
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="search-bar" role="group" {onkeydown}>
   <div class="search-line">
@@ -122,21 +103,23 @@
     </SearchField>
   </div>
 
-  <FilterDropdown fromLeft bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={pickedBranches > 0} count={pickedBranches} {compact} tooltip={t('pipelines.refFilterTooltip')} tall>
+  <FilterDropdown fromLeft bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={filter.refCount > 0} count={filter.refCount} {compact} tooltip={t('pipelines.refFilterTooltip')} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
-    <FilterOption checked={pickedBranches === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
+    <FilterOption checked={filter.refCount === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
     <div class="dd-sep"></div>
-    {@render refOptions(branchMatches)}
+    {#each branchMatches.slice(0, BRANCH_MENU_LIMIT) as ref (ref.key)}
+      <FilterOption checked={filter.hasRef(ref.key)} onclick={() => filter.toggleRef(ref.key)} name={ref.name}>
+        <i class="codicon codicon-{REF_ICONS[ref.kind]}"></i>
+      </FilterOption>
+    {/each}
+    <BranchMenuMore total={branchMatches.length} />
   </FilterDropdown>
 
-  {#if requests.length > 0 || pickedRequests > 0 || requestScope === 'requests'}
-    <FilterDropdown fromLeft bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={requestLabel} active={pickedRequests > 0 || requestScope !== null} count={pickedRequests} {compact} tooltip={compact && requestScope ? requestLabel : t('pipelines.requestFilterTooltip', { name: requestName })} tall>
-      <BranchMenuSearch bind:value={filter.requestQuery} />
-      <FilterOption checked={pickedRequests === 0 && requestScope === null} onclick={allRequests}>{t('search.allBranches')}</FilterOption>
-      <FilterOption checked={requestScope === 'requests'} onclick={() => pick({ kind: 'requests' })}>{t('pipelines.requestsOnly', { name: requestName })}</FilterOption>
-      <FilterOption checked={requestScope === 'no-requests'} onclick={() => hideRequests(true)}>{t('pipelines.requestsHidden', { name: requestName })}</FilterOption>
-      <div class="dd-sep"></div>
-      {@render refOptions(requestMatches)}
+  {#if forge !== null}
+    <FilterDropdown fromLeft bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={requestLabel ?? requestName} active={filter.requests !== null} {compact} tooltip={(compact && requestLabel) || t('pipelines.requestFilterTooltip', { name: requestName })}>
+      {#each requestChoices as choice (choice.value)}
+        <FilterOption checked={filter.requests === choice.value} onclick={() => { filter.closeMenus(); filter.requests = choice.value; }}>{choice.label}</FilterOption>
+      {/each}
     </FilterDropdown>
   {/if}
 

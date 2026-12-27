@@ -792,6 +792,8 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.requestsHidden': '隐藏 {name}',
   'pipelines.stateFilter': '状态',
   'pipelines.noMatches': '没有匹配的 pipeline',
+  'pipelines.noLoadedMatches': '已加载的 {count} 个 pipeline 中没有匹配项',
+  'pipelines.searching': '正在查找更多...',
   'pipelines.loadMore': '加载更早的 pipeline',
   'pipelines.resizeList': '调整列表宽度',
   'pipelines.none': '还没有 pipeline。push 或标签触发后会显示在这里。',

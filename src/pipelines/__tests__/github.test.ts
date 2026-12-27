@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { githubApi } from '../github';
 import { ForgeError } from '../http';
 import { projectFor } from '../project';
-import type { ApiRequest } from '../types';
+import type { ApiRequest, RunsFilter } from '../types';
 
 const project = projectFor('git@github.com:o/r.git')!;
 const RUN = {
@@ -150,5 +150,16 @@ describe('githubApi', () => {
       await expect(gh.cancel(id)).rejects.toThrow();
     }
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('finds runs by ref, pull request and state', async () => {
+    const { send, api: gh } = api(() => ({ workflow_runs: [] }));
+    const matches = (filter: Partial<RunsFilter>) => gh.queriesFor({ refs: [], requestsOnly: false, states: [], ...filter }).map(q => q.match);
+    expect(matches({ refs: ['main', 'dev'] })).toEqual([{ branch: 'main' }, { branch: 'dev' }]);
+    expect(matches({ refs: ['main'], requestsOnly: true })).toEqual([{ branch: 'main', event: 'pull_request' }]);
+    expect(matches({ requestsOnly: true, states: ['running'] })).toEqual([{ event: 'pull_request', status: 'in_progress' }]);
+    expect(matches({ states: ['failed'] })).toEqual([{ status: 'failure' }, { status: 'timed_out' }, { status: 'startup_failure' }]);
+    await gh.listRuns({ page: 2, match: { branch: 'a&b' } });
+    expect(send.mock.calls[0][0].path).toBe('/repos/o/r/actions/runs?per_page=50&page=2&branch=a%26b');
   });
 });

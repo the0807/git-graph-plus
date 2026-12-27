@@ -1,6 +1,7 @@
-import { assertId, readAllPages, RUNS_PER_PAGE } from './api-pages';
+import { assertId, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, quoted } from './graphql';
 import { isGithubCloud } from './project';
+import { searchQueries } from './run-search';
 import { githubState, isActive } from './status';
 import type { IsTag, PipelineApi, PipelineJob, PipelineRun, PipelineState, Project, RunsQuery, Send } from './types';
 
@@ -84,9 +85,19 @@ const timed = (step: Step) => ({
 const repoPath = (project: Project) => `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}`;
 const actionsPath = (project: Project) => `${repoPath(project)}/actions`;
 
-/** Where a page of runs is, of all commits or of one. */
-export function githubRunsPath(project: Project, { page = 1, hash }: RunsQuery = {}): string {
-  return `${actionsPath(project)}/runs?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&head_sha=${encodeURIComponent(hash)}` : ''}`;
+/** The statuses and conclusions of each state (see githubState), but for some
+ *  that a whole run hardly ever has: each takes a request. */
+const STATUSES: Readonly<Record<PipelineState, readonly string[]>> = {
+  passed: ['success'],
+  failed: ['failure', 'timed_out', 'startup_failure'],
+  running: ['in_progress'],
+  pending: ['queued', 'waiting', 'action_required'],
+  canceled: ['cancelled', 'skipped'],
+};
+
+/** Where a page of runs is: all, those of a commit, or those that match. */
+export function githubRunsPath(project: Project, { page = 1, hash, match }: RunsQuery = {}): string {
+  return `${actionsPath(project)}/runs?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&head_sha=${encodeURIComponent(hash)}` : ''}${matchQuery(match)}`;
 }
 
 /** GitHub Actions. */
@@ -142,6 +153,9 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
     async listRuns(query) {
       const { workflow_runs: runs } = JSON.parse(await send({ method: 'GET', path: githubRunsPath(project, query) })) as { workflow_runs: Run[] };
       return { runs: runs.map(toRun), hasMore: runs.length === RUNS_PER_PAGE };
+    },
+    queriesFor({ refs, requestsOnly, states }) {
+      return searchQueries(refs.map(branch => ({ branch })), requestsOnly ? { event: 'pull_request' } : {}, states.flatMap(state => STATUSES[state]).map(status => ({ status })));
     },
     async jobs(runId) {
       const id = assertId(runId);

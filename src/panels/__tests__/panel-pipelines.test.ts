@@ -12,7 +12,7 @@ import { setHostActions } from '../../host/host-actions';
 import { vscodeHostActions } from '../../host/vscode-host-actions';
 import type { Connection, Disconnected } from '../../pipelines/credentials';
 import { ForgeError } from '../../pipelines/http';
-import type { ApiRequest, PipelinesData } from '../../pipelines/types';
+import type { ApiRequest, PipelinesData, RunsFilter } from '../../pipelines/types';
 import type { ExtensionMessage } from '../../utils/message-bus';
 import { PanelPipelines } from '../panel-pipelines';
 
@@ -85,7 +85,9 @@ beforeEach(() => {
       if (path.includes('/runs?')) {
         const sha = query.get('head_sha');
         const from = (Number(query.get('page')) - 1) * 50;
-        const found = sha ? runs.filter(r => r.head_sha === sha) : runs;
+        const branch = query.get('branch');
+        const status = query.get('status');
+        const found = runs.filter(r => (!sha || r.head_sha === sha) && (!branch || r.head_branch === branch) && (!status || r.status === status || r.conclusion === status));
         return JSON.stringify({ workflow_runs: found.slice(from, from + 50) });
       }
       if (path.includes('/jobs?')) return JSON.stringify({ jobs: [{ id: 7, name: 'test', status: 'completed', conclusion: 'failure', html_url: '' }] });
@@ -662,5 +664,47 @@ describe('PanelPipelines', () => {
     await expect(pipelines.changeJob('origin', '999', '5', 'rerun')).rejects.toThrow();
     await expect(pipelines.changeJob('origin', '1', '5', 'x' as 'rerun')).rejects.toThrow();
     expect(sent.filter(r => r.method === 'POST')).toHaveLength(1);
+  });
+});
+
+describe('PanelPipelines: looking among all runs', () => {
+  const filter = (change: Partial<RunsFilter> = {}): RunsFilter => ({ refs: [], requestsOnly: false, states: [], ...change });
+  const OLD = filter({ refs: ['old'] });
+
+  beforeEach(async () => {
+    // The latest first, as the forge lists them; the list has the first 50, and HEAD's.
+    runs = Array.from({ length: 200 }, (_, i) => raw(200 - i, i < 60 || i === 199 ? {} : { head_branch: 'old' }));
+    await show(200);
+  });
+
+  it('finds those the list does not go back to, and more of them', async () => {
+    expect(ready().runs.some(r => r.ref === 'old')).toBe(false);
+    const first = await pipelines.search('origin', OLD, false);
+    expect([first.runs.length, first.runs[0].id, first.hasMore]).toEqual([50, '140', true]);
+    const more = await pipelines.search('origin', OLD, true);
+    expect(more.runs).toHaveLength(100);
+    // Another filter starts over.
+    expect((await pipelines.search('origin', filter({ states: ['passed'] }), true)).runs).toHaveLength(50);
+    // The list itself stays as it was.
+    expect(ready().runs).toHaveLength(51);
+  });
+
+  it('can run one of them again, and follows it until it ends', async () => {
+    Object.assign(runs.find(r => r.id === 100)!, RUNNING);
+    await pipelines.search('origin', OLD, false);
+    await pipelines.rerun('origin', '100', 'all');
+    await settle();
+    expect(ready().runs.find(r => r.id === '100')?.state).toBe('running');
+    Object.assign(runs.find(r => r.id === 100)!, { status: 'completed', conclusion: 'failure' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ready().runs.find(r => r.id === '100')?.state).toBe('failed');
+  });
+
+  it('says why it failed, and asks no more until a limit ends', async () => {
+    failure = new ForgeError('rate-limited', 'x', NOW + 60_000);
+    expect(await pipelines.search('origin', OLD, false)).toEqual({ runs: [], hasMore: false, failed: { kind: 'rate-limited', until: NOW + 60_000 } });
+    const { length } = sent;
+    await pipelines.search('origin', OLD, false);
+    expect(sent).toHaveLength(length);
   });
 });

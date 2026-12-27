@@ -792,6 +792,8 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.requestsHidden': '{name} 숨기기',
   'pipelines.stateFilter': '상태',
   'pipelines.noMatches': '일치하는 pipeline이 없습니다',
+  'pipelines.noLoadedMatches': '지금까지 불러온 pipeline {count}개 중에는 일치하는 것이 없습니다',
+  'pipelines.searching': '더 찾는 중...',
   'pipelines.loadMore': '이전 pipeline 더 불러오기',
   'pipelines.resizeList': '목록 너비 조절',
   'pipelines.none': '아직 pipeline이 없습니다. Push나 태그로 시작되면 여기에 표시됩니다.',

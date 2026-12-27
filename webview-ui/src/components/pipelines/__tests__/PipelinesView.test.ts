@@ -3,7 +3,9 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
 import type { LoginOffer, PipelinesData } from '../../../../../src/pipelines/types';
+import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { ready } from '../../../__tests__/pipelines-fixture';
+import { branchStore } from '../../../lib/stores/branches.svelte';
 import { dateFormatStore } from '../../../lib/stores/date-format.svelte';
 import { pipelineStore } from '../../../lib/stores/pipelines.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -226,7 +228,7 @@ describe('PipelinesView', () => {
   });
 
   it('filters by branches and tags, and by pull requests', async () => {
-    const view = await show(ready([run(4, { ref: 'ann:main', refKind: 'request' }), run(3, { ref: 'v1', refKind: 'tag' }), run(2, { ref: 'dev' }), run(1)]));
+    const view = await show(ready([run(5, { ref: 'ann:main', refKind: 'request' }), run(4, { ref: 'dev', refKind: 'request' }), run(3, { ref: 'v1', refKind: 'tag' }), run(2, { ref: 'dev' }), run(1)]));
     const options = () => [...view.container.querySelectorAll<HTMLElement>('.dd-item')];
     const texts = () => options().map(o => o.textContent!.trim());
     const pick = async (menu: string, text: string) => {
@@ -238,21 +240,19 @@ describe('PipelinesView', () => {
     expect(texts()).toEqual(['All', 'dev', 'main', 'v1']);
     await fireEvent.click(view.button('Branch/Tag')!);
     await fireEvent.click(view.button('PR')!);
-    expect(texts()).toEqual(['All', 'Only PRs', 'Hide PRs', 'ann:main']);
+    expect(texts()).toEqual(['All', 'Only PRs', 'Hide PRs']);
     await fireEvent.click(view.button('PR')!);
-    expect(await pick('PR', 'Hide PRs')).toEqual(['3', '2', '1']);
-    expect(await pick('Branch/Tag', 'dev')).toEqual(['2']);
+    expect(await pick('Branch/Tag', 'dev')).toEqual(['4', '2']);
     // The menu stays open for another one.
     await fireEvent.click(options().find(o => o.textContent!.trim() === 'v1')!);
-    expect(view.rows().map(r => r.dataset.run)).toEqual(['3', '2']);
+    expect(view.rows().map(r => r.dataset.run)).toEqual(['4', '3', '2']);
     expect([...view.container.querySelectorAll('.filter-count')].map(c => c.textContent)).toEqual(['2']);
     await fireEvent.click(options().find(o => o.textContent!.trim() === 'v1')!);
     await fireEvent.click(view.button('Branch/Tag 1')!);
-    expect(await pick('PR', 'ann:main')).toEqual(['4', '2']);
-    await fireEvent.click(view.button('PR 1')!);
+    expect(await pick('PR', 'Only PRs')).toEqual(['4']);
     // The other menu's "all" leaves this one's choice.
-    expect(await pick('Branch/Tag 1', 'All')).toEqual(['4']);
-    expect(await pick('PR 1', 'All')).toHaveLength(4);
+    expect(await pick('Branch/Tag 1', 'All')).toEqual(['5', '4']);
+    expect(await pick('Only PRs', 'All')).toHaveLength(5);
   });
 
   it('keeps pull requests hidden until the user shows them again', async () => {
@@ -274,12 +274,48 @@ describe('PipelinesView', () => {
     expect(await reopen()).toEqual(['3', '2', '1']);
   });
 
-  it('calls them what the forge does, and only where there are some', async () => {
+  it('looks for what the filters want among all pipelines, with those here shown at once', async () => {
+    branchStore.branches = [{ name: 'origin/old', remote: 'origin', current: false, ahead: 0, behind: 0, hash: 'a' }, { name: 'fork/x', remote: 'fork', current: false, ahead: 0, behind: 0, hash: 'a' }];
+    const view = await show(ready([run(9, { ref: 'dev' }), run(8)], { hasMore: true }));
+    const ids = () => view.rows().map(r => r.dataset.run);
+    const option = (text: string) => [...view.container.querySelectorAll<HTMLElement>('.dd-item')].find(o => o.textContent!.trim() === text);
+    await fireEvent.click(view.button('Branch/Tag')!);
+    expect([option('old') !== undefined, option('x')]).toEqual([true, undefined]);
+    await fireEvent.click(option('dev')!);
+    await fireEvent.click(option('old')!);
+    expect([ids(), view.button('Looking for more...')?.disabled]).toEqual([['9'], true]);
+    // Both picks are one request.
+    await vi.waitFor(() => expect(of('findPipelines')).toEqual([expect.objectContaining({ remote: 'origin', more: false, filter: { refs: ['dev', 'old'], requestsOnly: false, states: [] } })]));
+    replyToLatest('findPipelines', 'foundPipelines', { runs: [run(9, { ref: 'dev' }), run(3, { ref: 'old' })], hasMore: true });
+    await settle();
+    expect(ids()).toEqual(['9', '3']);
+    await fireEvent.click(view.rows()[1]);
+    await fireEvent.click(view.button('Load older pipelines')!);
+    expect(of('findPipelines').at(-1)).toMatchObject({ more: true });
+    replyToLatest('findPipelines', 'foundPipelines', { runs: [], hasMore: false, failed: { kind: 'offline' } });
+    await settle();
+    // What was found stays, and it can be tried again.
+    expect([ids(), view.container.querySelector('.search-problem') !== null, view.button('Load older pipelines')!.disabled]).toEqual([['9', '3'], true, false]);
+    // The list has newer news of one found.
+    pipelineStore.data = ready([run(9, { ref: 'dev' }), run(8), run(3, { ref: 'old', state: 'failed' })], { hasMore: true });
+    await tick();
+    pipelineStore.data = ready([run(9, { ref: 'dev' }), run(8)], { hasMore: true });
+    await tick();
+    expect(view.container.querySelector('.detail-header .state')!.textContent).toBe('Failed');
+    // Without the filter it is still open.
+    await fireEvent.click(view.button('Branch/Tag 2')!);
+    await fireEvent.click(view.button('Branch/Tag 2')!);
+    await fireEvent.click(option('All')!);
+    expect([ids(), view.container.querySelector('.detail-header')!.textContent!.includes('#3')]).toEqual([['9', '8'], true]);
+  });
+
+  it('calls pull requests what the forge does', async () => {
     const view = await show(ready([run(1, { ref: '!12', refKind: 'request' })], { forge: 'gitlab' }));
     expect([view.button('MR') !== undefined, view.button('PR')]).toEqual([true, undefined]);
+    // Also without any so far: older ones can be looked for.
     pipelineStore.data = ready([run(1)]);
     await tick();
-    expect(view.button('PR')).toBeUndefined();
+    expect(view.button('PR')).toBeDefined();
   });
 
   it('asks for another remote, and for older pipelines', async () => {

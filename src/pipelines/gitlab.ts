@@ -1,8 +1,9 @@
-import { assertId, readAllPages, RUNS_PER_PAGE } from './api-pages';
+import { assertId, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, GRAPHQL_PATH, quoted } from './graphql';
 import { ForgeError } from './http';
+import { searchQueries } from './run-search';
 import { gitlabState, isActive } from './status';
-import type { IsTag, JobAction, PipelineApi, PipelineJob, PipelineRun, Project, RunsQuery, Send } from './types';
+import type { IsTag, JobAction, PipelineApi, PipelineJob, PipelineRun, PipelineState, Project, RunsQuery, Send } from './types';
 
 /** The fields we read of a pipeline. */
 interface Pipeline {
@@ -58,11 +59,20 @@ const COMMITS_PER_QUERY = 15;
 /** The ref a merge request's pipeline runs on. */
 const REQUEST_REF = /^refs\/merge-requests\/(\d+)\//;
 
+/** The statuses of each state (see gitlabState), but for those that pass at once. */
+const STATUSES: Readonly<Record<PipelineState, readonly string[]>> = {
+  passed: ['success'],
+  failed: ['failed'],
+  running: ['running'],
+  pending: ['pending', 'created', 'manual', 'scheduled', 'waiting_for_resource'],
+  canceled: ['canceled', 'skipped'],
+};
+
 const projectPath = (project: Project) => `/projects/${encodeURIComponent(project.path)}`;
 
-/** Where a page of pipelines is, of all commits or of one. */
-export function gitlabRunsPath(project: Project, { page = 1, hash }: RunsQuery = {}): string {
-  return `${projectPath(project)}/pipelines?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&sha=${encodeURIComponent(hash)}` : ''}`;
+/** Where a page of pipelines is: all, those of a commit, or those that match. */
+export function gitlabRunsPath(project: Project, { page = 1, hash, match }: RunsQuery = {}): string {
+  return `${projectPath(project)}/pipelines?per_page=${RUNS_PER_PAGE}&page=${page}${hash ? `&sha=${encodeURIComponent(hash)}` : ''}${matchQuery(match)}`;
 }
 
 /** GitLab CI/CD. */
@@ -112,6 +122,9 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
           startedAt: node.createdAt, finishedAt: isActive(state) ? null : node.finishedAt, url: `${project.webUrl}/-/pipelines/${id}`, workflow: '',
         };
       }));
+    },
+    queriesFor({ refs, requestsOnly, states }) {
+      return searchQueries(refs.map(ref => ({ ref })), requestsOnly ? { source: 'merge_request_event' } : {}, states.flatMap(state => STATUSES[state]).map(status => ({ status })));
     },
     async jobs(runId) {
       const id = assertId(runId);

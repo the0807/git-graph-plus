@@ -1,56 +1,31 @@
+import type { PipelineRun, PipelineState, RunsFilter } from '../../../../src/pipelines/types';
 import { uiPrefs } from '../stores/uiPrefs.svelte';
-import type { PipelineRun, PipelineState } from '../../../../src/pipelines/types';
 
 /** Names what a run is of: a tag can be called what a branch is. */
 export const refKey = (run: Pick<PipelineRun, 'ref' | 'refKind'>): string => `${run.refKind} ${run.ref}`;
 
-const isRequestKey = (key: string) => key.startsWith('request ');
-
-/** Which runs by what they are of: those of some refs (each a `refKey`), only
- *  those of pull and merge requests, or all but those. */
-export type PipelineScope = { kind: 'refs'; keys: ReadonlySet<string> } | { kind: 'requests' } | { kind: 'no-requests' };
-
-function isInScope(run: PipelineRun, scope: PipelineScope): boolean {
-  if (scope.kind === 'refs') return scope.keys.has(refKey(run));
-  return (run.refKind === 'request') === (scope.kind === 'requests');
-}
+/** A pull request's run is also one of its branch, where the forge names that. */
+const branchKey = (run: PipelineRun) => refKey({ ref: run.ref, refKind: run.refKind === 'request' ? 'branch' : run.refKind });
 
 /** What the Pipelines view's search bar limits the runs to, and its open menus. */
 export class PipelineFilter {
   query = $state('');
-  private picked = $state.raw<PipelineScope | null>(null);
+  /** Each a `refKey`. */
+  private refKeys = $state.raw<ReadonlySet<string>>(new Set());
+  private requestsOnly = $state(false);
   states = $state.raw<ReadonlySet<PipelineState>>(new Set());
   refOpen = $state(false);
   refQuery = $state('');
   requestOpen = $state(false);
-  requestQuery = $state('');
   stateOpen = $state(false);
   remoteOpen = $state(false);
-
-  /** What the user picked, else whether they keep requests hidden. */
-  get scope(): PipelineScope | null {
-    return this.picked ?? (uiPrefs.hidePipelineRequests ? { kind: 'no-requests' } : null);
-  }
-
-  set scope(scope: PipelineScope | null) {
-    this.picked = scope;
-  }
-
-  private get refKeys(): ReadonlySet<string> {
-    return this.scope?.kind === 'refs' ? this.scope.keys : new Set();
-  }
-
-  private set refKeys(keys: ReadonlySet<string>) {
-    this.scope = keys.size > 0 ? { kind: 'refs', keys } : null;
-  }
 
   hasRef(key: string): boolean {
     return this.refKeys.has(key);
   }
 
-  /** How many refs are picked: of requests, or of branches and tags. */
-  refCount(ofRequests: boolean): number {
-    return [...this.refKeys].filter(key => isRequestKey(key) === ofRequests).length;
+  get refCount(): number {
+    return this.refKeys.size;
   }
 
   toggleRef(key: string): void {
@@ -59,19 +34,37 @@ export class PipelineFilter {
     this.refKeys = next;
   }
 
-  /** Drop the picked requests, or the picked branches and tags. */
-  clearRefs(ofRequests: boolean): void {
-    if (this.scope?.kind !== 'refs') return;
-    this.refKeys = new Set([...this.refKeys].filter(key => isRequestKey(key) !== ofRequests));
+  clearRefs(): void {
+    this.refKeys = new Set();
+  }
+
+  /** Whether the runs of pull requests are the only ones, or left out. */
+  get requests(): 'only' | 'hide' | null {
+    return this.requestsOnly ? 'only' : uiPrefs.hidePipelineRequests ? 'hide' : null;
+  }
+
+  /** Hiding them is kept until the user changes it; the other is for now. */
+  set requests(choice: 'only' | 'hide' | null) {
+    this.requestsOnly = choice === 'only';
+    if ((choice === 'hide') !== uiPrefs.hidePipelineRequests) uiPrefs.setHidePipelineRequests(choice === 'hide');
   }
 
   get active(): boolean {
-    return this.query.trim() !== '' || this.scope !== null || this.states.size > 0;
+    return this.query.trim() !== '' || this.refKeys.size > 0 || this.requests !== null || this.states.size > 0;
+  }
+
+  /** What to look for among all the remote's runs; null without a filter the
+   *  forge knows: it finds none by a text, and can't leave requests out. */
+  get wanted(): RunsFilter | null {
+    const { requestsOnly } = this;
+    const refs = [...new Set([...this.refKeys].map(key => key.slice(key.indexOf(' ') + 1)))];
+    return refs.length > 0 || requestsOnly || this.states.size > 0 ? { refs, requestsOnly, states: [...this.states] } : null;
   }
 
   reset(): void {
     this.query = '';
-    this.scope = null;
+    this.refKeys = new Set();
+    this.requestsOnly = false;
     this.states = new Set();
     this.closeMenus();
   }
@@ -81,7 +74,7 @@ export class PipelineFilter {
   }
 
   closeMenus(): void {
-    this.refQuery = this.requestQuery = '';
+    this.refQuery = '';
     this.refOpen = this.requestOpen = this.stateOpen = this.remoteOpen = false;
   }
 
@@ -94,10 +87,11 @@ export class PipelineFilter {
   /** `titleOf`: what the list shows for a run's commit. */
   apply(runs: readonly PipelineRun[], titleOf: (run: PipelineRun) => string): readonly PipelineRun[] {
     const q = this.query.trim().toLowerCase();
-    const { scope } = this;
+    const { requests } = this;
     if (!this.active) return runs;
     return runs.filter(run => {
-      if (scope && !isInScope(run, scope)) return false;
+      if (this.refKeys.size > 0 && !this.refKeys.has(branchKey(run))) return false;
+      if (requests && (run.refKind === 'request') !== (requests === 'only')) return false;
       if (this.states.size > 0 && !this.states.has(run.state)) return false;
       return !q || [run.name, `#${run.number}`, run.ref, run.hash, titleOf(run), run.actor].some(text => text.toLowerCase().includes(q));
     });

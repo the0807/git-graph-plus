@@ -18,6 +18,11 @@ export const pipelinesHandlers = {
     await ctx.pipelines.load({ remote, more, hash });
   },
 
+  findPipelines: async (ctx, message) => {
+    const { requestId, remote, filter, more } = message.payload;
+    ctx.post({ type: 'foundPipelines', payload: { requestId, ...await ctx.pipelines.search(remote, filter, more) } });
+  },
+
   getCommitPipelines: async (ctx, message) => {
     await ctx.pipelines.findRuns(message.payload.remote, message.payload.hashes);
   },

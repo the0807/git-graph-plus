@@ -3,7 +3,7 @@ import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
 import type { GraphColorSettings } from '../git/graph-colors';
-import type { ConnectHow, ForgeErrorKind, JobAction, JobLogText, PipelineJob, PipelineRun, PipelinesData, RerunScope } from '../pipelines/types';
+import type { ConnectHow, ForgeErrorKind, JobAction, JobLogText, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, RerunScope, RunsFilter } from '../pipelines/types';
 import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
@@ -211,6 +211,9 @@ export type WebviewMessage =
   /** Look for new pipelines now: of another remote, older ones too (`more`), or
    *  also those of an older commit (`hash`). */
   | { type: 'getPipelines'; payload: { remote?: string; more?: boolean; hash?: string } }
+  /** Look for pipelines among all the remote has; `more` goes further back
+   *  with the same filter. */
+  | { type: 'findPipelines'; payload: { requestId: string; remote: string; filter: RunsFilter; more: boolean } }
   /** The pipelines of commits on screen that the list doesn't go back to. */
   | { type: 'getCommitPipelines'; payload: { remote: string; hashes: string[] } }
   /** Whether the Pipelines tab is the one shown. */
@@ -302,6 +305,8 @@ export type ExtensionMessage =
   | { type: 'userDetailsData'; payload: { requestId: string; details: UserDetails | null } }
   | { type: 'commitData'; payload: { commit: Commit } }
   | { type: 'pipelinesData'; payload: PipelinesData }
+  /** All found so far; none when that `failed`. */
+  | { type: 'foundPipelines'; payload: { requestId: string; runs: PipelineRun[]; hasMore: boolean; failed?: PipelineProblem } }
   /** Answers `getCommitPipelines`; `runs` is null when they couldn't be read. */
   | { type: 'commitPipelines'; payload: { remote: string; hashes: string[]; runs: PipelineRun[] | null } }
   /** The host has just looked again, whether or not the list changed: the

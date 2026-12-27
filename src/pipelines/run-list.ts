@@ -7,7 +7,7 @@ export interface RunPage {
   hasMore: boolean;
 }
 
-const latestFirst = (a: PipelineRun, b: PipelineRun) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : Number(b.id) - Number(a.id));
+export const latestFirst = (a: PipelineRun, b: PipelineRun) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : Number(b.id) - Number(a.id));
 
 /**
  * The runs of one remote on screen. Only the first page is asked for again

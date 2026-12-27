@@ -21,3 +21,7 @@ export function assertId(id: string): string {
   if (typeof id !== 'string' || !/^\d+$/.test(id)) throw new Error('Not a pipeline or job id');
   return id;
 }
+
+/** `match` as the rest of a URL's query. */
+export const matchQuery = (match: Readonly<Record<string, string>> = {}): string =>
+  Object.entries(match).map(([name, value]) => `&${name}=${encodeURIComponent(value)}`).join('');

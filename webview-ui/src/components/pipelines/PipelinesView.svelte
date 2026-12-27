@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import type { LoginOffer, PipelinesData } from '../../../../src/pipelines/types';
   import { DEFAULT_UI_PREFS, PIPELINE_LIST_WIDTH } from '../../../../src/utils/ui-prefs';
   import { t } from '../../lib/i18n/index.svelte';
@@ -11,6 +11,7 @@
   import { isNearBottom } from '../../lib/utils/auto-load';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { PipelineFilter } from '../../lib/utils/pipeline-filter.svelte';
+  import { PipelineSearch } from '../../lib/utils/pipeline-search.svelte';
   import { slideWidth } from '../../lib/utils/panel-resize-motion.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
@@ -30,10 +31,28 @@
 
   const vscode = getVsCodeApi();
   const filter = new PipelineFilter();
+  const search = new PipelineSearch();
 
   const data = $derived(pipelineStore.data);
   const runs = $derived(data?.state === 'ready' ? data.runs : []);
-  const shownRuns = $derived(filter.apply(runs, runTitle));
+  const loaded = $derived(search.with(runs));
+  const shownRuns = $derived(filter.apply(loaded, runTitle));
+
+  // As text: a list with nothing new must not ask again. Without older runs than
+  // the list has, there are no others to find.
+  const wanted = $derived(data?.state === 'ready' && data.hasMore && data.remote !== null && filter.wanted ? JSON.stringify([data.remote, filter.wanted]) : null);
+  $effect(() => {
+    void wanted;
+    untrack(() => {
+      if (wanted !== null && data?.remote && filter.wanted) search.start(data.remote, filter.wanted);
+      else search.stop();
+    });
+  });
+  $effect(() => {
+    void runs;
+    untrack(() => search.learn(runs));
+  });
+  const hasMore = $derived(wanted === null ? data?.state === 'ready' && data.hasMore : search.hasMore);
 
   // The newest run is shown until the user picks one. It stays when a newer
   // one comes in, as they may be reading its log.
@@ -41,7 +60,7 @@
   $effect(() => {
     if (!runs.some(run => run.id === newest)) newest = runs[0]?.id ?? null;
   });
-  const selected = $derived(runs.find(run => run.id === pipelineStore.selectedRunId) ?? runs.find(run => run.id === newest) ?? null);
+  const selected = $derived(runs.find(run => run.id === pipelineStore.selectedRunId) ?? search.get(pipelineStore.selectedRunId) ?? runs.find(run => run.id === newest) ?? null);
 
   let width = $state(0);
   const narrow = $derived(width > 0 && width < NARROW);
@@ -65,14 +84,21 @@
       if (msg.type === 'error' && msg.payload.source === 'getPipelines') asking = false;
       if (msg.type === 'repoChanged' && msg.payload.what === 'repo') {
         filter.reset();
+        search.clear();
         runOpen = false;
       }
     });
     return () => {
       stopListening();
+      search.cancel();
       vscode.postMessage({ type: 'setPipelinesInView', payload: { inView: false } });
     };
   });
+
+  function loadMore() {
+    if (wanted === null) ask({ more: true });
+    else search.more();
+  }
 
   function ask(payload: { remote?: string; more?: boolean }) {
     asking = true;
@@ -98,8 +124,8 @@
       return;
     }
     // Without a login GitHub takes only 60 requests an hour.
-    if (!uiStore.autoLoadHistory || asking || data?.state !== 'ready' || !data.hasMore || data.problem || data.login) return;
-    if (isNearBottom(scrollTop, clientHeight, scrollHeight)) ask({ more: true });
+    if (!uiStore.autoLoadHistory || asking || search.loading || data?.state !== 'ready' || !hasMore || data.problem || search.problem || data.login) return;
+    if (isNearBottom(scrollTop, clientHeight, scrollHeight)) loadMore();
   }
 
   function select(runId: string) {
@@ -127,6 +153,7 @@
 
   function pickRemote(remote: string) {
     filter.reset();
+    search.clear();
     pipelineStore.selectedRunId = null;
     runOpen = false;
     ask({ remote });
@@ -149,7 +176,7 @@
 {/snippet}
 
 {#snippet filterBar(shown: PipelinesData, onFold: (() => void) | null)}
-  <PipelineFilterBar {filter} {runs} shownCount={shownRuns.length} {compact} forge={shown.state === 'ready' ? shown.forge : null} remotes={shown.remotes} remote={shown.remote} onPickRemote={pickRemote} {onFold} />
+  <PipelineFilterBar {filter} runs={loaded} shownCount={shownRuns.length} {compact} forge={shown.state === 'ready' ? shown.forge : null} remotes={shown.remotes} remote={shown.remote} onPickRemote={pickRemote} {onFold} />
 {/snippet}
 
 <div class="pipelines-view" bind:this={view} bind:clientWidth={width}>
@@ -207,13 +234,19 @@
           {@render filterBar(data, narrow ? null : () => void toggleList())}
           <div class="list-pane" onscroll={autoLoad}>
             {#if shownRuns.length === 0}
-              <div class="no-matches">{t('pipelines.noMatches')}</div>
+              {#if !search.loading}
+                <!-- Only a text is looked for in no more than what is here. -->
+                <div class="no-matches">{hasMore ? t('pipelines.noLoadedMatches', { count: loaded.length }) : t('pipelines.noMatches')}</div>
+              {/if}
             {:else}
               <PipelineList runs={shownRuns} selectedId={pipelineStore.opening || !listShown ? null : selected?.id ?? null} onSelect={select} onReveal={reveal} />
             {/if}
             <!-- Older runs may match the filter: they must stay reachable. -->
-            {#if data.hasMore}
-              <LoadMoreButton label={t('pipelines.loadMore')} loading={asking} onclick={() => ask({ more: true })} />
+            {#if search.problem}
+              <div class="search-problem" role="status">{problemText(search.problem, data.host)}</div>
+            {/if}
+            {#if hasMore || search.loading || search.problem}
+              <LoadMoreButton label={t(search.loading ? 'pipelines.searching' : 'pipelines.loadMore')} loading={asking || search.loading} onclick={loadMore} />
             {/if}
           </div>
         </div>
@@ -305,7 +338,7 @@
     overflow: auto;
   }
 
-  .no-matches {
+  .no-matches, .search-problem {
     padding: 32px;
     text-align: center;
     color: var(--text-secondary);
