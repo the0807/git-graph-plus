@@ -6,6 +6,8 @@
     label: string;
     /** What it is about, on a second line, cut where it is too long. */
     detail?: string;
+    /** The git option it runs with, as the modals show theirs. */
+    flag?: string;
     icon?: string;
     action: () => void;
     danger?: boolean;
@@ -140,6 +142,7 @@
         {:else}
           {item.label}
         {/if}
+        {#if item.flag}<span class="modal-flag-badge menu-flag">{item.flag}</span>{/if}
       </button>
     {/if}
   {/each}
@@ -228,6 +231,15 @@
     font-size: 0.9em;
     opacity: 0.75;
   }
+
+  /* At the end of the row, in the row's own color, also when it is picked. */
+  .menu-flag {
+    margin-left: auto;
+    color: inherit;
+  }
+
+  /* Not touching the label where the menu is only as wide as its text. */
+  .menu-item:has(.menu-flag) { gap: 12px; }
 
   .menu-label {
     flex: 1;

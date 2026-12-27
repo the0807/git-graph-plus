@@ -1,3 +1,4 @@
+import type { MergeMode } from '../../../../src/utils/modal-defaults';
 import type { DirtyPayload } from './dirty-payload';
 
 export type DropResolution =
@@ -57,10 +58,12 @@ export function autoScrollStep(
   return 0;
 }
 
-export function dragRebaseMessage(source: string, target: string, dirty: DirtyPayload = {}) {
-  return { type: 'dragRebase' as const, payload: { source, target, ...dirty } };
-}
+/** A rebase or merge of one local branch with another, run without a modal. */
+export type DragAction = { source: string; target: string } & ({ op: 'rebase' } | { op: 'merge'; mode: MergeMode });
 
-export function dragMergeMessage(source: string, target: string, dirty: DirtyPayload = {}) {
-  return { type: 'dragMerge' as const, payload: { source, target, ...dirty } };
+export function dragMessage(action: DragAction, dirty: DirtyPayload = {}) {
+  const { source, target } = action;
+  return action.op === 'rebase'
+    ? { type: 'dragRebase' as const, payload: { source, target, ...dirty } }
+    : { type: 'dragMerge' as const, payload: { source, target, mode: action.mode, ...dirty } };
 }

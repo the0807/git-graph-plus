@@ -7,7 +7,7 @@
 import type { TagClash } from '../../../../src/git/types';
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import type { OperationType, ResetMode } from '../types';
-import { dragRebaseMessage, dragMergeMessage } from '../utils/dragDrop';
+import { dragMessage, type DragAction } from '../utils/dragDrop';
 import type { DirtyPayload } from '../utils/dirty-payload';
 import type { Commit } from '../types';
 import type { CommitMenuModal } from '../commit-menu';
@@ -284,14 +284,13 @@ class ModalStore {
   // Clean tree → post the op immediately. Dirty tree → stash the pending op so
   // ModalHost.svelte renders DirtyActionModal; on confirm it posts with the chosen
   // dirty payload. Mirrors the original CommitGraph runDrag/dragDirty flow.
-  dragAction = $state<{ op: 'rebase' | 'merge'; source: string; target: string } | null>(null);
-  runDrag(op: 'rebase' | 'merge', source: string, target: string, dirty: boolean) {
+  dragAction = $state<DragAction | null>(null);
+  runDrag(action: DragAction, dirty: boolean) {
     if (dirty) {
-      this.dragAction = { op, source, target };
+      this.dragAction = action;
       return;
     }
-    const msg = op === 'rebase' ? dragRebaseMessage(source, target) : dragMergeMessage(source, target);
-    getVsCodeApi().postMessage(msg);
+    getVsCodeApi().postMessage(dragMessage(action));
   }
   closeDragAction() { this.dragAction = null; }
 

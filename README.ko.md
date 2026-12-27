@@ -322,6 +322,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | Pull            | `pull.rebase`, `pull.stash`                                                                  |
 | Fetch           | `fetch.allRemotes`                                                                           |
 | Merge           | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
+| 드래그 Merge    | `dragMerge.mode`                                                                             |
 | Rebase          | `rebase.autostash`, `rebase.pushAfter`                                                       |
 | Amend           | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
 | Checkout        | `checkout.dirty`                                                                             |

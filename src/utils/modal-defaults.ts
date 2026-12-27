@@ -15,11 +15,16 @@ export type LocalChangesChoice = 'keep' | 'stash' | 'discard';
 /** The Push modal's force choice: none, or a force mode. */
 export type PushForceChoice = 'none' | ForceMode;
 
+/** How a merge is made: a fast-forward where possible, always a merge commit, or a squash. */
+export type MergeMode = 'default' | 'no-ff' | 'squash';
+
 export interface ModalDefaults {
   push: { force: PushForceChoice; setUpstream: boolean; allTags: boolean };
   pull: { rebase: boolean; stash: boolean };
   fetch: { allRemotes: boolean };
-  merge: { mode: 'default' | 'no-ff' | 'squash'; pushAfter: boolean; deleteSource: boolean };
+  merge: { mode: MergeMode; pushAfter: boolean; deleteSource: boolean };
+  /** A branch dropped on another in the graph, merged without the modal. */
+  dragMerge: { mode: MergeMode };
   rebase: { autostash: boolean; pushAfter: boolean };
   amend: { keepMessage: boolean; resetDate: boolean; resetAuthor: boolean; only: boolean; pushAfter: boolean };
   checkout: { dirty: LocalChangesChoice };
@@ -39,6 +44,7 @@ export const DEFAULT_MODAL_DEFAULTS: ModalDefaults = {
   pull: { rebase: true, stash: false },
   fetch: { allRemotes: false },
   merge: { mode: 'default', pushAfter: false, deleteSource: false },
+  dragMerge: { mode: 'no-ff' },
   rebase: { autostash: false, pushAfter: false },
   amend: { keepMessage: true, resetDate: false, resetAuthor: false, only: false, pushAfter: false },
   checkout: { dirty: 'keep' },
@@ -58,6 +64,7 @@ export const DEFAULT_MODAL_DEFAULTS: ModalDefaults = {
 export const MODAL_DEFAULT_ENUMS = {
   'push.force': ['none', 'with-lease', 'force'],
   'merge.mode': ['default', 'no-ff', 'squash'],
+  'dragMerge.mode': ['default', 'no-ff', 'squash'],
   'checkout.dirty': ['keep', 'stash', 'discard'],
   'reset.mode': ['soft', 'mixed', 'hard'],
 } as const satisfies Record<string, readonly string[]>;

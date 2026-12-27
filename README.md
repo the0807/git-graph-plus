@@ -322,6 +322,7 @@ Preset the default options for each operation dialog under `gitGraphPlus.default
 | Pull            | `pull.rebase`, `pull.stash`                                                                  |
 | Fetch           | `fetch.allRemotes`                                                                           |
 | Merge           | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
+| Merge by dragging | `dragMerge.mode`                                                                             |
 | Rebase          | `rebase.autostash`, `rebase.pushAfter`                                                       |
 | Amend           | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
 | Checkout        | `checkout.dirty`                                                                             |

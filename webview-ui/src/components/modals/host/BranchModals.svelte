@@ -5,7 +5,7 @@
   import { branchStore } from '../../../lib/stores/branches.svelte';
   import { modalStore } from '../../../lib/stores/modals.svelte';
   import { dirtyPayload } from '../../../lib/utils/dirty-payload';
-  import { dragRebaseMessage, dragMergeMessage } from '../../../lib/utils/dragDrop';
+  import { dragMessage } from '../../../lib/utils/dragDrop';
   import { getVsCodeApi } from '../../../lib/vscode-api';
   import CheckoutRemoteModal from '../CheckoutRemoteModal.svelte';
   import CleanUpBranchesModal from '../CleanUpBranchesModal.svelte';
@@ -107,9 +107,7 @@
     onConfirm={(dirty) => {
       const d = modalStore.dragAction!;
       modalStore.closeDragAction();
-      vscode.postMessage(d.op === 'rebase'
-        ? dragRebaseMessage(d.source, d.target, dirty)
-        : dragMergeMessage(d.source, d.target, dirty));
+      vscode.postMessage(dragMessage(d, dirty));
     }}
     onClose={() => { modalStore.closeDragAction(); }}
   />

@@ -31,6 +31,7 @@ const CHOICES = {
   'interactiveRebase.mode': { ui: 'UI (built-in editor)', classic: 'Classic (git rebase -i in a terminal)' },
   'defaults.push.force': { none: 'None', 'with-lease': 'With lease (--force-with-lease)', force: 'Force (--force)' },
   'defaults.merge.mode': { default: 'Default (fast-forward when possible)', 'no-ff': 'No-ff (always create a merge commit)', squash: 'Squash' },
+  'defaults.dragMerge.mode': { default: 'Default (fast-forward when possible)', 'no-ff': 'No-ff (always create a merge commit)', squash: 'Squash' },
   'defaults.checkout.dirty': { keep: 'Keep local changes', stash: 'Stash local changes', discard: 'Discard local changes' },
   'defaults.reset.mode': { soft: 'Soft (keep changes staged)', mixed: 'Mixed (keep changes unstaged)', hard: 'Hard (discard all changes)' },
 };

@@ -1,5 +1,5 @@
 import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan } from '../git/types';
-import type { LocalChangesChoice, ModalDefaults } from './modal-defaults';
+import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
 import type { GraphColorSettings } from '../git/graph-colors';
@@ -107,7 +107,7 @@ export type WebviewMessage =
   | { type: 'merge'; payload: { branch: string; noFf?: boolean; squash?: boolean; message?: string; pushAfter?: boolean; deleteSource?: boolean } }
   | { type: 'getCommitRange'; payload: { range: CommitRange; requestId: string } }
   /** The message git would give the commit of such a merge. */
-  | { type: 'getMergeMessage'; payload: { source: string; mode: 'no-ff' | 'squash'; requestId: string } }
+  | { type: 'getMergeMessage'; payload: { source: string; mode: Exclude<MergeMode, 'default'>; requestId: string } }
   | { type: 'fastForward'; payload: { local: string; remote: string; localChanges?: LocalChangesChoice; noCheckout?: boolean } }
   | { type: 'rebase'; payload: { onto: string; autostash?: boolean; pushAfter?: boolean } }
   /** `base: null` = rebase from the root commit (`git rebase -i --root`). */
@@ -132,7 +132,7 @@ export type WebviewMessage =
   | { type: 'commitAmendFixup'; payload: { commit: string; message: string } }
   | { type: 'reverseCommitChanges'; payload: { commit: string; file: string; oldPath?: string; hunkIndex?: number; lineIndices?: number[] } }
   | { type: 'dragRebase'; payload: { source: string; target: string; localChanges?: LocalChangesChoice } }
-  | { type: 'dragMerge'; payload: { source: string; target: string; localChanges?: LocalChangesChoice } }
+  | { type: 'dragMerge'; payload: { source: string; target: string; mode: MergeMode; localChanges?: LocalChangesChoice } }
   | { type: 'addRemote'; payload: { name: string; url: string } }
   | { type: 'removeRemote'; payload: { name: string } }
   | { type: 'setRemoteUrl'; payload: { name: string; url: string } }

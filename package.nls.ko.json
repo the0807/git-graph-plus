@@ -118,6 +118,7 @@
   "config.defaults.merge.mode": "Merge 전략: `default`(가능하면 fast-forward), `no-ff`(항상 merge commit 생성), `squash`.",
   "config.defaults.merge.pushAfter": "Merge가 성공하면 현재 브랜치를 push합니다.",
   "config.defaults.merge.deleteSource": "⚠️ Merge한 소스 브랜치 삭제를 미리 선택합니다.",
+  "config.defaults.dragMerge.mode": "그래프에서 브랜치를 다른 브랜치에 끌어다 놓아 merge할 때의 방식: `default`(가능하면 fast-forward), `no-ff`(항상 merge commit 생성), `squash`.",
   "config.defaults.rebase.autostash": "Rebase 전후로 로컬 변경 사항을 stash하고 다시 적용합니다 (`--autostash`).",
   "config.defaults.rebase.pushAfter": "⚠️ Rebase 후 force-with-lease push를 미리 선택합니다.",
   "config.defaults.amend.keepMessage": "기존 commit 메시지를 유지합니다 (`--no-edit`).",

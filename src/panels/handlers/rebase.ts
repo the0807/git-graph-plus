@@ -57,12 +57,13 @@ export const rebaseHandlers = {
   },
 
   dragMerge: async (ctx, message) => {
-    // Drag A onto B = merge A into B (always --no-ff), leaving B current.
+    // Drag A onto B = merge A into B, leaving B current.
     await switchToBranch(ctx.gitService, message.payload.target, message.payload.localChanges);
-    await ctx.gitService.merge(headRef(message.payload.source), { noFf: true });
+    const { source, target, mode } = message.payload;
+    const outcome = await ctx.gitService.merge(headRef(source), { noFf: mode === 'no-ff', squash: mode === 'squash' });
     ctx.postOperationComplete('merge');
     void vscode.window.showInformationMessage(
-      t('mergedBranchInto', message.payload.source, message.payload.target),
+      outcome === 'up-to-date' ? t('mergeUpToDate', source) : t('mergedBranchInto', source, target),
     );
     await ctx.refreshAll('full', { showHead: 'tint' });
   },

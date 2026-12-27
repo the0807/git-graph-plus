@@ -194,7 +194,7 @@ describe('modalStore.runDrag', () => {
   });
 
   it('posts a dragRebase message immediately when tree is clean', () => {
-    modalStore.runDrag('rebase', 'feat', 'main', false);
+    modalStore.runDrag({ op: 'rebase', source: 'feat', target: 'main' }, false);
     expect(posted()).toContainEqual(
       expect.objectContaining({ type: 'dragRebase', payload: expect.objectContaining({ source: 'feat', target: 'main' }) }),
     );
@@ -202,14 +202,14 @@ describe('modalStore.runDrag', () => {
   });
 
   it('posts a dragMerge message immediately when tree is clean', () => {
-    modalStore.runDrag('merge', 'feat', 'main', false);
+    modalStore.runDrag({ op: 'merge', source: 'feat', target: 'main', mode: 'squash' }, false);
     expect(posted()).toContainEqual(
-      expect.objectContaining({ type: 'dragMerge', payload: expect.objectContaining({ source: 'feat', target: 'main' }) }),
+      expect.objectContaining({ type: 'dragMerge', payload: { source: 'feat', target: 'main', mode: 'squash' } }),
     );
   });
 
   it('defers to dragAction (DirtyActionModal) when tree is dirty', () => {
-    modalStore.runDrag('rebase', 'feat', 'main', true);
+    modalStore.runDrag({ op: 'rebase', source: 'feat', target: 'main' }, true);
     expect(posted()).toEqual([]);
     expect(modalStore.dragAction).toEqual({ op: 'rebase', source: 'feat', target: 'main' });
     expect(modalStore.anyOpen).toBe(true);

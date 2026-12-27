@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveDrop, dragRebaseMessage, dragMergeMessage, exceedsDragThreshold, DRAG_THRESHOLD_PX, autoScrollStep } from '../dragDrop';
+import { resolveDrop, dragMessage, exceedsDragThreshold, DRAG_THRESHOLD_PX, autoScrollStep } from '../dragDrop';
 
 const locals = new Set(['main', 'feature', 'develop']);
 
@@ -25,15 +25,15 @@ describe('resolveDrop', () => {
 
 describe('drag message builders', () => {
   it('builds a dragRebase message without dirty options by default', () => {
-    expect(dragRebaseMessage('feature', 'main')).toEqual({ type: 'dragRebase', payload: { source: 'feature', target: 'main' } });
+    expect(dragMessage({ op: 'rebase', source: 'feature', target: 'main' })).toEqual({ type: 'dragRebase', payload: { source: 'feature', target: 'main' } });
   });
 
   it('builds a dragMerge message without dirty options by default', () => {
-    expect(dragMergeMessage('feature', 'main')).toEqual({ type: 'dragMerge', payload: { source: 'feature', target: 'main' } });
+    expect(dragMessage({ op: 'merge', source: 'feature', target: 'main', mode: 'no-ff' })).toEqual({ type: 'dragMerge', payload: { source: 'feature', target: 'main', mode: 'no-ff' } });
   });
 
   it('spreads a dirty payload into the dragRebase message', () => {
-    expect(dragRebaseMessage('feature', 'main', { localChanges: 'stash' })).toEqual({
+    expect(dragMessage({ op: 'rebase', source: 'feature', target: 'main' }, { localChanges: 'stash' })).toEqual({
       type: 'dragRebase', payload: { source: 'feature', target: 'main', localChanges: 'stash' },
     });
   });

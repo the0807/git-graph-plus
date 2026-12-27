@@ -139,7 +139,7 @@ function testActionsOn({ hostId, viewHost = hostId, machine, options }: Place): 
     expect(subjects()).toEqual(['on topic', 'on main', 'one']);
     await act({ type: 'dragRebase', payload: { source: 'dragged', target: 'main' } });
     expect(subjects('dragged')).toEqual(['on topic', 'on main', 'one']);
-    await act({ type: 'dragMerge', payload: { source: 'topic', target: 'main' } });
+    await act({ type: 'dragMerge', payload: { source: 'topic', target: 'main', mode: 'no-ff' } });
     expect(subjects('main')).toContain('on topic');
     git('push', '-q', 'origin', 'main');
     git('checkout', '-q', '-B', 'main', 'main~1');

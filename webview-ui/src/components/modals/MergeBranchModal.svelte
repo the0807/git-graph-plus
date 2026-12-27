@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { MergeMode } from '../../../../src/utils/modal-defaults';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { onMount } from 'svelte';
   import CommitRangeList from '../common/CommitRangeList.svelte';
@@ -23,7 +24,7 @@
 
   let { source, target, canDeleteSource = false, onClose, onMerge }: Props = $props();
   const MERGE_MESSAGE_TIMEOUT_MS = 30_000;
-  let mergeMode = $state<'default' | 'no-ff' | 'squash'>(defaultsStore.current.merge.mode);
+  let mergeMode = $state<MergeMode>(defaultsStore.current.merge.mode);
   let pushAfter = $state(defaultsStore.current.merge.pushAfter);
   let deleteSource = $state(defaultsStore.current.merge.deleteSource);
   let mergeBtn: HTMLButtonElement | undefined = $state();
@@ -32,7 +33,7 @@
 
   // Whether the merge brings in any commit (HEAD..source); null while loading.
   let hasIncoming = $state<boolean | null>(null);
-  type MessageMode = 'no-ff' | 'squash';
+  type MessageMode = Exclude<MergeMode, 'default'>;
   // The commit message of each type that always makes a commit, seeded with
   // git's own; the user's edits stay. Missing until it arrives (or when it
   // couldn't be read: the merge then commits with git's own message).

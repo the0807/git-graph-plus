@@ -118,6 +118,7 @@
   "config.defaults.merge.mode": "merge 策略：`default`（尽可能 fast-forward）、`no-ff`（始终创建 merge commit）或 `squash`。",
   "config.defaults.merge.pushAfter": "merge 成功后 push 当前分支。",
   "config.defaults.merge.deleteSource": "⚠️ 预先勾选删除已 merge 的源分支。",
+  "config.defaults.dragMerge.mode": "在图中将分支拖放到另一分支上进行 merge 的方式：`default`（尽可能 fast-forward）、`no-ff`（始终创建 merge commit）或 `squash`。",
   "config.defaults.rebase.autostash": "在 rebase 前后 stash 并重新应用本地更改（`--autostash`）。",
   "config.defaults.rebase.pushAfter": "⚠️ 预先勾选 rebase 后的 force-with-lease push。",
   "config.defaults.amend.keepMessage": "保留现有的 commit 消息（`--no-edit`）。",

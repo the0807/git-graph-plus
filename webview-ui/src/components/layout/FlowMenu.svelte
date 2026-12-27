@@ -79,10 +79,10 @@
     vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: createStartPoint } });
   }
   function leanSync() {
-    if (leanEnabled) modalStore.runDrag('rebase', currentBranchName!, defaultBranch!, commitStore.hasUncommitted);
+    if (leanEnabled) modalStore.runDrag({ op: 'rebase', source: currentBranchName!, target: defaultBranch! }, commitStore.hasUncommitted);
   }
   function leanFinish() {
-    if (leanEnabled) modalStore.runDrag('merge', currentBranchName!, defaultBranch!, commitStore.hasUncommitted);
+    if (leanEnabled) modalStore.runDrag({ op: 'merge', source: currentBranchName!, target: defaultBranch!, mode: 'no-ff' }, commitStore.hasUncommitted);
   }
 </script>
 

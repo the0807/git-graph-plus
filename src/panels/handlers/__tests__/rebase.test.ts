@@ -2,6 +2,7 @@ import { describe, it, expect, vi, type Mock } from 'vitest';
 
 vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
 
+import * as vscode from 'vscode';
 import { useHandlerHarness } from './handlers.helpers';
 
 const { h, send, gitReturns } = useHandlerHarness();
@@ -47,10 +48,29 @@ describe('conflict status', () => {
 describe('local changes before switching the working tree', () => {
   it('discard drops tracked changes even when no checkout follows (drag onto the current branch)', async () => {
     gitReturns('branches', [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }]);
-    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main', localChanges: 'discard' } });
+    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main', mode: 'no-ff', localChanges: 'discard' } });
     expect(h.git.reset).toHaveBeenCalledWith('HEAD', 'hard');
     expect(h.git.checkout).toBeUndefined();
-    expect(h.git.merge).toHaveBeenCalledWith('refs/heads/topic', { noFf: true });
+    expect(h.git.merge).toHaveBeenCalledWith('refs/heads/topic', { noFf: true, squash: false });
+  });
+});
+
+describe('dragMerge', () => {
+  it.each([
+    ['default', { noFf: false, squash: false }],
+    ['squash', { noFf: false, squash: true }],
+  ] as const)('merges with the type asked for (%s)', async (mode, options) => {
+    gitReturns('branches', [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }]);
+    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main', mode } });
+    expect(h.git.merge).toHaveBeenCalledWith('refs/heads/topic', options);
+  });
+
+  it('says so when a squash had nothing to bring in', async () => {
+    gitReturns('branches', [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }]);
+    gitReturns('merge', 'up-to-date');
+    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main', mode: 'squash' } });
+    expect(vscode.window.showInformationMessage).toHaveBeenCalledWith("'topic' is already merged: nothing to commit");
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('merge');
   });
 });
 
@@ -69,7 +89,7 @@ describe('revealing HEAD after a rebase', () => {
 
   it('drag merge only tints it', async () => {
     gitReturns('branches', [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }]);
-    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main' } });
+    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main', mode: 'no-ff' } });
     expect(h.ctxMocks.refreshAll.mock.calls).toEqual([['full', { showHead: 'tint' }]]);
   });
 

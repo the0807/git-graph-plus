@@ -118,6 +118,7 @@
   "config.defaults.merge.mode": "Merge strategy: `default` (fast-forward when possible), `no-ff` (always create a merge commit), or `squash`.",
   "config.defaults.merge.pushAfter": "Push the current branch after a successful merge.",
   "config.defaults.merge.deleteSource": "⚠️ Pre-checks deleting the merged source branch.",
+  "config.defaults.dragMerge.mode": "How a branch dropped on another in the graph is merged: `default` (fast-forward when possible), `no-ff` (always create a merge commit), or `squash`.",
   "config.defaults.rebase.autostash": "Stash and reapply local changes around the rebase (`--autostash`).",
   "config.defaults.rebase.pushAfter": "⚠️ Pre-checks a force-with-lease push after rebase.",
   "config.defaults.amend.keepMessage": "Keep the existing commit message (`--no-edit`).",

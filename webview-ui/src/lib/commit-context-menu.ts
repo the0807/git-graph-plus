@@ -10,6 +10,7 @@ import { joinMenuGroups, MENU_SEPARATOR, sortRefsForMenu } from './menu';
 import { buildRefMenuItems } from './ref-menu';
 import { branchStore } from './stores/branches.svelte';
 import { commitStore } from './stores/commits.svelte';
+import { defaultsStore } from './stores/defaults.svelte';
 import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { Commit } from './types';
@@ -129,15 +130,18 @@ export function commitContextMenu(commit: Commit, ctx: CommitContext): MenuItem[
 export function branchDropMenu(source: string, targetBranch: string, localNames: ReadonlySet<string>): MenuItem[] | null {
   const res = resolveDrop(source, targetBranch, localNames);
   if (res.kind === 'ignore') return null;
+  const { source: from, target } = res;
   const hasUncommitted = commitStore.hasUncommitted;
+  const { mode } = defaultsStore.current.dragMerge;
   return [
     {
-      label: t('graph.dragRebaseOnto', { source: res.source, target: res.target }),
-      action: () => { modalStore.runDrag('rebase', res.source, res.target, hasUncommitted); },
+      label: t('graph.dragRebaseOnto', { source: from, target }),
+      action: () => { modalStore.runDrag({ op: 'rebase', source: from, target }, hasUncommitted); },
     },
     {
-      label: t('graph.dragMergeInto', { source: res.source, target: res.target }),
-      action: () => { modalStore.runDrag('merge', res.source, res.target, hasUncommitted); },
+      label: t('graph.dragMergeInto', { source: from, target }),
+      flag: mode === 'default' ? undefined : `--${mode}`,
+      action: () => { modalStore.runDrag({ op: 'merge', source: from, target, mode }, hasUncommitted); },
     },
     MENU_SEPARATOR,
     { label: t('graph.cancelSelection'), action: () => {} },
