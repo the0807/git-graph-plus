@@ -46,4 +46,10 @@ describe('FilterDropdown', () => {
     expect(set.container.querySelector('.filter-btn')!.classList.contains('active')).toBe(true);
     expect(set.container.querySelector('.filter-count')!.textContent).toBe('2');
   });
+
+  it('without room for its label, still says it and shows the count', () => {
+    const { container } = render(FilterDropdown, props({ label: 'Status', active: true, count: 2, compact: true }));
+    const button = container.querySelector('.filter-btn')!;
+    expect([button.textContent!.trim(), button.getAttribute('aria-label')]).toEqual(['2', 'Status 2']);
+  });
 });

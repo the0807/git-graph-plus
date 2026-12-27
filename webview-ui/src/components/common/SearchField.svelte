@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { tooltip } from '../../lib/actions/tooltip';
 
   // The search field atop the graph and the reflog: an icon, the input, and
   // what the caller puts after it (result count, prev/next, clear). Those use
@@ -8,13 +9,15 @@
     value: string;
     inputEl?: HTMLInputElement;
     placeholder: string;
+    /** What a short placeholder leaves out. */
+    hint?: string;
     /** The query matched nothing: a warning border. */
     noResults: boolean;
     oninput?: () => void;
     children?: Snippet;
   }
 
-  let { value = $bindable(), inputEl = $bindable(), placeholder, noResults, oninput, children }: Props = $props();
+  let { value = $bindable(), inputEl = $bindable(), placeholder, hint, noResults, oninput, children }: Props = $props();
 </script>
 
 <div class="search-row" class:no-results={noResults}>
@@ -26,6 +29,7 @@
     bind:value
     {oninput}
     {placeholder}
+    use:tooltip={hint}
   />
   {@render children?.()}
 </div>

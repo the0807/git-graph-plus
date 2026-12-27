@@ -783,6 +783,7 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.view': 'Pipeline 보기',
   'pipelines.openHint': '클릭하면 Pipelines 탭에서 엽니다',
   'pipelines.moreRuns': '...외 {count}개',
+  'pipelines.search': 'Pipeline 검색',
   'pipelines.searchPlaceholder': 'Pipeline 검색 (이름, 브랜치, commit)',
   'pipelines.refFilter': '브랜치/태그',
   'pipelines.refFilterTooltip': '브랜치나 태그로 필터링',

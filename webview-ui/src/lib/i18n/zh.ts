@@ -783,6 +783,7 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.view': '查看 Pipeline',
   'pipelines.openHint': '点击在 Pipelines 中打开',
   'pipelines.moreRuns': '...另有 {count} 个',
+  'pipelines.search': '搜索 pipeline',
   'pipelines.searchPlaceholder': '搜索 pipeline（名称、分支、commit）',
   'pipelines.refFilter': '分支/标签',
   'pipelines.refFilterTooltip': '按分支或标签筛选',

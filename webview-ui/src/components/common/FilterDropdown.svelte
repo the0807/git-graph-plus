@@ -16,12 +16,14 @@
     /** How many values are picked, shown as a badge while active. */
     count?: number;
     tooltip: string;
+    /** No room for the label: the icon stands for it. */
+    compact?: boolean;
     /** A long, scrolling list (branches). */
     tall?: boolean;
     children: Snippet;
   }
 
-  let { open = $bindable(), icon, label, active, count, tooltip: tip, tall = false, children }: Props = $props();
+  let { open = $bindable(), icon, label, active, count, tooltip: tip, compact = false, tall = false, children }: Props = $props();
 
   const MARGIN = 8;
   let menu: HTMLDivElement | undefined = $state();
@@ -31,7 +33,7 @@
   let shift = $state(0);
   let opened: { shift: number; right: number } | null = null;
   $effect(() => {
-    void [label, active, count];
+    void [label, active, count, compact];
     const right = wrap?.getBoundingClientRect().right ?? 0;
     if (menu) opened ??= { shift: Math.max(0, MARGIN - untrack(() => menu!.getBoundingClientRect().left)), right };
     else opened = null;
@@ -40,13 +42,16 @@
 </script>
 
 <div class="filter-wrap" bind:this={wrap} use:dismissOutside={open ? () => { open = false; } : null}>
-  <button class="filter-btn" class:active aria-haspopup="true" aria-expanded={open} onclick={() => { open = !open; }} use:tooltip={tip}>
+  <button class="filter-btn" class:active aria-label={compact ? [label, active && count].filter(Boolean).join(' ') : undefined} aria-haspopup="true" aria-expanded={open} onclick={() => { open = !open; }} use:tooltip={tip}>
     <i class="codicon {icon} filter-btn-icon"></i>
-    <span class="filter-label">
-      {label}
-      {#if active && count}<span class="filter-count">{count}</span>{/if}
-    </span>
-    <i class="codicon {open ? 'codicon-chevron-up' : 'codicon-chevron-down'} chevron"></i>
+    {#if !compact || (active && count)}
+      <span class="filter-label">
+        {#if !compact}<span class="truncate">{label}</span>{/if}
+        {#if active && count}<span class="filter-count">{count}</span>{/if}
+      </span>
+    {/if}
+    <!-- The count takes its place, for the button to keep its width. -->
+    {#if !(compact && active && count)}<i class="codicon {open ? 'codicon-chevron-up' : 'codicon-chevron-down'} chevron"></i>{/if}
   </button>
 
   {#if open}
@@ -77,7 +82,7 @@
     cursor: pointer;
     white-space: nowrap;
     transition: color 0.1s, border-color 0.1s;
-    max-width: 130px;
+    max-width: 140px;
   }
 
   .filter-btn:hover {
@@ -95,8 +100,6 @@
   .filter-label {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
     display: flex;
     align-items: center;
     gap: 4px;

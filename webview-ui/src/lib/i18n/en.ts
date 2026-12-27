@@ -783,6 +783,7 @@ export const en = {
   'pipelines.view': 'View Pipeline',
   'pipelines.openHint': 'Click to open in Pipelines',
   'pipelines.moreRuns': '...and {count} more',
+  'pipelines.search': 'Search pipelines',
   'pipelines.searchPlaceholder': 'Search pipelines (name, branch, commit)',
   'pipelines.refFilter': 'Branch/Tag',
   'pipelines.refFilterTooltip': 'Filter by branch or tag',

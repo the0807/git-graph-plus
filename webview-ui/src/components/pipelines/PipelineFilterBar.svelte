@@ -22,6 +22,8 @@
     /** All loaded runs: their refs can be picked. */
     runs: readonly PipelineRun[];
     shownCount: number;
+    /** Little room: the filters show their icons only, to fit on one line. */
+    compact: boolean;
     /** Null while there are no runs. */
     forge: PipelineForge | null;
     remotes: string[];
@@ -31,7 +33,7 @@
     onFold: (() => void) | null;
   }
 
-  let { filter, runs, shownCount, forge, remotes, remote, onPickRemote, onFold }: Props = $props();
+  let { filter, runs, shownCount, compact, forge, remotes, remote, onPickRemote, onFold }: Props = $props();
 
   const STATES: readonly PipelineState[] = ['failed', 'running', 'pending', 'passed', 'canceled'];
 
@@ -54,6 +56,8 @@
     filter.closeMenus();
     filter.scope = scope;
   }
+
+  const requestLabel = $derived(requestScope === 'requests' ? t('pipelines.requestsOnly', { name: requestName }) : requestScope === 'no-requests' ? t('pipelines.requestsHidden', { name: requestName }) : requestName);
 
   function allBranches() {
     filter.closeMenus();
@@ -106,7 +110,7 @@
 <div class="search-bar" role="group" {onkeydown}>
   <div class="search-line">
     {#if onFold}<ListButton action="hide" onclick={onFold} />{/if}
-    <SearchField bind:value={filter.query} bind:inputEl placeholder={t('pipelines.searchPlaceholder')} noResults={filter.query !== '' && shownCount === 0}>
+    <SearchField bind:value={filter.query} bind:inputEl placeholder={t(compact ? 'pipelines.search' : 'pipelines.searchPlaceholder')} hint={compact ? t('pipelines.searchPlaceholder') : undefined} noResults={filter.query !== '' && shownCount === 0}>
       {#if filter.active}
         <span class="search-count" class:empty={shownCount === 0}>{shownCount} / {runs.length}</span>
       {/if}
@@ -118,7 +122,7 @@
     </SearchField>
   </div>
 
-  <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={pickedBranches > 0} count={pickedBranches} tooltip={t('pipelines.refFilterTooltip')} tall>
+  <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={pickedBranches > 0} count={pickedBranches} {compact} tooltip={t('pipelines.refFilterTooltip')} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
     <FilterOption checked={pickedBranches === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
     <div class="dd-sep"></div>
@@ -126,7 +130,7 @@
   </FilterDropdown>
 
   {#if requests.length > 0 || pickedRequests > 0 || requestScope === 'requests'}
-    <FilterDropdown bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={requestScope === 'requests' ? t('pipelines.requestsOnly', { name: requestName }) : requestScope === 'no-requests' ? t('pipelines.requestsHidden', { name: requestName }) : requestName} active={pickedRequests > 0 || requestScope !== null} count={pickedRequests} tooltip={t('pipelines.requestFilterTooltip', { name: requestName })} tall>
+    <FilterDropdown bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={requestLabel} active={pickedRequests > 0 || requestScope !== null} count={pickedRequests} {compact} tooltip={compact && requestScope ? requestLabel : t('pipelines.requestFilterTooltip', { name: requestName })} tall>
       <BranchMenuSearch bind:value={filter.requestQuery} />
       <FilterOption checked={pickedRequests === 0 && requestScope === null} onclick={allRequests}>{t('search.allBranches')}</FilterOption>
       <FilterOption checked={requestScope === 'requests'} onclick={() => pick({ kind: 'requests' })}>{t('pipelines.requestsOnly', { name: requestName })}</FilterOption>
@@ -136,7 +140,7 @@
     </FilterDropdown>
   {/if}
 
-  <FilterDropdown bind:open={filter.stateOpen} icon="codicon-list-filter" label={t('pipelines.stateFilter')} active={filter.states.size > 0} count={filter.states.size} tooltip={t('pipelines.stateFilter')}>
+  <FilterDropdown bind:open={filter.stateOpen} icon="codicon-list-filter" label={t('pipelines.stateFilter')} active={filter.states.size > 0} count={filter.states.size} {compact} tooltip={t('pipelines.stateFilter')}>
     <FilterOption checked={filter.states.size === 0} onclick={() => { filter.states = new Set(); }}>{t('reflog.filterAll')}</FilterOption>
     <div class="dd-sep"></div>
     {#each STATES as state (state)}

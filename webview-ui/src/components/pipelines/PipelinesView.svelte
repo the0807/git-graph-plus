@@ -23,6 +23,10 @@
 
   /** Below this the list and a run don't fit side by side. */
   const NARROW = 700;
+  /** The filters fit on one line with their names and counts. */
+  const NAMED_FILTERS = 400;
+  /** What a run keeps beside the list. */
+  const RUN_WIDTH = 320;
 
   const vscode = getVsCodeApi();
   const filter = new PipelineFilter();
@@ -41,6 +45,8 @@
 
   let width = $state(0);
   const narrow = $derived(width > 0 && width < NARROW);
+  const barWidth = $derived(narrow || runs.length === 0 ? width : Math.min(uiPrefs.pipelineListWidth, width - RUN_WIDTH));
+  const compact = $derived(width > 0 && barWidth < NAMED_FILTERS);
   // In a narrow view: whether the run shows instead of the list.
   let runOpen = $state(pipelineStore.selectedRunId !== null);
 
@@ -143,7 +149,7 @@
 {/snippet}
 
 {#snippet filterBar(shown: PipelinesData, onFold: (() => void) | null)}
-  <PipelineFilterBar {filter} {runs} shownCount={shownRuns.length} forge={shown.state === 'ready' ? shown.forge : null} remotes={shown.remotes} remote={shown.remote} onPickRemote={pickRemote} {onFold} />
+  <PipelineFilterBar {filter} {runs} shownCount={shownRuns.length} {compact} forge={shown.state === 'ready' ? shown.forge : null} remotes={shown.remotes} remote={shown.remote} onPickRemote={pickRemote} {onFold} />
 {/snippet}
 
 <div class="pipelines-view" bind:this={view} bind:clientWidth={width}>
@@ -197,7 +203,7 @@
           </div>
         {/if}
         <!-- Only hidden, to be scrolled as it was when it is back. -->
-        <div class="list-side" hidden={!listShown} class:alone={narrow} style={narrow ? '' : `width: ${uiPrefs.pipelineListWidth}px;`}>
+        <div class="list-side" hidden={!listShown} class:alone={narrow} style={narrow ? '' : `width: ${uiPrefs.pipelineListWidth}px; max-width: calc(100% - ${RUN_WIDTH}px);`}>
           {@render filterBar(data, narrow ? null : () => void toggleList())}
           <div class="list-pane" onscroll={autoLoad}>
             {#if shownRuns.length === 0}
@@ -270,10 +276,8 @@
     display: flex;
   }
 
-  /* The run keeps some room, however wide the list was made. */
   .list-side:not([hidden]) {
     flex-shrink: 0;
-    max-width: calc(100% - 320px);
     display: flex;
     flex-direction: column;
   }
@@ -293,7 +297,7 @@
   /* A scrollbar would take a good part of it. */
   .list-rail .list-pane { scrollbar-width: none; }
 
-  .list-side.alone:not([hidden]) { flex: 1; max-width: none; }
+  .list-side.alone:not([hidden]) { flex: 1; }
 
   .list-pane {
     flex: 1;
