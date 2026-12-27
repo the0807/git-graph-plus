@@ -3,7 +3,7 @@ import { assertFilter, RunSearch, searchQueries } from '../run-search';
 import type { PipelineRun, RunsQuery } from '../types';
 import { run } from './run-fixture';
 
-const FILTER = { refs: [], requestsOnly: false, states: [] };
+const FILTER = { text: '', refs: [], requestsOnly: false, states: [] };
 
 describe('searchQueries', () => {
   it('asks for each ref in each state, but for refs only when that takes too many requests', () => {

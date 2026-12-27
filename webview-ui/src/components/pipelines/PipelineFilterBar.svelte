@@ -103,6 +103,14 @@
     </SearchField>
   </div>
 
+  {#if remote !== null}
+    <FilterDropdown fromLeft bind:open={filter.remoteOpen} icon="codicon-cloud" label={remote} active={false} {compact} tooltip={withRemoteAddress(`${t('createBranch.remote')}: ${remote}`, remote)}>
+      {#each remotes as name (name)}
+        <FilterOption checked={name === remote} onclick={() => pickRemote(name)} tooltip={remoteAddress(name)} {name} />
+      {/each}
+    </FilterDropdown>
+  {/if}
+
   <FilterDropdown fromLeft bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={filter.refCount > 0} count={filter.refCount} {compact} tooltip={t('pipelines.refFilterTooltip')} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
     <FilterOption checked={filter.refCount === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
@@ -132,14 +140,6 @@
       </FilterOption>
     {/each}
   </FilterDropdown>
-
-  {#if remotes.length > 1}
-    <FilterDropdown fromLeft bind:open={filter.remoteOpen} icon="codicon-cloud" label={remote ?? ''} active={false} tooltip={withRemoteAddress(t('createBranch.remote'), remote ?? '')}>
-      {#each remotes as name (name)}
-        <FilterOption checked={name === remote} onclick={() => pickRemote(name)} tooltip={remoteAddress(name)} {name} />
-      {/each}
-    </FilterDropdown>
-  {/if}
 </div>
 
 <style>

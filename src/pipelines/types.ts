@@ -98,6 +98,8 @@ export interface RunsQuery {
 /** What the user looks for among all of a remote's runs: those of any of these
  *  branches and tags (of all without one), and in any of these states. */
 export interface RunsFilter {
+  /** In a run's name, number, ref, commit or actor; empty for any. */
+  text: string;
   refs: string[];
   /** Only those of pull or merge requests. */
   requestsOnly: boolean;
@@ -107,8 +109,8 @@ export interface RunsFilter {
 export interface PipelineApi {
   /** The latest first. */
   listRuns(query: RunsQuery): Promise<{ runs: PipelineRun[]; hasMore: boolean }>;
-  /** What to ask `listRuns` for to find these. The answers may hold others too. */
-  queriesFor(filter: RunsFilter): RunsQuery[];
+  /** What to ask `listRuns` for to find these; no forge finds runs by a text. The answers may hold others too. */
+  queriesFor(filter: Omit<RunsFilter, 'text'>): RunsQuery[];
   /** Of many commits with few requests; for the graph, so it leaves out the
    *  title and actor, and on GitHub a tag's name. */
   runsOfCommits(hashes: readonly string[]): Promise<PipelineRun[]>;

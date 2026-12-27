@@ -17,13 +17,14 @@ export function searchQueries(refs: readonly Match[], kind: Match, states: reado
 
 const STATES: readonly PipelineState[] = ['passed', 'failed', 'running', 'pending', 'canceled'];
 const MAX_REFS = 50;
+const MAX_TEXT = 500;
 
 /** A filter from the webview, checked before it becomes requests. */
-export function assertFilter({ refs, requestsOnly, states }: RunsFilter): RunsFilter {
-  const valid = Array.isArray(refs) && refs.length <= MAX_REFS && refs.every(ref => typeof ref === 'string' && ref !== '')
+export function assertFilter({ text, refs, requestsOnly, states }: RunsFilter): RunsFilter {
+  const valid = typeof text === 'string' && text.length <= MAX_TEXT && Array.isArray(refs) && refs.length <= MAX_REFS && refs.every(ref => typeof ref === 'string' && ref !== '')
     && Array.isArray(states) && states.every(state => STATES.includes(state));
   if (!valid) throw new Error('Not a filter of pipelines');
-  return { refs: [...new Set(refs)], requestsOnly: requestsOnly === true, states: STATES.filter(state => states.includes(state)) };
+  return { text: text.trim(), refs: [...new Set(refs)], requestsOnly: requestsOnly === true, states: STATES.filter(state => states.includes(state)) };
 }
 
 /** The runs the forge has for some queries, loaded a page of each at a time. */
@@ -31,8 +32,9 @@ export class RunSearch {
   private readonly parts: { query: RunsQuery; page: number; hasMore: boolean; oldest: string }[];
   private readonly found = new Map<string, PipelineRun>();
 
-  constructor(queries: readonly RunsQuery[]) {
-    this.parts = queries.map(query => ({ query, page: 0, hasMore: true, oldest: '' }));
+  /** `from`: the pages that are here already. */
+  constructor(queries: readonly RunsQuery[], from: { pages: number; hasMore: boolean } = { pages: 0, hasMore: true }) {
+    this.parts = queries.map(query => ({ query, page: from.pages, hasMore: from.hasMore, oldest: '' }));
   }
 
   async next(list: (query: RunsQuery) => Promise<RunPage>): Promise<void> {

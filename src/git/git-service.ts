@@ -333,6 +333,7 @@ export class GitService {
   getRebaseCommits(...args: Parameters<GitLog['getRebaseCommits']>): ReturnType<GitLog['getRebaseCommits']> { return this.history.getRebaseCommits(...args); }
   searchByHash(...args: Parameters<GitLog['searchByHash']>): ReturnType<GitLog['searchByHash']> { return this.history.searchByHash(...args); }
   /** Search the whole history (see HistorySearch). */
+  searchSubjects(...args: Parameters<HistorySearch['subjects']>): ReturnType<HistorySearch['subjects']> { return this.historySearch.subjects(...args); }
   searchHistory(...args: Parameters<HistorySearch['search']>): ReturnType<HistorySearch['search']> { return this.historySearch.search(...args); }
   /** The commits that changed a file (see FileHistory). */
   fileHistory(...args: Parameters<FileHistory['read']>): ReturnType<FileHistory['read']> { return this.fileHistoryReader.read(...args); }

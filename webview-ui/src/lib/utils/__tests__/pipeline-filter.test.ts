@@ -50,12 +50,12 @@ describe('PipelineFilter', () => {
     const filter = new PipelineFilter();
     filter.query = 'x';
     filter.requests = 'hide';
-    expect(filter.wanted).toBeNull();
+    expect(filter.wanted(true)).toBeNull();
     filter.requests = 'only';
     filter.toggleRef('branch v1');
     filter.toggleRef('tag v1');
     filter.toggleState('failed');
-    expect(filter.wanted).toEqual({ refs: ['v1'], requestsOnly: true, states: ['failed'] });
+    expect(filter.wanted(true)).toEqual({ text: '', refs: ['v1'], requestsOnly: true, states: ['failed'] });
     filter.requests = null;
   });
 });

@@ -98,6 +98,7 @@ beforeEach(() => {
     },
   };
   const git = {
+    searchSubjects: async () => [],
     getRemoteWebSourceUrl: async (name: string) => urls[name],
     commitHashes: async (names: string[]) => names.map(n => (n === 'HEAD' || n.startsWith('refs/') ? hash(1) : n)),
   } as unknown as GitService;
@@ -735,7 +736,7 @@ describe('PanelPipelines', () => {
 });
 
 describe('PanelPipelines: looking among all runs', () => {
-  const filter = (change: Partial<RunsFilter> = {}): RunsFilter => ({ refs: [], requestsOnly: false, states: [], ...change });
+  const filter = (change: Partial<RunsFilter> = {}): RunsFilter => ({ text: '', refs: [], requestsOnly: false, states: [], ...change });
   const OLD = filter({ refs: ['old'] });
 
   beforeEach(async () => {
@@ -754,6 +755,19 @@ describe('PanelPipelines: looking among all runs', () => {
     expect((await pipelines.search('origin', filter({ states: ['passed'] }), true)).runs).toHaveLength(50);
     // The list itself stays as it was.
     expect(ready().runs).toHaveLength(51);
+  });
+
+  it('finds a text in the names of refs, then goes on through all runs', async () => {
+    const byText = filter({ text: 'old' });
+    sent = [];
+    const first = await pipelines.search('origin', byText, false);
+    expect(lists().map(r => new URLSearchParams(r.path.split('?')[1]).get('branch'))).toEqual(['old']);
+    expect([first.runs[0].id, first.hasMore]).toEqual(['140', true]);
+    sent = [];
+    const more = await pipelines.search('origin', byText, true);
+    // The list has the first page of all.
+    expect(lists().map(r => { const q = new URLSearchParams(r.path.split('?')[1]); return [q.get('branch'), q.get('page')]; })).toEqual([['old', '2'], [null, '2']]);
+    expect(more.runs.some(r => r.id === '150' && r.ref === 'main')).toBe(true);
   });
 
   it('can run one of them again, and follows it until it ends', async () => {

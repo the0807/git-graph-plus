@@ -42,6 +42,16 @@ describe('searching all history', () => {
     for (const [query, expected] of queries) expect(await found(query), query).toEqual(expected);
   });
 
+  it('gives the subjects a text is in, and the commit a hash is of', async () => {
+    const subjects = async (query: string) => (await svc.searchSubjects(query)).map(c => c.subject);
+    const topic = Object.keys(names).find(h => names[h] === 'topic')!;
+    expect(await subjects('login')).toEqual(['Fix LOGIN']);
+    // Only in the body.
+    expect(await subjects('100%')).toEqual([]);
+    expect(await svc.searchSubjects(topic.slice(0, 8))).toEqual([{ hash: topic, subject: '로그인 수정' }]);
+    expect(await subjects('--all')).toEqual([]);
+  });
+
   it('says when there are more than it lists', async () => {
     const { hashes, truncated } = await svc.searchHistory('author@example', 2);
     expect([hashes.length, truncated]).toEqual([2, true]);

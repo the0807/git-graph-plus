@@ -9,6 +9,7 @@ import { RunList, type RunPage } from '../pipelines/run-list';
 import { assertFilter, RunSearch } from '../pipelines/run-search';
 import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS } from '../pipelines/schedule';
 import { goesOn } from '../pipelines/status';
+import { TextSearch } from '../pipelines/text-search';
 import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope, RunsFilter } from '../pipelines/types';
 import { runInBackground } from '../utils/background';
 import { readCommitLinkSettings, readShowPipelineStatus } from '../utils/config';
@@ -18,7 +19,7 @@ import type { ExtensionMessage } from '../utils/message-bus';
 import { SequenceGuard } from '../utils/sequence-guard';
 import { apiFor, connectHere, PipelineConnections, type ConnectTo } from './pipeline-connections';
 import { PipelineDetails } from './pipeline-details';
-import { defaultPipelineRemote, movedRefs, pushedTip, readPipelineRemotes, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
+import { defaultPipelineRemote, movedRefs, refNames, pushedTip, readPipelineRemotes, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
 import { fetchBranchData } from './ref-data';
 
 export interface PipelinesHost {
@@ -69,7 +70,7 @@ interface RepoState {
   /** The list the very latest were asked for, which is done once. */
   peeked: RunList | null;
   /** What the user looks for among all runs. */
-  finding: { key: string; search: RunSearch } | null;
+  finding: { key: string; search: RunSearch | TextSearch } | null;
   /** The runs found that way. */
   found: Map<string, PipelineRun>;
   problem: PipelineProblem | undefined;
@@ -571,8 +572,9 @@ export class PanelPipelines {
         of = project;
         const until = this.blocked.get(project.host) ?? 0;
         if (until > Date.now()) throw new ForgeError('rate-limited', project.host, until);
-        const search = more && state.finding?.key === key ? state.finding.search : new RunSearch(api.queriesFor(filter));
-        await search.next(query => api.listRuns(query));
+        const search = more && state.finding?.key === key ? state.finding.search : await this.newSearch(state, remote, api, filter);
+        if (search instanceof TextSearch) await search.next(api);
+        else await search.next(query => api.listRuns(query));
         state.finding = { key, search };
         return search.page;
       });
@@ -581,6 +583,12 @@ export class PanelPipelines {
     } catch (err) {
       return { runs: [], hasMore: false, failed: of ? this.problemOf(err, of) : { kind: 'failed' } };
     }
+  }
+
+  private async newSearch(state: RepoState, remote: string, api: PipelineApi, filter: RunsFilter): Promise<RunSearch | TextSearch> {
+    if (!filter.text) return new RunSearch(api.queriesFor(filter));
+    const commits = await this.host.gitService.searchSubjects(filter.text);
+    return new TextSearch(api, { filter, commits, names: state.refs ? refNames(state.refs, remote) : [], listed: state.list });
   }
 
   // --- Telling the webview ---

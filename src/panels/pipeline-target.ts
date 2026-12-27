@@ -46,6 +46,11 @@ export function pushedTip({ head, branches }: BranchData): { ref: string; hash: 
   return pushed ? { ref: 'HEAD', hash: pushed.hash } : null;
 }
 
+/** The names of a remote's branches, and of the tags, as the forge has them. */
+export function refNames({ branches, tags }: BranchData, remote: string): string[] {
+  return [...branches.filter(b => b.remote === remote).map(b => b.name.slice(remote.length + 1)), ...tags.map(tag => tag.name)];
+}
+
 /** Changes when something was pushed or fetched, another branch checked out, or the remotes or the preferred one changed. */
 export function remoteState(refs: BranchData): string {
   return JSON.stringify([refs.branches.filter(b => b.remote).map(b => [b.name, b.hash]), pushedTip(refs)?.hash ?? '', refs.remotes, refs.preferredRemote]);

@@ -40,11 +40,13 @@
 
   // As text: a list with nothing new must not ask again. Without older runs than
   // the list has, there are no others to find.
-  const wanted = $derived(data?.state === 'ready' && data.hasMore && data.remote !== null && filter.wanted ? JSON.stringify([data.remote, filter.wanted]) : null);
+  // A text takes many requests, too many without a login.
+  const looksFor = $derived(data?.state === 'ready' && data.hasMore && data.remote !== null ? filter.wanted(data.login === null) : null);
+  const wanted = $derived(looksFor && JSON.stringify([data?.remote, looksFor]));
   $effect(() => {
     void wanted;
     untrack(() => {
-      if (wanted !== null && data?.remote && filter.wanted) search.start(data.remote, filter.wanted);
+      if (looksFor && data?.remote) search.start(data.remote, looksFor);
       else search.stop();
     });
   });
@@ -238,7 +240,7 @@
           <div class="list-pane" onscroll={autoLoad}>
             {#if shownRuns.length === 0}
               {#if !search.loading && !filling}
-                <!-- Only a text is looked for in no more than what is here. -->
+                <!-- Some of what a text can be in shows only once a run is here. -->
                 <div class="no-matches">{hasMore ? t('pipelines.noLoadedMatches', { count: loaded.length }) : t('pipelines.noMatches')}</div>
               {/if}
             {:else}

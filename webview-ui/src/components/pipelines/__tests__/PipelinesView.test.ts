@@ -296,7 +296,7 @@ describe('PipelinesView', () => {
     await fireEvent.click(option('old')!);
     expect([ids(), view.button('Looking for more...')?.disabled]).toEqual([['9'], true]);
     // Both picks are one request.
-    await vi.waitFor(() => expect(of('findPipelines')).toEqual([expect.objectContaining({ remote: 'origin', more: false, filter: { refs: ['dev', 'old'], requestsOnly: false, states: [] } })]));
+    await vi.waitFor(() => expect(of('findPipelines')).toEqual([expect.objectContaining({ remote: 'origin', more: false, filter: { text: '', refs: ['dev', 'old'], requestsOnly: false, states: [] } })]));
     replyToLatest('findPipelines', 'foundPipelines', { runs: [run(9, { ref: 'dev' }), run(3, { ref: 'old' })], hasMore: true });
     await settle();
     expect(ids()).toEqual(['9', '3']);
@@ -329,6 +329,34 @@ describe('PipelinesView', () => {
     expect(view.button('PR')).toBeDefined();
   });
 
+  it('names the remote before the other filters, also when it is the only one', async () => {
+    const view = await show(ready([run(1)]));
+    expect([...view.container.querySelectorAll('.filter-btn')].map(b => b.textContent!.trim())).toEqual(['origin', 'Branch/Tag', 'PR', 'Status']);
+  });
+
+  it('looks for a text among all pipelines, but not without a login', async () => {
+    const login = { canSignIn: true, cli: { name: 'gh', installed: false, install: null, login: '' }, canRunInTerminal: true } as const;
+    const type = async (view: Awaited<ReturnType<typeof show>>, value: string) => { await fireEvent.input(view.container.querySelector('.search-input')!, { target: { value } }); };
+    vi.useFakeTimers();
+    try {
+      const signedOut = render(PipelinesView);
+      pipelineStore.data = ready([run(9)], { hasMore: true, login });
+      await tick();
+      await fireEvent.input(signedOut.container.querySelector('.search-input')!, { target: { value: 'login' } });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(of('findPipelines')).toEqual([]);
+      signedOut.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+    const view = await show(ready([run(9)], { hasMore: true }));
+    await type(view, 'login');
+    await vi.waitFor(() => expect(of('findPipelines')).toEqual([expect.objectContaining({ filter: { text: 'login', refs: [], requestsOnly: false, states: [] } })]));
+    replyToLatest('findPipelines', 'foundPipelines', { runs: [run(3, { title: 'Fix login' })], hasMore: false });
+    await settle();
+    expect(view.rows().map(r => r.dataset.run)).toEqual(['3']);
+  });
+
   it('asks for another remote, and for older pipelines', async () => {
     const view = await show(ready([run(1)], { remotes: ['origin', 'fork'], hasMore: true }));
     await fireEvent.click(view.button('Load older pipelines')!);
@@ -336,7 +364,7 @@ describe('PipelinesView', () => {
     pipelineStore.data = ready([run(2), run(1)], { remotes: ['origin', 'fork'], hasMore: true });
     await tick();
     expect(view.button('Load older pipelines')!.disabled).toBe(false);
-    await fireEvent.click([...view.container.querySelectorAll('.filter-btn')].at(-1)!);
+    await fireEvent.click(view.container.querySelector('.filter-btn')!);
     await fireEvent.click(view.button('fork')!);
     expect(of('getPipelines')).toEqual([{ more: true }, { remote: 'fork' }]);
   });

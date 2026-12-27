@@ -7,6 +7,8 @@ export const refKey = (run: Pick<PipelineRun, 'ref' | 'refKind'>): string => `${
 /** A pull request's run is also one of its branch, where the forge names that. */
 const branchKey = (run: PipelineRun) => refKey({ ref: run.ref, refKind: run.refKind === 'request' ? 'branch' : run.refKind });
 
+const MIN_TEXT = 2;
+
 /** What the Pipelines view's search bar limits the runs to, and its open menus. */
 export class PipelineFilter {
   query = $state('');
@@ -53,12 +55,16 @@ export class PipelineFilter {
     return this.query.trim() !== '' || this.refKeys.size > 0 || this.requests !== null || this.states.size > 0;
   }
 
-  /** What to look for among all the remote's runs; null without a filter the
-   *  forge knows: it finds none by a text, and can't leave requests out. */
-  get wanted(): RunsFilter | null {
+  /** What to look for among all the remote's runs; null when there is nothing
+   *  for the host to find: it can't leave requests out. `byText`: whether it is
+   *  to look for the text too, which takes a login. */
+  wanted(byText: boolean): RunsFilter | null {
     const { requestsOnly } = this;
+    const query = this.query.trim();
+    // A single letter is in nearly all.
+    const text = byText && query.length >= MIN_TEXT ? query : '';
     const refs = [...new Set([...this.refKeys].map(key => key.slice(key.indexOf(' ') + 1)))];
-    return refs.length > 0 || requestsOnly || this.states.size > 0 ? { refs, requestsOnly, states: [...this.states] } : null;
+    return text || refs.length > 0 || requestsOnly || this.states.size > 0 ? { text, refs, requestsOnly, states: [...this.states] } : null;
   }
 
   reset(): void {
