@@ -1,4 +1,4 @@
-import { createServer, globalAgent, type IncomingHttpHeaders, type RequestListener, type Server } from 'http';
+import { Agent, createServer, globalAgent, type IncomingHttpHeaders, type RequestListener, type Server } from 'http';
 import type { AddressInfo } from 'net';
 import { gzipSync } from 'zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -109,7 +109,7 @@ describe('a request that is never given a connection', () => {
     const { url, seen } = await serve((_, res) => res.end('ok'));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const answer = request(url, { ...GET, method: 'POST', body: { ref: 'main' } });
-    await vi.advanceTimersByTimeAsync(2_999);
+    await vi.advanceTimersByTimeAsync(299);
     expect(seen).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(await answer).toBe('ok');
@@ -118,6 +118,37 @@ describe('a request that is never given a connection', () => {
     expect(seen[0].authorization).toBe(`Bearer ${TOKEN}`);
     expect(held).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('goes on waiting for the editor where there is no direct way, as behind a proxy', async () => {
+    type Adds = { addRequest(req: { destroy(err: Error): void }, ...rest: unknown[]): void };
+    const add = (Agent.prototype as unknown as Adds).addRequest;
+    let give = () => {};
+    vi.spyOn(globalAgent as unknown as Adds, 'addRequest').mockImplementation((...args) => { give = () => add.apply(globalAgent as unknown as Adds, args); });
+    const direct = vi.spyOn(Agent.prototype as unknown as Adds, 'addRequest').mockImplementation(req => { req.destroy(new Error('no way')); });
+    const request = await fresh();
+    const { url, seen } = await serve((_, res) => res.end('ok'));
+    const answer = request(url, { ...GET, method: 'POST', body: { ref: 'main' } });
+    await vi.waitFor(() => expect(direct).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    give();
+    expect(await answer).toBe('ok');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('takes the first to connect, and sends nothing twice', async () => {
+    type Adds = { addRequest(...args: unknown[]): void };
+    const add = (Agent.prototype as unknown as Adds).addRequest;
+    const late: Array<() => void> = [];
+    vi.spyOn(globalAgent as unknown as Adds, 'addRequest').mockImplementation((...args) => { late.push(() => add.apply(globalAgent, args)); });
+    const request = await fresh();
+    const { url, seen } = await serve((_, res) => setTimeout(() => res.end('ok'), 50));
+    const answer = request(url, { ...GET, method: 'POST', body: { ref: 'main' } });
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    // Now the editor gives its connection too.
+    late[0]();
+    expect(await answer).toBe('ok');
+    expect(seen).toHaveLength(1);
   });
 
   it('leaves one alone that has its connection and only waits for the answer', async () => {

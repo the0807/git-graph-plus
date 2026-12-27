@@ -59,14 +59,15 @@ interface Response {
 }
 
 /** VS Code gives an extension's request its connection only once it knows the
- *  proxy and certificates, and waits for those without a limit. */
-const NO_SOCKET_MS = 3_000;
+ *  proxy and certificates, and waits for those without a limit. After this long
+ *  a direct one is tried beside it. */
+const NO_SOCKET_MS = 300;
 /** How long the next requests don't wait for that again. */
 const DIRECT_MS = 10 * 60_000;
 let directUntil = 0;
 
 /** `direct`: past VS Code, which replaces only the modules' `request` and `get`. */
-function open(url: URL, options: http.RequestOptions, direct: boolean): http.ClientRequest {
+function connect(url: URL, options: http.RequestOptions, direct: boolean): http.ClientRequest {
   const secure = url.protocol === 'https:';
   if (!direct) return (secure ? https : http).request(url, options);
   const agent = secure ? new https.Agent() : new http.Agent();
@@ -86,13 +87,16 @@ function exchange(url: URL, options: RequestOptions, headers: Record<string, str
         ...headers,
       },
     };
-    let req: http.ClientRequest;
+    /** Those that may still answer: of two, the first with a connection. */
+    let open: http.ClientRequest[] = [];
     let held: ReturnType<typeof setTimeout> | undefined;
     const fail = (err: ForgeError) => {
       clearTimeout(deadline);
       clearTimeout(held);
       reject(err);
-      req.destroy();
+      const all = open;
+      open = [];
+      for (const req of all) req.destroy();
     };
     const offline = () => fail(new ForgeError('offline', `No answer (${url.host})`));
     // For the whole exchange: req.setTimeout starts only with a connection.
@@ -121,23 +125,38 @@ function exchange(url: URL, options: RequestOptions, headers: Record<string, str
         resolve({ status: res.statusCode ?? 0, headers: res.headers, text: all.subarray(Math.max(0, all.length - options.maxBytes)).toString('utf8') });
       });
     };
+    /** Drop the others: without a connection, nothing of them was sent. */
+    const connected = (req: http.ClientRequest) => {
+      clearTimeout(held);
+      const others = open.filter(other => other !== req);
+      open = [req];
+      for (const other of others) other.destroy();
+    };
     const start = (direct: boolean) => {
-      const sent = open(url, requestOptions, direct);
-      req = sent;
-      sent.on('error', () => { if (req === sent) offline(); });
-      sent.on('response', answered);
-      if (direct) {
-        sent.on('response', () => { directUntil = Date.now() + DIRECT_MS; });
-      } else {
+      const req = connect(url, requestOptions, direct);
+      open.push(req);
+      req.on('error', () => {
+        if (!open.includes(req)) return;
+        open = open.filter(other => other !== req);
+        // Behind a proxy a direct one fails: the editor may still find the way.
+        if (open.length === 0) offline();
+      });
+      req.on('response', res => {
+        if (direct) directUntil = Date.now() + DIRECT_MS;
+        answered(res);
+      });
+      req.on('socket', socket => {
+        if (!open.includes(req)) return;
+        if (!direct || !socket.connecting) connected(req);
+        else socket.once(url.protocol === 'https:' ? 'secureConnect' : 'connect', () => { if (open.includes(req)) connected(req); });
+      });
+      if (!direct) {
         held = setTimeout(() => {
-          logWarning(`no connection to ${url.host} from the editor, which may be looking for a proxy: connecting directly`);
+          logWarning(`no connection to ${url.host} from the editor yet, which may be looking for a proxy: trying directly too`);
           start(true);
-          // Nothing of it was sent, so nothing is asked twice.
-          sent.destroy();
         }, NO_SOCKET_MS);
-        sent.on('socket', () => clearTimeout(held));
       }
-      sent.end(body);
+      req.end(body);
     };
     start(Date.now() < directUntil);
   });

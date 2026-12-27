@@ -156,7 +156,7 @@ export class PanelPipelines {
     }
     if (asked) {
       state.asked = true;
-      this.look();
+      this.lookUnlessFirst();
     }
     else if (moved) this.lookSoon();
   }
@@ -174,7 +174,7 @@ export class PanelPipelines {
   onGraphShown(): void {
     if (this.state.graphShown) return;
     this.state.graphShown = true;
-    if (this.state.refs) this.look();
+    if (this.state.refs) this.lookUnlessFirst();
   }
 
   onVisibility(): void {
@@ -189,12 +189,10 @@ export class PanelPipelines {
       this.schedule(this.state);
       return;
     }
-    const { shown, loading } = this.state;
-    // The first look: its answer is as good, and starting over would take longer.
-    if (loading > 0 && (!this.state.list.runs.length || this.state.coveredFrom !== null)) return;
+    const { shown } = this.state;
     // The user may have signed in elsewhere since.
-    if (shown && !shown.connection) this.connections.drop(shown.project);
-    this.look();
+    if (shown && !shown.connection && !this.firstLook) this.connections.drop(shown.project);
+    this.lookUnlessFirst();
   }
 
   /** The page was loaded, maybe again: it knows nothing and shows the graph. */
@@ -261,6 +259,17 @@ export class PanelPipelines {
   }
 
   // --- When it looks ---
+
+  /** Whether the first look is still going on. */
+  private get firstLook(): boolean {
+    const { loading, list, coveredFrom } = this.state;
+    return loading > 0 && (list.runs.length === 0 || coveredFrom !== null);
+  }
+
+  /** The first look's answer is as good, and starting over would take longer. */
+  private lookUnlessFirst(): void {
+    if (!this.firstLook) this.look();
+  }
 
   private look(): void {
     runInBackground(this.load(), 'pipeline status');

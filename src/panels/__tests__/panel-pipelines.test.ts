@@ -216,6 +216,22 @@ describe('PanelPipelines: the very latest runs', () => {
     expect([ready().runs.length, ready().coveredFrom]).toEqual([51, undefined]);
   });
 
+  it('looks once when the tab is opened before the graph and its refs are there', async () => {
+    let connected = () => {};
+    connectTo.mockImplementationOnce(() => new Promise(resolve => { connected = () => resolve(connection); }));
+    pipelines.onRefs(refs(60));
+    pipelines.setInView(true);
+    await settle();
+    pipelines.onRefs(refs(60), true);
+    pipelines.onGraphShown();
+    connected();
+    await settle();
+    expect(ready().runs).toHaveLength(20);
+    answer();
+    await settle();
+    expect(lists().filter(r => !r.path.includes('head_sha'))).toHaveLength(1);
+  });
+
   it('finds the login while the graph is being read, but posts nothing yet', async () => {
     pipelines.onRefs(refs(60));
     await settle();
