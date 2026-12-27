@@ -32,12 +32,17 @@
   import { shortHash } from './lib/utils/hash-abbrev.svelte';
   import { onHostMessage } from './lib/utils/host-request';
   import { OperationStatus } from './lib/utils/operation-status.svelte';
+  import { rememberView, resumeView } from './lib/view-memory';
   import { getVsCodeApi } from './lib/vscode-api';
   import { leaveCopy } from './lib/leave-copy';
   import { followMotionSetting } from './lib/motion.svelte';
   import { followFullscreen } from './lib/utils/panel-resize-motion.svelte';
 
   const vscode = getVsCodeApi();
+
+  // Before the first render, or the graph would show for a moment.
+  const { limit: savedLimit } = resumeView();
+  $effect(rememberView);
 
   const filters = new GraphFilters();
   const operation = new OperationStatus();
@@ -88,7 +93,7 @@
 
     // Request initial data
     commitStore.setLoading(true);
-    vscode.postMessage({ type: 'getLog', payload: {} });
+    vscode.postMessage({ type: 'getLog', payload: savedLimit === null ? {} : { limit: savedLimit } });
     vscode.postMessage({ type: 'getBranches' });
     vscode.postMessage({ type: 'getRepoList' });
 

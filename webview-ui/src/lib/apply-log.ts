@@ -7,6 +7,7 @@ import { rowFlashStore } from './stores/row-effects.svelte';
 import { signatureStore } from './stores/signatures.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { CommitGraphData } from './types';
+import { resumeGraph } from './view-memory';
 
 // After the graph is replaced (refresh, rebase, amend, filter change), the
 // previously selected commit may no longer exist in the new list. Clear such
@@ -68,6 +69,7 @@ function movesTo(data: CommitGraphData, filled: boolean): boolean {
 export function applyLog(data: CommitGraphData, filled = false): boolean {
   graphViewStore.morph = movesTo(data, filled);
   commitStore.setData(data);
+  resumeGraph();
   const selectionDropped = pruneInvalidSelection();
   signatureStore.retryFailed();
   pipelineStore.commits.retry();

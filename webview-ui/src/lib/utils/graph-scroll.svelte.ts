@@ -4,6 +4,7 @@ import { rowShift } from '../row-shift';
 import { graphViewStore } from '../stores/graph-view';
 import { uiStore } from '../stores/ui.svelte';
 import { motionOff } from '../motion.svelte';
+import { rememberView } from '../view-memory';
 
 // Rows of breathing room kept between the selection and the viewport edge when
 // stepping with the arrow keys, so context above/below the selection stays visible.
@@ -121,6 +122,7 @@ export class GraphScroll {
     const row = Math.floor(this.top / ROW_HEIGHT);
     const hash = row > 0 ? this.options.hashAt(row) : undefined;
     graphViewStore.anchor = hash === undefined ? null : { hash, offset: this.top - row * ROW_HEIGHT };
+    rememberView();
   }
 
   /** Scroll back to where the graph was when it was last on the page. */
@@ -143,6 +145,8 @@ export class GraphScroll {
     const { container, topBefore } = this;
     if (!container) return;
     if (container.clientHeight === 0) { this.restoreWhenShown = true; return; }
+    // The first ones: to where the page was before it was loaded again.
+    if (before.length === 0) { this.restore(); return; }
     if (topBefore < ROW_HEIGHT) return;
     const shift = rowShift(before, Math.floor(topBefore / ROW_HEIGHT), this.options.position);
     const target = shift === null ? 0 : topBefore + shift * ROW_HEIGHT;

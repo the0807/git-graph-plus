@@ -13,8 +13,8 @@ vi.mock('../../worker/protocol', () => ({ parseViewFile: (text: string) => ({ te
 const appScript = () => document.querySelector('script[src="../web/main.js"]');
 let readFile: ReturnType<typeof vi.fn>;
 
-async function boot() {
-  vi.stubGlobal('orca', { locale: 'en', plugin: {}, document: { get: readFile }, on: vi.fn() });
+async function boot(viewState = {}) {
+  vi.stubGlobal('orca', { locale: 'en', plugin: {}, document: { get: readFile, ...viewState }, on: vi.fn() });
   vi.resetModules();
   await import('../main');
 }
@@ -34,6 +34,31 @@ describe('the graph tab', () => {
     expect(followEditorFont).toHaveBeenCalledOnce();
     window.acquireVsCodeApi().postMessage({ type: 'webviewReady' });
     expect(connection.send).toHaveBeenCalledWith({ type: 'webviewReady' });
+  });
+
+  it('keeps the state of the app with Orca, where it can', async () => {
+    const setViewState = vi.fn();
+    await boot({ getViewState: () => ({ view: 1 }), setViewState });
+    await vi.waitFor(() => expect(appScript()).not.toBeNull());
+    const api = window.acquireVsCodeApi();
+    expect(api.getState()).toEqual({ view: 1 });
+    api.setState({ view: 2, none: undefined });
+    expect(setViewState.mock.calls).toEqual([[{ view: 2 }]]);
+    expect(Object.keys(setViewState.mock.calls[0][0])).toEqual(['view']);
+    setViewState.mockImplementation(() => { throw new Error('too long'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    api.setState({ view: 3 });
+    expect([api.getState(), warn.mock.calls.length]).toEqual([{ view: 3 }, 1]);
+    warn.mockRestore();
+  });
+
+  it('keeps it in the page in an older Orca', async () => {
+    await boot();
+    await vi.waitFor(() => expect(appScript()).not.toBeNull());
+    const api = window.acquireVsCodeApi();
+    expect(api.getState()).toBeUndefined();
+    api.setState({ view: 1 });
+    expect(api.getState()).toEqual({ view: 1 });
   });
 
   it('says why it could not connect, and tries again from there', async () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { graphColumns, ROW_HEIGHT } from '../../graph-viewport';
+import { graphViewStore } from '../../stores/graph-view';
 import { uiStore } from '../../stores/ui.svelte';
 import { GraphScroll } from '../graph-scroll.svelte';
 
@@ -57,6 +58,13 @@ describe('GraphScroll', () => {
     expect(el.scrollTop).toBe(50 * ROW_HEIGHT + ROW_HEIGHT / 2 - 150);
     resize(el, { clientHeight: 0 });
     expect(scroll.center('10')).toBe(false);
+  });
+
+  it('goes to the saved place with the first rows', () => {
+    graphViewStore.anchor = { hash: '40', offset: 7 };
+    scroll.notePlace();
+    scroll.keepPlace([]);
+    expect([el.scrollTop, scroll.top]).toEqual([40 * ROW_HEIGHT + 7, 40 * ROW_HEIGHT + 7]);
   });
 
   it('goes straight to near a far row and glides the rest, from the side it came from', () => {

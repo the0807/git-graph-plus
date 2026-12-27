@@ -15,7 +15,12 @@ import type { PluginBridge } from './worker-session';
 interface OrcaFrame extends TaskHost, EditorFontSource {
   readonly locale: string;
   readonly plugin: PluginBridge;
-  readonly document: { get(): Promise<{ content: { text: string } }> };
+  readonly document: {
+    get(): Promise<{ content: { text: string } }>;
+    /** Since Orca 1.4.324: kept for the tab while Orca runs, up to 16,384 characters of JSON. */
+    getViewState?(): unknown;
+    setViewState?(state: unknown): void;
+  };
   on(event: 'theme', handler: () => void): unknown;
   on(event: 'editor.typography.changed', handler: (font: EditorFont) => void): unknown;
 }
@@ -68,12 +73,24 @@ async function boot(): Promise<void> {
   window.acquireVsCodeApi = () => ({
     postMessage: message => connection.send(message),
     getState: () => state,
-    setState: next => { state = next; },
+    setState: next => {
+      state = next;
+      // Orca unloads the tab when another one is shown.
+      try {
+        // Without what is undefined, which it doesn't take.
+        orca.document.setViewState?.(JSON.parse(JSON.stringify(next)));
+      } catch (err) {
+        // Too long: the tab then goes back to what was kept before.
+        console.warn('Git Graph+: the view was not kept', err);
+      }
+    },
   });
 
   const start = async (): Promise<void> => {
     try {
       const { content } = await orca.document.get();
+      // There once the document is.
+      state = orca.document.getViewState?.() ?? undefined;
       await connection.open(parseViewFile(content.text), language);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
