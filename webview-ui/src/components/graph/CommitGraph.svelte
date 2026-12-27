@@ -14,7 +14,6 @@
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { graphViewStore } from '../../lib/stores/graph-view';
   import { modalStore } from '../../lib/stores/modals.svelte';
-  import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { rowFlashStore } from '../../lib/stores/row-effects.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
@@ -172,8 +171,9 @@
   let dateColWidth = $derived(measureColumnWidth(dateMeasureEl, [t('graph.date'), ...dateFormatStore.widthSamples()], DATE_COL));
 
   // The pipeline icons end the message column, and get one of their own among
-  // the pinned ones when the graph scrolls sideways.
-  const statusWidth = $derived(pipelineStore.inGraph ? 20 : 0);
+  // the pinned ones when the graph scrolls sideways. It is there before they
+  // are, and without any: the messages would be cut anew when they come in.
+  const statusWidth = $derived(uiStore.showPipelineStatus ? 20 : 0);
 
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message. Author/sha mirror the fixed CSS widths.

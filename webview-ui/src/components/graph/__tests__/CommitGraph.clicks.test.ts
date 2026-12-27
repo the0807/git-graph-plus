@@ -230,7 +230,7 @@ describe('CommitGraph row clicks and double-click checkout (#134)', () => {
     await fireEvent.keyDown(rows[1], { key: ' ' });
     expect(Array.from(rows, r => r.getAttribute('aria-selected'))).toEqual(Array.from(rows, (_, i) => String(i === 1)));
     expect(rows[1].getAttribute('aria-rowindex')).toBe('2');
-    expect(rows[1].querySelectorAll('[role="gridcell"]')).toHaveLength(4);
+    expect(rows[1].querySelectorAll('[role="gridcell"]')).toHaveLength(5);
   });
 
   it('with ref-badge double-click checkout off, Enter on a badge checks nothing out either', async () => {

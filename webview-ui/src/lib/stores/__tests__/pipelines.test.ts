@@ -31,10 +31,10 @@ describe('pipelineStore', () => {
 
   it('knows no runs without a connection, nor after a switch', () => {
     pipelineStore.data = { remotes: ['origin'], remote: null, state: 'unsupported', host: 'example.com' };
-    expect([pipelineStore.stateOf(A), pipelineStore.inGraph]).toEqual([null, false]);
+    expect(pipelineStore.stateOf(A)).toBeNull();
     pipelineStore.data = ready([run(1, { hash: A })]);
     pipelineStore.selectedRunId = '1';
-    expect(pipelineStore.inGraph).toBe(true);
+    expect(pipelineStore.stateOf(A)).toBe('passed');
     pipelineStore.clear();
     expect([pipelineStore.data, pipelineStore.selectedRunId, pipelineStore.stateOf(A)]).toEqual([null, null, null]);
   });

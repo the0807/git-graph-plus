@@ -79,11 +79,6 @@ class PipelineStore {
     if (this.data?.remote === remote) this.commits.receive(hashes, runs);
   }
 
-  /** Whether the graph has icons to show, or may find some. */
-  get inGraph(): boolean {
-    return uiStore.showPipelineStatus && this.states.size > 0;
-  }
-
   /** Show the commit's run that its icon stands for. */
   open(hash: string): void {
     const state = this.stateOf(hash);

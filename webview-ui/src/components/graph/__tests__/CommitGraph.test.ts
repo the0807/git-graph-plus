@@ -38,6 +38,16 @@ describe('CommitGraph smoke', () => {
     expect(container.querySelectorAll('.commit-row').length).toBe(3);
   });
 
+  it('has the column of the pipeline icons before they are here, unless they are off', async () => {
+    commitStore.setData(makeGraphData([makeCommit('h1', 'first')]));
+    const { container } = renderCommitGraph();
+    await tick();
+    expect(container.querySelector<HTMLElement>('.col-status')!.style.width).toBe('20px');
+    uiStore.showPipelineStatus = false;
+    await tick();
+    expect(container.querySelector('.col-status')).toBeNull();
+  });
+
   it('labels the UNCOMMITTED row with its staged and unstaged counts', async () => {
     commitStore.setData(makeGraphData([
       { ...makeCommit('UNCOMMITTED', 'Uncommitted changes'), uncommitted: { staged: 2, unstaged: 3 } },
