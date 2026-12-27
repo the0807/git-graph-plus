@@ -4,40 +4,49 @@ import { RefreshQueue } from '../refresh-queue';
 describe('RefreshQueue', () => {
   it('starts a refresh when none runs, and queues nothing after it', () => {
     const q = new RefreshQueue();
-    expect(q.tryStart('status', false)).toBe(true);
+    expect(q.tryStart('status')).toBe(true);
     expect(q.finish()).toBeNull();
-    expect(q.tryStart('full', false)).toBe(true);
+    expect(q.tryStart('full')).toBe(true);
   });
 
   it('merges refreshes asked for while one runs into one pass, full winning over status', () => {
     const q = new RefreshQueue();
-    q.tryStart('status', false);
-    expect(q.tryStart('full', false)).toBe(false);
-    expect(q.tryStart('status', false)).toBe(false);
-    expect(q.finish()).toEqual({ scope: 'full', revealHead: false });
+    q.tryStart('status');
+    expect(q.tryStart('full')).toBe(false);
+    expect(q.tryStart('status')).toBe(false);
+    expect(q.finish()).toEqual({ scope: 'full', showHead: undefined });
   });
 
   it('keeps a status-only pass status', () => {
     const q = new RefreshQueue();
-    q.tryStart('full', false);
-    q.tryStart('status', false);
-    expect(q.finish()).toEqual({ scope: 'status', revealHead: false });
+    q.tryStart('full');
+    q.tryStart('status');
+    expect(q.finish()).toEqual({ scope: 'status', showHead: undefined });
   });
 
-  it('keeps a request to reveal HEAD from any merged refresh', () => {
+  it('scrolls to HEAD when one merged refresh asks for that and another for a tint', () => {
+    for (const order of [['scroll', 'tint'], ['tint', 'scroll']] as const) {
+      const q = new RefreshQueue();
+      q.tryStart('full');
+      for (const show of order) q.tryStart('full', show);
+      expect(q.finish()?.showHead).toBe('scroll');
+    }
+  });
+
+  it('keeps a request to show HEAD from any merged refresh', () => {
     const q = new RefreshQueue();
-    q.tryStart('full', false);
-    q.tryStart('full', true);
-    q.tryStart('status', false);
-    expect(q.finish()).toEqual({ scope: 'full', revealHead: true });
+    q.tryStart('full');
+    q.tryStart('full', 'scroll');
+    q.tryStart('status');
+    expect(q.finish()).toEqual({ scope: 'full', showHead: 'scroll' });
   });
 
   it('starts afresh after the queued pass is taken', () => {
     const q = new RefreshQueue();
-    q.tryStart('full', false);
-    q.tryStart('full', true);
+    q.tryStart('full');
+    q.tryStart('full', 'scroll');
     q.finish();
-    expect(q.tryStart('status', false)).toBe(true);
+    expect(q.tryStart('status')).toBe(true);
     expect(q.finish()).toBeNull();
   });
 });

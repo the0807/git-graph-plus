@@ -56,9 +56,9 @@ describe('local changes before switching the working tree', () => {
 
 // An operation that moves HEAD asks the refresh to scroll the graph to it.
 describe('revealing HEAD after a rebase', () => {
-  const REVEAL = ['full', { revealHead: true }];
+  const REVEAL = ['full', { showHead: 'scroll' }];
 
-  it('rebase, drag rebase and interactive rebase refresh with revealHead', async () => {
+  it('rebase, drag rebase and interactive rebase scroll to it', async () => {
     gitReturns('branches', [{ name: 'topic', current: true, ahead: 0, behind: 0, hash: 'h' }]);
     await send({ type: 'rebase', payload: { onto: 'main' } });
     await send({ type: 'dragRebase', payload: { source: 'topic', target: 'main' } });
@@ -67,13 +67,19 @@ describe('revealing HEAD after a rebase', () => {
     expect(h.git.rebase).toHaveBeenLastCalledWith('refs/heads/main');
   });
 
-  it('continueOperation reveals HEAD only when the operation it continues is a rebase', async () => {
+  it('drag merge only tints it', async () => {
+    gitReturns('branches', [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }]);
+    await send({ type: 'dragMerge', payload: { source: 'topic', target: 'main' } });
+    expect(h.ctxMocks.refreshAll.mock.calls).toEqual([['full', { showHead: 'tint' }]]);
+  });
+
+  it('continueOperation scrolls to HEAD only when the operation it continues is a rebase', async () => {
     gitReturns('getOperationState', { type: 'rebase' }, { type: null }, { type: 'cherry-pick' }, { type: null });
     await send({ type: 'continueOperation' });
     await send({ type: 'continueOperation' });
     expect(h.ctxMocks.refreshAll.mock.calls).toEqual([
-      ['full', { revealHead: true }],
-      ['full', { revealHead: false }],
+      ['full', { showHead: 'scroll' }],
+      ['full', { showHead: 'tint' }],
     ]);
   });
 });

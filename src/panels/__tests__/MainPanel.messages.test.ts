@@ -645,18 +645,18 @@ describe('MainPanel error handling', () => {
 
   it('scrolls the graph to HEAD when a rebase stops at a conflict, not a merge', async () => {
     const stopped = (op: string) => new GitError('', 1, [op], 'CONFLICT (content): Merge conflict in a.ts\n');
-    const revealHead = () => (postedOfType('fullRefresh').at(-1)!.payload as { revealHead?: boolean }).revealHead;
+    const showHead = () => (postedOfType('fullRefresh').at(-1)!.payload as { showHead?: string }).showHead;
     H.git.getConflictFiles.mockResolvedValue(['a.ts']);
 
     H.git.rebase.mockRejectedValue(stopped('rebase'));
     H.git.getOperationState.mockResolvedValue({ type: 'rebase' });
     await dispatch({ type: 'rebase', payload: { onto: 'main' } });
-    expect(revealHead()).toBe(true);
+    expect(showHead()).toBe('scroll');
 
     H.git.merge.mockRejectedValue(stopped('merge'));
     H.git.getOperationState.mockResolvedValue({ type: 'merge' });
     await dispatch({ type: 'merge', payload: { branch: 'x' } });
-    expect(revealHead()).toBeUndefined();
+    expect(showHead()).toBeUndefined();
   });
 
   it('still shows a failure that an unresolved conflict did not cause', async () => {

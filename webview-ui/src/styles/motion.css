@@ -120,8 +120,8 @@
 
 .motion-bar { animation: bar-in var(--motion-bar) ease-out; }
 
-/* HEAD's row after a jump to it, which leaves the selection where it is. The
-   tint lies over the row, so it shows on a selected or marked one too, and lets
+/* HEAD's row after a jump to it or a new commit there, which leave the selection
+   where it is. The tint lies over the row, so it shows on a selected or marked one too, and lets
    the row's text through. */
 .row-flash::after {
   content: '';

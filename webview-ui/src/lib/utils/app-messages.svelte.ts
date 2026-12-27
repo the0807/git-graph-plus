@@ -1,4 +1,4 @@
-import { applyLog, revealHeadAfterOperation } from '../apply-log';
+import { applyLog, showHeadAfterOperation } from '../apply-log';
 import { conflictOpLabel } from '../conflict-op-label';
 import { endsConflict } from '../ends-conflict';
 import { openHostModal } from '../host-modal';
@@ -68,7 +68,7 @@ export class AppMessages {
           // A full refresh carries the normal graph, so end the view of a
           // slice: its banner would outlive it.
           uiStore.slice = null;
-          if (msg.payload.revealHead) revealHeadAfterOperation(selectionDropped, this.jumpToHead);
+          if (msg.payload.showHead) showHeadAfterOperation(msg.payload.showHead, selectionDropped, this.jumpToHead);
           this.settleReveal();
           fileHistoryStore.refresh();
         }

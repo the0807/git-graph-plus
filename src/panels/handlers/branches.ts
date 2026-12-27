@@ -250,7 +250,7 @@ export const branchesHandlers = {
       done: t('merged', name),
       pushed: t('mergedAndPushed', name),
     });
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   amendCommit: async (ctx, message) => {
@@ -260,14 +260,14 @@ export const branchesHandlers = {
     const pushOutcome = message.payload.pushAfter ? await pushAfter(ctx, 'pushAfterAmendFailed', 'with-lease') : null;
     ctx.postOperationComplete('amendCommit');
     announceWithPush(pushOutcome, { done: t('commitAmended'), pushed: t('commitAmendedAndPushed') });
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   reset: async (ctx, message) => {
     await ctx.gitService.reset(message.payload.ref, message.payload.mode);
     ctx.postOperationComplete('reset');
     void vscode.window.showInformationMessage(t('resetComplete', await ctx.abbrev(message.payload.ref)));
-    await ctx.refreshAll('full', { revealHead: true });
+    await ctx.refreshAll('full', { showHead: 'scroll' });
   },
 
   getUndoPlan: async (ctx, message) => {
@@ -282,7 +282,7 @@ export const branchesHandlers = {
     await ctx.gitService.undo(message.payload.plan);
     ctx.postOperationComplete('undo');
     void vscode.window.showInformationMessage(t('undone'));
-    await ctx.refreshAll('full', { revealHead: true });
+    await ctx.refreshAll('full', { showHead: 'scroll' });
   },
 
   cherryPick: async (ctx, message) => {
@@ -300,7 +300,7 @@ export const branchesHandlers = {
       ? t('nCommits', String(picks.length))
       : await ctx.abbrev(picks[0]);
     announceWithPush(pushOutcome, { done: t('cherryPicked', cherryLabel), pushed: t('cherryPickedAndPushed', cherryLabel) });
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', message.payload.noCommit ? {} : { showHead: 'tint' });
   },
 
   revert: async (ctx, message) => {
@@ -313,28 +313,28 @@ export const branchesHandlers = {
     ctx.postOperationComplete('revert');
     const reverted = await ctx.abbrev(message.payload.commit);
     announceWithPush(pushOutcome, { done: t('reverted', reverted), pushed: t('revertedAndPushed', reverted) });
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', message.payload.noCommit ? {} : { showHead: 'tint' });
   },
 
   commitFixup: async (ctx, message) => {
     await ctx.gitService.commitFixup(message.payload.commit);
     ctx.postOperationComplete('commitFixup');
     void vscode.window.showInformationMessage(t('committedFixup', await ctx.abbrev(message.payload.commit)));
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   commitSquash: async (ctx, message) => {
     await ctx.gitService.commitSquash(message.payload.commit);
     ctx.postOperationComplete('commitSquash');
     void vscode.window.showInformationMessage(t('committedSquash', await ctx.abbrev(message.payload.commit)));
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   commitAmendFixup: async (ctx, message) => {
     await ctx.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
     ctx.postOperationComplete('commitAmendFixup');
     void vscode.window.showInformationMessage(t('committedAmendFixup', await ctx.abbrev(message.payload.commit)));
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   createTag: async (ctx, message) => {

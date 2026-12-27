@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeCommit } from '../../__tests__/commit-fixture';
-import { applyLog, revealHeadAfterOperation } from '../apply-log';
+import { applyLog, showHeadAfterOperation } from '../apply-log';
 import { commitStore } from '../stores/commits.svelte';
 import { graphViewStore } from '../stores/graph-view';
 import { uiStore } from '../stores/ui.svelte';
@@ -55,14 +55,14 @@ describe('the move to a changed graph', () => {
   });
 });
 
-describe('revealHeadAfterOperation', () => {
+describe('showHeadAfterOperation', () => {
   it('only scrolls to HEAD while the selection is still there, else selects it', () => {
     const jump = vi.fn();
     uiStore.selectSingle('b');
-    revealHeadAfterOperation(false, jump);
+    showHeadAfterOperation('scroll', false, jump);
     expect(jump).toHaveBeenCalledTimes(1);
     expect(uiStore.selectedCommitHash).toBe('b');
-    revealHeadAfterOperation(true, jump);
+    showHeadAfterOperation('scroll', true, jump);
     expect(jump).toHaveBeenCalledTimes(1);
     expect(uiStore.selectedCommitHash).toBe('a');
   });

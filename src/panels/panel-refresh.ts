@@ -45,7 +45,7 @@ export class PanelRefresh {
     // started: the change it saw may still be going on (a fetch writing ref
     // after ref), and the watcher holds events during its own cooldown instead.
     if (!options.fromWatcher) this.host.suppressWatcher();
-    if (!this.queue.tryStart(scope, options.revealHead === true)) {
+    if (!this.queue.tryStart(scope, options.showHead)) {
       // Merged into the pass queued behind the running one: settle when that
       // pass has posted, so a caller's follow-up (a reveal after a repo
       // switch) sees the data it asked for, not the running pass's.
@@ -116,7 +116,7 @@ export class PanelRefresh {
             payload: {
               logData: buildLogData(read.fetched, branchData.branches, read.filter),
               branchData,
-              ...(options.revealHead ? { revealHead: true } : {}),
+              ...(options.showHead ? { showHead: options.showHead } : {}),
             },
           });
         } else {
@@ -141,7 +141,7 @@ export class PanelRefresh {
         // Whatever asked for it, a queued pass absorbs nothing: an operation's
         // refresh already ran, and dropping changes here could lose a real one.
         runInBackground(
-          this.run(next.scope, { fromWatcher: true, revealHead: next.revealHead }).finally(() => waiting?.resolve()),
+          this.run(next.scope, { fromWatcher: true, showHead: next.showHead }).finally(() => waiting?.resolve()),
           'refresh',
         );
       } else {

@@ -82,7 +82,7 @@ export async function reportOperationError(panel: ErrorHost, err: unknown, messa
     // Focus the Source Control sidebar so the user can resolve conflicts
     runInBackground(Promise.resolve(vscode.commands.executeCommand('workbench.view.scm')), 'focusing Source Control');
     // A rebase stops with HEAD on the commit it was applying: show it.
-    await panel.refreshAll('full', { revealHead: opState.type === 'rebase' });
+    await panel.refreshAll('full', opState.type === 'rebase' ? { showHead: 'scroll' } : {});
   } else {
     panel.post({
       type: 'error',

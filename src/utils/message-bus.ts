@@ -12,6 +12,13 @@ export interface LfsData {
   locks: LfsLock[];
 }
 
+/** What the graph does with HEAD's row after an operation. 'scroll' goes to it
+ *  and tints it, when HEAD went elsewhere (a rebase, a reset, a rebase stopped
+ *  at a conflict). 'tint' leaves the view where it is, when a commit was added
+ *  on top or replaced there (a merge, a cherry-pick, an amend): the user may be
+ *  at the next one to pick. */
+export type ShowHead = 'scroll' | 'tint';
+
 /** An operation the host reports done with `operationComplete`, which the
  *  webview matches by name (e.g. to close its modal or progress). */
 export type CompletedOperation =
@@ -232,9 +239,7 @@ export type ExtensionMessage =
    *  the graph is unchanged, so only that row is sent, not the whole log. */
   | { type: 'uncommittedRow'; payload: { row: Commit } }
   | { type: 'branchData'; payload: BranchData }
-  /** `revealHead`: the refresh follows an operation that moved HEAD (a rebase,
-   *  a reset, a rebase stopped at a conflict), so the graph scrolls to it. */
-  | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; revealHead?: boolean } }
+  | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; showHead?: ShowHead } }
   | { type: 'commitDiffData'; payload: { hash?: string; files: ChangedFile[] } }
   | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; failed?: boolean; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }

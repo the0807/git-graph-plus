@@ -42,7 +42,7 @@ export const rebaseHandlers = {
     ctx.postOperationComplete('rebase');
     const onto = await ctx.abbrev(message.payload.onto);
     announceWithPush(pushOutcome, { done: t('rebased', onto), pushed: t('rebasedAndPushed', onto) });
-    await ctx.refreshAll('full', { revealHead: true });
+    await ctx.refreshAll('full', { showHead: 'scroll' });
   },
 
   dragRebase: async (ctx, message) => {
@@ -53,7 +53,7 @@ export const rebaseHandlers = {
     void vscode.window.showInformationMessage(
       t('rebasedBranchOnto', message.payload.source, message.payload.target),
     );
-    await ctx.refreshAll('full', { revealHead: true });
+    await ctx.refreshAll('full', { showHead: 'scroll' });
   },
 
   dragMerge: async (ctx, message) => {
@@ -64,7 +64,7 @@ export const rebaseHandlers = {
     void vscode.window.showInformationMessage(
       t('mergedBranchInto', message.payload.source, message.payload.target),
     );
-    await ctx.refreshAll();
+    await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   interactiveRebase: async (ctx, message) => {
@@ -78,7 +78,7 @@ export const rebaseHandlers = {
     } else {
       void vscode.window.showInformationMessage(t('interactiveRebaseComplete'));
     }
-    await ctx.refreshAll('full', { revealHead: true });
+    await ctx.refreshAll('full', { showHead: 'scroll' });
   },
 
   runClassicRebase: async (ctx, message) => {
@@ -152,7 +152,7 @@ export const rebaseHandlers = {
     } else {
       ctx.postOperationComplete('continue');
     }
-    await ctx.refreshAll('full', { revealHead: continuingRebase });
+    await ctx.refreshAll('full', { showHead: continuingRebase ? 'scroll' : 'tint' });
   },
 
   abortOperation: async (ctx) => {

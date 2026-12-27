@@ -155,16 +155,16 @@ describe('MainPanel orchestration logic', () => {
     expect(postedOfType('branchData').length).toBeGreaterThan(0);
   });
 
-  it('a refresh asked to reveal HEAD while another runs passes the request on to the queued one', async () => {
+  it('a refresh asked to scroll to HEAD while another runs passes the request on to the queued one', async () => {
     await dispatch({ type: 'getLog', payload: {} });
     let resolveFirst!: (v: unknown) => void;
     H.git.log
       .mockImplementationOnce(() => new Promise(r => { resolveFirst = r as (v: unknown) => void; }))
       .mockResolvedValue([commit('aaaaaaa1')]);
-    const panel = MainPanel.currentPanel as unknown as { refreshAll(scope?: string, options?: { revealHead?: boolean }): Promise<void> };
+    const panel = MainPanel.currentPanel as unknown as { refreshAll(scope?: string, options?: { showHead?: string }): Promise<void> };
     const first = panel.refreshAll();
     let queuedSettled = false;
-    const queuedCall = panel.refreshAll('full', { revealHead: true }).then(() => { queuedSettled = true; }); // queued behind the first
+    const queuedCall = panel.refreshAll('full', { showHead: 'scroll' }).then(() => { queuedSettled = true; }); // queued behind the first
     await Promise.resolve();
     expect(queuedSettled).toBe(false);
     resolveFirst([commit('aaaaaaa1')]);
@@ -173,9 +173,9 @@ describe('MainPanel orchestration logic', () => {
     // after a repo switch lands on the new graph.
     await queuedCall;
     expect(postedOfType('fullRefresh')).toHaveLength(2);
-    const [ran, queued] = postedOfType('fullRefresh').map(m => (m.payload as { revealHead?: boolean }).revealHead);
+    const [ran, queued] = postedOfType('fullRefresh').map(m => (m.payload as { showHead?: string }).showHead);
     expect(ran).toBeUndefined();
-    expect(queued).toBe(true);
+    expect(queued).toBe('scroll');
   });
 
   it('refreshAll applies the saved filter before the first getLog so it does not flash the full unfiltered graph', async () => {

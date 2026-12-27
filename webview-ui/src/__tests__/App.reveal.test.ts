@@ -1,3 +1,5 @@
+import type { ShowHead } from '../../../src/utils/message-bus';
+import { rowFlashStore } from '../lib/stores/row-effects.svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { replyToLatest, postFromHost, settle } from './host-reply';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
@@ -391,15 +393,15 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
   });
 });
 
-// A rebase or reset asks the refresh to reveal HEAD (revealHead on fullRefresh).
+// A rebase or reset asks the refresh to reveal HEAD (showHead on fullRefresh).
 describe('App — following HEAD after a rebase or reset', () => {
   const row = (hash: string, head = false) => makeCommit(hash, { refs: head ? [{ type: 'head', name: 'main' }] : [] });
   const branchData = { branches: [], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: '' } };
-  function refresh(commits: Commit[], revealHead?: boolean) {
+  function refresh(commits: Commit[], showHead?: ShowHead) {
     postFromHost('fullRefresh', {
       logData: { commits, hasMore: false, currentLimit: 50 },
       branchData,
-      ...(revealHead ? { revealHead } : {}),
+      ...(showHead ? { showHead } : {}),
     });
   }
 
@@ -411,7 +413,7 @@ describe('App — following HEAD after a rebase or reset', () => {
     await waitFor(() => expect(commitStore.headHash).toBe('old00001'));
     uiStore.selectCommit('old00001');
 
-    refresh([row('new00001', true)], true);
+    refresh([row('new00001', true)], 'scroll');
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('new00001'));
     expect(uiStore.revealRequest?.hash).toBe('new00001');
   });
@@ -424,10 +426,21 @@ describe('App — following HEAD after a rebase or reset', () => {
     const reveal = uiStore.revealRequest;
     const ensureVisible = vi.spyOn(commitStore, 'ensureVisible');
 
-    refresh([row('new00001', true), row('base0001')], true);
+    refresh([row('new00001', true), row('base0001')], 'scroll');
     await waitFor(() => expect(ensureVisible).toHaveBeenCalledWith('new00001', expect.any(Function)));
     expect(uiStore.selectedCommitHash).toBe('base0001');
     expect(uiStore.revealRequest).toBe(reveal);
+  });
+
+  it('tints the new HEAD after a merge or a cherry-pick, and stays where it is', async () => {
+    render(App);
+    refresh([row('head0001', true)]);
+    await waitFor(() => expect(commitStore.headHash).toBe('head0001'));
+    const ensureVisible = vi.spyOn(commitStore, 'ensureVisible');
+
+    refresh([row('new00001', true), row('head0001')], 'tint');
+    await waitFor(() => expect(rowFlashStore.hashes.has('new00001')).toBe(true));
+    expect(ensureVisible).not.toHaveBeenCalled();
   });
 
   it('leaves the view alone on a refresh that did not ask for it', async () => {

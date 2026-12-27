@@ -1,7 +1,9 @@
+import type { ShowHead } from '../../../src/utils/message-bus';
 import { sameGraph } from './same-graph';
 import { commitStore } from './stores/commits.svelte';
 import { pipelineStore } from './stores/pipelines.svelte';
 import { graphViewStore } from './stores/graph-view';
+import { rowFlashStore } from './stores/row-effects.svelte';
 import { signatureStore } from './stores/signatures.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { CommitGraphData } from './types';
@@ -34,12 +36,14 @@ function pruneInvalidSelection(): boolean {
   return false;
 }
 
-// After a rebase or a reset the graph follows HEAD. A selection the
-// operation rewrote away moves to HEAD, so the details panel shows the new
-// commit; a selection still in the graph is kept and the graph only scrolls.
-export function revealHeadAfterOperation(selectionDropped: boolean, jumpToHead: () => void) {
+// After a rebase or a reset the graph follows HEAD, and after a merge or a
+// cherry-pick it only tints it ('tint'). A selection the operation rewrote away
+// moves to HEAD, so the details panel shows the new commit; a selection still in
+// the graph is kept and the graph only scrolls.
+export function showHeadAfterOperation(show: ShowHead, selectionDropped: boolean, jumpToHead: () => void) {
   const head = commitStore.headHash;
   if (!head) return;
+  if (show === 'tint') { rowFlashStore.show([head]); return; }
   if (!selectionDropped) { jumpToHead(); return; }
   commitStore.ensureVisible(head, () => {
     uiStore.selectCommit(head);

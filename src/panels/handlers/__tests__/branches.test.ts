@@ -198,11 +198,32 @@ describe('local changes before switching the working tree', () => {
   });
 });
 
+describe('a new commit at HEAD', () => {
+  const TINT = ['full', { showHead: 'tint' }];
+
+  it('is tinted without scrolling to it', async () => {
+    await send({ type: 'merge', payload: { branch: 'topic' } });
+    await send({ type: 'cherryPick', payload: { commit: 'abc1234' } });
+    await send({ type: 'revert', payload: { commit: 'abc1234' } });
+    await send({ type: 'commitFixup', payload: { commit: 'abc1234' } });
+    await send({ type: 'commitSquash', payload: { commit: 'abc1234' } });
+    expect(h.ctxMocks.refreshAll.mock.calls).toEqual([TINT, TINT, TINT, TINT, TINT]);
+  });
+
+  it('is not claimed when none was made', async () => {
+    await send({ type: 'cherryPick', payload: { commit: 'abc1234', noCommit: true } });
+    await send({ type: 'revert', payload: { commit: 'abc1234', noCommit: true } });
+    gitReturns('merge', 'up-to-date');
+    await send({ type: 'merge', payload: { branch: 'topic' } });
+    expect(h.ctxMocks.refreshAll.mock.calls).toEqual([['full', {}], ['full', {}], []]);
+  });
+});
+
 describe('reset', () => {
-  it('refreshes with revealHead, so the graph scrolls to where HEAD moved', async () => {
+  it('refreshes with showHead, so the graph scrolls to where HEAD moved', async () => {
     await send({ type: 'reset', payload: { ref: 'abc1234', mode: 'hard' } });
     expect(h.git.reset).toHaveBeenCalledWith('abc1234', 'hard');
-    expect(h.ctxMocks.refreshAll).toHaveBeenCalledWith('full', { revealHead: true });
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalledWith('full', { showHead: 'scroll' });
   });
 });
 
@@ -217,7 +238,7 @@ describe('undo', () => {
     const plan = { kind: 'checkout', message: 'm', from: 'a', to: 'main', detached: false } as const;
     await send({ type: 'undo', payload: { plan } });
     expect(h.git.undo).toHaveBeenCalledWith(plan);
-    expect(h.ctxMocks.refreshAll).toHaveBeenCalledWith('full', { revealHead: true });
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalledWith('full', { showHead: 'scroll' });
   });
 });
 
