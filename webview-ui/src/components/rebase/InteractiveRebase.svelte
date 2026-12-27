@@ -10,6 +10,7 @@
   import { onHostMessage, requestFromHost } from '../../lib/utils/host-request';
   import { RebasePlan } from '../../lib/utils/rebase-plan.svelte';
   import { RebaseRowDrag } from '../../lib/utils/rebase-row-drag';
+  import { followReorder } from '../../lib/utils/reorder-motion.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { surfaceFailure } from '../../lib/utils/surface';
   import { getVsCodeApi, type ExtensionMessage } from '../../lib/vscode-api';
@@ -33,6 +34,11 @@
   const plan = new RebasePlan();
   let list = $state<HTMLElement>();
   const rowDrag = new RebaseRowDrag(plan, () => list);
+  followReorder({
+    list: () => list,
+    ids: () => plan.todos.map(todo => todo.hash),
+    still: () => (plan.dragIndex === null ? null : plan.todos[plan.dragIndex].hash),
+  });
   let loading = $state(true);
   // The commits couldn't be read (git failed or the host didn't answer).
   let loadFailed = $state(false);
@@ -271,6 +277,8 @@
   /* Takes whatever height the modal (max 80vh) has left, so only the list
      scrolls; below ~4 rows the modal body scrolls instead. */
   .todo-list {
+    /* Its rows' offsets are read from it (rebase-row-drag.ts). */
+    position: relative;
     flex-shrink: 1;
     min-height: 120px;
     overflow-y: auto;

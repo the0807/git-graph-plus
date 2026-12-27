@@ -9,7 +9,7 @@ Motion says where something came from or went. Without that to say, leave it out
 
 - **Use what is there** before writing an animation:
   - CSS classes of `styles/motion.css`: `.motion-popup` (menus, dropdowns, hover cards), `.motion-overlay` with `.motion-dialog` (modals), `.motion-panel`, `.motion-content` (what took a moment to load), `.motion-wait` (a loading sign), `.motion-chevron`, `.motion-bar`.
-  - In `lib/`: `foldSlide` (folded rows), `bannerSlide` (banners), `leaveCopy` (what closes), `actions/fade-on-change.ts`, `actions/slide-mark.ts`.
+  - In `lib/`: `foldSlide` (folded rows), `bannerSlide` (banners), `leaveCopy` (what closes), `utils/list-motion.svelte.ts` (new rows in a list), `utils/reorder-motion.svelte.ts` (rows in a new order), `actions/fade-on-change.ts`, `actions/slide-mark.ts`.
 - **Times.** An entrance, exit or fold takes 100-200 ms, and closing is no slower than opening. New keyframes and their times go in `motion.css`, not in a component. What changes on hover, focus or a click (a color, a border, an opacity) takes `var(--motion-hover)`, in the component's own style; a `transition` never has a time of its own (a test checks this).
 - **Never make the user wait.** What closes goes at once and `leaveCopy` fades a copy of it, so the next thing can open and take the focus. A loading sign shows only after 200 ms (`.motion-wait`), or it would flash.
 - **Every movement can be turned off** (`gitGraphPlus.animations`, or the OS "reduce motion" setting). Script asks `motionOff()` (`lib/motion.svelte.ts`). A new animated class joins the `.no-motion` list in `motion.css`. An element whose own style moves or resizes with a `transition` gets the `motion-moves` class. Only the tint of HEAD's row stays, as it is information.

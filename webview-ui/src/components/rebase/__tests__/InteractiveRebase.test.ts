@@ -32,11 +32,17 @@ function rebaseRequest() {
 
 /** Press on `from` and move to `to`, still held. */
 async function dragRow(from: Element, to: Element) {
-  const under = vi.spyOn(document, 'elementFromPoint').mockReturnValue(to);
-  const at = (type: string, x: number, y: number) => new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
-  await fireEvent(from, at('pointerdown', 10, 50));
-  await fireEvent(window, at('pointermove', 10, 20));
-  under.mockRestore();
+  const place = (el: Element) => Number(el.closest<HTMLElement>('[data-todo-index]')!.dataset.todoIndex) * 26;
+  const layout = [
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return place(this); }),
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(26),
+    vi.spyOn(to.closest('.todo-list')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400)),
+  ];
+  const at = (type: string, y: number) => new MouseEvent(type, { clientX: 10, clientY: y, bubbles: true });
+  const [start, end] = [place(from) + 13, place(to) + 13];
+  await fireEvent(from, at('pointerdown', start));
+  await fireEvent(window, at('pointermove', end));
+  for (const spy of layout) spy.mockRestore();
 }
 
 const baseProps = {
