@@ -23,6 +23,17 @@ describe('leaveCopy', () => {
     expect(copy.querySelector('[id]')).toBeNull();
   });
 
+  it('keeps the line height of smaller text, and the look of what has the focus', () => {
+    node.style.cssText = 'font-size: 10px; line-height: 14px';
+    const input = node.querySelector('input')!;
+    document.querySelector('style')!.append('input:focus { background-color: rgb(1, 2, 3); }');
+    input.focus();
+    leaveCopy(node);
+    const [copy] = copies();
+    expect(copy.style.lineHeight).toBe('1.4');
+    expect(copy.querySelector('input')!.style.backgroundColor).toBe('rgb(1, 2, 3)');
+  });
+
   it('takes the copy away at the end of its own animation', () => {
     leaveCopy(node);
     copies()[0].querySelector('p')!.dispatchEvent(new Event('animationend', { bubbles: true }));

@@ -8,6 +8,9 @@ const MAX_ELEMENTS = 10_000;
 /** What an element takes from those around it, which its copy doesn't have. */
 const INHERITED = ['color', 'font', 'letterSpacing', 'lineHeight', 'textAlign', 'whiteSpace'] as const;
 
+/** What the pointer or the focus changes in a control, which its copy has neither of. */
+const TOUCHED = ['color', 'backgroundColor', 'borderColor', 'outline', 'outlineOffset'] as const;
+
 /** A copy that looks as the element does now: with what was typed, ticked and
  *  scrolled to, which cloning leaves out. It must be on the page for the last. */
 function lookalike(node: HTMLElement): { copy: HTMLElement; scroll: () => void } {
@@ -21,6 +24,10 @@ function lookalike(node: HTMLElement): { copy: HTMLElement; scroll: () => void }
     if (el.scrollTop > 0) {
       const { scrollTop } = el;
       scrolled.push(() => { copies[i].scrollTop = scrollTop; });
+    }
+    if (el.matches(':hover, :focus')) {
+      const style = getComputedStyle(el);
+      for (const name of TOUCHED) copies[i].style[name] = style[name];
     }
     if (!el.matches(FIELDS)) return;
     const [from, to] = [el, copies[i]] as HTMLInputElement[];
@@ -45,6 +52,9 @@ export function leaveCopy(node: HTMLElement): { duration: number } {
     const { copy, scroll } = lookalike(node);
     const style = getComputedStyle(node);
     for (const name of INHERITED) copy.style[name] = style[name];
+    // Read in px, which smaller text in it would inherit as it is: the copy would be taller.
+    const ratio = parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+    if (ratio > 0) copy.style.lineHeight = String(ratio);
     Object.assign(copy.style, { position: 'fixed', inset: 'auto', margin: '0', boxSizing: 'border-box', top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` });
     copy.classList.add('motion-leave');
     copy.inert = true;
