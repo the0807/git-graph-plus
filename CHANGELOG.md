@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.3 (2026-12-27)
+
+### Improvements
+- **Back to the Same View** - The graph tab comes back with the view, selected commit, scroll position and details panel height you left. This works in Orca 1.4.324 or later after switching tabs, and in VS Code after a window reload.
+- **Dialogs** - Every dialog opens with the same motion and at its full size, and grows or shrinks smoothly when its content changes.
+- **Icons and Avatars** - Pipeline icons, signature icons and avatars that load late fade in.
+- **Publish Icon** - The toolbar's publish icon is the same size as the others.
+
+### Bug Fixes
+- **Pipeline Errors** - A job that passed no longer shows the errors it only printed in its log.
+- **Orca Command Line Tool** - The plugin uses the path that Orca 1.4.324 or later gives for its command line tool.
+
 ## 1.3.2 (2026-12-27)
 
 ### New Features
