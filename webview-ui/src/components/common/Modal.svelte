@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
   import { footerHeight } from '../../lib/actions/footer-height';
+  import { modalMotion } from '../../lib/actions/modal-motion';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { leaveCopy } from '../../lib/leave-copy';
@@ -112,6 +113,7 @@
   <div
     class="modal motion-dialog"
     bind:this={dialogEl}
+    use:modalMotion
     onclick={(e) => e.stopPropagation()}
     onkeydown={handleDialogKeydown}
     role="dialog"

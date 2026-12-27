@@ -36,6 +36,13 @@ describe('CommitRangeList', () => {
     expect(onLoad).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ subject: 'first' })]));
   });
 
+  it('shows the spinner only after a moment, and fades the list in', async () => {
+    const { container } = render(CommitRangeList, { range: between, label: 'L' });
+    expect(container.querySelector('.spinner')!.closest('.motion-wait')).not.toBeNull();
+    await reply(requests().at(-1)!.payload.requestId, ['one']);
+    expect(container.querySelector('.modal-list.motion-content')).not.toBeNull();
+  });
+
   it('shows the empty text only when given one', async () => {
     const withText = render(CommitRangeList, { range: between, label: 'L', emptyText: 'Nothing to merge' });
     await reply(requests().at(-1)!.payload.requestId, []);

@@ -107,6 +107,11 @@
 .motion-under.motion-leave { animation: hold var(--motion-panel); }
 .motion-leave .motion-dialog { animation: dialog-out var(--motion-leave) ease-in forwards; }
 
+/* Waits for its content for a moment, to open with it (lib/actions/modal-motion.ts).
+   Not `visibility`: it has the focus already. */
+.motion-overlay.motion-hold { opacity: 0; animation: none; }
+.motion-hold .motion-dialog { animation: none; }
+
 /* What took a moment to load. */
 .motion-content { animation: fade-in var(--motion-content) ease-out; }
 

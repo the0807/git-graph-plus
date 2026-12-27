@@ -74,23 +74,28 @@
     <TagClashList {clashes} {picked} />
   {/if}
   <div class="form-actions">
-    <div class="modal-status" class:is-warning={clashes?.length} class:is-success={clashes?.length === 0} role="status">
-      {#if clashes === undefined}
-        <span class="spinner"></span>
-        <span>{t('fetch.checkingTags')}</span>
-      {:else if clashes === null}
-        <i class="codicon codicon-question"></i>
-        <span>{t('fetch.tagsUnknown')}</span>
-      {:else if replaceTags.length > 0}
-        <i class="codicon codicon-warning"></i>
-        <span>{replaceTags.length === 1 ? t('fetch.tagsReplacedOne') : t('fetch.tagsReplaced', { count: String(replaceTags.length) })}</span>
-      {:else if clashes.length > 0}
-        <i class="codicon codicon-warning"></i>
-        <span>{clashes.length === 1 ? t('fetch.tagsDifferOne') : t('fetch.tagsDiffer', { count: String(clashes.length) })}</span>
-      {:else}
-        <i class="codicon codicon-check modal-status-check"></i>
-        <span>{t('fetch.tagsSame')}</span>
-      {/if}
+    <!-- The outer one stays, for screen readers to say what it comes to hold. -->
+    <div class="modal-status" role="status">
+      {#key clashes === undefined}
+        <div class={['modal-status', clashes === undefined ? 'motion-wait' : 'motion-content']} class:is-warning={clashes?.length} class:is-success={clashes?.length === 0}>
+          {#if clashes === undefined}
+            <span class="spinner"></span>
+            <span>{t('fetch.checkingTags')}</span>
+          {:else if clashes === null}
+            <i class="codicon codicon-question"></i>
+            <span>{t('fetch.tagsUnknown')}</span>
+          {:else if replaceTags.length > 0}
+            <i class="codicon codicon-warning"></i>
+            <span>{replaceTags.length === 1 ? t('fetch.tagsReplacedOne') : t('fetch.tagsReplaced', { count: String(replaceTags.length) })}</span>
+          {:else if clashes.length > 0}
+            <i class="codicon codicon-warning"></i>
+            <span>{clashes.length === 1 ? t('fetch.tagsDifferOne') : t('fetch.tagsDiffer', { count: String(clashes.length) })}</span>
+          {:else}
+            <i class="codicon codicon-check modal-status-check"></i>
+            <span>{t('fetch.tagsSame')}</span>
+          {/if}
+        </div>
+      {/key}
     </div>
     <button onclick={onClose}>{t('common.cancel')}</button>
     <button class={replaceTags.length > 0 ? 'danger-btn' : 'primary'} disabled={waiting} onclick={submit}>{t('fetch.fetch')}</button>

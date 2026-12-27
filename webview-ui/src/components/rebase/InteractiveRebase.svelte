@@ -146,19 +146,19 @@
 
 <Modal title={t('rebase.title')} {onClose} wide fillBody>
   {#if loading}
-    <div class="rebase-loading"><span class="spinner"></span> {t('common.loadingCommits')}</div>
+    <div class="rebase-loading motion-wait"><span class="spinner"></span> {t('common.loadingCommits')}</div>
   {:else if loadFailed}
-    <div class="rebase-empty">{t('common.commitsUnavailable')}</div>
+    <div class="rebase-empty motion-content">{t('common.commitsUnavailable')}</div>
   {:else if plan.todos.length === 0}
-    <div class="rebase-empty">{t('rebase.noCommits')}</div>
+    <div class="rebase-empty motion-content">{t('rebase.noCommits')}</div>
   {:else}
-    <p class="modal-desc">{t('rebase.desc')}</p>
-    <div class="modal-context-card">
+    <p class="modal-desc motion-content">{t('rebase.desc')}</p>
+    <div class="modal-context-card motion-content">
       <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
       <i class="codicon codicon-arrow-right modal-arrow"></i>
       <span use:tooltip={base ?? t('rebase.rootBaseTooltip')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{base ? shortHash(base) : t('rebase.rootBase')}</span></span>
     </div>
-    <div class="rebase-header">
+    <div class="rebase-header motion-content">
       <span class="rebase-count">{plan.todos.length === 1 ? t('common.commitCountOne') : t('common.commitCount', { count: String(plan.todos.length) })}</span>
       <span class="rebase-hint">{t('rebase.instructions')}</span>
       <span class="rebase-kbd-hint" use:tooltip={t('rebase.keyboardHint')}>
@@ -170,7 +170,7 @@
       <AutosquashSwitch checked={plan.autosquash} onChange={(on) => plan.setAutosquash(on)} />
     {/if}
 
-    <div class="todo-list" bind:this={list} role="list">
+    <div class="todo-list motion-content" bind:this={list} role="list">
       {#each plan.todos as todo, index (todo.hash)}
         <RebaseTodoRow
           {todo}
@@ -199,7 +199,7 @@
       {/key}
     {/if}
 
-    <div class="modal-footer">
+    <div class="modal-footer motion-content">
       {#if plan.dropCount > 0}
         <ModalWarning text={t('rebase.dropWarning', { count: String(plan.dropCount) })} tone="danger" class="rebase-drop-warning" />
       {/if}

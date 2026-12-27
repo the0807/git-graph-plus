@@ -4,7 +4,7 @@
   let { checked, onChange }: { checked: boolean; onChange: (on: boolean) => void } = $props();
 </script>
 
-<label class="autosquash-row">
+<label class="autosquash-row motion-content">
   <span class="autosquash-switch">
     <input
       type="checkbox"

@@ -8,9 +8,11 @@
     commits: CommitListItem[];
     /** What the commits are to the operation ("Commits to push"), shown above the list. */
     label?: string;
+    /** The modal waited for them: they fade in. */
+    arriving?: boolean;
   }
 
-  let { commits, label }: Props = $props();
+  let { commits, label, arriving = false }: Props = $props();
 </script>
 
 <!-- Read-only commit summary for modals (Cherry-pick, Squash). Styled after
@@ -18,9 +20,9 @@
      primary color, author and date at the right. -->
 {#if label}
   <!-- A block, so the label's bottom margin parts it from the list. -->
-  <div class="modal-field-label">{label}</div>
+  <div class="modal-field-label" class:motion-content={arriving}>{label}</div>
 {/if}
-<ul class="modal-list">
+<ul class="modal-list" class:motion-content={arriving}>
   {#each commits as c (c.hash)}
     <li class="modal-list-row commit-list-row">
       <span class="commit-list-hash" use:tooltip={c.hash}>{c.abbreviatedHash}</span>

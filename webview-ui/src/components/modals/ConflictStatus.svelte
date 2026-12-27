@@ -22,25 +22,28 @@
   const labels = $derived(LABELS[operation]);
 </script>
 
-<div
-  class="modal-status"
-  class:is-warning={prediction?.hasConflict}
-  class:is-success={prediction !== null && !prediction.hasConflict && !prediction.unknown}
->
-  {#if prediction === null}
-    <span class="spinner"></span>
-    <span>{t(labels.checking)}</span>
-  {:else if prediction.unknown}
-    <i class="codicon codicon-question"></i>
-    <span>{t('common.conflictCheckUnavailable')}</span>
-  {:else if prediction.hasConflict}
-    <ConflictFilesPopover files={prediction.files}>
-      <i class="codicon codicon-warning"></i>
-      <span>{t(labels.conflict, { count: String(prediction.files.length) })}</span>
-    </ConflictFilesPopover>
-  {:else}
-    <i class="codicon codicon-check modal-status-check"></i>
-    <span>{t(labels.none)}</span>
-  {/if}
-</div>
+<!-- Another element for the result, or it would go on with the motion of the wait. -->
+{#key prediction === null}
+  <div
+    class={['modal-status', prediction === null ? 'motion-wait' : 'motion-content']}
+    class:is-warning={prediction?.hasConflict}
+    class:is-success={prediction !== null && !prediction.hasConflict && !prediction.unknown}
+  >
+    {#if prediction === null}
+      <span class="spinner"></span>
+      <span>{t(labels.checking)}</span>
+    {:else if prediction.unknown}
+      <i class="codicon codicon-question"></i>
+      <span>{t('common.conflictCheckUnavailable')}</span>
+    {:else if prediction.hasConflict}
+      <ConflictFilesPopover files={prediction.files}>
+        <i class="codicon codicon-warning"></i>
+        <span>{t(labels.conflict, { count: String(prediction.files.length) })}</span>
+      </ConflictFilesPopover>
+    {:else}
+      <i class="codicon codicon-check modal-status-check"></i>
+      <span>{t(labels.none)}</span>
+    {/if}
+  </div>
+{/key}
 

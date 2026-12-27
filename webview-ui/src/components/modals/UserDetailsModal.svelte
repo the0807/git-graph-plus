@@ -120,11 +120,11 @@
   <p class="modal-desc">{t('userDetails.desc')}</p>
 
   {#if loadFailed}
-    <p class="modal-desc">{t('common.loadFailed')}</p>
+    <p class="modal-desc motion-content">{t('common.loadFailed')}</p>
   {:else if !details}
-    <p class="ud-loading"><span class="spinner"></span>{t('common.loading')}</p>
+    <p class="ud-loading motion-wait"><span class="spinner"></span>{t('common.loading')}</p>
   {:else}
-    <div class="ud-identity" class:unset={!hasAny(effective)}>
+    <div class="ud-identity motion-content" class:unset={!hasAny(effective)}>
       {#if avatarStore.enabled && effective.email}
         <img class="ud-avatar" src={avatarStore.url(effective.email)} alt="" use:fadeOnChange={avatarStore.has(effective.email)} />
       {:else}
@@ -145,12 +145,12 @@
       {/if}
     </div>
 
-    <div class="modal-form-group">
+    <div class="modal-form-group motion-content">
       <div class="modal-field-label" id="ud-scope-label">{t('userDetails.scope')}</div>
       <ChoiceCards options={scopeCards} value={scope} onChange={selectScope} labelledby="ud-scope-label" />
     </div>
 
-    <div class="modal-form-group">
+    <div class="modal-form-group motion-content">
       <label class="modal-field-label" for="user-details-name">{t('userDetails.name')}</label>
       <input
         class="modal-input"
@@ -164,7 +164,7 @@
         spellcheck="false"
       />
     </div>
-    <div class="modal-form-group">
+    <div class="modal-form-group motion-content">
       <label class="modal-field-label" for="user-details-email">{t('userDetails.email')}</label>
       <input
         class="modal-input"
@@ -178,7 +178,7 @@
       />
     </div>
 
-    <div class="modal-footer">
+    <div class="modal-footer motion-content">
       {#if localOverrides}
         <ModalWarning text={t('userDetails.localOverrides')} icon="info" role="status" />
       {/if}

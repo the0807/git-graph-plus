@@ -85,7 +85,7 @@
       {#if loadFailed}
         <div class="modal-status">{t('common.commitsUnavailable')}</div>
       {:else if rebaseCommits === null}
-        <div class="modal-status">
+        <div class="modal-status motion-wait">
           <span class="spinner"></span>
           <span>{t('common.loadingCommits')}</span>
         </div>

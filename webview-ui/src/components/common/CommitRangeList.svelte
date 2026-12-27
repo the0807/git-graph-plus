@@ -48,17 +48,17 @@
 
 {#if range}
   {#if loaded === null}
-    <p class="modal-desc commit-range-loading"><span class="spinner"></span>{t('common.loadingCommits')}</p>
+    <p class="modal-desc commit-range-loading motion-wait"><span class="spinner"></span>{t('common.loadingCommits')}</p>
   {:else if loaded === 'failed'}
     <!-- Unknown, not empty: say so rather than "nothing to push". -->
-    <p class="modal-desc">{t('common.commitsUnavailable')}</p>
+    <p class="modal-desc motion-content">{t('common.commitsUnavailable')}</p>
   {:else if loaded.commits.length > 0}
-    <CommitList commits={loaded.commits.map(toCommitListItem)} {label} />
+    <CommitList commits={loaded.commits.map(toCommitListItem)} {label} arriving />
     {#if loaded.total > loaded.commits.length}
-      <p class="modal-desc">{t('common.moreCommits', { count: String(loaded.total - loaded.commits.length) })}</p>
+      <p class="modal-desc motion-content">{t('common.moreCommits', { count: String(loaded.total - loaded.commits.length) })}</p>
     {/if}
   {:else if emptyText}
-    <p class="modal-desc">{emptyText}</p>
+    <p class="modal-desc motion-content">{emptyText}</p>
   {/if}
 {/if}
 

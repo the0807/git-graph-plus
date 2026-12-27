@@ -64,14 +64,14 @@
 <Modal title={t('cleanUp.title')} {onClose} wide>
   <p class="modal-desc">{t('cleanUp.desc')}</p>
   {#if found === null}
-    <p class="clean-up-state"><span class="spinner"></span>{t('cleanUp.loading')}</p>
+    <p class="clean-up-state motion-wait"><span class="spinner"></span>{t('cleanUp.loading')}</p>
   {:else if found === 'failed'}
-    <p class="clean-up-state"><i class="codicon codicon-warning"></i>{t('cleanUp.unavailable')}</p>
+    <p class="clean-up-state motion-content"><i class="codicon codicon-warning"></i>{t('cleanUp.unavailable')}</p>
   {:else if groups.length === 0}
-    <p class="clean-up-state"><i class="codicon codicon-check"></i>{t('cleanUp.none')}</p>
+    <p class="clean-up-state motion-content"><i class="codicon codicon-check"></i>{t('cleanUp.none')}</p>
   {:else}
     <!-- One box that scrolls as a whole; each group's header stays in view. -->
-    <div class="clean-up-list">
+    <div class="clean-up-list motion-content">
       {#each groups as { kind, label, rows } (kind)}
         <section>
           <label class="modal-checkbox clean-up-header">
