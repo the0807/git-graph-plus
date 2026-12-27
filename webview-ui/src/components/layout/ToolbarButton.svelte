@@ -86,7 +86,6 @@
 
   .unpublished-icon {
     color: var(--vscode-button-background, #0e639c);
-    font-size: 18px;
   }
 
   @media (max-width: 420px) {
