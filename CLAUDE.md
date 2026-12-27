@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Detailed rules live in `.claude/rules/`. `code-quality.md` and `i18n.md` always apply; the others load when you work on the files their `paths` cover (extension host, messaging, refresh model, webview, tests).
+Detailed rules live in `.claude/rules/`. `code-quality.md` and `i18n.md` always apply; the others load when you work on the files their `paths` cover (extension host, messaging, refresh model, webview, motion, tests).
 
 ## Project Overview
 

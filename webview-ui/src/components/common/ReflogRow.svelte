@@ -92,7 +92,7 @@
     position: relative;
     cursor: pointer;
     user-select: none;
-    transition: background 0.08s;
+    transition: background var(--motion-hover);
     /* Load more keeps every entry in the DOM: rows off screen skip layout and
        paint, sized by their fixed height meanwhile. */
     content-visibility: auto;

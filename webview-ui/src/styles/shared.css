@@ -47,7 +47,7 @@
   align-items: center;
   gap: 4px;
   font-family: inherit;
-  transition: background 0.1s;
+  transition: background var(--motion-hover);
 }
 
 .banner-btn:hover {
@@ -287,7 +287,7 @@ body.vscode-high-contrast .ref-badge {
   border-radius: 6px;
   cursor: pointer;
   font-size: 14px;
-  transition: color 0.1s, border-color 0.1s, background 0.1s;
+  transition: color var(--motion-hover), border-color var(--motion-hover), background var(--motion-hover);
 }
 
 .square-btn:hover:not(:disabled) {

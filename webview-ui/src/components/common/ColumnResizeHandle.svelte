@@ -72,7 +72,7 @@
     cursor: col-resize;
     background: transparent;
     border-right: 1px solid var(--border-color);
-    transition: background 0.15s;
+    transition: background var(--motion-hover);
   }
 
   .resize-handle.handle-left {

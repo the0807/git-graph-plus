@@ -90,7 +90,7 @@
     font-family: inherit;
     cursor: pointer;
     white-space: nowrap;
-    transition: color 0.1s, border-color 0.1s;
+    transition: color var(--motion-hover), border-color var(--motion-hover);
     max-width: 140px;
   }
 

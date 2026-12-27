@@ -72,7 +72,7 @@
     height: 4px;
     border-radius: 2px;
     background: var(--border-color);
-    transition: background 0.15s, width 0.15s;
+    transition: background var(--motion-hover), width var(--motion-hover);
   }
 
   .resize-handle-h:focus-visible { outline: none; }

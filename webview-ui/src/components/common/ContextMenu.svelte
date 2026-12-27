@@ -175,7 +175,7 @@
     color: var(--vscode-menu-foreground, var(--text-primary));
     border: none;
     cursor: pointer;
-    transition: background 0.08s;
+    transition: background var(--motion-hover);
   }
 
   /* Keyboard focus looks like hover; mouse hover also moves focus (so ↑/↓

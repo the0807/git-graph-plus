@@ -115,7 +115,7 @@
     align-items: center;
     font-size: inherit;
     cursor: pointer;
-    transition: background 0.08s;
+    transition: background var(--motion-hover);
     user-select: none;
   }
 

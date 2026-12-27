@@ -77,7 +77,7 @@
     inset: 0;
     border-radius: 8px;
     background: var(--border-color);
-    transition: background 0.15s ease;
+    transition: background var(--motion-fold);
     pointer-events: none;
   }
 
@@ -90,7 +90,7 @@
     height: 12px;
     border-radius: 50%;
     background: #fff;
-    transition: transform 0.15s ease;
+    transition: transform var(--motion-fold);
   }
 
   .autosquash-switch input:checked + .autosquash-slider {

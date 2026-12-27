@@ -4,6 +4,8 @@
    the containing block of the position: fixed dropdowns inside it. */
 
 :root {
+  /* A color, a border or an opacity that changes on hover, focus or a click. */
+  --motion-hover: 100ms;
   --motion-popup: 150ms;
   --motion-panel: 200ms;
   --motion-dialog: 200ms;

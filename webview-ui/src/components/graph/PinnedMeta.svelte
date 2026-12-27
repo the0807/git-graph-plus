@@ -77,7 +77,7 @@
     user-select: none;
     /* Match the commit row's background transition so the message and the pinned
        author/hash/date highlight in lock-step instead of one snapping early. */
-    transition: background 0.08s;
+    transition: background var(--motion-hover);
   }
 
   /* The overlay's share of the right-click highlight border: top, bottom and right

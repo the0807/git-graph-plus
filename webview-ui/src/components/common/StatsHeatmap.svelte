@@ -138,7 +138,7 @@
     aspect-ratio: 1;
     border-radius: 3px;
     cursor: default;
-    transition: transform 0.1s;
+    transition: transform var(--motion-hover);
   }
 
   .heatmap-cell:hover {

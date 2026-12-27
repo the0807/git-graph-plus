@@ -86,7 +86,7 @@
     color: var(--vscode-menu-foreground, var(--text-primary));
     cursor: pointer;
     white-space: nowrap;
-    transition: background 0.08s;
+    transition: background var(--motion-hover);
   }
 
   .flow-dropdown :global(.flow-dropdown-item:hover:not(.disabled)) {

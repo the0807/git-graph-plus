@@ -320,7 +320,7 @@
     bottom: 0;
     width: 0;
     border-left: 1px solid transparent;
-    transition: border-color 0.1s linear;
+    transition: border-color var(--motion-hover);
     pointer-events: none;
   }
 

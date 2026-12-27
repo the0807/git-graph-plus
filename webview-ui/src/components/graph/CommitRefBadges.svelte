@@ -121,7 +121,7 @@
     flex-shrink: 0;
     line-height: 17px;
     cursor: pointer;
-    transition: box-shadow 0.1s;
+    transition: box-shadow var(--motion-hover);
   }
 
   /* No ring from :focus-visible, only from the keyboard (data-focus-ring).

@@ -45,7 +45,7 @@
     border-radius: 6px;
     padding: 0 8px;
     height: 30px;
-    transition: border-color 0.15s;
+    transition: border-color var(--motion-hover);
     min-width: 0;
   }
 
@@ -109,7 +109,7 @@
     border-radius: 4px;
     font-size: 14px;
     flex-shrink: 0;
-    transition: background 0.1s;
+    transition: background var(--motion-hover);
   }
 
   .search-row :global(.nav-btn:hover:not(:disabled)) {

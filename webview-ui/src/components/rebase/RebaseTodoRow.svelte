@@ -95,7 +95,7 @@
        not shift its rows' content sideways. */
     border-left: 3px solid transparent;
     font-size: inherit;
-    transition: opacity 0.15s;
+    transition: opacity var(--motion-hover);
   }
 
   .todo-item:last-child {

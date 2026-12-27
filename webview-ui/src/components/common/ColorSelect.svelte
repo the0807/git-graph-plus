@@ -280,7 +280,7 @@
     font-size: 10px;
     opacity: 0.6;
     flex-shrink: 0;
-    transition: transform 0.15s;
+    transition: transform var(--motion-fold);
   }
 
   .open .chevron {

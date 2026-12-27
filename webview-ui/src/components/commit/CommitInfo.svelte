@@ -194,7 +194,7 @@
     display: inline-flex;
     align-items: center;
     opacity: 0.6;
-    transition: opacity 0.1s, background 0.1s;
+    transition: opacity var(--motion-hover), background var(--motion-hover);
   }
 
   .copy-btn:hover {

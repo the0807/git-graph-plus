@@ -27,6 +27,16 @@ describe('the animations setting', () => {
     expect(off).not.toContain('row-flash');
   });
 
+  it('takes the time of every transition from motion.css', () => {
+    const src = path.resolve(__dirname, '../..');
+    const own = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .map(file => file.replaceAll('\\', '/'))
+      .filter(file => /\.(svelte|css)$/.test(file) && file !== 'styles/motion.css')
+      .filter(file => /\btransition: [^;{}]*\d(s|ms)\b/.test(readFileSync(path.join(src, file), 'utf8')));
+    // The graph dims as it reloads, timed with its own delay.
+    expect(own).toEqual(['components/graph/CommitGraph.svelte']);
+  });
+
   it('covers every component that moves or resizes something with a transition', () => {
     const dir = path.resolve(__dirname, '../../components');
     const moving = readdirSync(dir, { recursive: true, encoding: 'utf8' })

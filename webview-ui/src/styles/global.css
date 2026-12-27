@@ -154,7 +154,7 @@ button {
   font-size: inherit;
   font-family: inherit;
   border-radius: var(--radius-control);
-  transition: background 0.1s, opacity 0.1s;
+  transition: background var(--motion-hover), opacity var(--motion-hover);
 }
 
 button:hover {

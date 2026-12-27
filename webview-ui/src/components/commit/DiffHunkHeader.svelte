@@ -95,14 +95,14 @@
     cursor: pointer;
     font-size: inherit;
     color: var(--vscode-errorForeground, #f44336);
-    transition: opacity 0.1s, background 0.1s;
+    transition: opacity var(--motion-hover), background var(--motion-hover);
   }
 
   /* The Reverse HUNK button is a hover/focus affordance; the Reverse LINES button
      is explicit (only renders when a selection exists), so it's always visible. */
   .hunk-hunk-btn {
     opacity: 0;
-    transition: opacity 0.1s;
+    transition: opacity var(--motion-hover);
   }
 
   .hunk-lines-btn {
