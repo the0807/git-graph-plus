@@ -14,6 +14,8 @@ export default defineConfig({
     },
     assetsInlineLimit: 100000,
     cssCodeSplit: false,
-    chunkSizeWarningLimit: 800,
+    // Loaded from disk, not over a network, and what is large (Shiki and its
+    // languages) is split off already.
+    chunkSizeWarningLimit: 1000,
   },
 });
