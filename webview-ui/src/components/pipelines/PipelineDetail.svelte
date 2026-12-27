@@ -188,20 +188,19 @@
   </div>
 
   <div class="detail-body" style="--jobs-width: {uiPrefs.pipelineJobsWidth}px;">
-    {#if detail.jobs === null}
-      {#if detail.jobsFailed}
-        {@render failure(t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), () => detail.loadJobs())}
-      {:else}
-        <div class="empty-state wait"><span class="spinner"></span> {t('common.loading')}</div>
-      {/if}
-    {:else if job === null}
+    {#if detail.jobs === null && detail.jobsFailed}
+      {@render failure(t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), () => detail.loadJobs())}
+    {:else if detail.jobs !== null && job === null}
       <div class="wait">{t('pipelines.noJobs')}</div>
     {:else}
-      <PipelineJobs jobs={detail.jobs} shown={job.id} now={clock.now} {onPick} stepLines={starts} {pickedStep} {onPickStep}
-        actionOf={other => (canChange ? jobAction(data.forge, run, other) : null)}
-        changing={pipelineStore.changing !== null}
-        onAction={changeJob}
-      />
+      <!-- Its column is there before the jobs are, so nothing moves aside for them. -->
+      {#key detail.jobs === null}
+        <PipelineJobs jobs={detail.jobs ?? []} shown={job?.id ?? null} now={clock.now} {onPick} stepLines={starts} {pickedStep} {onPickStep}
+          actionOf={other => (canChange ? jobAction(data.forge, run, other) : null)}
+          changing={pipelineStore.changing !== null}
+          onAction={changeJob}
+        />
+      {/key}
       <ColumnResizeHandle
         bind:width={uiPrefs.pipelineJobsWidth}
         initial={DEFAULT_UI_PREFS.pipelineJobsWidth}
@@ -210,24 +209,25 @@
         label={t('pipelines.resizeJobs')}
         onEnd={() => uiPrefs.setPipelineJobsWidth(uiPrefs.pipelineJobsWidth)}
       />
-      {#if data.login}
+      {#if job && data.login}
         <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />
-      {:else if job.state === 'pending'}
+      {:else if job?.state === 'pending'}
         <div class="wait"><PipelineIcon state="pending" /><div>{t('pipelines.notStarted')}</div></div>
-      {:else if !hasLog}
+      {:else if job && !hasLog}
         <div class="wait">
           <PipelineIcon state="running" />
           <div><strong>{step?.name ?? job.name}</strong> · {t('pipelines.state.running')} {elapsed(step ?? job, clock.now)}</div>
           <div class="secondary">{t('pipelines.logAfterEnd')}</div>
           <button class="labelled" onclick={() => openUrl(job.url)}><i class="codicon codicon-link-external"></i> {t('pipelines.liveInBrowser')}</button>
         </div>
-      {:else if detail.log}
+      {:else if job && detail.log}
         {#key job.id}
           <JobLog bind:this={jobLog} log={detail.log} name={job.name} state={job.state} steps={job.steps} {starts} {pickedStep} now={clock.now} />
         {/key}
-      {:else if detail.logFailed}
+      {:else if job && detail.logFailed}
         {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), detail.logFailed === 'expired' ? null : () => detail.loadLog(job.id))}
       {:else}
+        <!-- For the jobs, then for the log: one spinner, which stays in its place. -->
         <div class="empty-state wait"><span class="spinner"></span> {t('common.loading')}</div>
       {/if}
     {/if}
@@ -349,6 +349,9 @@
       max-height: 40%;
       border-bottom: 1px solid var(--border-color);
     }
+
+    /* No jobs yet: a strip above the log would only grow. */
+    .detail-body :global(.jobs:empty) { display: none; }
 
     .detail-body :global(.resize-handle) { display: none; }
   }

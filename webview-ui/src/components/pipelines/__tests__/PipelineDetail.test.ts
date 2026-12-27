@@ -39,6 +39,17 @@ const lines = (container: HTMLElement) => [...container.querySelectorAll('.log-l
 afterEach(() => { uiStore.animations = true; });
 
 describe('PipelineDetail', () => {
+  it('has the column of the jobs, and one spinner beside it, before they are here', async () => {
+    const shown = run(1);
+    const { container } = render(PipelineDetail, { data: ready([shown]), run: shown, onBack: null });
+    const spinner = container.querySelector('.spinner');
+    expect(container.querySelector('.jobs')).not.toBeNull();
+    expect(container.querySelector('.jobs ~ .wait')!.contains(spinner)).toBe(true);
+    await answerJobs([job('1')]);
+    expect(container.querySelectorAll('.job')).toHaveLength(1);
+    expect(container.querySelector('.spinner')).toBe(spinner);
+  });
+
   it('makes the job list wider, and keeps that', async () => {
     const { container, getByRole } = await show(run(1), [job('1')]);
     const width = () => container.querySelector<HTMLElement>('.detail-body')!.style.getPropertyValue('--jobs-width');

@@ -141,7 +141,7 @@ describe('PipelinesView', () => {
   it('folds the list away, and stays so', async () => {
     const data = ready([run(2), run(1)]);
     let view = await show(data);
-    const list = () => [!view.container.querySelector<HTMLElement>('.list-side')!.hidden, view.container.querySelector('[role="separator"]') !== null];
+    const list = () => [!view.container.querySelector<HTMLElement>('.list-side')!.hidden, view.container.querySelector('[role="separator"][aria-label="Resize the list"]') !== null];
     expect(list()).toEqual([true, true]);
     // All that is about the list goes with it.
     expect(['.list-pane', '.search-bar'].map(s => view.container.querySelector(s)!.closest('.list-side') !== null)).toEqual([true, true]);
