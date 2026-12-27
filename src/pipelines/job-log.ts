@@ -32,6 +32,7 @@ export function cleanJobLog(raw: string): JobLogText {
   }
   const lines: string[] = [];
   const errors: number[] = [];
+  const markedErrors: number[] = [];
   const marks: LogMark[] = [];
   const rawLines = text.replace(/\r?\n$/, '').split('\n');
   for (const rawLine of rawLines) {
@@ -44,10 +45,12 @@ export function cleanJobLog(raw: string): JobLogText {
     if (mark) line = line.slice(mark[0].length);
     // Before the search for errors, which a long line would hold up too.
     if (line.length > MAX_LINE_LENGTH) line = `${line.slice(0, MAX_LINE_LENGTH)}…`;
-    if (mark?.[1] === 'error' || ERROR.test(line)) errors.push(lines.length);
+    const marked = mark?.[1] === 'error';
+    if (marked) markedErrors.push(lines.length);
+    if (marked || ERROR.test(line)) errors.push(lines.length);
     const start = STEP_START.exec(rawLine);
     if (start) marks.push({ line: lines.length, at: `${start[1]}Z`, kind: start[2] ? 'run' : start[3] ? 'post' : 'end' });
     lines.push(line);
   }
-  return { lines, truncated, errors, marks };
+  return { lines, truncated, errors, markedErrors, marks };
 }

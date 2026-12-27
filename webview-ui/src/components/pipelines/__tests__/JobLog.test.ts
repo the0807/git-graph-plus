@@ -4,7 +4,7 @@ import { tick } from 'svelte';
 import type { JobLogText, PipelineStep } from '../../../../../src/pipelines/types';
 import JobLog from '../JobLog.svelte';
 
-const text = (count: number, errors: number[] = []): JobLogText => ({ lines: Array.from({ length: count }, (_, i) => `line ${i}`), truncated: false, errors, marks: [] });
+const text = (count: number, errors: number[] = []): JobLogText => ({ lines: Array.from({ length: count }, (_, i) => `line ${i}`), truncated: false, errors, markedErrors: [], marks: [] });
 
 /** Renders it 380px high: 20 lines of 19px. */
 async function show(log: JobLogText, state: 'passed' | 'failed' | 'running' = 'passed', starts: number[] = []) {
@@ -45,6 +45,17 @@ describe('JobLog', () => {
     }
   });
 
+  it('counts in a job that passed only the errors GitHub marks', async () => {
+    const { container, current, button, rerender } = await show(text(100, [10, 20, 30]), 'running');
+    const count = () => container.querySelector('.error-count')?.textContent!.trim();
+    await fireEvent.click(button('Previous error'));
+    expect(count()).toBe('Error 3 of 3');
+    await rerender({ log: { ...text(100, [10, 20, 30]), markedErrors: [20] }, state: 'passed' });
+    expect([count(), current()]).toEqual(['Error 1 of 1', 'line 20']);
+    await rerender({ log: text(100, [10, 20, 30]) });
+    expect([count(), container.querySelector('.log-line.error')]).toEqual([undefined, null]);
+  });
+
   it('draws at most 200 lines of a long log', async () => {
     const { container } = await show(text(100_000));
     const count = container.querySelectorAll('.log-line').length;
@@ -66,7 +77,7 @@ describe('JobLog', () => {
   });
 
   it('folds the steps, and opens the one an error is in', async () => {
-    const { box, button, container, current } = await show(text(300, [250]), 'passed', [0, 100, 200]);
+    const { box, button, container, current } = await show(text(300, [250]), 'failed', [0, 100, 200]);
     const heads = () => [...container.querySelectorAll<HTMLElement>('.step-head')];
     const height = () => container.querySelector<HTMLElement>('.log-lines')!.style.height;
     expect(height()).toBe(`${303 * 19}px`);

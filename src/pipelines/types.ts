@@ -148,8 +148,12 @@ export interface JobLogText {
   lines: string[];
   /** Only its end is here. */
   truncated: boolean;
-  /** The indexes of the lines that say an error. */
+  /** The indexes of the lines that say an error, or only look like it: a test
+   *  of a failure prints one too. */
   errors: number[];
+  /** Those of them that GitHub marks as errors; empty for GitLab, which has no
+   *  such mark. */
+  markedErrors: number[];
   /** Empty for GitLab, which has no steps. */
   marks: LogMark[];
 }

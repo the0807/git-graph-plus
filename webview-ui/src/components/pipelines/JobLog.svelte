@@ -32,10 +32,13 @@
   let box: HTMLDivElement | undefined = $state();
   let height = $state(0);
   let scrollTop = $state(0);
-  // Which of the log's errors is the current one.
-  let error = $state(0);
-  const current = $derived(log.errors[error] ?? -1);
-  const errorLines = $derived(new Set(log.errors));
+  // In a job that passed, what only looks like an error is none.
+  const errors = $derived(jobState === 'passed' ? log.markedErrors : log.errors);
+  let pickedError = $state(0);
+  // There are fewer once a running job passes.
+  const error = $derived(Math.max(0, Math.min(pickedError, errors.length - 1)));
+  const current = $derived(errors[error] ?? -1);
+  const errorLines = $derived(new Set(errors));
   /** The steps in the log, by their place among all. */
   const shownSteps = $derived(starts.flatMap((start, step) => (start === null ? [] : [step])));
   const folded = new SvelteSet<number>();
@@ -93,8 +96,8 @@
     untrack(() => {
       if (!opened) {
         opened = true;
-        // How it ended, or how far it is; what looks like an error is one only
-        // where the job failed.
+        // How it ended, or how far it is; an error matters most where the job
+        // failed.
         if (pickedStep !== null && starts[pickedStep] != null) scrollTo(rows.indexOf(stepRow(pickedStep)) * LINE_HEIGHT);
         else if (jobState === 'failed' && current >= 0) showLine(current);
         else showEnd();
@@ -105,8 +108,8 @@
   });
 
   function step(by: 1 | -1) {
-    const { length } = log.errors;
-    error = (error + by + length) % length;
+    const { length } = errors;
+    pickedError = (error + by + length) % length;
     const within = shownSteps.findLast(s => starts[s]! <= current);
     if (within !== undefined) unfold(within);
     showLine(current);
@@ -121,8 +124,8 @@
   <div class="log-header">
     <span class="log-name truncate">{name}</span>
     <span class="log-label">{t('pipelines.log')}</span>
-    {#if log.errors.length > 0}
-      <span class="error-count"><i class="codicon codicon-error"></i> {t('pipelines.errorCount', { n: error + 1, count: log.errors.length })}</span>
+    {#if errors.length > 0}
+      <span class="error-count"><i class="codicon codicon-error"></i> {t('pipelines.errorCount', { n: error + 1, count: errors.length })}</span>
       <button class="log-btn" aria-label={t('pipelines.previousError')} use:tooltip={t('pipelines.previousError')} onclick={() => step(-1)}><i class="codicon codicon-arrow-up"></i></button>
       <button class="log-btn" aria-label={t('pipelines.nextError')} use:tooltip={t('pipelines.nextError')} onclick={() => step(1)}><i class="codicon codicon-arrow-down"></i></button>
     {/if}

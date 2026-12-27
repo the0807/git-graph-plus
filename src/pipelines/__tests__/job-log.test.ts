@@ -14,7 +14,7 @@ describe('cleanJobLog', () => {
       'section_end:1700000001:build\r\x1b[0K',
       'last\r\n',
     ].join('\n');
-    expect(cleanJobLog(raw)).toEqual({ lines: ['Run npm test', 'ok done', 'Building', 'GitLab line', '100%', '', 'last'], truncated: false, errors: [], marks: [{ line: 0, at: '2026-01-01T00:00:00Z', kind: 'run' }] });
+    expect(cleanJobLog(raw)).toEqual({ lines: ['Run npm test', 'ok done', 'Building', 'GitLab line', '100%', '', 'last'], truncated: false, errors: [], markedErrors: [], marks: [{ line: 0, at: '2026-01-01T00:00:00Z', kind: 'run' }] });
   });
 
   it('marks where GitHub starts a step, by the lines that are left', () => {
@@ -33,8 +33,9 @@ describe('cleanJobLog', () => {
       'npm ERR! code 1', 'npm error code 1', 'src/a.ts(3,4): error TS2345: no', 'fatal: not a git repository', 'error[E0308]: mismatched types',
       '0 errors', 'compiled src/error.ts', 'no error found', ' ✓ handles an Error',
     ];
-    const { lines: shown, errors } = cleanJobLog(lines.join('\n'));
+    const { lines: shown, errors, markedErrors } = cleanJobLog(lines.join('\n'));
     expect(errors).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(markedErrors).toEqual([0]);
     expect(shown[0]).toBe('Process completed with exit code 1.');
   });
 

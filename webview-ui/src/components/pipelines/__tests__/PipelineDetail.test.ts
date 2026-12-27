@@ -18,7 +18,7 @@ const job = (id: string, change: Partial<PipelineJob> = {}): PipelineJob => ({
   url: `https://github.com/o/r/job/${id}`, steps: [], ...change,
 });
 const RUNNING = { state: 'running', finishedAt: null } as const;
-const log = (...lines: string[]): JobLogText => ({ lines, truncated: false, errors: [], marks: [] });
+const log = (...lines: string[]): JobLogText => ({ lines, truncated: false, errors: [], markedErrors: [], marks: [] });
 
 async function show(shown: PipelineRun, jobs: PipelineJob[], change: Partial<Ready> = {}) {
   const view = render(PipelineDetail, { data: ready([shown], change), run: shown, onBack: null });

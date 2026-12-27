@@ -697,7 +697,7 @@ describe('PanelPipelines', () => {
     await show();
     const count = () => sent.filter(r => /\/jobs/.test(r.path)).length;
     expect(await pipelines.jobs('origin', '1')).toMatchObject([{ id: '7', state: 'failed' }]);
-    expect(await pipelines.log('origin', '7')).toEqual({ lines: ['Error: boom'], truncated: false, errors: [0], marks: [] });
+    expect(await pipelines.log('origin', '7')).toEqual({ lines: ['Error: boom'], truncated: false, errors: [0], markedErrors: [], marks: [] });
     await pipelines.jobs('origin', '1');
     await pipelines.log('origin', '7');
     expect(count()).toBe(2);
