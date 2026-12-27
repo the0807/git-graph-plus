@@ -161,6 +161,7 @@ export const en = {
   'graph.interactiveRebaseFromRoot': "Interactively Rebase '{branch}' from Root",
   'graph.resetBranchToHere': "Reset '{branch}' to Here",
   'graph.pushUpToHere': "Push '{branch}' up to Here",
+  'graph.pushUpToHerePick': 'Push up to Here',
   'graph.checkoutCommit': 'Checkout',
   'graph.cherryPickCommit': 'Cherry-pick',
   'graph.revertCommit': 'Revert',

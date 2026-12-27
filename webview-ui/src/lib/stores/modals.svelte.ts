@@ -151,7 +151,7 @@ class ModalStore {
   closePull() { this.pull = { show: false, rebase: true, stash: false }; }
 
   // ── Push ──
-  /** `commit` set: "Push up to here", push the current branch only up to it.
+  /** `commit` set: "Push up to here", push the branch only up to it.
    *  `branch`: the branch to push, '' for the current one. */
   push = $state({ show: false, remote: '', commit: null as PushUpToCommit | null, branch: '' });
   openPush(remote: string, commit: PushUpToCommit | null = null, branch = '') { this.push = { show: true, remote, commit, branch }; }

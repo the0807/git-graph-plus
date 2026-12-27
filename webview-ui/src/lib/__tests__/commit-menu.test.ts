@@ -17,7 +17,7 @@ function ctx(over: Partial<CommitMenuContext> = {}): CommitMenuContext {
   return {
     currentBranch: 'main',
     isOnCurrentBranch: false,
-    isUnpushed: false,
+    pushableBranches: [],
     bisectBadCommit: null,
     fold: undefined,
     mergeFoldState: { anyExpanded: false, anyCollapsed: false },
@@ -79,9 +79,9 @@ describe('buildCommitMenuGroups', () => {
   });
 
   it('offers push up to here only for an unpushed commit with a remote', () => {
-    expect(labels(commit(), ctx({ isUnpushed: true }))).not.toContain("Push 'main' up to Here");
+    expect(labels(commit(), ctx({ pushableBranches: ['main'] }))).not.toContain("Push 'main' up to Here");
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }] as typeof branchStore.remotes;
-    expect(labels(commit(), ctx({ isUnpushed: true }))).toContain("Push 'main' up to Here");
+    expect(labels(commit(), ctx({ pushableBranches: ['main'] }))).toContain("Push 'main' up to Here");
   });
 
   it('offers an interactive rebase from root on a root commit of the current branch', () => {

@@ -24,8 +24,8 @@ export interface CommitMenuContext {
   currentBranch: string;
   /** Whether the commit is already in the current branch (HEAD included). */
   isOnCurrentBranch: boolean;
-  /** Whether the commit is on the current branch but not pushed yet. */
-  isUnpushed: boolean;
+  /** The branches to offer a push up to the commit for: they have it, but not pushed yet. */
+  pushableBranches: string[];
   /** The commit picked as bisect's bad end, waiting for a good one. */
   bisectBadCommit: string | null;
   /** This merge's fold state; undefined when the commit is no foldable merge. */
@@ -137,19 +137,28 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     // ── Push up to here / Reset ──
     const isHead = isHeadCommit;
     const pushResetGroup: MenuAction[] = [];
-    // Push up to here: any unpushed commit of the current branch. On HEAD that
-    // is the whole branch, so it opens the plain Push (upstream/tags options
-    // included); below HEAD it pushes only up to the commit. The modal
+    // Push up to here: any commit a branch hasn't pushed. On the branch's tip
+    // that is the whole branch, so it opens the plain Push (upstream/tags
+    // options included); below it pushes only up to the commit. The modal
     // preselects the upstream's remote, as the toolbar Push does.
     const pushRemote = branchStore.defaultRemote;
-    if (ctx.isUnpushed && pushRemote) {
-      pushResetGroup.push({
-        label: t('graph.pushUpToHere', { branch: currentBranch }),
-        action: () => modalStore.openPush(
+    if (pushRemote && ctx.pushableBranches.length > 0) {
+      const push = (branch: string) => {
+        const isTip = commit.refs.some(r => (r.type === 'head' || r.type === 'branch') && r.name === branch);
+        modalStore.openPush(
           pushRemote,
-          isHead ? null : { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject },
-        ),
-      });
+          isTip ? null : { hash: commit.hash, abbreviatedHash: commit.abbreviatedHash, subject: commit.subject },
+          branch === branchStore.currentBranch?.name ? '' : branch,
+        );
+      };
+      const [only, ...more] = ctx.pushableBranches;
+      pushResetGroup.push(more.length === 0
+        ? { label: t('graph.pushUpToHere', { branch: only }), action: () => { push(only); } }
+        : {
+          label: t('graph.pushUpToHerePick'),
+          action: () => {},
+          children: ctx.pushableBranches.map(branch => ({ label: branch, icon: 'git-branch', action: () => { push(branch); } })),
+        });
     }
     if (!isHead) {
       pushResetGroup.push({ label: t('graph.resetBranchToHere', { branch: currentBranch }), action: () => { ctx.openModal({ kind: 'reset', hash: commit.hash }); } });

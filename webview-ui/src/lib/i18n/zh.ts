@@ -163,6 +163,7 @@ export const zh: Record<I18nKey, string> = {
   'graph.interactiveRebaseFromRoot': "从根 commit interactive rebase '{branch}'",
   'graph.resetBranchToHere': "将 '{branch}' reset 到此处",
   'graph.pushUpToHere': "将 '{branch}' push 到此处",
+  'graph.pushUpToHerePick': 'Push 到此处',
   'graph.checkoutCommit': 'Checkout',
   'graph.cherryPickCommit': 'Cherry-pick',
   'graph.revertCommit': 'Revert',

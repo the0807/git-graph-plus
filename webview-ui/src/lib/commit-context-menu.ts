@@ -15,7 +15,7 @@ import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { Commit } from './types';
 import type { BisectPick } from './utils/bisect-pick.svelte';
-import { commitsOnRemotes, type BranchSets } from './utils/branch-sets';
+import { branchesToPush, commitsOnRemotes, type BranchSets } from './utils/branch-sets';
 import { resolveDrop } from './utils/dragDrop';
 import { shortHash } from './utils/hash-abbrev.svelte';
 import { getVsCodeApi } from './vscode-api';
@@ -67,6 +67,13 @@ function isUnpushed(hash: string, { currentBranchCommits, currentBranchLocalOnly
   return currentBranchCommits.has(hash) && !commitsOnRemotes(commitStore.commits).has(hash);
 }
 
+/** The branches a push up to `hash` is offered for: the current one when it has
+ *  the commit, else the others that do. */
+function pushableBranches(hash: string, currentBranch: string, sets: BranchSets): string[] {
+  if (sets.currentBranchCommits.has(hash) && branchStore.currentBranch) return isUnpushed(hash, sets) ? [currentBranch] : [];
+  return branchesToPush(hash, commitStore.commits, branchStore.localBranches);
+}
+
 /** The context menu of a commit's row, or of the selection it belongs to. */
 export function commitContextMenu(commit: Commit, ctx: CommitContext): MenuItem[] {
   // With a detached HEAD (also mid-rebase / bisect) there is no branch name,
@@ -112,7 +119,7 @@ export function commitContextMenu(commit: Commit, ctx: CommitContext): MenuItem[
     ...joinMenuGroups([commitFlowMenu(refs, head.detached), ...buildCommitMenuGroups(commit, {
       currentBranch,
       isOnCurrentBranch,
-      isUnpushed: isUnpushed(commit.hash, ctx.branchSets),
+      pushableBranches: pushableBranches(commit.hash, currentBranch, ctx.branchSets),
       bisectBadCommit: ctx.bisect.bad,
       fold: ctx.fold,
       mergeFoldState: ctx.mergeFoldState,

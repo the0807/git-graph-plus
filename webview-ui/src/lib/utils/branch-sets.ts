@@ -84,6 +84,41 @@ export function commitsOnRemotes(commits: readonly Commit[]): Set<string> {
 }
 
 /**
+ * The local branches of `branches` that have `hash` without having pushed it:
+ * it is not on their upstream or, for one without, not on any remote. Goes by
+ * the drawn commits, in their order.
+ */
+export function branchesToPush(hash: string, commits: readonly Commit[], branches: readonly BranchInfo[]): string[] {
+  const children = new Map<string, string[]>();
+  for (const c of commits) {
+    for (const parent of c.parents) {
+      const known = children.get(parent);
+      if (known) known.push(c.hash);
+      else children.set(parent, [c.hash]);
+    }
+  }
+  // The commit and what is on top of it: a ref there has the commit.
+  const above = new Set([hash]);
+  for (const h of above) for (const child of children.get(h) ?? []) above.add(child);
+
+  const locals: string[] = [];
+  const onRemotes = new Set<string>();
+  for (const c of commits) {
+    if (!above.has(c.hash)) continue;
+    for (const r of c.refs) {
+      if (r.type === 'branch' || r.type === 'head') locals.push(r.name);
+      else if (r.type === 'remote-branch') onRemotes.add(remoteBranchName(r));
+    }
+  }
+  return locals.filter(name => {
+    const branch = branches.find(b => !b.remote && b.name === name);
+    if (!branch) return false;
+    if (branch.upstream && !branch.upstreamGone && !branch.upstreamIsLocal) return branch.ahead > 0 && !onRemotes.has(branch.upstream);
+    return onRemotes.size === 0;
+  });
+}
+
+/**
  * `computeBranchSets`, kept while the drawn commits are the same ones. A
  * refresh after a file was saved makes a new array whose commits differ only in
  * the "Uncommitted changes" row, and the walks cost too much to repeat for it.

@@ -58,7 +58,7 @@ export const remotesHandlers = {
     const { commit, branch, remote, force, setUpstream } = message.payload;
     if (commit) {
       // "Push up to here": only the commits up to this one leave.
-      assertPushed(await ctx.gitService.pushCommit(commit, remote, { force }));
+      assertPushed(await ctx.gitService.pushCommit(commit, remote, { force, branch }));
     } else if (!remote && branch) {
       assertPushed(await ctx.gitService.pushBranch(branch, { force }));
     } else if (!remote) {

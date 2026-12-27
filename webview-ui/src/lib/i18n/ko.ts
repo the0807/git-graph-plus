@@ -163,6 +163,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.interactiveRebaseFromRoot': "'{branch}'을(를) Root부터 Interactive Rebase",
   'graph.resetBranchToHere': "'{branch}'을(를) 여기로 Reset",
   'graph.pushUpToHere': "'{branch}'을(를) 여기까지 Push",
+  'graph.pushUpToHerePick': '여기까지 Push',
   'graph.checkoutCommit': 'Checkout',
   'graph.cherryPickCommit': 'Cherry-pick',
   'graph.revertCommit': 'Revert',

@@ -100,7 +100,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | Feature                 | Description                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------ |
 | **Fetch / Pull / Push** | Push any local branch, not only the checked-out one. With remote selection dialog and progress notification - fetch skips the dialog when only one remote exists. Fetch gets every tag, and when some differ from the remote's, lets you pick those to replace |
-| **Push up to Here**     | Push the current branch only up to a selected commit, keeping later commits local                  |
+| **Push up to Here**     | Push a branch, checked out or not, only up to a selected commit, keeping later commits local       |
 | **Remote Management**   | Add, edit URL, remove, and open remotes in the browser from the toolbar's menu |
 | **Force Push**          | `--force-with-lease` (safe) or `--force` (override) modes, with visual warning |
 | **Create Pull Request** | Open the page that creates a pull or merge request from a pushed branch, from its menu in the graph or the sidebar - on GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee |

@@ -44,4 +44,56 @@ describe('Push up to Here', () => {
     expect(menuLabels(menuOf('B', { ...FEAT, upstream: 'origin/main', ahead: 2 }))).toContain(PUSH);
     expect(menuLabels(menuOf('A', { ...FEAT, upstream: 'origin/main', ahead: 2 }))).not.toContain(PUSH);
   });
+
+  describe('of a branch that is not checked out', () => {
+    // main (HEAD) is A. topic: D - B - A, and side: B.
+    const branch = (name: string, hash: string, over: Partial<BranchInfo> = {}): BranchInfo => ({ name, hash, current: false, ahead: 0, behind: 0, ...over });
+    const MAIN = branch('main', 'A', { current: true });
+    function drawn(extra: { onB?: string; remoteOnB?: string }) {
+      return [
+        makeCommit('D', { parents: ['B'], refs: [{ type: 'branch', name: 'topic' }] }),
+        makeCommit('B', { parents: ['A'], refs: [
+          ...(extra.onB ? [{ type: 'branch' as const, name: extra.onB }] : []),
+          ...(extra.remoteOnB ? [{ type: 'remote-branch' as const, remote: 'origin', name: extra.remoteOnB }] : []),
+        ] }),
+        makeCommit('A', { parents: [], refs: [{ type: 'head', name: 'main' }, { type: 'remote-branch', remote: 'origin', name: 'main' }] }),
+      ];
+    }
+    function open(hash: string, shown: ReturnType<typeof drawn>, branches: BranchInfo[]) {
+      commitStore.commits = shown;
+      branchStore.branches = [MAIN, ...branches];
+      return commitContextMenu(shown.find(c => c.hash === hash)!, {
+        branchSets: computeBranchSets(shown, MAIN), selectedSet: new Set(), bisect: { bad: null, start: vi.fn() } as unknown as BisectPick,
+        dropOutline: vi.fn(), fold: undefined, mergeFoldState: { anyExpanded: false, anyCollapsed: false },
+      });
+    }
+    const pushes = (menu: ReturnType<typeof open>) => menuLabels(menu).filter(l => l?.includes('up to Here'));
+
+    it('names the branch, and pushes all of it from its tip', () => {
+      const topic = branch('topic', 'D');
+      menuAction(open('B', drawn({}), [topic]), "Push 'topic' up to Here").action();
+      expect(modalStore.push).toMatchObject({ show: true, branch: 'topic', commit: { hash: 'B' } });
+      menuAction(open('D', drawn({}), [topic]), "Push 'topic' up to Here").action();
+      expect(modalStore.push).toMatchObject({ show: true, branch: 'topic', commit: null });
+      // What main has is on the remote.
+      expect(pushes(open('A', drawn({}), [topic]))).toEqual([]);
+    });
+
+    it('lets one be picked when several have the commit', () => {
+      const menu = open('B', drawn({ onB: 'side' }), [branch('topic', 'D'), branch('side', 'B')]);
+      const several = menuAction(menu, 'Push up to Here');
+      expect(menuLabels(several.children!)).toEqual(['topic', 'side']);
+      menuAction(several.children!, 'side').action();
+      expect(modalStore.push).toMatchObject({ show: true, branch: 'side', commit: null });
+    });
+
+    it('leaves out a branch whose upstream, or without one any remote, has the commit', () => {
+      const shown = drawn({ remoteOnB: 'other' });
+      const labels = (over: Partial<BranchInfo>) => pushes(open('B', shown, [branch('topic', 'D', over)]));
+      expect(labels({})).toEqual([]);
+      expect(labels({ upstream: 'origin/other', ahead: 1 })).toEqual([]);
+      expect(labels({ upstream: 'origin/main', ahead: 2 })).toEqual(["Push 'topic' up to Here"]);
+      expect(labels({ upstream: 'origin/other', upstreamGone: true })).toEqual([]);
+    });
+  });
 });

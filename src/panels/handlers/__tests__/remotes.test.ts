@@ -116,6 +116,12 @@ describe('remotes handlers', () => {
     expect(V.showInformationMessage).toHaveBeenCalledWith('Pushed all tags');
   });
 
+  it('push up to a commit names the branch, which may not be the one checked out', async () => {
+    gitReturns('pushCommit', { pushed: true });
+    await send({ type: 'push', payload: { commit: 'abc', branch: 'topic', remote: 'origin' } });
+    expect(h.git.pushCommit).toHaveBeenCalledWith('abc', 'origin', expect.objectContaining({ branch: 'topic' }));
+  });
+
   it('push with all tags pushes no tags when the branch push fails', async () => {
     (h.gitProxy as Record<string, Mock>).push.mockRejectedValueOnce(new Error('rejected'));
     await expect(send({ type: 'push', payload: { remote: 'origin', branch: 'main', allTagsTo: 'origin' } })).rejects.toThrow('rejected');

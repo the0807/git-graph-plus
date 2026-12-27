@@ -119,7 +119,7 @@ export type WebviewMessage =
   /** Undo it as shown; refused when it would now do something else. */
   | { type: 'undo'; payload: { plan: UndoPlan } }
   | { type: 'reset'; payload: { ref: string; mode: ResetMode } }
-  | { type: 'push'; payload: { /** Left out: to where the branch's upstream or config says. */ remote?: string; /** Left out: the current branch. */ branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push only up to this commit of the current branch, which `branch` names when its upstream is to be set. */ commit?: string; /** Then push all tags to this remote. */ allTagsTo?: string } }
+  | { type: 'push'; payload: { /** Left out: to where the branch's upstream or config says. */ remote?: string; /** Left out: the current branch. */ branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push the branch only up to this commit. */ commit?: string; /** Then push all tags to this remote. */ allTagsTo?: string } }
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
   | { type: 'fetch'; payload: { remote?: string; prune?: boolean; replaceTags?: TagReplacement[]; tagsChecked?: boolean } }
   | { type: 'getTagClashes'; payload: { requestId: string; remote?: string } }
