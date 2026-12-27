@@ -91,17 +91,15 @@
       selection.select(null);
       if (hash) {
         // A pending tab request for this commit wins; a stash opens on its
-        // changes (as from the sidebar); otherwise
-        // gitGraphPlus.commitDetails.defaultTab (#72). Untracked so changing
-        // the setting doesn't yank the tab of the commit already on screen.
+        // changes (as from the sidebar). Otherwise the tab in view stays, to
+        // go through the changes of one commit after another:
+        // gitGraphPlus.commitDetails.defaultTab (#72) is only for a panel that opens.
         const req = untrack(() => uiStore.detailsTabRequest);
         if (req && sameCommit(req.hash, hash)) {
           activeTab = req.tab;
           uiStore.detailsTabRequest = null;
         } else if (untrack(() => stashIndex) !== null) {
           activeTab = 'changes';
-        } else {
-          activeTab = untrack(() => uiStore.commitDetailsDefaultTab);
         }
       }
     }

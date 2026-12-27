@@ -285,7 +285,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.autoLoadHistory`         | `true`        | Load more commits or pipelines automatically when scrolling near the bottom of the graph or the Pipelines list |
 | `gitGraphPlus.showReflogCommits`       | `false`       | Also show reflog-only commits (e.g. pre-rebase originals), dimmed; also toggled from the graph search bar |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | Write/refresh the repo's commit-graph file in the background (the index `git gc` writes) so large histories load ~10x faster; Git 2.37.2+, skips shallow clones and repos that opt out |
-| `gitGraphPlus.commitDetails.defaultTab` | `commit`     | Tab the commit details panel opens on when a commit is selected (`commit`, `changes`) |
+| `gitGraphPlus.commitDetails.defaultTab` | `commit`     | Tab the commit details panel opens on; selecting another commit keeps the tab you are on (`commit`, `changes`) |
 | `gitGraphPlus.commitDetails.layout`    | `tabs`       | Commit details layout: `tabs`, or `combined` to show the details beside the changed files and open a diff in the editor on click |
 | `gitGraphPlus.locale`                  | `auto`        | UI language (`auto`, `en`, `ko`, `zh-cn`); Git terms such as commit and merge stay untranslated |
 | `gitGraphPlus.graphSortOrder`          | `topological` | Commit sort order (`topological`, `date`, `author-date`) |

@@ -86,7 +86,7 @@ class UiStore {
   // Issue #61: when true, scrolling near the bottom of the graph fetches the
   // next chunk automatically. On by default; the extension posts the setting.
   autoLoadHistory = $state(true);
-  // gitGraphPlus.commitDetails.defaultTab (#72): tab a newly selected commit opens on.
+  // gitGraphPlus.commitDetails.defaultTab (#72): tab the details panel opens on.
   commitDetailsDefaultTab = $state<CommitDetailsTab>('commit');
   // gitGraphPlus.commitDetails.layout (#135): 'combined' shows a commit's
   // details beside its files, without tabs; a file's diff opens in the editor.

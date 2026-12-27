@@ -285,7 +285,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.autoLoadHistory`         | `true`        | 그래프나 Pipelines 목록의 하단 근처로 스크롤하면 커밋이나 pipeline을 자동으로 더 불러오기 |
 | `gitGraphPlus.showReflogCommits`       | `false`       | reflog에만 남은 커밋(rebase 전 원본 등)도 흐리게 표시, 그래프 검색바에서도 전환 가능 |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | 저장소의 commit-graph 색인(`git gc`가 만드는 파일)을 백그라운드에서 생성/갱신해 큰 히스토리를 약 10배 빠르게 로딩, Git 2.37.2 이상, shallow clone과 비활성화한 저장소는 제외 |
-| `gitGraphPlus.commitDetails.defaultTab` | `commit`     | 커밋 선택 시 상세 패널에서 먼저 열 탭 (`commit`, `changes`) |
+| `gitGraphPlus.commitDetails.defaultTab` | `commit`     | 커밋 상세 패널을 열 때 처음 보여줄 탭. 다른 커밋을 선택하면 보던 탭 유지 (`commit`, `changes`) |
 | `gitGraphPlus.commitDetails.layout`    | `tabs`       | 커밋 상세 레이아웃: `tabs`, 또는 상세 정보와 변경 파일을 나란히 보여주고 클릭하면 에디터에서 diff를 여는 `combined` |
 | `gitGraphPlus.locale`                  | `auto`        | UI 언어 (`auto`, `en`, `ko`, `zh-cn`). commit, merge 같은 Git 용어는 번역하지 않음 |
 | `gitGraphPlus.graphSortOrder`          | `topological` | 커밋 정렬 순서 (`topological`, `date`, `author-date`) |

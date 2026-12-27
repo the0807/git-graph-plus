@@ -156,11 +156,15 @@ describe('CommitDetails — tabs', () => {
     expect(activeTabText(container)).toContain('changes');
   });
 
-  it('returns to the default tab when another commit is selected (#72)', async () => {
+  it('keeps the tab in view when another commit is selected', async () => {
     const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openChangesTab(container);
     expect(activeTabText(container)).toContain('changes');
     await rerender({ commit: commit({ hash: 'h2' }) });
+    expect(activeTabText(container)).toContain('changes');
+    await openCommitTab(container);
+    uiStore.commitDetailsDefaultTab = 'changes';
+    await rerender({ commit: commit({ hash: 'h3' }) });
     expect(activeTabText(container)).toContain('commit');
   });
 
