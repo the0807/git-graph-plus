@@ -1,6 +1,6 @@
 <script lang="ts">
   import { autoresize } from '../../lib/actions/autoresize';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { rebaseActionInfo } from '../../lib/rebase-actions';
   import type { squashRoles, TodoEntry } from '../../lib/rebase-todos';
@@ -68,12 +68,12 @@
         class="todo-message-input"
         rows="1"
         placeholder={todo.action === 'reword' ? t('rebase.inlineDesc.reword') : t('rebase.inlineDesc.squash')}
-        use:tooltip={todo.subject}
+        use:tooltip={newMessage === todo.subject ? '' : todo.subject}
         use:autoresize
         bind:value={newMessage}
       ></textarea>
     {:else}
-      <span class="todo-subject truncate" class:dropped-text={todo.action === 'drop'} use:tooltip={todo.subject}>{todo.subject}</span>
+      <span class="todo-subject truncate" class:dropped-text={todo.action === 'drop'} use:tooltip={ifCut(todo.subject)}>{todo.subject}</span>
       {#if todo.action !== 'pick'}
         <span class="action-inline-desc">{t(`rebase.action.${todo.action}`)}</span>
       {/if}

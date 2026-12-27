@@ -39,7 +39,9 @@ async function dragRow(from: Element, to: Element) {
     vi.spyOn(to.closest('.todo-list')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400)),
   ];
   const at = (type: string, y: number) => new MouseEvent(type, { clientX: 10, clientY: y, bubbles: true });
-  const [start, end] = [place(from) + 13, place(to) + 13];
+  // Past the middle of the row to swap with.
+  const start = place(from) + 13;
+  const end = place(to) + (place(to) < start ? 5 : 21);
   await fireEvent(from, at('pointerdown', start));
   await fireEvent(window, at('pointermove', end));
   for (const spy of layout) spy.mockRestore();
@@ -366,6 +368,25 @@ describe('InteractiveRebase — reordering', () => {
     await fireEvent(window, new MouseEvent('pointerup'));
     expect(document.body.classList.contains('pointer-dragging')).toBe(false);
     expect(document.querySelector('.drag-ghost')).toBeNull();
+  });
+
+  it('tells a subject only where the row has no room for it', async () => {
+    const { container } = render(InteractiveRebase, baseProps);
+    await deliverCommits([commit({ hash: 'c1', subject: 'one' })]);
+    const subject = await waitFor(() => container.querySelector<HTMLElement>('.todo-subject')!);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const tip = (scrollWidth: number) => {
+      Object.defineProperties(subject, { scrollWidth: { value: scrollWidth, configurable: true }, clientWidth: { value: 100, configurable: true } });
+      subject.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(600);
+      const shown = document.querySelector('.vsg-tooltip')?.textContent;
+      subject.dispatchEvent(new MouseEvent('mouseleave'));
+      return shown;
+    };
+    try {
+      expect(tip(100)).toBeUndefined();
+      expect(tip(300)).toBe('one');
+    } finally { vi.useRealTimers(); }
   });
 
   it('Escape during a drag ends the drag, not the dialog', async () => {

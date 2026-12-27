@@ -1,21 +1,24 @@
 import { PointerDrag } from './pointer-drag';
 import type { RebasePlan } from './rebase-plan.svelte';
 
-/** The row whose place in the list is at a point. Not by what is seen there: a
- *  row still sliding to its place (reorder-motion.svelte.ts) would be taken for
- *  the one to swap with, and the two would go back and forth. */
-function rowAt(list: HTMLElement, x: number, y: number): HTMLElement | undefined {
+/** Where the dragged row goes with the pointer at a point: past every row whose
+ *  middle the pointer has passed. Not to the row under it: next to a taller one
+ *  the pointer would be over that again once the two have swapped, and they
+ *  would go back and forth. By the rows' places, as they may still be sliding
+ *  there (reorder-motion.svelte.ts). */
+function placeAt(list: HTMLElement, x: number, y: number, dragged: number): number {
   const { left, right, top, bottom } = list.getBoundingClientRect();
-  if (x < left || x >= right || y < top || y >= bottom) return undefined;
+  if (x < left || x >= right || y < top || y >= bottom) return dragged;
   // The list is positioned, so its rows' offsets are from its own edge.
-  const place = y - top - list.clientTop + list.scrollTop;
-  return [...list.querySelectorAll<HTMLElement>('[data-todo-index]')]
-    .find(row => place >= row.offsetTop && place < row.offsetTop + row.offsetHeight);
+  const at = y - top - list.clientTop + list.scrollTop;
+  const middles = [...list.querySelectorAll<HTMLElement>('[data-todo-index]')].map(row => row.offsetTop + row.offsetHeight / 2);
+  const above = middles.findIndex((middle, i) => i < dragged && at < middle);
+  return above >= 0 ? above : Math.max(dragged, middles.findLastIndex((middle, i) => i > dragged && at > middle));
 }
 
 /**
  * Reorder the rows of an interactive rebase by dragging them: the list changes
- * as the pointer comes over another row. A row carries its place in
+ * as the pointer passes the middle of another row. A row carries its place in
  * `data-todo-index`.
  */
 export class RebaseRowDrag {
@@ -28,8 +31,7 @@ export class RebaseRowDrag {
       onStart: () => plan.dragStart(this.pressed),
       onMove: ({ x, y }) => {
         const el = list();
-        const row = el && rowAt(el, x, y);
-        if (row) plan.dragOver(Number(row.dataset.todoIndex));
+        if (el && plan.dragIndex !== null) plan.dragOver(placeAt(el, x, y, plan.dragIndex));
       },
       onEnd: () => plan.dragEnd(),
     });

@@ -10,13 +10,14 @@ let slid: string[];
 /** How far a row is seen from its place, as halfway through a slide. */
 let off: Record<string, number>;
 let cancelled: number;
+let animations: Animation[];
 
 const isRow = (el: Element): el is HTMLElement => el.classList.contains('todo-item');
 const nameOf = (row: Element) => row.querySelector('.todo-hash')!.textContent.trim();
 const placeOf = (row: Element) => [...row.parentElement!.children].indexOf(row) * ROW;
 
 beforeEach(() => {
-  [slid, off, cancelled] = [[], {}, 0];
+  [slid, off, cancelled, animations] = [[], {}, 0, []];
   vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return isRow(this) ? placeOf(this) : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW);
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -24,7 +25,9 @@ beforeEach(() => {
   });
   vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, frames) {
     if (isRow(this)) slid.push(`${nameOf(this)} ${(frames as Keyframe[])[0].translate}`);
-    return { cancel: () => { cancelled++; off = {}; } } as unknown as Animation;
+    const animation = { cancel: () => { cancelled++; off = {}; } } as unknown as Animation;
+    if (isRow(this)) animations.push(animation);
+    return animation;
   });
 });
 afterEach(() => { vi.restoreAllMocks(); uiStore.animations = true; });
@@ -39,7 +42,7 @@ async function open() {
   return [...container.querySelectorAll<HTMLElement>('.todo-item')];
 }
 const down = () => fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
-const at = (type: string, row: number) => new MouseEvent(type, { clientX: 10, clientY: row * ROW + 13, bubbles: true });
+const at = (type: string, row: number) => new MouseEvent(type, { clientX: 10, clientY: row * ROW + 16, bubbles: true });
 
 describe('followReorder', () => {
   it('slides the rows that changed places, and only for a new order', async () => {
@@ -71,6 +74,35 @@ describe('followReorder', () => {
     await fireEvent(window, at('pointermove', 1));
     expect([...rows[0].parentElement!.children].map(nameOf)).toEqual(['b', 'a', 'c']);
     await fireEvent(window, at('pointerup', 1));
+  });
+
+  it('swaps with a taller row once, at its middle', async () => {
+    const rows = await open();
+    const heights: Record<string, number> = { a: 60, b: ROW, c: ROW };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return isRow(this) ? heights[nameOf(this)] : 0; });
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      if (!isRow(this)) return 0;
+      const all = [...this.parentElement!.children];
+      return all.slice(0, all.indexOf(this)).reduce((sum, row) => sum + heights[nameOf(row)], 0);
+    });
+    const order = () => [...rows[0].parentElement!.children].map(nameOf).join('');
+    const to = (y: number) => fireEvent(window, new MouseEvent('pointermove', { clientX: 10, clientY: y, bubbles: true }));
+    await fireEvent(rows[1], new MouseEvent('pointerdown', { clientX: 10, clientY: 73, bubbles: true }));
+    const seen: string[] = [];
+    for (const y of [58, 45, 31, 29, 28, 27, 20]) { await to(y); seen.push(order()); }
+    expect(seen).toEqual(['abc', 'abc', 'abc', 'bac', 'bac', 'bac', 'bac']);
+    await fireEvent(window, new MouseEvent('pointerup'));
+  });
+
+  it('brings no scrollbar to a list that fits while its rows slide', async () => {
+    const list = (await open())[0].parentElement!;
+    await down();
+    expect(list.style.overflowY).toBe('hidden');
+    animations[0].onfinish!({} as AnimationPlaybackEvent);
+    expect(list.style.overflowY).toBe('');
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    await down();
+    expect(list.style.overflowY).toBe('');
   });
 
   it('does not move anything with motion off', async () => {

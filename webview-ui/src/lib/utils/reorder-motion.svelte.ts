@@ -45,11 +45,18 @@ export function followReorder({ list, ids, still }: ReorderedList): void {
     if (!el || !was) return;
     for (const animation of running) animation.cancel();
     running = [];
+    el.style.overflowY = '';
+    const fits = el.scrollHeight <= el.clientHeight;
     const at = names.indexOf(untrack(still) ?? '');
     [...placesIn(el)].forEach(([row, to], i) => {
       const from = was.get(row);
       if (i === at || from === undefined || from === to) return;
       running.push(row.animate([{ translate: `0 ${from - to}px` }, { translate: '0 0' }], TIMING));
     });
+    // A row on its way up from below the end must not bring a scrollbar.
+    if (running.length > 0 && fits) {
+      el.style.overflowY = 'hidden';
+      running[0].onfinish = () => { el.style.overflowY = ''; };
+    }
   });
 }
