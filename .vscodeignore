@@ -14,7 +14,9 @@ webview-ui/vite.config.ts
 webview-ui/svelte.config.js
 webview-ui/index.html
 node_modules/**
-!node_modules/@vscode/codicons/dist/**
+# Only what the webview loads: the stylesheet and the font it names.
+!node_modules/@vscode/codicons/dist/codicon.css
+!node_modules/@vscode/codicons/dist/codicon.ttf
 # Bundled fallback file icons for the commit details file list (#60). Keep the
 # icons, the theme manifest and the MIT LICENSE that must ship with them.
 !node_modules/material-icon-theme/icons/**
