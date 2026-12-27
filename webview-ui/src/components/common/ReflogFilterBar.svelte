@@ -78,6 +78,18 @@
     {/if}
   </SearchField>
 
+  <!-- Lost commits toggle, before the filters as the graph's toggles are -->
+  <button
+    class="square-btn toggle-btn"
+    class:active={filter.danglingOnly}
+    aria-pressed={filter.danglingOnly}
+    onclick={() => { filter.danglingOnly = !filter.danglingOnly; }}
+    aria-label={t('reflog.filterDanglingOnly')}
+    use:tooltip={t('reflog.filterDanglingOnly')}
+  >
+    <i class="codicon codicon-warning"></i>
+  </button>
+
   <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={`${t('reflog.filterRef')}: ${selectedRef}`} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
     {#each refOptions as ref (ref)}
@@ -108,18 +120,6 @@
       </FilterOption>
     {/each}
   </FilterDropdown>
-
-  <!-- Lost commits toggle -->
-  <button
-    class="square-btn toggle-btn"
-    class:active={filter.danglingOnly}
-    aria-pressed={filter.danglingOnly}
-    onclick={() => { filter.danglingOnly = !filter.danglingOnly; }}
-    aria-label={t('reflog.filterDanglingOnly')}
-    use:tooltip={t('reflog.filterDanglingOnly')}
-  >
-    <i class="codicon codicon-warning"></i>
-  </button>
 </div>
 
 <style>
