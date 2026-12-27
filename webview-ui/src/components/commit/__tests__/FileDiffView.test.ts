@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import FileDiffView from '../FileDiffView.svelte';
-import { MAX_RENDER_LINES } from '../../../lib/utils/diff-rendering.svelte';
+import { BLOCK_ROWS } from '../../../lib/diff-blocks';
 import { i18n } from '../../../lib/i18n/index.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
@@ -43,9 +44,7 @@ function sampleDiff(): DiffData {
   };
 }
 
-// A diff whose single hunk exceeds MAX_RENDER_LINES, so it renders
-// truncated. Reversing must be disabled for the partially-shown hunk to avoid
-// silently undoing the unseen tail.
+// A diff whose single hunk is far longer than the view.
 function hugeDiff(): DiffData {
   const lines = [
     { type: 'delete' as const, content: 'old', oldLineNumber: 1 },
@@ -173,17 +172,11 @@ describe('FileDiffView reverse context menu', () => {
     expect(onReverseHunk.mock.calls[0][0]).toEqual({ commitHash: 'deadbeef', file: 'src/foo.ts', hunkIndex: 0 });
   });
 
-  it('disables reverse on a truncated hunk (avoids reversing unseen lines)', () => {
-    const onReverse = vi.fn();
+  it('reverses a hunk of which only some lines are drawn', async () => {
     const onReverseHunk = vi.fn();
-    const { container } = render(FileDiffView, { diff: hugeDiff(), commitHash: 'deadbeef', onReverse, onReverseHunk });
-
-    // The hunk is rendered partially, so no reverse button and right-click is a no-op.
-    expect(container.querySelector('.hunk-hunk-btn')).toBeNull();
-    const firstChanged = container.querySelector('.diff-content .diff-line.diff-delete')!;
-    const ev = rightClick(firstChanged);
-    expect(onReverse).not.toHaveBeenCalled();
-    expect(ev.defaultPrevented).toBe(false);
+    const { container } = render(FileDiffView, { diff: hugeDiff(), commitHash: 'deadbeef', onReverse: vi.fn(), onReverseHunk });
+    await fireEvent.click(container.querySelector('.hunk-hunk-btn')!);
+    expect(onReverseHunk).toHaveBeenCalledWith({ commitHash: 'deadbeef', file: 'src/big.ts', hunkIndex: 0 });
   });
 });
 
@@ -200,7 +193,7 @@ describe('FileDiffView gutter line-selection', () => {
 
     // Drag from the first add (4) to the second add (5).
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     rightClick(container.querySelectorAll('.diff-content .diff-line')[5]);
@@ -215,8 +208,8 @@ describe('FileDiffView gutter line-selection', () => {
 
     // Select indices 2..4 — index 3 is a context line and must be dropped.
     await fireEvent.mouseDown(g[2]);
-    await fireEvent.mouseEnter(g[3]);
-    await fireEvent.mouseEnter(g[4]);
+    await fireEvent.mouseEnter(g[3].closest('.diff-line')!);
+    await fireEvent.mouseEnter(g[4].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     rightClick(container.querySelectorAll('.diff-content .diff-line')[4]);
@@ -244,9 +237,11 @@ describe('FileDiffView gutter line-selection', () => {
     const g = gutters(container);
 
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
-    await fireEvent.keyDown(window, { key: 'Escape' });
+    // Spent on the selection: the app's own Esc, on the window, leaves the file open.
+    expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
 
     // With the selection cleared, a context-line right-click reverses the whole
     // hunk (no selected lines).
@@ -263,7 +258,7 @@ describe('FileDiffView gutter line-selection', () => {
 
     // Drag-select the two adds (4, 5).
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     // A right-click mousedown in the gutter must NOT collapse the selection.
@@ -282,7 +277,7 @@ describe('FileDiffView gutter line-selection', () => {
 
     // Drag-select the two adds (4, 5).
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     // Right-click a changed line NOT in the selection → falls back to whole-hunk.
@@ -292,39 +287,67 @@ describe('FileDiffView gutter line-selection', () => {
     expect(onReverse.mock.calls[0][0].selectedLineIndices).toBeUndefined();
   });
 
-  it('left-clicking an already-selected gutter line deselects', async () => {
-    const onReverse = vi.fn();
-    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse });
-    const g = gutters(container);
+  const selected = (container: HTMLElement, pane = '.diff-content') =>
+    [...container.querySelectorAll(`${pane} .diff-line`)].flatMap((l, i) => (l.classList.contains('line-selected') ? [i] : []));
 
-    await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+  async function drag(from: Element, to: Element, init: MouseEventInit = {}) {
+    await fireEvent.mouseDown(from, init);
+    await fireEvent.mouseEnter(to.closest('.diff-line')!);
     await fireEvent.mouseUp(window);
+  }
 
-    // Plain left-click on a line already in the selection clears it.
-    await fireEvent.mouseDown(g[4]);
-
-    const lines = container.querySelectorAll('.diff-content .diff-line');
-    expect([...lines].some(l => l.classList.contains('line-selected'))).toBe(false);
-
-    // A subsequent right-click yields no selected lines.
-    rightClick(lines[4]);
-    expect(onReverse.mock.calls[0][0].selectedLineIndices).toBeUndefined();
-  });
-
-  it('left-clicking the code region deselects', async () => {
+  it('selects just the clicked line, and nothing when it was the only one', async () => {
     const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse: vi.fn() });
     const g = gutters(container);
+    await drag(g[4], g[5]);
+    await drag(g[4], g[4]);
+    expect(selected(container)).toEqual([4]);
+    await drag(g[4], g[4]);
+    expect(selected(container)).toEqual([]);
+  });
 
-    await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
-    await fireEvent.mouseUp(window);
+  it.each(['ctrlKey', 'metaKey'])('adds and takes away lines with %s', async key => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(key === 'metaKey' ? 'MacIntel' : 'Win32');
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse: vi.fn() });
+    const g = gutters(container);
+    await drag(g[1], g[1]);
+    await drag(g[4], g[5], { [key]: true });
+    expect(selected(container)).toEqual([1, 4, 5]);
+    await drag(g[4], g[4], { [key]: true });
+    expect(selected(container)).toEqual([1, 5]);
+  });
 
-    const contents = container.querySelectorAll('.diff-content .diff-line .line-content');
-    await fireEvent.mouseDown(contents[4], { button: 0 });
+  it('keeps the selection when the code is clicked', async () => {
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse: vi.fn() });
+    const g = gutters(container);
+    await drag(g[4], g[5]);
+    await fireEvent.mouseDown(container.querySelectorAll('.diff-content .line-content')[2]);
+    expect(selected(container)).toEqual([4, 5]);
+  });
 
-    const lines = container.querySelectorAll('.diff-content .diff-line');
-    expect([...lines].some(l => l.classList.contains('line-selected'))).toBe(false);
+  it('selects nothing where nothing can be reversed', async () => {
+    const { container } = render(FileDiffView, { diff: sampleDiff() });
+    const g = gutters(container);
+    await drag(g[4], g[5]);
+    expect(selected(container)).toEqual([]);
+  });
+
+  it('selects the lines of one pane side by side', async () => {
+    const onReverse = vi.fn();
+    const onReverseLines = vi.fn();
+    uiPrefs.setDiffMode('side-by-side');
+    const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse, onReverseLines });
+    // right: a, b2, c, d1, d2, e
+    const right = container.querySelectorAll('.sbs-right .diff-line .sbs-gutter');
+    await drag(right[0], right[3]);
+    expect(selected(container, '.sbs-right')).toEqual([0, 1, 2, 3]);
+    // The context lines are the same ones on the left; the deleted one isn't selected.
+    expect(selected(container, '.sbs-left')).toEqual([0, 2]);
+    rightClick(container.querySelector('.sbs-right .diff-add')!);
+    expect(onReverse).toHaveBeenCalledTimes(1);
+    expect(onReverse.mock.calls[0][0]).toMatchObject({ selectedLineIndices: [2, 4], copyLinesText: 'a\nb2\nc\nd1', copyLinesCount: 4 });
+    await fireEvent.click(container.querySelector('.sbs-header .hunk-lines-btn')!);
+    expect(onReverseLines.mock.calls[0][0].lineIndices).toEqual([2, 4]);
   });
 
   it('hunk header shows the Hunk N: Lines A-B label', () => {
@@ -347,7 +370,7 @@ describe('FileDiffView gutter line-selection', () => {
     const g = gutters(container);
 
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     const btn = container.querySelector('.hunk-lines-btn');
@@ -362,7 +385,7 @@ describe('FileDiffView gutter line-selection', () => {
     const g = gutters(container);
 
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     const lines = container.querySelectorAll('.diff-content .diff-line');
@@ -377,7 +400,7 @@ describe('FileDiffView gutter line-selection', () => {
     const g = gutters(container);
 
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     // Toggle to side-by-side (second button in the mode toggle).
@@ -418,19 +441,17 @@ describe('FileDiffView gutter line-selection', () => {
     expect(prefixes('.sbs-right')).toEqual([' ', '+', ' ', '+', '+', ' ']);
   });
 
-  it('gives each SBS hunk a header bar like inline, with label and button in the left pane', async () => {
+  it('gives each SBS hunk one header over both panes, with both ranges and the button', async () => {
     const onReverse = vi.fn();
     const onReverseHunk = vi.fn();
     const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse, onReverseHunk });
 
     await fireEvent.click(container.querySelectorAll('.diff-mode-toggle button')[1]);
 
-    // One label in the left pane with both sides' ranges; the right pane's bar is blank.
-    expect(container.querySelector('.sbs-left .diff-hunk-range')!.textContent).toMatch(/1-4 → 1-5$/);
-    expect(container.querySelector('.sbs-right .diff-hunk-header')!.textContent).toBe('');
-    expect(container.querySelector('.sbs-right .hunk-hunk-btn')).toBeNull();
+    expect(container.querySelectorAll('.diff-hunk-header')).toHaveLength(1);
+    expect(container.querySelector('.diff-hunk-range')!.textContent).toMatch(/1-4 → 1-5$/);
 
-    const btn = container.querySelector('.sbs-left .hunk-hunk-btn');
+    const btn = container.querySelector('.sbs-header .hunk-hunk-btn');
     expect(btn).not.toBeNull();
     await fireEvent.click(btn!);
     expect(onReverseHunk).toHaveBeenCalledWith({ commitHash: 'deadbeef', file: 'src/foo.ts', hunkIndex: 0 });
@@ -506,7 +527,7 @@ describe('FileDiffView copy lines (gutter)', () => {
 
     // Select the two adds (4 = 'd1', 5 = 'd2').
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     // Right-click in the GUTTER of a selected line.
@@ -522,28 +543,27 @@ describe('FileDiffView copy lines (gutter)', () => {
 
     // Select 2..4: 'b2' (add), 'c' (context), 'd1' (add) — context is kept here.
     await fireEvent.mouseDown(g[2]);
-    await fireEvent.mouseEnter(g[3]);
-    await fireEvent.mouseEnter(g[4]);
+    await fireEvent.mouseEnter(g[3].closest('.diff-line')!);
+    await fireEvent.mouseEnter(g[4].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
     rightClick(g[3]);
     expect(onReverse.mock.calls[0][0].copyLinesText).toBe('b2\nc\nd1');
   });
 
-  it('does NOT offer copy lines when right-clicking the code region', async () => {
+  it('offers copy lines when right-clicking the code of a selected line too', async () => {
     const onReverse = vi.fn();
     const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse });
     const g = gutters(container);
 
     await fireEvent.mouseDown(g[4]);
-    await fireEvent.mouseEnter(g[5]);
+    await fireEvent.mouseEnter(g[5].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
 
-    // Right-click in the CODE region (not the gutter) → no copy-lines text.
     const contents = container.querySelectorAll('.diff-content .diff-line .line-content');
     rightClick(contents[4]);
     expect(onReverse).toHaveBeenCalledTimes(1);
-    expect(onReverse.mock.calls[0][0].copyLinesText).toBeUndefined();
+    expect(onReverse.mock.calls[0][0].copyLinesText).toBe('d1\nd2');
   });
 
   it('does NOT offer copy lines on a gutter right-click when nothing is selected', () => {
@@ -667,32 +687,58 @@ describe('FileDiffView diff mode', () => {
   });
 });
 
-describe('FileDiffView large diff render cap', () => {
-
-  function bigDiff(lineCount: number): DiffData {
-    const lines = Array.from({ length: lineCount }, (_, i) => ({
-      type: 'add' as const, content: `line ${i}`, newLineNumber: i + 1,
-    }));
-    return {
-      file: 'big.ts', isBinary: false, isImage: false,
-      hunks: [{ header: '', oldStart: 1, oldLines: 0, newStart: 1, newLines: lineCount, lines }],
-    };
-  }
-
-  it('renders all lines and no banner when under the cap', () => {
-    const { container } = render(FileDiffView, { diff: bigDiff(100), commitHash: 'h1' });
-    expect(container.querySelectorAll('.diff-content .diff-line').length).toBe(100);
-    expect(container.querySelector('.diff-truncated-banner')).toBeNull();
+describe('FileDiffView long diff', () => {
+  // Says which blocks are near the view, as the browser would.
+  let show: (el: Element, near: boolean) => void;
+  beforeEach(() => {
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (entries: Array<{ target: Element; isIntersecting: boolean }>) => void) {
+        show = (target, isIntersecting) => { callback([{ target, isIntersecting }]); flushSync(); };
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+  });
+  afterEach(() => {
+    document.getSelection()?.removeAllRanges();
+    vi.unstubAllGlobals();
   });
 
-  it('caps rendered lines behind a banner, and renders every line after "show full diff"', async () => {
-    const total = MAX_RENDER_LINES + 500;
-    const { container } = render(FileDiffView, { diff: bigDiff(total), commitHash: 'h1' });
-    expect(container.querySelector('.diff-truncated-banner')).not.toBeNull();
-    expect(container.querySelectorAll('.diff-content .diff-line').length).toBe(MAX_RENDER_LINES);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.diff-truncated-banner button')!);
-    expect(container.querySelectorAll('.diff-content .diff-line').length).toBe(total);
-    expect(container.querySelector('.diff-truncated-banner')).toBeNull();
+  const linesIn = (el: Element) => el.querySelectorAll('.diff-line').length;
+
+  it.each(['inline', 'side-by-side'] as const)('draws the lines near the view, and the height of the others (%s)', mode => {
+    uiPrefs.setDiffMode(mode);
+    const { container } = render(FileDiffView, { diff: hugeDiff(), commitHash: 'h1' });
+    const pane = container.querySelector(mode === 'inline' ? '.diff-content' : '.sbs-left')!;
+    const blocks = [...pane.querySelectorAll<HTMLElement>('.diff-rows')];
+    const last = blocks[blocks.length - 1];
+    expect(linesIn(pane)).toBeLessThan(200);
+    expect(linesIn(last)).toBe(0);
+    expect(last.style.getPropertyValue('--rows')).toBe(String((mode === 'inline' ? 3102 : 3101) % BLOCK_ROWS));
+    show(last, true);
+    expect(last.textContent).toContain('ctx3099');
+    show(blocks[0], false);
+    expect(linesIn(blocks[0])).toBe(0);
+  });
+
+  it('keeps the ends of the selected text, and draws all of it to be copied', () => {
+    uiPrefs.setDiffMode('inline');
+    const { container } = render(FileDiffView, { diff: hugeDiff(), commitHash: 'h1' });
+    const blocks = [...container.querySelectorAll('.diff-rows')];
+    show(blocks[5], true);
+    const text = (block: Element) => block.querySelector('.line-content')!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(text(blocks[0]), 0, text(blocks[5]), 1);
+    document.dispatchEvent(new Event('selectionchange'));
+    for (const block of blocks.slice(0, 6)) show(block, false);
+    expect(blocks.slice(0, 7).map(b => linesIn(b) > 0)).toEqual([true, false, false, false, false, true, false]);
+    document.dispatchEvent(new Event('copy'));
+    flushSync();
+    expect(blocks.slice(0, 7).map(b => linesIn(b) > 0)).toEqual([true, true, true, true, true, true, false]);
+    document.getSelection()!.removeAllRanges();
+    document.dispatchEvent(new Event('selectionchange'));
+    flushSync();
+    expect(blocks.some(b => linesIn(b) > 0)).toBe(false);
   });
 });
 

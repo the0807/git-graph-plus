@@ -1,22 +1,28 @@
 <script lang="ts">
-  import type { DiffRendering } from '../../lib/utils/diff-rendering.svelte';
+  import { diffBlocks } from '../../lib/diff-blocks';
+  import type { BlocksInView } from '../../lib/utils/blocks-in-view.svelte';
   import { pairSideBySide } from '../../lib/utils/sideBySide';
+  import type { DiffLineHost } from './DiffLine.svelte';
+  import DiffSideHeader from './DiffSideHeader.svelte';
   import DiffSidePane from './DiffSidePane.svelte';
 
   // A diff as two columns, old and new.
 
   interface Props {
-    rendering: DiffRendering;
-    /** Whether a hunk can be reversed. */
-    reversible: (hunkIdx: number) => boolean;
+    host: DiffLineHost;
+    inView: BlocksInView;
     onReverseHunk: (hunkIdx: number) => void;
-    onHunkMenu: (e: MouseEvent, hunkIdx: number) => void;
   }
 
-  let props: Props = $props();
+  let { host, inView, onReverseHunk }: Props = $props();
 
   // Modified lines paired on one row, fillers for the rest.
-  const rows = $derived(props.rendering.hunks.map(h => pairSideBySide(h.lines)));
+  const rows = $derived(host.rendering.hunks.map(h => pairSideBySide(h.lines)));
+  const blocks = $derived(diffBlocks(rows.map(r => r.length)));
+  const rowsAbove = $derived.by(() => {
+    let above = 0;
+    return rows.map(r => (above += r.length) - r.length);
+  });
 
   // The hunk currently under the cursor (in either pane), highlighted in both
   // panes so the reverse extent is obvious before right-clicking.
@@ -40,8 +46,11 @@
 </script>
 
 <div class="diff-sbs">
-  <DiffSidePane side="left" {...props} {rows} bind:hoveredHunk bind:el={leftEl} onscroll={() => syncScroll(leftEl, rightEl)} />
-  <DiffSidePane side="right" {...props} {rows} bind:hoveredHunk bind:el={rightEl} onscroll={() => syncScroll(rightEl, leftEl)} />
+  {#each host.rendering.hunks as hunk, hunkIdx}
+    <DiffSideHeader {hunk} {hunkIdx} rowsAbove={rowsAbove[hunkIdx]} first={blocks[hunkIdx][0].first} {host} {inView} {onReverseHunk} bind:hoveredHunk />
+  {/each}
+  <DiffSidePane side="left" {host} {inView} {rows} {blocks} bind:hoveredHunk bind:el={leftEl} onscroll={() => syncScroll(leftEl, rightEl)} />
+  <DiffSidePane side="right" {host} {inView} {rows} {blocks} bind:hoveredHunk bind:el={rightEl} onscroll={() => syncScroll(rightEl, leftEl)} />
 </div>
 
 <style>
@@ -49,6 +58,7 @@
   /* Grows to its content inside .diff-panel, the single vertical scroller for */
   /* both panes; each pane scrolls only horizontally.                          */
   .diff-sbs {
+    position: relative;
     display: flex;
     min-height: 100%;
     width: 100%;

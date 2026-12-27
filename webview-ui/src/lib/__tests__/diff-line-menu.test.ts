@@ -28,8 +28,8 @@ describe('buildDiffLineMenu', () => {
   it('reverses just the selected lines from their own item', () => {
     const reverse = vi.fn();
     const items = buildDiffLineMenu(target({ selectedLineIndices: [3, 4] }), { copy: vi.fn(), reverse });
-    expect(items[0].label).toContain('(2)');
-    items[0].action();
+    expect(items.map(i => i.label)).toEqual(['Reverse Hunk', 'Reverse Selected Lines (2)']);
+    items[1].action();
     expect(reverse).toHaveBeenCalledWith([3, 4]);
   });
 });

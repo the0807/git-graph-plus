@@ -14,9 +14,8 @@ export interface ReverseTarget {
   // addressing a subset of the hunk to reverse. Omitted reverses the whole hunk.
   selectedLineIndices?: number[];
   selectionText: string;
-  // Raw newline-joined text of every gutter-selected line, set only when the
-  // right-click originates in the gutter and a line selection is active. The
-  // parent offers a "Copy Lines" menu item when present. An empty string is a
+  // Raw newline-joined text of every selected line, set only when the
+  // right-click is on one of them. The parent offers a "Copy Lines" menu item when present. An empty string is a
   // valid value (a lone blank line was selected), so the parent gates on
   // `!== undefined`, not truthiness. `copyLinesCount` carries the matching
   // line count so the parent need not re-split the text.
@@ -34,7 +33,7 @@ export interface DiffLineMenuActions {
 
 /**
  * The menu for a right-click on a committed diff's line: copy the selected
- * text or lines, and reverse the selected lines or the whole hunk.
+ * text or lines, and reverse the whole hunk or the selected lines.
  */
 export function buildDiffLineMenu(target: ReverseTarget, actions: DiffLineMenuActions): MenuAction[] {
   const items: MenuAction[] = [];
@@ -47,10 +46,10 @@ export function buildDiffLineMenu(target: ReverseTarget, actions: DiffLineMenuAc
     const text = target.copyLinesText;
     items.push({ label: `${t('file.copyLines')} (${target.copyLinesCount ?? 0})`, action: () => actions.copy(text) });
   }
+  items.push({ label: t('file.reverseHunk'), danger: true, action: () => actions.reverse() });
   if (target.selectedLineIndices?.length) {
     const lineIndices = target.selectedLineIndices;
     items.push({ label: `${t('file.reverseLines')} (${lineIndices.length})`, danger: true, action: () => actions.reverse(lineIndices) });
   }
-  items.push({ label: t('file.reverseHunk'), danger: true, action: () => actions.reverse() });
   return items;
 }

@@ -95,7 +95,8 @@ function forGrammar(lines: string[]): string {
  * so multi-line constructs (block comments, template strings) colour right,
  * but stops after the last wanted line, and works in chunks carrying the
  * grammar state across them, yielding between time slices so a large file
- * never freezes the webview. Resolves null once `isCancelled()` is true.
+ * never freezes the webview. `onSlice` gets the lines done so far before each
+ * yield. Resolves null once `isCancelled()` is true.
  */
 export async function highlightFileLines(
   h: HighlighterCore,
@@ -104,11 +105,15 @@ export async function highlightFileLines(
   theme: string,
   wanted: ReadonlySet<number>,
   isCancelled: () => boolean,
+  onSlice?: (lines: ReadonlyMap<number, string>) => void,
 ): Promise<Map<number, string> | null> {
   const out = new Map<number, string>();
   if (wanted.size === 0) return out;
   const lines = sourceLines(content);
-  const last = Math.min(Math.max(...wanted), lines.length);
+  // Not spread into Math.max: too many arguments for a long diff.
+  let last = 0;
+  for (const n of wanted) last = Math.max(last, n);
+  last = Math.min(last, lines.length);
   const plain = () => {
     for (const n of wanted) if (n <= lines.length) out.set(n, escapeHtml(lines[n - 1]));
     return out;
@@ -136,6 +141,7 @@ export async function highlightFileLines(
       if (wanted.has(i + 1)) out.set(i + 1, lines[i] && tokensToHtml(result.tokens[i - start], lines[i]));
     }
     if (end < last && performance.now() - sliceStart > FILE_SLICE_MS) {
+      onSlice?.(out);
       await yieldToEventLoop();
       sliceStart = performance.now();
     }

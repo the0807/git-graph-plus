@@ -268,7 +268,7 @@ describe('CommitDetails — reverse changes (committed view)', () => {
     const { container } = await setupReversible();
     const g = container.querySelectorAll('.diff-content .diff-line .line-gutter');
     await fireEvent.mouseDown(g[1]);
-    await fireEvent.mouseEnter(g[2]);
+    await fireEvent.mouseEnter(g[2].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
     const btn = container.querySelector<HTMLButtonElement>('.hunk-lines-btn');
     expect(btn).not.toBeNull();
@@ -281,7 +281,7 @@ describe('CommitDetails — reverse changes (committed view)', () => {
     const { container } = await setupReversible();
     const g = container.querySelectorAll('.diff-content .diff-line .line-gutter');
     await fireEvent.mouseDown(g[1]);
-    await fireEvent.mouseEnter(g[2]);
+    await fireEvent.mouseEnter(g[2].closest('.diff-line')!);
     await fireEvent.mouseUp(window);
     rightClick(container.querySelectorAll('.diff-content .diff-line')[2]);
     await waitUntil(() => container.querySelector('.context-menu'));

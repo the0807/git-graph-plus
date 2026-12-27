@@ -1,4 +1,4 @@
-import { onMount } from 'svelte';
+import { onMount, untrack } from 'svelte';
 import { syntaxStore } from '../stores/syntax.svelte';
 import { uiPrefs } from '../stores/uiPrefs.svelte';
 import type { DiffData } from '../types';
@@ -14,54 +14,23 @@ import { hunkWordRanges, type LineMarks } from './wordDiff';
 type DiffHunk = DiffData['hunks'][number];
 type DiffLine = DiffHunk['lines'][number];
 
-// Cap how many diff lines we render to the DOM at once. A very large diff
-// (lockfiles, generated files, mass deletions) would otherwise create tens of
-// thousands of nodes on open and freeze the panel. Past the cap we render the
-// first N lines and offer a "show full diff" button — same opt-in philosophy
-// as MAX_HIGHLIGHT_LINES. Side-by-side roughly doubles the node count, so the
-// cap is deliberately below the highlight cap.
-export const MAX_RENDER_LINES = 3000;
-
-const NOT_HIGHLIGHTED: ReadonlyMap<string, string> = new Map();
+const NOT_HIGHLIGHTED: { lines: ReadonlyMap<string, string> } = { lines: new Map() };
 
 /** The lines of a diff to draw, with their syntax colours and changed words.
  *  Create it while a component initializes: it runs effects of its own. */
 export class DiffRendering {
-  showFull = $state(false);
-  readonly totalLines = $derived.by(() => {
-    const diff = this.diff();
-    return diff.isBinary ? 0 : diff.hunks.reduce((s, h) => s + h.lines.length, 0);
-  });
-  readonly truncated = $derived(!this.showFull && this.totalLines > MAX_RENDER_LINES);
-
-  // Hunks actually handed to the template. When truncated, include whole hunks
-  // until the line budget runs out, slicing the final partial hunk. The sliced
-  // hunk keeps its original `oldStart` and the first-N line indices, so the
-  // highlight-cache keys (`${oldStart}-${lineIndex}`) still line up.
+  private readonly totalLines = $derived.by(() => this.hunks.reduce((s, h) => s + h.lines.length, 0));
   readonly hunks: DiffHunk[] = $derived.by(() => {
     const diff = this.diff();
-    if (diff.isBinary) return [];
-    if (!this.truncated) return diff.hunks;
-    const out: DiffHunk[] = [];
-    let budget = MAX_RENDER_LINES;
-    for (const hunk of diff.hunks) {
-      if (budget <= 0) break;
-      if (hunk.lines.length <= budget) {
-        out.push(hunk);
-        budget -= hunk.lines.length;
-      } else {
-        out.push({ ...hunk, lines: hunk.lines.slice(0, budget) });
-        budget = 0;
-      }
-    }
-    return out;
+    return diff.isBinary ? [] : diff.hunks;
   });
 
   // With the diff the lines are of: the component is kept when another file is
   // opened, whose lines have the same numbers.
-  private highlighted = $state.raw<{ diff: DiffData; lines: Map<string, string> } | null>(null);
-  private readonly highlightedLines = $derived.by(() =>
-    this.highlighted && this.highlighted.diff === this.diff() ? this.highlighted.lines : NOT_HIGHLIGHTED);
+  private highlighted = $state.raw<{ diff: DiffData; lines: ReadonlyMap<string, string> } | null>(null);
+  // The object, not its lines: the same map comes again with more of them.
+  private readonly shownHighlight = $derived.by(() =>
+    this.highlighted && this.highlighted.diff === this.diff() ? this.highlighted : NOT_HIGHLIGHTED);
 
   // Inner (character-level) changes of each changed line, keyed by line index
   // per hunk, drawn over the line colour as VS Code's diff editor draws them.
@@ -74,12 +43,6 @@ export class DiffRendering {
   private theme = $state(activeShikiTheme());
 
   constructor(private readonly diff: () => DiffData) {
-    // Reset the toggle whenever the diff changes, so opening a new large diff
-    // starts collapsed even if the previous one was expanded.
-    $effect(() => {
-      void this.diff();
-      this.showFull = false;
-    });
     $effect(() => this.markWords());
     onMount(() => {
       const observer = new MutationObserver(() => { this.theme = activeShikiTheme(); });
@@ -87,15 +50,6 @@ export class DiffRendering {
       return () => observer.disconnect();
     });
     $effect(() => this.highlightLines());
-  }
-
-  /** A truncated diff renders only the first N lines of its final hunk.
-   *  Reversing then would silently undo the unseen tail too, so reversing is
-   *  only allowed on hunks rendered in full. */
-  isHunkComplete(hunkIdx: number): boolean {
-    const full = this.diff().hunks[hunkIdx];
-    const shown = this.hunks[hunkIdx];
-    return !!full && !!shown && shown.lines.length === full.lines.length;
   }
 
   private markWords(): () => void {
@@ -125,22 +79,22 @@ export class DiffRendering {
       this.highlighted = null;
       return;
     }
-    // Only highlight what's actually rendered (hunks is capped at
-    // MAX_RENDER_LINES); the tail beyond that was being tokenized but never
-    // shown. Toggling showFull changes hunks and re-runs this effect,
-    // so the revealed lines get highlighted then.
-    const visibleHunks = this.hunks;
+    const hunks = this.hunks;
     // Read up front so a theme switch (or the user's theme / language maps
     // arriving) re-runs the pass.
     const fallbackTheme = this.theme;
     const userTheme = syntaxStore.theme;
     const languages = syntaxStore.languages;
     const mode = uiPrefs.diffMode;
+    // The lines that have their colours show them already. Not in another theme
+    // or view: the old colours stay until all the new ones are there.
+    const colourless = untrack(() => this.highlighted?.diff !== target);
     let cancelled = false;
     const stale = () => cancelled || this.diff() !== target;
     getHighlighter()
       .then(h => stale() ? null : highlightDiff(h, target, {
-        hunks: visibleHunks, mode, userTheme, fallbackTheme, languages, requestGrammar, stale,
+        hunks, mode, userTheme, fallbackTheme, languages, requestGrammar, stale,
+        onProgress: lines => { if (colourless) this.highlighted = { diff: target, lines }; },
       }))
       .then(map => { if (map && !stale()) this.highlighted = { diff: target, lines: map }; })
       // Highlighting is cosmetic: on failure the diff stays as plain text.
@@ -157,12 +111,12 @@ export class DiffRendering {
     if (this.diff().content) {
       const side = line.type === 'delete' ? 'old' : line.type === 'add' ? 'new' : sideHint;
       const lineNumber = side === 'old' ? line.oldLineNumber : line.newLineNumber;
-      const html = this.highlightedLines.get(`${side}:${lineNumber}`);
+      const html = this.shownHighlight.lines.get(`${side}:${lineNumber}`);
       if (html !== undefined) return html;
       // Far down a long file the lines were highlighted one by one: see below.
     }
     const key = `${hunkStart}-${lineIdx}`;
-    return this.highlightedLines.get(key) ?? escapeHtml(line.content);
+    return this.shownHighlight.lines.get(key) ?? escapeHtml(line.content);
   }
 
   /** A line's rendered HTML: syntax colours plus its changed-word marks. */

@@ -270,8 +270,6 @@ export const en = {
   'details.resizePanel': 'Resize the details panel',
   'details.resizeFiles': 'Resize the file list',
   'details.noNewline': 'No newline at end of file',
-  'details.diffTruncated': 'Large diff: showing {shown} of {total} lines',
-  'details.showFullDiff': 'Show full diff',
   'details.statusAdded': 'Added',
   'details.statusModified': 'Modified',
   'details.statusDeleted': 'Deleted',
@@ -724,6 +722,7 @@ export const en = {
   'file.hunkLabel': 'Hunk {n}: Lines {range}',
   'file.copySelection': 'Copy',
   'file.copyLines': 'Copy Lines',
+  'file.selectLines': 'Drag to select lines. Shift+click selects up to a line, Ctrl/Cmd+click adds or removes one',
 
   // LFS
   'lfs.locked': 'Locked by {owner}',

@@ -5,13 +5,16 @@
   import type { ReverseTarget } from '../../lib/diff-line-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { imageDiffSides } from '../../lib/image-diff-sides';
+  import { modalStore } from '../../lib/stores/modals.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { DiffData } from '../../lib/types';
+  import { BlocksInView } from '../../lib/utils/blocks-in-view.svelte';
   import { DiffLineSelection } from '../../lib/utils/diff-line-selection.svelte';
-  import { DiffRendering, MAX_RENDER_LINES } from '../../lib/utils/diff-rendering.svelte';
+  import { DiffRendering } from '../../lib/utils/diff-rendering.svelte';
   import ImageDiff from '../common/ImageDiff.svelte';
   import DiffInline from './DiffInline.svelte';
+  import type { DiffLineHost } from './DiffLine.svelte';
   import DiffSideBySide from './DiffSideBySide.svelte';
 
   interface Props {
@@ -49,7 +52,9 @@
   const canReverse = $derived(!!onReverse && !!commitHash);
 
   const rendering = new DiffRendering(() => diff);
-  const reversible = (hunkIdx: number) => canReverse && rendering.isHunkComplete(hunkIdx);
+  let panel: HTMLElement | undefined = $state();
+  const inView = new BlocksInView(() => panel);
+  const reversible = () => canReverse;
   const selection = new DiffLineSelection(() => diff, reversible);
   $effect(() => {
     void diff;
@@ -59,51 +64,57 @@
   // Bound to the persisted pref so the choice sticks across files and sessions.
   const diffMode = $derived(uiPrefs.diffMode);
 
-  // Escape clears any active gutter line-selection.
+  // The first Esc only drops the selected lines. On the document, so that it is
+  // spent before the app's own Esc, on the window, closes the file.
   onMount(() => {
-    const onKeydown = (e: KeyboardEvent) => { if (e.key === 'Escape') selection.clear(); };
-    window.addEventListener('keydown', onKeydown);
-    return () => window.removeEventListener('keydown', onKeydown);
+    const onKeydown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || modalStore.anyOpen || selection.size === 0) return;
+      e.preventDefault();
+      selection.clear();
+    };
+    document.addEventListener('keydown', onKeydown);
+    return () => document.removeEventListener('keydown', onKeydown);
   });
 
   function handleLineContextMenu(e: MouseEvent, hunkIndex: number, lineIndex = -1) {
-    if (!onReverse || !commitHash) return;                 // not reversible → native menu
+    // Not reversible: the native menu. Or a line had it, and its hunk gets it too.
+    if (!onReverse || !commitHash || e.defaultPrevented) return;
     const changed = selection.changed;
-    // Only offer "Reverse Selected Lines" when the right-click lands on a line
-    // that is part of the active selection; otherwise fall back to whole-hunk.
-    const inSelection = selection.has(hunkIndex, lineIndex) && changed.length > 0;
-    if (!rendering.isHunkComplete(hunkIndex)) return;              // truncated hunk → don't reverse unseen lines
+    // The selected lines are only offered on one of them, not elsewhere in the
+    // hunk (lineIndex is -1 beside the lines).
+    const onSelected = selection.has(hunkIndex, lineIndex);
     e.preventDefault();
+    inView.drawSelected();
     const selectionText = window.getSelection()?.toString() ?? '';
-    // Right-clicking the gutter while lines are selected → offer "Copy Lines".
-    // Restricted to the SAME hunk that holds the selection so the menu never
-    // mixes one hunk's "Copy Lines" with another hunk's "Reverse Hunk".
-    const inGutter = !!(e.target as HTMLElement).closest('.line-gutter');
-    const hasCopyLines = inGutter && selection.hunkIdx === hunkIndex && selection.size > 0;
     onReverse({
       commitHash,
       file: diff.file,
       hunkIndex,
-      selectedLineIndices: inSelection ? changed : undefined,
+      selectedLineIndices: onSelected && changed.length > 0 ? changed : undefined,
       selectionText,
-      copyLinesText: hasCopyLines ? selection.text() : undefined,
-      copyLinesCount: hasCopyLines ? selection.size : undefined,
+      copyLinesText: onSelected ? selection.text() : undefined,
+      copyLinesCount: onSelected ? selection.size : undefined,
       x: e.clientX,
       y: e.clientY,
     });
   }
 
   function reverseHunk(hunkIndex: number) {
-    if (!onReverseHunk || !commitHash || !rendering.isHunkComplete(hunkIndex)) return;
+    if (!onReverseHunk || !commitHash) return;
     onReverseHunk({ commitHash, file: diff.file, hunkIndex });
   }
 
   function reverseSelectedLines() {
     const hunkIndex = selection.hunkIdx;
     if (!onReverseLines || !commitHash || hunkIndex === null) return;
-    if (!selection.changed.length || !rendering.isHunkComplete(hunkIndex)) return;
+    if (!selection.changed.length) return;
     onReverseLines({ commitHash, file: diff.file, hunkIndex, lineIndices: selection.changed });
   }
+
+  const host: DiffLineHost = {
+    rendering, selection, reversible,
+    onReverseLines: reverseSelectedLines, onLineMenu: handleLineContextMenu,
+  };
 </script>
 
 <div class="diff-wrapper motion-content" class:stacked style:tab-size={uiStore.tabSize}>
@@ -131,28 +142,15 @@
     </div>
   </div>
 
-  <div class="diff-panel" use:fadeOnChange={`${diffMode} ${commitHash} ${diff.file}`}>
-    {#if rendering.truncated}
-      <div class="diff-truncated-banner">
-        <span>{t('details.diffTruncated', { shown: MAX_RENDER_LINES, total: rendering.totalLines })}</span>
-        <button onclick={() => { rendering.showFull = true; }}>{t('details.showFullDiff')}</button>
-      </div>
-    {/if}
+  <div class="diff-panel" bind:this={panel} use:fadeOnChange={`${diffMode} ${commitHash} ${diff.file}`}>
     {#if diff.isBinary && diff.isImage && imageSides}
       <ImageDiff before={imageSides.before} after={imageSides.after} />
     {:else if diff.isBinary}
       <div class="diff-empty">{t('details.binaryFile')}</div>
     {:else if diffMode === 'inline'}
-      <DiffInline
-        {rendering}
-        {reversible}
-        {selection}
-        onReverseHunk={reverseHunk}
-        onReverseLines={reverseSelectedLines}
-        onLineMenu={handleLineContextMenu}
-      />
+      <DiffInline {host} {inView} onReverseHunk={reverseHunk} />
     {:else}
-      <DiffSideBySide {rendering} {reversible} onReverseHunk={reverseHunk} onHunkMenu={handleLineContextMenu} />
+      <DiffSideBySide {host} {inView} onReverseHunk={reverseHunk} />
     {/if}
   </div>
 </div>
@@ -164,6 +162,8 @@
        stand in for the other side's lines both use it. It grows with a large
        editor font. */
     --diff-line-height: max(20px, calc(var(--vscode-editor-font-size, 12px) * 1.4));
+    /* The bar above a hunk. */
+    --diff-header-height: max(24px, calc(var(--vscode-editor-font-size, 12px) * 1.4));
     flex: 1;
     min-width: 0;
     display: flex;
@@ -174,6 +174,8 @@
   }
 
   .diff-panel {
+    /* For the hunks' headers. */
+    container-type: inline-size;
     flex: 1;
     overflow: auto;
   }
@@ -236,33 +238,6 @@
     color: var(--text-secondary);
   }
 
-  .diff-truncated-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 12px;
-    font-size: 12px;
-    color: var(--text-secondary);
-    background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.08));
-    border-bottom: 1px solid var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.2));
-  }
-
-  .diff-truncated-banner button {
-    flex-shrink: 0;
-    padding: 2px 10px;
-    cursor: pointer;
-    color: var(--vscode-button-foreground, #fff);
-    background: var(--vscode-button-background, #0e639c);
-    border: none;
-    border-radius: 2px;
-    font-size: 12px;
-  }
-
-  .diff-truncated-banner button:hover {
-    background: var(--vscode-button-hoverBackground, #1177bb);
-  }
-
   /* ── Stacked mode (multiple FileDiffViews in a scrolling column) ── */
   /* The outer .sections-pane owns the scroll; each FileDiffView must grow to  */
   /* its full content height rather than filling/clipping inside a flex child. */
@@ -322,14 +297,17 @@
   .diff-panel :global(.diff-line) {
     --line-tint: transparent;
     --gutter-tint: transparent;
+    --full-tint: transparent;
+    --selected-tint: transparent;
     display: flex;
-    min-height: var(--diff-line-height);
+    height: var(--diff-line-height);
     line-height: var(--diff-line-height);
+    background: linear-gradient(var(--selected-tint), var(--selected-tint)), linear-gradient(var(--full-tint), var(--full-tint)), var(--line-tint);
   }
 
-  .diff-panel :global(.diff-add) { --line-tint: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); --gutter-tint: var(--vscode-diffEditorGutter-insertedLineBackground, transparent); background: var(--line-tint); }
+  .diff-panel :global(.diff-add) { --line-tint: var(--vscode-diffEditor-insertedLineBackground, rgba(72, 191, 145, 0.15)); --gutter-tint: var(--vscode-diffEditorGutter-insertedLineBackground, transparent); }
 
-  .diff-panel :global(.diff-delete) { --line-tint: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); --gutter-tint: var(--vscode-diffEditorGutter-removedLineBackground, transparent); background: var(--line-tint); }
+  .diff-panel :global(.diff-delete) { --line-tint: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15)); --gutter-tint: var(--vscode-diffEditorGutter-removedLineBackground, transparent); }
 
   /* Inner changes, drawn over the line colour (VS Code's diffEditor.inserted/
      removedTextBackground): spans inside a line, a thin bar at an insertion
@@ -358,7 +336,23 @@
     margin-right: -2px;
   }
 
-  .diff-panel :global(.diff-line.full-change) { background: linear-gradient(var(--word-tint), var(--word-tint)), var(--line-tint); }
+  .diff-panel :global(.diff-line.full-change) { --full-tint: var(--word-tint); }
+
+  /* Selected lines keep their own colour: the accent is on their numbers, and
+     only a hint of it on the code. */
+  .diff-panel :global(.line-selected) { --selected-tint: color-mix(in srgb, var(--vscode-focusBorder, #4a9eff) 10%, transparent); }
+
+  .diff-panel :global(.line-selected .line-gutter),
+  .diff-panel :global(.line-selected .sbs-gutter) { --selected-tint: color-mix(in srgb, var(--vscode-focusBorder, #4a9eff) 45%, transparent); }
+
+  /* The bar sits on the gutter, which covers the row's left edge. */
+  .diff-panel :global(.line-selected .line-gutter),
+  .diff-panel :global(.line-selected .sbs-gutter) { box-shadow: inset 3px 0 0 var(--vscode-focusBorder, #4a9eff); }
+
+  .diff-panel :global(.line-selected .line-num) {
+    opacity: 1;
+    color: var(--vscode-editorLineNumber-activeForeground, var(--vscode-foreground));
+  }
 
   /* Line numbers stay put while the code scrolls horizontally, like the
      editor's gutter: the inline gutter and each SBS pane's gutter (number +
@@ -369,7 +363,7 @@
     left: 0;
     z-index: 1;
     background-color: var(--bg-primary);
-    background-image: linear-gradient(var(--gutter-tint, transparent), var(--gutter-tint, transparent));
+    background-image: linear-gradient(var(--selected-tint, transparent), var(--selected-tint, transparent)), linear-gradient(var(--gutter-tint, transparent), var(--gutter-tint, transparent));
   }
 
   .diff-panel :global(.line-num) {

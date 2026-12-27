@@ -5,12 +5,15 @@ import { highlightFileLines, highlightLineSync, yieldToEventLoop } from './highl
 import { ensureFileLanguage, type GrammarRequester } from './highlighter-languages';
 import { ensureSyntaxTheme } from './highlighter-theme';
 
-/** Past this many diff lines the diff is shown as plain text. */
-export const MAX_HIGHLIGHT_LINES = 5000;
-/** Past this many file lines, highlight line by line instead of the whole file. */
-const MAX_FULL_FILE_HIGHLIGHT_LINES = 8000;
-/** Lines highlighted between yields to the event loop, so a long diff doesn't freeze the panel. */
-const CHUNK_SIZE = 250;
+/** Past this many diff lines the diff is shown as plain text: their colours would take too much memory. */
+export const MAX_HIGHLIGHT_LINES = 100_000;
+/** With more file lines than this above the first one shown, highlight line by
+ *  line instead of the file from its top: the colours would be long in coming. */
+const MAX_LINES_ABOVE = 8000;
+/** How long to highlight line by line before yielding, so a long diff doesn't freeze the panel. */
+const SLICE_MS = 12;
+/** The colours show as they come, but not after every line: each time, the lines in view are drawn again. */
+const PROGRESS_MS = 50;
 
 /**
  * Line numbers of one side of the file that the view shows: deleted lines on
@@ -42,6 +45,9 @@ export interface DiffHighlightOptions {
   requestGrammar: GrammarRequester;
   /** True once the result is no longer wanted (another file, a theme switch). */
   stale: () => boolean;
+  /** Gets the lines done so far, from the top, every now and then: each time
+   *  the map that is returned in the end. */
+  onProgress?: (lines: ReadonlyMap<string, string>) => void;
 }
 
 /**
@@ -51,6 +57,13 @@ export interface DiffHighlightOptions {
  */
 export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffHighlightOptions): Promise<Map<string, string> | null> {
   const { hunks, stale } = o;
+  let reported = -Infinity;
+  /** Whether to report now. The first lines are reported at once. */
+  const due = () => {
+    if (!o.onProgress || stale() || performance.now() - reported < PROGRESS_MS) return false;
+    reported = performance.now();
+    return true;
+  };
   const theme = o.userTheme ? await ensureSyntaxTheme(h, o.userTheme) : o.fallbackTheme;
   if (stale()) return null;
   const newPath = diff.content?.newPath ?? diff.newFile ?? diff.file;
@@ -65,8 +78,9 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
     // Whole-file pass: tokenizing each side from the top keeps multi-line
     // constructs (block comments, template strings) coloured correctly.
     // Only the lines up to the last shown one need tokenizing.
-    const maxOf = (s: Set<number>) => (s.size ? Math.max(...s) : 0);
-    if (maxOf(oldWanted) + maxOf(newWanted) <= MAX_FULL_FILE_HIGHLIGHT_LINES) {
+    // The sets are in line order.
+    const firstOf = (s: Set<number>) => s.values().next().value ?? 0;
+    if (firstOf(oldWanted) + firstOf(newWanted) <= MAX_LINES_ABOVE) {
       const [oldLang, newLang] = await Promise.all([
         oldWanted.size ? fileLanguage(oldPath) : Promise.resolve(null),
         newWanted.size ? fileLanguage(newPath) : Promise.resolve(null),
@@ -77,13 +91,22 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
         { side: 'old', lang: oldLang, text: diff.content.oldText, wanted: oldWanted },
         { side: 'new', lang: newLang, text: diff.content.newText, wanted: newWanted },
       ];
-      for (const { side, lang, text, wanted } of sides) {
-        if (!lang) continue;
-        const lines = await highlightFileLines(h, text, lang, theme, wanted, stale);
-        if (!lines) return null;
-        lines.forEach((html, n) => map.set(`${side}:${n}`, html));
-      }
-      return map;
+      // In turns, so that the top of the diff has its colours on both sides first.
+      const soFar = new Map<string, ReadonlyMap<number, string>>();
+      const collect = () => soFar.forEach((lines, side) => lines.forEach((html, n) => map.set(`${side}:${n}`, html)));
+      const done = await Promise.all(sides.map(async ({ side, lang, text, wanted }) => {
+        if (!lang) return true;
+        const lines = await highlightFileLines(h, text, lang, theme, wanted, stale, some => {
+          soFar.set(side, some);
+          if (!due()) return;
+          collect();
+          o.onProgress?.(map);
+        });
+        if (lines) soFar.set(side, lines);
+        return lines !== null;
+      }));
+      collect();
+      return done.every(Boolean) ? map : null;
     }
   }
 
@@ -96,12 +119,16 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
   for (const hunk of hunks) {
     hunk.lines.forEach((line, i) => flat.push({ key: `${hunk.oldStart}-${i}`, content: line.content }));
   }
-  for (let i = 0; i < flat.length; i += CHUNK_SIZE) {
-    if (stale()) return null;
-    const end = Math.min(i + CHUNK_SIZE, flat.length);
-    for (let j = i; j < end; j++) map.set(flat[j].key, highlightLineSync(h, flat[j].content, lang, theme));
+  let sliceStart = performance.now();
+  for (const { key, content } of flat) {
+    map.set(key, highlightLineSync(h, content, lang, theme));
     // Yield so user interaction (scroll, switch file) can interrupt mid-pass.
-    if (end < flat.length) await yieldToEventLoop();
+    if (performance.now() - sliceStart > SLICE_MS) {
+      if (due()) o.onProgress?.(map);
+      await yieldToEventLoop();
+      if (stale()) return null;
+      sliceStart = performance.now();
+    }
   }
   return stale() ? null : map;
 }

@@ -4,8 +4,7 @@
   // The bar above a hunk: its line range and what can be reversed.
 
   interface Props {
-    /** None for the blank bar of the side-by-side view's right pane. */
-    label?: string;
+    label: string;
     /** Set when the whole hunk can be reversed. */
     onReverseHunk?: () => void;
     /** How many selected lines can be reversed. */
@@ -16,32 +15,34 @@
   let { label, onReverseHunk, selectedCount = 0, onReverseLines }: Props = $props();
 </script>
 
-{#if label === undefined}
-  <div class="diff-hunk-header" aria-hidden="true"></div>
-{:else}
-  <div class="diff-hunk-header">
-    <div class="hunk-header-inner">
-      <span class="diff-hunk-range" title={label}>{label}</span>
-      {#if selectedCount > 0}
-        <button class="hunk-action-btn hunk-lines-btn" onclick={onReverseLines}
-                aria-label={t('file.reverseLines')} title={t('file.reverseLines')}>
-          <i class="codicon codicon-discard"></i>
-          <span>{t('file.reverseLines')} ({selectedCount})</span>
-        </button>
-      {/if}
-      {#if onReverseHunk}
-        <button class="hunk-action-btn hunk-hunk-btn" onclick={onReverseHunk}
-                aria-label={t('file.reverseHunk')} title={t('file.reverseHunk')}>
-          <i class="codicon codicon-discard"></i>
-          <span>{t('file.reverseHunk')}</span>
-        </button>
-      {/if}
-    </div>
+<div class="diff-hunk-header">
+  <div class="hunk-header-inner">
+    <span class="diff-hunk-range" title={label}>{label}</span>
+    {#if onReverseHunk}
+      <button class="hunk-action-btn hunk-hunk-btn" onclick={onReverseHunk}
+              aria-label={t('file.reverseHunk')} title={t('file.reverseHunk')}>
+        <i class="codicon codicon-discard"></i>
+        <span class="button-text">{t('file.reverseHunk')}</span>
+      </button>
+    {/if}
+    <!-- Last, so that it doesn't push the other button away as it appears. -->
+    {#if selectedCount > 0}
+      <button class="hunk-action-btn hunk-lines-btn" onclick={onReverseLines}
+              aria-label={t('file.reverseLines')} title={t('file.reverseLines')}>
+        <i class="codicon codicon-discard"></i>
+        <span><span class="button-text">{t('file.reverseLines')}</span> ({selectedCount})</span>
+      </button>
+    {/if}
   </div>
-{/if}
+</div>
 
 <style>
+  /* As high as its block counts on (DiffRows). */
   .diff-hunk-header {
+    box-sizing: border-box;
+    height: var(--diff-header-height);
+    display: flex;
+    align-items: center;
     padding: 2px 8px;
     background: var(--bg-secondary);
     color: var(--text-secondary);
@@ -51,7 +52,7 @@
 
   /* inline-flex (content width, not the hunk's full max-content width) so the
      label + buttons cluster at the left and the buttons sit right after the
-     label instead of being pushed to the far-right edge. sticky left:0 keeps
+     label instead of being pushed to the far-right edge. Sticky keeps
      them pinned to the viewport's left so they stay reachable when the diff is
      scrolled horizontally. */
   .hunk-header-inner {
@@ -59,7 +60,15 @@
     align-items: center;
     gap: 8px;
     position: sticky;
-    left: 0;
+    left: 8px;
+    /* No wider than what is in view (.diff-panel is the container), less the
+       bar's padding: the label gives way, and the buttons stay in view. */
+    max-width: calc(100cqw - 16px);
+  }
+
+  /* In a narrow panel their titles still say what they do. */
+  @container (max-width: 440px) {
+    .button-text { display: none; }
   }
 
   /* No flex-grow: the label takes only its own width so it can't push the
@@ -108,16 +117,10 @@
   }
 
   :global(.diff-hunk.reversible:hover) .hunk-hunk-btn,
-  :global(.sbs-hunk.hunk-hover) .hunk-hunk-btn,
+  :global(.sbs-header.hunk-hover) .hunk-hunk-btn,
   :global(.diff-hunk.has-selection) .hunk-hunk-btn,
+  :global(.sbs-header.has-selection) .hunk-hunk-btn,
   .hunk-action-btn:focus {
     opacity: 1;
-  }
-
-  :global(.sbs-hunk) > .diff-hunk-header {
-    box-sizing: border-box;
-    height: 24px;
-    display: flex;
-    align-items: center;
   }
 </style>

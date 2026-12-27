@@ -10,9 +10,12 @@ vi.mock('../highlighter-theme', () => ({
   ensureSyntaxTheme: vi.fn(async () => 'user-theme'),
 }));
 vi.mock('../highlight-tokens', () => ({
-  highlightFileLines: vi.fn(async (_h: unknown, text: string, _l: string, _t: string, wanted: Set<number>) => {
+  highlightFileLines: vi.fn(async (_h: unknown, text: string, _l: string, _t: string, wanted: Set<number>, _c: unknown, onSlice?: (lines: Map<number, string>) => void) => {
     const lines = text.split('\n');
-    return new Map([...wanted].map(n => [n, `<b>${lines[n - 1]}</b>`]));
+    const all = [...wanted].map(n => [n, `<b>${lines[n - 1]}</b>`] as const);
+    onSlice?.(new Map(all.slice(0, 1)));
+    await Promise.resolve();
+    return new Map(all);
   }),
   highlightLineSync: vi.fn((_h: unknown, content: string) => `<b>${content}</b>`),
   yieldToEventLoop: vi.fn(async () => {}),
@@ -54,9 +57,42 @@ describe('highlightDiff', () => {
     expect(map?.get('new:2')).toBe('<b>B</b>');
   });
 
+  it('reports the first lines before the rest are done', async () => {
+    const diff = { file: 'a.ts', hunks, content: { oldText: 'a\nb', newText: 'a\nB' } } as DiffData;
+    const reported: string[][] = [];
+    const map = await highlightDiff(h, diff, options({
+      mode: 'side-by-side', onProgress: (lines: Map<string, string>) => reported.push([...lines.keys()]),
+    }));
+    expect(reported).toEqual([['old:1']]);
+    expect(map?.size).toBe(4);
+  });
+
   it('falls back to line by line without the file content', async () => {
     const map = await highlightDiff(h, { file: 'a.ts', hunks } as DiffData, options());
     expect(map?.get('1-2')).toBe('<b>B</b>');
+  });
+
+  it('yields between slices line by line, and stops once stale', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 60));
+    const sizes: number[] = [];
+    const diff = { file: 'a.ts', hunks } as DiffData;
+    await highlightDiff(h, diff, options({ onProgress: (lines: Map<string, string>) => sizes.push(lines.size) }));
+    expect(sizes).toEqual([1, 2, 3]);
+    let left = 3;
+    expect(await highlightDiff(h, diff, options({ stale: () => left-- <= 0 }))).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('takes a long file from its top, unless the first change is far down', async () => {
+    const long = Array.from({ length: 30_000 }, () => 'x').join('\n');
+    const at = (n: number) => ({
+      file: 'a.ts', content: { oldText: '', newText: long },
+      hunks: [{ oldStart: 1, lines: [n, 30_000].map(newLineNumber => ({ type: 'add', content: 'x', newLineNumber })) }],
+    }) as unknown as DiffData;
+    const keys = async (diff: DiffData) => [...(await highlightDiff(h, diff, options({ hunks: diff.hunks })))!.keys()];
+    expect(await keys(at(5))).toEqual(['new:5', 'new:30000']);
+    expect(await keys(at(20_000))).toEqual(['1-0', '1-1']);
   });
 
   it('is empty when nothing can highlight the file, and null once stale', async () => {
