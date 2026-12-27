@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { failedJobs, goesOn, isActive } from '../../../../src/pipelines/status';
   import type { JobAction, PipelineJob, PipelineRun, PipelinesData } from '../../../../src/pipelines/types';
   import { DEFAULT_UI_PREFS, PIPELINE_JOBS_WIDTH } from '../../../../src/utils/ui-prefs';
@@ -15,10 +15,13 @@
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
+  import { CommitPreview } from '../../lib/utils/commit-preview.svelte';
+  import { onHostMessage } from '../../lib/utils/host-request';
   import { RunDetail } from '../../lib/utils/run-detail.svelte';
   import { secondClock } from '../../lib/utils/second-clock.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
+  import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import JobLog from './JobLog.svelte';
   import PipelineConnect from './PipelineConnect.svelte';
@@ -41,7 +44,14 @@
 
   // svelte-ignore state_referenced_locally
   const detail = new RunDetail(data.remote ?? '', run.id);
-  onDestroy(() => detail.cancel());
+  const preview = new CommitPreview();
+  onMount(() => onHostMessage(msg => {
+    if (msg.type === 'commitData') preview.receive(msg.payload.commit);
+  }));
+  onDestroy(() => {
+    detail.cancel();
+    preview.leave();
+  });
 
   const job = $derived(detail.job);
   const step = $derived(job?.steps.find(s => s.state === 'running'));
@@ -165,7 +175,12 @@
         {#if runTime(run, clock.now)}<span class="time">{runTime(run, clock.now)}</span>{/if}
         <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt, 'narrow')}</span>
         {#if run.actor}<span class="truncate">{run.actor}</span>{/if}
-        <button class="commit" use:tooltip={t('reflog.showInGraph')} onclick={() => showInGraph(run.hash)}>{shortHash(run.hash)}</button>
+        <button
+          class="commit"
+          onmouseenter={(e) => preview.enter(e, run.hash)}
+          onmouseleave={preview.leave}
+          onclick={() => { preview.leave(); showInGraph(run.hash); }}
+        >{shortHash(run.hash)}</button>
       </div>
     </div>
     {#each actions as { action, targets } (action)}
@@ -236,6 +251,7 @@
 
 <!-- Out of the container above, which older browsers place it in. -->
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} compact alignRight onClose={() => { menu = null; }} />{/if}
+{#if preview.shown}<CommitHoverCard commit={preview.shown.commit} at={preview.shown.at} onClose={preview.leave} />{/if}
 
 <style>
   .pipeline-detail {

@@ -3,7 +3,7 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
 import type { JobLogText, PipelineJob, PipelineRun, PipelinesData } from '../../../../../src/pipelines/types';
-import { replyToLatest, settle } from '../../../__tests__/host-reply';
+import { postFromHost, replyToLatest, settle } from '../../../__tests__/host-reply';
 import { ready } from '../../../__tests__/pipelines-fixture';
 import { applyStoreMessage } from '../../../lib/store-messages';
 import { pipelineStore } from '../../../lib/stores/pipelines.svelte';
@@ -379,5 +379,26 @@ describe('PipelineDetail', () => {
     await fireEvent.click(container.querySelector('.commit')!);
     expect(uiStore.viewMode).toBe('graph');
     expect(of('revealCommitInGraph')).toEqual([{ hash: run(1).hash }]);
+  });
+
+  it('previews the commit while its hash is hovered', async () => {
+    const { container } = await show(run(1), []);
+    vi.useFakeTimers();
+    try {
+      const link = container.querySelector('.commit')!;
+      const card = () => document.querySelector('.commit-hover-card');
+      await fireEvent.mouseEnter(link);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(of('getCommitData')).toEqual([{ hash: run(1).hash }]);
+      const who = { name: 'Ann', email: 'a@x', date: '2026-01-01T00:00:00Z' };
+      postFromHost('commitData', { commit: { hash: run(1).hash, abbreviatedHash: 'abc', subject: 'the subject', body: '', parents: [], refs: [], author: who, committer: who } });
+      await tick();
+      expect(card()!.textContent).toContain('the subject');
+      await fireEvent.mouseLeave(link);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(card()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
