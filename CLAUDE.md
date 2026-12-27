@@ -58,7 +58,7 @@ Branches: day-to-day work and all PRs go to `develop`. `main` holds released cod
 - Svelte 5 with runes. Shared state lives in `lib/stores/*.svelte.ts` (rune-based modules, not classic Svelte stores).
 - `App.svelte` is the root; it routes between the Graph, Pipelines, Reflog and Stats views. The host's messages are applied in `lib/utils/app-messages.svelte.ts`, the stores' own in `lib/store-messages.ts`.
 - The graph is drawn in SVG (`components/graph/`, lines in `GraphLines.svelte`); diffs use Shiki (`lib/utils/highlighter.ts`, with its languages, theme and tokens in `highlighter-languages.ts`, `highlighter-theme.ts` and `highlight-tokens.ts`).
-- Styles several components share are in `styles/`: `shared.css` (also in Orca's sidebar panel), `modal.css` for the modals and `global.css` for the page.
+- Styles several components share are in `styles/`: `tokens.css` (the sizes, colors, corners and shadows every view is built from), `shared.css` (also in Orca's sidebar panel), `modal.css` for the modals and `global.css` for the page.
 - `lib/vscode-api.ts` wraps `acquireVsCodeApi()` for typed `postMessage`. A request that waits for a reply (matched by `requestId`) goes through `lib/utils/host-request.ts`.
 
 ### Orca plugin (`orca/`)

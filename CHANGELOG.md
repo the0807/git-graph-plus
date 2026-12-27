@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.0 (2026-12-28)
+
+### New Features
+- **New Look** - The graph, toolbar, menus, dialogs, commit details, Pipelines, Reflog and Statistics are redrawn with one set of sizes, colors and corners. This includes Orca's sidebar panel.
+- **Branch Badges** - Every badge shows an icon for its kind on its branch's color, and the current branch is filled with the color. A branch and its remote branch on the same commit share one badge.
+- **Status Bar** - Conflicts, paused rebases, bisect and errors show in a slim bar under the toolbar. During a conflict it lists the files that are left, with how many are resolved.
+- **Text Size** - The interface grows or shrinks slightly with `editor.fontSize`. Diffs still use the editor's exact font size.
+
+### Improvements
+- **Light Theme Colors** - The default graph colors are darker on light themes, and status colors are easier to read on light and dark ones.
+- **Publish Button** - The push button says that it publishes the branch when the branch isn't on a remote yet.
+- **Switching Repositories** - The content of the other repository fades in, without anything moving over from the one before.
+- **Pipelines** - A running GitHub pipeline says that jobs that depend on others appear once those finish. Skipped jobs no longer show a time.
+- **Search in Reflog** - Ctrl/Cmd+F also focuses the search field of the Reflog view.
+- **Long Menus** - A menu taller than the window scrolls.
+- **Tooltips** - A tooltip closes when you click or scroll, and no longer covers an open menu.
+
+### Bug Fixes
+- **Rerun GitLab Jobs** - A job that ran again stays in its stage instead of moving to the end of the list.
+
+### Removed
+- **Badge Bar Thickness** - `gitGraphPlus.branchBadgeBarThickness` is gone, as badges no longer have a color bar.
+
 ## 1.3.3 (2026-12-27)
 
 ### Improvements
