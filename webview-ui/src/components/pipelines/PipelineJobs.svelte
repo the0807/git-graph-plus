@@ -182,7 +182,8 @@
   .selected .time { color: inherit; }
   :is(.fold, .job, button.step):focus-visible { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: -1px; }
 
-  .step { padding: 3px 12px 3px 40px; font-size: 12px; }
+  /* A button's line height, also before the log makes it one: the rows would move. */
+  .step { padding: 3px 12px 3px 40px; font-size: 12px; line-height: normal; }
   /* The times stay in line with those before a button. */
   .has-actions :is(.no-action .job, .step) { padding-right: 40px; }
   .name { flex: 1; min-width: 0; }
