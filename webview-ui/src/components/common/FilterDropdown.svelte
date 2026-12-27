@@ -2,7 +2,7 @@
   // A filter button over a menu, as in the search bar and the reflog. The
   // owner keeps `open` (to close it on Escape or a repo switch) and fills the
   // menu with FilterOption entries, other `.dd-item` buttons and `.dd-sep` lines.
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { tooltip } from '../../lib/actions/tooltip';
   import { leaveCopy } from '../../lib/leave-copy';
@@ -25,12 +25,21 @@
 
   const MARGIN = 8;
   let menu: HTMLDivElement | undefined = $state();
-  /** How far the menu, which ends where the button does, is moved right to
-   *  begin on screen. */
-  const shift = $derived(menu ? Math.max(0, MARGIN - menu.getBoundingClientRect().left) : 0);
+  let wrap: HTMLDivElement | undefined = $state();
+  /** How far the menu, which ends where the button does, is moved right: to begin
+   *  on screen, and to stay in place while a choice in it resizes the button. */
+  let shift = $state(0);
+  let opened: { shift: number; right: number } | null = null;
+  $effect(() => {
+    void [label, active, count];
+    const right = wrap?.getBoundingClientRect().right ?? 0;
+    if (menu) opened ??= { shift: Math.max(0, MARGIN - untrack(() => menu!.getBoundingClientRect().left)), right };
+    else opened = null;
+    shift = opened ? opened.shift + opened.right - right : 0;
+  });
 </script>
 
-<div class="filter-wrap" use:dismissOutside={open ? () => { open = false; } : null}>
+<div class="filter-wrap" bind:this={wrap} use:dismissOutside={open ? () => { open = false; } : null}>
   <button class="filter-btn" class:active aria-haspopup="true" aria-expanded={open} onclick={() => { open = !open; }} use:tooltip={tip}>
     <i class="codicon {icon} filter-btn-icon"></i>
     <span class="filter-label">

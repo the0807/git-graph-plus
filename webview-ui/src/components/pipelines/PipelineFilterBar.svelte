@@ -46,15 +46,26 @@
   const branchMatches = $derived(filterBranchesByName(branches, filter.refQuery));
   const requestMatches = $derived(filterBranchesByName(requests, filter.requestQuery));
 
-  const isPicked = (ref: { key: string }) => filter.scope?.kind === 'ref' && filter.scope.key === ref.key;
-  const pickedBranch = $derived(branches.find(isPicked));
-  const pickedRequest = $derived(requests.find(isPicked));
-  const requestScope = $derived(pickedRequest ? 'ref' : filter.scope?.kind === 'ref' ? null : filter.scope?.kind ?? null);
+  const pickedBranches = $derived(filter.refCount(false));
+  const pickedRequests = $derived(filter.refCount(true));
+  const requestScope = $derived(filter.scope?.kind === 'refs' ? null : filter.scope?.kind ?? null);
 
-  /** A run is of one or the other, so a choice in one menu ends the other's. */
   function pick(scope: PipelineScope | null) {
     filter.closeMenus();
     filter.scope = scope;
+  }
+
+  function allBranches() {
+    filter.closeMenus();
+    filter.clearRefs(false);
+  }
+
+  /** Picked branches stay. */
+  function allRequests() {
+    if (filter.scope?.kind !== 'refs') return hideRequests(false);
+    if (uiPrefs.hidePipelineRequests) uiPrefs.setHidePipelineRequests(false);
+    filter.closeMenus();
+    filter.clearRefs(true);
   }
 
   /** Kept until the user changes it; the other choices are for now. */
@@ -84,7 +95,7 @@
 
 {#snippet refOptions(matches: typeof refs)}
   {#each matches.slice(0, BRANCH_MENU_LIMIT) as ref (ref.key)}
-    <FilterOption checked={isPicked(ref)} onclick={() => pick({ kind: 'ref', key: ref.key })}>
+    <FilterOption checked={filter.hasRef(ref.key)} onclick={() => filter.toggleRef(ref.key)}>
       <i class="codicon codicon-{REF_ICONS[ref.kind]}"></i>{ref.name}
     </FilterOption>
   {/each}
@@ -107,17 +118,17 @@
     </SearchField>
   </div>
 
-  <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={pickedBranch?.name ?? t('pipelines.refFilter')} active={pickedBranch !== undefined} tooltip={t('pipelines.refFilterTooltip')} tall>
+  <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={pickedBranches > 0} count={pickedBranches} tooltip={t('pipelines.refFilterTooltip')} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
-    <FilterOption checked={!pickedBranch} onclick={() => (pickedBranch ? pick(null) : filter.closeMenus())}>{t('search.allBranches')}</FilterOption>
+    <FilterOption checked={pickedBranches === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
     <div class="dd-sep"></div>
     {@render refOptions(branchMatches)}
   </FilterDropdown>
 
-  {#if requests.length > 0 || requestScope === 'requests'}
-    <FilterDropdown bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={pickedRequest?.name ?? (requestScope === 'requests' ? t('pipelines.requestsOnly', { name: requestName }) : requestScope === 'no-requests' ? t('pipelines.requestsHidden', { name: requestName }) : requestName)} active={requestScope !== null} tooltip={t('pipelines.requestFilterTooltip', { name: requestName })} tall>
+  {#if requests.length > 0 || pickedRequests > 0 || requestScope === 'requests'}
+    <FilterDropdown bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={requestScope === 'requests' ? t('pipelines.requestsOnly', { name: requestName }) : requestScope === 'no-requests' ? t('pipelines.requestsHidden', { name: requestName }) : requestName} active={pickedRequests > 0 || requestScope !== null} count={pickedRequests} tooltip={t('pipelines.requestFilterTooltip', { name: requestName })} tall>
       <BranchMenuSearch bind:value={filter.requestQuery} />
-      <FilterOption checked={requestScope === null} onclick={() => (requestScope ? hideRequests(false) : filter.closeMenus())}>{t('search.allBranches')}</FilterOption>
+      <FilterOption checked={pickedRequests === 0 && requestScope === null} onclick={allRequests}>{t('search.allBranches')}</FilterOption>
       <FilterOption checked={requestScope === 'requests'} onclick={() => pick({ kind: 'requests' })}>{t('pipelines.requestsOnly', { name: requestName })}</FilterOption>
       <FilterOption checked={requestScope === 'no-requests'} onclick={() => hideRequests(true)}>{t('pipelines.requestsHidden', { name: requestName })}</FilterOption>
       <div class="dd-sep"></div>

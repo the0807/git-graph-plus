@@ -4,12 +4,14 @@ import type { PipelineRun, PipelineState } from '../../../../src/pipelines/types
 /** Names what a run is of: a tag can be called what a branch is. */
 export const refKey = (run: Pick<PipelineRun, 'ref' | 'refKind'>): string => `${run.refKind} ${run.ref}`;
 
-/** Which runs by what they are of: one ref's (a `refKey`), only those of pull
- *  and merge requests, or all but those. */
-export type PipelineScope = { kind: 'ref'; key: string } | { kind: 'requests' } | { kind: 'no-requests' };
+const isRequestKey = (key: string) => key.startsWith('request ');
+
+/** Which runs by what they are of: those of some refs (each a `refKey`), only
+ *  those of pull and merge requests, or all but those. */
+export type PipelineScope = { kind: 'refs'; keys: ReadonlySet<string> } | { kind: 'requests' } | { kind: 'no-requests' };
 
 function isInScope(run: PipelineRun, scope: PipelineScope): boolean {
-  if (scope.kind === 'ref') return refKey(run) === scope.key;
+  if (scope.kind === 'refs') return scope.keys.has(refKey(run));
   return (run.refKind === 'request') === (scope.kind === 'requests');
 }
 
@@ -32,6 +34,35 @@ export class PipelineFilter {
 
   set scope(scope: PipelineScope | null) {
     this.picked = scope;
+  }
+
+  private get refKeys(): ReadonlySet<string> {
+    return this.scope?.kind === 'refs' ? this.scope.keys : new Set();
+  }
+
+  private set refKeys(keys: ReadonlySet<string>) {
+    this.scope = keys.size > 0 ? { kind: 'refs', keys } : null;
+  }
+
+  hasRef(key: string): boolean {
+    return this.refKeys.has(key);
+  }
+
+  /** How many refs are picked: of requests, or of branches and tags. */
+  refCount(ofRequests: boolean): number {
+    return [...this.refKeys].filter(key => isRequestKey(key) === ofRequests).length;
+  }
+
+  toggleRef(key: string): void {
+    const next = new Set(this.refKeys);
+    if (!next.delete(key)) next.add(key);
+    this.refKeys = next;
+  }
+
+  /** Drop the picked requests, or the picked branches and tags. */
+  clearRefs(ofRequests: boolean): void {
+    if (this.scope?.kind !== 'refs') return;
+    this.refKeys = new Set([...this.refKeys].filter(key => isRequestKey(key) !== ofRequests));
   }
 
   get active(): boolean {

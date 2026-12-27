@@ -225,7 +225,7 @@ describe('PipelinesView', () => {
     expect(view.text()).toContain('No matching pipelines');
   });
 
-  it('filters by branch or tag, and by pull request, one at a time', async () => {
+  it('filters by branches and tags, and by pull requests', async () => {
     const view = await show(ready([run(4, { ref: 'ann:main', refKind: 'request' }), run(3, { ref: 'v1', refKind: 'tag' }), run(2, { ref: 'dev' }), run(1)]));
     const options = () => [...view.container.querySelectorAll<HTMLElement>('.dd-item')];
     const texts = () => options().map(o => o.textContent!.trim());
@@ -242,10 +242,17 @@ describe('PipelinesView', () => {
     await fireEvent.click(view.button('PR')!);
     expect(await pick('PR', 'Hide PRs')).toEqual(['3', '2', '1']);
     expect(await pick('Branch/Tag', 'dev')).toEqual(['2']);
-    expect(await pick('PR', 'ann:main')).toEqual(['4']);
+    // The menu stays open for another one.
+    await fireEvent.click(options().find(o => o.textContent!.trim() === 'v1')!);
+    expect(view.rows().map(r => r.dataset.run)).toEqual(['3', '2']);
+    expect([...view.container.querySelectorAll('.filter-count')].map(c => c.textContent)).toEqual(['2']);
+    await fireEvent.click(options().find(o => o.textContent!.trim() === 'v1')!);
+    await fireEvent.click(view.button('Branch/Tag 1')!);
+    expect(await pick('PR', 'ann:main')).toEqual(['4', '2']);
+    await fireEvent.click(view.button('PR 1')!);
     // The other menu's "all" leaves this one's choice.
-    expect(await pick('Branch/Tag', 'All')).toEqual(['4']);
-    expect(await pick('ann:main', 'All')).toHaveLength(4);
+    expect(await pick('Branch/Tag 1', 'All')).toEqual(['4']);
+    expect(await pick('PR 1', 'All')).toHaveLength(4);
   });
 
   it('keeps pull requests hidden until the user shows them again', async () => {
@@ -260,7 +267,8 @@ describe('PipelinesView', () => {
     await pick('PR', 'Hide PRs');
     expect(await reopen()).toEqual(['2', '1']);
     expect(await pick('Branch/Tag', 'dev')).toEqual(['2']);
-    expect(await pick('dev', 'All')).toEqual(['2', '1']);
+    await fireEvent.click(view.button('Branch/Tag 1')!);
+    expect(await pick('Branch/Tag 1', 'All')).toEqual(['2', '1']);
     expect(of('setUiPref')).toEqual([{ hidePipelineRequests: true }]);
     await pick('Hide PRs', 'All');
     expect(await reopen()).toEqual(['3', '2', '1']);
