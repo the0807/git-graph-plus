@@ -317,17 +317,16 @@ body:is(.vscode-light, .vscode-high-contrast-light) .modal-pill--stash  { backgr
 
 /* The row of buttons, with the status some modals show at its left, and a
    `.modal-footer` around it and the warnings right above. They stay in view
-   while the rest of a tall modal scrolls beneath, so they are opaque, and the
-   gap below is the row's own rather than the modal body's. */
+   below the part of a tall modal that scrolls: placed on the dialog rather than
+   in its body, which leaves them the room (Modal.svelte), so that the body's
+   scrollbar ends above them. */
 .modal-footer,
 .form-actions {
-  --modal-background: var(--vscode-editorWidget-background, var(--bg-secondary));
-  position: sticky;
+  position: absolute;
   bottom: 0;
-  z-index: 2;
-  background: var(--modal-background);
-  /* Covers the smallest gap above, for text not to touch what is below. */
-  box-shadow: 0 -6px 0 var(--modal-background);
+  left: 0;
+  right: 0;
+  padding: 0 20px;
 }
 .form-actions {
   display: flex;
@@ -336,11 +335,23 @@ body:is(.vscode-light, .vscode-high-contrast-light) .modal-pill--stash  { backgr
   margin-top: 16px;
   padding-bottom: 18px;
 }
+.modal-footer > .form-actions {
+  position: static;
+  padding-inline: 0;
+}
+/* The gap below the body, which the buttons have of their own. */
+.modal-footer > :first-child:not(.form-actions) {
+  margin-top: 12px;
+}
 
 /* Too low for the warnings to stay as well: only the buttons do. */
 @media (max-height: 400px) {
   .modal-footer {
     display: contents;
+  }
+  .modal-footer > .form-actions {
+    position: absolute;
+    padding-inline: 20px;
   }
 }
 

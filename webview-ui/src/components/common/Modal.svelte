@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
+  import { footerHeight } from '../../lib/actions/footer-height';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { leaveCopy } from '../../lib/leave-copy';
@@ -123,7 +124,7 @@
       <span class="modal-title" id={titleId}>{title}</span>
       <button class="modal-close" onclick={onClose} aria-label={t('common.close')} use:tooltip={t('common.closeEsc')}><i class="codicon codicon-close"></i></button>
     </div>
-    <div class="modal-body" class:modal-body--fill={fillBody}>
+    <div class="modal-body" class:modal-body--fill={fillBody} use:footerHeight>
       {@render children()}
     </div>
   </div>
@@ -141,6 +142,7 @@
   }
 
   .modal {
+    position: relative;
     background: var(--vscode-editorWidget-background, var(--bg-secondary));
     border: 1px solid rgba(128, 128, 128, 0.3);
     border-radius: 8px;
@@ -191,8 +193,10 @@
     color: var(--text-primary);
   }
 
+  /* Not positioned: the buttons are placed on the dialog (modal.css), below it. */
   .modal-body {
     padding: 18px 20px;
+    margin-bottom: var(--modal-footer-height, 0);
     overflow-y: auto;
     flex: 1;
     min-height: 0;
@@ -200,8 +204,11 @@
 
   .modal-body:has(:global(.form-actions)) {
     padding-bottom: 0;
-    /* A field reached with Tab isn't left behind the buttons. */
-    scroll-padding-bottom: 60px;
+  }
+
+  /* The gap above the buttons is their own. */
+  .modal-body > :global(:has(+ :is(.modal-footer, .form-actions))) {
+    margin-bottom: 0;
   }
 
   .modal-body--fill {
@@ -212,11 +219,5 @@
   /* Low specificity so the child that should shrink can override it. */
   :global(.modal-body--fill > *) {
     flex-shrink: 0;
-  }
-
-  /* A flex column doesn't collapse margins: the gap above the buttons is inside
-     the footer, whose shadow would cover the end of what is above it. */
-  :global(.modal-body--fill > .modal-footer) {
-    box-shadow: none;
   }
 </style>
