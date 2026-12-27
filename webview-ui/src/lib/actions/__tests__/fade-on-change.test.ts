@@ -15,3 +15,15 @@ it('fades in only when another value is chosen, and not with motion off', () => 
   update('graph');
   expect(animate).toHaveBeenCalledOnce();
 });
+
+it('lets a running fade go on when the value changes again', () => {
+  const fade = { playState: 'running' };
+  const animate = vi.spyOn(Element.prototype, 'animate').mockReturnValue(fade as Animation);
+  const { update } = fadeOnChange(document.createElement('div'), 'a');
+  update('b');
+  update('c');
+  expect(animate).toHaveBeenCalledOnce();
+  fade.playState = 'finished';
+  update('d');
+  expect(animate).toHaveBeenCalledTimes(2);
+});

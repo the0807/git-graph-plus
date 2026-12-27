@@ -47,7 +47,7 @@
       >{t('details.viewPlain')}</button>
     </div>
   {/if}
-  <!-- Only for the switch above: another commit's message comes with its panel. -->
+  <!-- Only for the switch above: another commit's message fades in with the whole tab. -->
   <div use:fadeOnChange={messageOverride && `${messageOverride.hash} ${messageOverride.mode}`}>
     {#if messageHasMarkdown && messageMode === 'markdown'}
       <div class="message-markdown">

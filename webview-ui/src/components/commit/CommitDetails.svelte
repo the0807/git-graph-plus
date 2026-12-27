@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { slideMark } from '../../lib/actions/slide-mark';
   import { tooltip } from '../../lib/actions/tooltip';
   import { buildDiffLineMenu, type ReverseTarget } from '../../lib/diff-line-menu';
@@ -301,7 +302,7 @@
         </button>
       {/if}
       <button class="top-tab" class:active={activeTab === 'changes'} aria-pressed={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
-        {t('details.changes')} {#if changes.loaded}<span class="tab-count count-pill">{changes.files.length}</span>{/if}
+        {t('details.changes')} {#if changes.loaded}<span class="tab-count count-pill motion-content">{changes.files.length}</span>{/if}
       </button>
     {/if}
     <div class="tabs-actions">
@@ -317,7 +318,7 @@
   {#if combined && commit}
     {@const c = commit}
     <div class="combined-content">
-      <div class="commit-tab-content combined-info">
+      <div class="commit-tab-content combined-info" use:fadeOnChange={c.hash}>
         <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
       </div>
       <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column="right" label={t('details.resizeFiles')} />
@@ -327,7 +328,7 @@
   <!-- Commit tab -->
   {:else if activeTab === 'commit' && commit}
     {@const c = commit}
-    <div class="commit-tab-content motion-content">
+    <div class="commit-tab-content motion-content" use:fadeOnChange={c.hash}>
       <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
     </div>
 

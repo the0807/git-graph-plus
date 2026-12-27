@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { statusColor, statusLabel } from '../../lib/file-status';
   import { foldSlide } from '../../lib/fold-slide';
@@ -115,7 +116,7 @@
 
 <div class="files-panel" style="width: {rem(width)}">
   <div class="files-header">
-    <span class="files-header-label">{t('details.files')}{#if combined && changes.loaded}<span class="tab-count count-pill">{changes.files.length}</span>{/if}</span>
+    <span class="files-header-label">{t('details.files')}{#if combined && changes.loaded}<span class="tab-count count-pill motion-content">{changes.files.length}</span>{/if}</span>
     {#if tree.isList}
       <button
         class="files-header-btn files-sort-btn icon-btn"
@@ -138,6 +139,7 @@
   <div
     class="files-list"
     bind:this={filesListEl}
+    use:fadeOnChange={changes.loaded}
     class:guides-always={uiStore.treeIndentGuides === 'always'}
     class:guides-hover={uiStore.treeIndentGuides === 'onHover'}
   >

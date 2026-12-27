@@ -570,3 +570,38 @@ describe('CommitDetails — avatars', () => {
     ).toBe(false);
   });
 });
+
+describe('CommitDetails - motion', () => {
+  afterEach(() => { vi.restoreAllMocks(); uiStore.commitDetailsDefaultTab = 'commit'; });
+
+  /** The elements that faded in, by class. */
+  function spyFades() {
+    const animate = vi.spyOn(Element.prototype, 'animate').mockReturnValue({} as Animation);
+    return (selector: string) => animate.mock.contexts.filter(el => (el as Element).matches(selector)).length;
+  }
+
+  it('fades in the info of another commit, not that of the same one read again', async () => {
+    const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
+    const fades = spyFades();
+    await rerender({ commit: commit({ hash: 'h1' }) });
+    expect(fades('.commit-tab-content')).toBe(0);
+    await rerender({ commit: commit({ hash: 'h2' }) });
+    expect(fades('.commit-tab-content')).toBe(1);
+  });
+
+  it('fades in the files of another commit', async () => {
+    uiStore.commitDetailsDefaultTab = 'changes';
+    const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
+    await waitUntil(() => container.querySelector('.file-item'));
+    await rerender({ commit: commit({ hash: 'h2' }) });
+    await waitFor(() => expect(container.querySelector('.file-item')).toBeNull());
+    const fades = spyFades();
+    deliverCommitDiff('h2', [{ path: 'b.ts', status: 'M' }]);
+    await waitUntil(() => container.querySelector('.file-item'));
+    expect(fades('.files-list')).toBe(1);
+    // Their number is a new element each time.
+    expect(container.querySelector('.tab-count')?.classList).toContain('motion-content');
+  });
+});
