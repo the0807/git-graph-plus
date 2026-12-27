@@ -29,6 +29,18 @@ beforeEach(() => {
   render(ModalHost, { flowConfig: null });
 });
 
+describe('Toolbar — repository', () => {
+  it('names no repository before the list is here', async () => {
+    uiStore.repos = [];
+    uiStore.activeRepo = '';
+    const { container } = render(Toolbar);
+    expect(container.querySelector('.repo-pill')).toBeNull();
+    uiStore.activeRepo = '/work/app';
+    await tick();
+    expect(container.querySelector('.repo-name')!.textContent!.trim()).toBe('app');
+  });
+});
+
 describe('Toolbar — view tabs', () => {
   it('renders the four view-mode tabs and graph is active by default', () => {
     const { container } = render(Toolbar);

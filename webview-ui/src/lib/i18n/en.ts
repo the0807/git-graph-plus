@@ -616,7 +616,6 @@ export const en = {
   'common.loading': 'Loading…',
   'common.loadingCommits': 'Loading commits',
   'common.loadFailed': 'Couldn\'t load this. Check the Git Graph+ output for details.',
-  'repo.fallbackName': 'Repository',
   'details.dblClickToOpen': 'Double-click to open in editor',
   'details.clickToOpen': 'Click to open in editor',
   'imageDiff.noImage': 'No image',

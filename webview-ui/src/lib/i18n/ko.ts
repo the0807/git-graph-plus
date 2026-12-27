@@ -618,7 +618,6 @@ export const ko: Record<I18nKey, string> = {
   'common.loading': '불러오는 중…',
   'common.loadingCommits': 'Commit 로딩 중',
   'common.loadFailed': '불러오지 못했습니다. 자세한 내용은 Git Graph+ 출력을 확인하세요.',
-  'repo.fallbackName': '레포지토리',
   'details.dblClickToOpen': '더블클릭하여 에디터에서 열기',
   'details.clickToOpen': '클릭하여 에디터에서 열기',
   'imageDiff.noImage': '이미지 없음',

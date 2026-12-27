@@ -618,7 +618,6 @@ export const zh: Record<I18nKey, string> = {
   'common.loading': '加载中…',
   'common.loadingCommits': '正在加载 commit',
   'common.loadFailed': '加载失败。详情请查看 Git Graph+ 输出。',
-  'repo.fallbackName': '仓库',
   'details.dblClickToOpen': '双击在编辑器中打开',
   'details.clickToOpen': '单击在编辑器中打开',
   'imageDiff.noImage': '无图像',

@@ -117,9 +117,11 @@
 
 <style>
   .toolbar {
-    display: flex;
+    display: grid;
+    /* The sides are as wide as each other, so the views stay where they are
+       when the repository and the branch come in. */
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
     align-items: center;
-    justify-content: space-between;
     column-gap: 12px;
     height: 44px;
     padding: 0 14px;
@@ -162,8 +164,6 @@
     white-space: nowrap;
   }
 
-  .toolbar-center, .toolbar-right { flex-shrink: 0; }
-
   .toolbar-center {
     display: flex;
     align-items: center;
@@ -194,6 +194,7 @@
   .toolbar-right {
     display: flex;
     align-items: center;
+    justify-self: end;
     gap: 3px;
   }
 
@@ -211,7 +212,6 @@
   /* No room for all three beside each other: the views get their own line. */
   @media (max-width: 680px) {
     .toolbar {
-      display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       height: auto;
       padding: 4px 14px 6px;

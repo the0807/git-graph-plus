@@ -71,66 +71,69 @@
 
 <svelte:window onkeydown={dropdown.onkeydown} />
 
-<div class="repo-pill-wrapper" use:dismissOutside={dropdown.open ? dropdown.close : null}>
-  <button
-    class="repo-pill"
-    class:clickable={uiStore.repos.length > 1}
-    onclick={toggleRepoDropdown}
-    use:tooltip={activeRepoInfo?.name}
-  >
-    <i class="codicon {
-      activeRepoInfo?.type === 'submodule' ? 'codicon-archive' : 
-      activeRepoInfo?.type === 'nested' ? 'codicon-folder-library' : 
-      'codicon-repo'
-    } repo-icon"></i>
-    <span class="repo-name">
-      {activeRepoInfo?.name ?? t('repo.fallbackName')}
-    </span>
-    {#if uiStore.repos.length > 1}
-      <i class="codicon codicon-chevron-down repo-chevron"></i>
-    {/if}
-  </button>
-  {#if dropdown.open}
-    <div class="repo-dropdown motion-popup" out:leaveCopy>
-      {#if showRepoFilter}
-        <div class="repo-filter-wrap">
-          <input
-            class="menu-search-input"
-            type="text"
-            bind:value={repoQuery}
-            oninput={onRepoFilterInput}
-            onkeydown={onRepoFilterKeydown}
-            placeholder={t('toolbar.filterRepos')}
-            autocomplete="off"
-            spellcheck="false"
-            use:focusOnMount
-          />
-        </div>
+<!-- Not before the first list: another text in its place would then change its width. -->
+{#if activeRepoInfo}
+  <div class="repo-pill-wrapper" use:dismissOutside={dropdown.open ? dropdown.close : null}>
+    <button
+      class="repo-pill"
+      class:clickable={uiStore.repos.length > 1}
+      onclick={toggleRepoDropdown}
+      use:tooltip={activeRepoInfo.name}
+    >
+      <i class="codicon {
+        activeRepoInfo.type === 'submodule' ? 'codicon-archive' : 
+        activeRepoInfo.type === 'nested' ? 'codicon-folder-library' : 
+        'codicon-repo'
+      } repo-icon"></i>
+      <span class="repo-name">
+        {activeRepoInfo.name}
+      </span>
+      {#if uiStore.repos.length > 1}
+        <i class="codicon codicon-chevron-down repo-chevron"></i>
       {/if}
-      <div class="repo-dropdown-list" bind:this={repoListEl}>
-        {#each filteredRepos as repo, i (repo.path)}
-          <button
-            class="repo-dropdown-item"
-            class:active={samePath(repo.path, uiStore.activeRepo)}
-            class:highlighted={showRepoFilter && i === repoHighlight}
-            onclick={() => pickRepo(repo.path)}
-            onmouseenter={() => { repoHighlight = i; }}
-          >
-            <i class="codicon {
-              samePath(repo.path, uiStore.activeRepo) ? 'codicon-check' :
-              repo.type === 'submodule' ? 'codicon-archive' : 
-              repo.type === 'nested' ? 'codicon-folder-library' :
-              'codicon-repo'
-            }"></i>
-            <span class="repo-dropdown-item-name">{repo.name}</span>
-          </button>
-        {:else}
-          <div class="repo-dropdown-empty">{t('toolbar.noMatchingRepos')}</div>
-        {/each}
+    </button>
+    {#if dropdown.open}
+      <div class="repo-dropdown motion-popup" out:leaveCopy>
+        {#if showRepoFilter}
+          <div class="repo-filter-wrap">
+            <input
+              class="menu-search-input"
+              type="text"
+              bind:value={repoQuery}
+              oninput={onRepoFilterInput}
+              onkeydown={onRepoFilterKeydown}
+              placeholder={t('toolbar.filterRepos')}
+              autocomplete="off"
+              spellcheck="false"
+              use:focusOnMount
+            />
+          </div>
+        {/if}
+        <div class="repo-dropdown-list" bind:this={repoListEl}>
+          {#each filteredRepos as repo, i (repo.path)}
+            <button
+              class="repo-dropdown-item"
+              class:active={samePath(repo.path, uiStore.activeRepo)}
+              class:highlighted={showRepoFilter && i === repoHighlight}
+              onclick={() => pickRepo(repo.path)}
+              onmouseenter={() => { repoHighlight = i; }}
+            >
+              <i class="codicon {
+                samePath(repo.path, uiStore.activeRepo) ? 'codicon-check' :
+                repo.type === 'submodule' ? 'codicon-archive' : 
+                repo.type === 'nested' ? 'codicon-folder-library' :
+                'codicon-repo'
+              }"></i>
+              <span class="repo-dropdown-item-name">{repo.name}</span>
+            </button>
+          {:else}
+            <div class="repo-dropdown-empty">{t('toolbar.noMatchingRepos')}</div>
+          {/each}
+        </div>
       </div>
-    </div>
-  {/if}
-</div>
+    {/if}
+  </div>
+{/if}
 
 <style>
   .repo-pill-wrapper {
