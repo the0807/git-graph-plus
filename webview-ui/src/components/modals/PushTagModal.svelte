@@ -5,7 +5,9 @@
   import { TagRemoteChoice } from '../../lib/tag-remote-choice.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import TagPushBranchSelect from '../common/TagPushBranchSelect.svelte';
   import TagPushCommits from '../common/TagPushCommits.svelte';
+  import TagPushWarning from '../common/TagPushWarning.svelte';
   import { TagPushPlan } from '../../lib/tag-push-plan.svelte';
   import { tagRef } from '../../../../src/git/ref-names';
   import type { TagPush } from '../../../../src/git/types';
@@ -39,8 +41,10 @@
   </div>
   <!-- All tags go to one remote at a time. -->
   <TagRemoteSelect {choice} all={tagName !== null} />
+  <TagPushBranchSelect {plan} />
+  <TagPushCommits {plan} />
   <div class="modal-footer">
-    <TagPushCommits {plan} />
+    <TagPushWarning {plan} />
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>
       <button class="primary" onclick={() => onPush(plan.payload)}>{t('pushTag.push')}</button>

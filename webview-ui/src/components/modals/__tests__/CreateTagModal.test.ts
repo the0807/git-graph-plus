@@ -87,8 +87,8 @@ describe('CreateTagModal', () => {
     await answerPushCheck({ origin: 2 }, ['main']);
     expect(warning()).toContain('origin');
     expect(await submit()).toEqual({ remote: 'origin' });
-    // In the footer, which stays in view while the modal scrolls.
-    expect(container.querySelector('.modal-footer')!.contains(boxes()[1])).toBe(true);
+    // With the other options, not in the footer, where the spacing differs.
+    expect(container.querySelector('.modal-footer')!.contains(boxes()[1])).toBe(false);
     await fireEvent.click(boxes()[1]);
     expect(warning()).toBe('');
     expect(await submit()).toEqual({ remote: 'origin', commitsFirst: { branch: 'main', toUpstream: true } });
@@ -112,6 +112,9 @@ describe('CreateTagModal', () => {
     const several = await open('def5678');
     await answerPushCheck({ origin: 1 }, ['feature/x', 'feature/y']);
     await fireEvent.click(several.boxes()[1]);
+    // Above the fields, as in the other modals, not between the checkboxes.
+    const select = several.container.querySelector('.color-select')!;
+    expect(select.compareDocumentPosition(several.container.querySelector('#create-tag-name')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await pickRemote(several.container, 'feature/y');
     expect(await several.submit()).toEqual({ remote: 'origin', commitsFirst: { branch: 'feature/y', toUpstream: false } });
   });

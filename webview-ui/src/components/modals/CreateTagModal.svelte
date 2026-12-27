@@ -12,7 +12,9 @@
   import { newTagNameError } from '../../lib/utils/new-branch-name';
   import TagRemoteSelect from '../common/TagRemoteSelect.svelte';
   import { TagRemoteChoice } from '../../lib/tag-remote-choice.svelte';
+  import TagPushBranchSelect from '../common/TagPushBranchSelect.svelte';
   import TagPushCommits from '../common/TagPushCommits.svelte';
+  import TagPushWarning from '../common/TagPushWarning.svelte';
   import { TagPushPlan } from '../../lib/tag-push-plan.svelte';
   import type { TagPush } from '../../../../src/git/types';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
@@ -56,6 +58,7 @@
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createTag.commit')} />{/if}
   {#if push}<TagRemoteSelect {choice} />{/if}
+  <TagPushBranchSelect {plan} />
   <div class="modal-form-group">
     <label class="modal-field-label" for="create-tag-name">{t('createTag.name')}</label>
     <input
@@ -86,11 +89,12 @@
       </label>
     </div>
   {/if}
+  <TagPushCommits {plan} />
   <div class="modal-footer">
     {#if nameError}
       <ModalWarning text={nameError} />
     {/if}
-    <TagPushCommits {plan} />
+    <TagPushWarning {plan} />
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>
       <button class="primary" onclick={handleSubmit} disabled={!name.trim() || !!nameError}>{push ? t('createTag.createAndPush') : t('createTag.create')}</button>
