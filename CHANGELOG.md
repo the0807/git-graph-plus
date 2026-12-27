@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.3.2 (2026-12-27)
+
+### New Features
+- **Animations** - The graph moves to its new shape after a commit, rebase, fold or filter, so you can see what changed. Dialogs, menus, panels, tabs, diffs and lists open, close and change with a short motion too. Turn it off with `gitGraphPlus.animations` or your system's reduced motion setting.
+- **Search All Pipelines** - Find pipelines by branch, tag, commit title or hash, and filter by several branches, tags and pull requests at once, among all of the remote's runs and not just the loaded ones.
+- **Pick the Remote for Tags** - Creating, pushing or deleting a tag goes to the remote you pick, or to all of them. Before, a new tag always went to every remote. When the remote doesn't have the tag's commit yet, the dialog warns you and can push the commits first. (#141)
+- **Push up to Here on Any Branch** - Push up to a commit of a branch that isn't checked out.
+- **Edit the Merge Message** - Edit the commit message of a `--no-ff` merge before merging. (#140)
+- **Merge Mode for Dragged Branches** - `gitGraphPlus.defaults.dragMerge.mode` sets how a branch dropped on another is merged, and the drop menu shows it.
+- **Select Lines Side by Side** - Select diff lines in the side-by-side view too, and add or remove single lines with Ctrl/Cmd+click.
+
+### Improvements
+- **Long Diffs** - A diff of any length opens in full at once, without Show Full Diff.
+- **Graph Position** - The graph stays on screen while another filter loads, and the rows in view stay in place when commits come or go above them.
+- **Highlighted HEAD** - HEAD's row is highlighted for a moment after a jump, merge, cherry-pick, revert or amend.
+- **Interactive Rebase** - A dragged row follows the pointer, and the others slide to their new places.
+- **Pipelines** - The job list can be resized, and hovering a commit hash previews the commit.
+- **Diff States** - The diff viewer says when a diff is loading or couldn't be read, and its hunk headers and buttons are easier to read.
+- **Copy Path** - Copying a path tells you when the file isn't in the working tree.
+
+### Performance
+- **Pipelines** - The latest runs show up sooner.
+- **Startup** - The graph tab is restored without waiting for VS Code's built-in Git extension.
+
+### Bug Fixes
+- **Scroll Position** - The graph no longer goes back to the top after switching tabs or opening the details panel in full.
+- **Simplify** - More commits load when the simplified graph is too short to scroll.
+- **Squash Merge** - An edited message is kept after a conflict or a failed commit.
+- **Pipelines** - The selected job stays selected when it ends or another one fails, and the job list no longer jumps when a log arrives.
+- **Parent Preview** - The hover card of a parent commit appears next to its hash.
+- **Filter Menus** - Filter menus open at their button, and names that are cut off show in full on hover.
+
 ## 1.3.1 (2026-12-26)
 
 ### New Features
