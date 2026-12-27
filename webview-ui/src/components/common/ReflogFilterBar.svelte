@@ -90,6 +90,20 @@
     <i class="codicon codicon-warning"></i>
   </button>
 
+  <FilterDropdown bind:open={filter.actionOpen} icon="codicon-list-filter" label={t('reflog.filterAction')} active={actionActive} count={filter.actions.size} tooltip={t('reflog.filterAction')}>
+    <FilterOption checked={filter.actions.size === 0} onclick={() => { filter.actions = new Set(); }}>
+      {t('reflog.filterAll')}
+    </FilterOption>
+    <div class="dd-sep"></div>
+    {#each ACTION_TYPES as action}
+      {@const color = reflogActionColor(action)}
+      <FilterOption checked={filter.actions.has(action)} onclick={() => filter.toggleAction(action)}>
+        <span class="action-dot-sm" style="background: {color}"></span>
+        {action}
+      </FilterOption>
+    {/each}
+  </FilterDropdown>
+
   <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={`${t('reflog.filterRef')}: ${selectedRef}`} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
     {#each refOptions as ref (ref)}
@@ -105,20 +119,6 @@
       </button>
     {/each}
     <BranchMenuMore total={refMatches.length} />
-  </FilterDropdown>
-
-  <FilterDropdown bind:open={filter.actionOpen} icon="codicon-list-filter" label={t('reflog.filterAction')} active={actionActive} count={filter.actions.size} tooltip={t('reflog.filterAction')}>
-    <FilterOption checked={filter.actions.size === 0} onclick={() => { filter.actions = new Set(); }}>
-      {t('reflog.filterAll')}
-    </FilterOption>
-    <div class="dd-sep"></div>
-    {#each ACTION_TYPES as action}
-      {@const color = reflogActionColor(action)}
-      <FilterOption checked={filter.actions.has(action)} onclick={() => filter.toggleAction(action)}>
-        <span class="action-dot-sm" style="background: {color}"></span>
-        {action}
-      </FilterOption>
-    {/each}
   </FilterDropdown>
 </div>
 

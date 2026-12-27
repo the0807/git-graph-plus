@@ -22,6 +22,11 @@ function entry(over: Partial<ReflogEntry> = {}): ReflogEntry {
   };
 }
 
+const filterButton = (icon: string) => (container: HTMLElement) =>
+  container.querySelector(`.filter-btn .codicon-${icon}`)!.closest('button')!;
+const refFilter = filterButton('git-branch');
+const actionFilter = filterButton('list-filter');
+
 async function deliverReflog(entries: ReflogEntry[], hasMore = false) {
   replyToLatest('getReflog', 'reflogData', { entries, hasMore });
   await settle();
@@ -69,11 +74,7 @@ describe('Reflog — loading & data flow', () => {
     await deliverReflog([]); // settle initial load
     globalThis.__postedMessages = [];
 
-    // Open the ref dropdown — it's a custom .filter-btn + .dropdown, not
-    // a <select>. The first .filter-btn is the ref filter (git-branch icon).
-    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
-    expect(filterBtns.length).toBeGreaterThan(0);
-    await fireEvent.click(filterBtns[0]);
+    await fireEvent.click(refFilter(container));
 
     // Pick a non-HEAD entry — find the dd-item whose text is 'feat'.
     const items = container.querySelectorAll<HTMLButtonElement>('.dropdown .dd-item');
@@ -120,7 +121,7 @@ describe('Reflog — loading & data flow', () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()], /* hasMore */ true);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.load-more-btn')!);
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.filter-btn')!);
+    await fireEvent.click(refFilter(container));
     await fireEvent.click(Array.from(container.querySelectorAll<HTMLButtonElement>('.dropdown .dd-item')).find(b => b.textContent?.includes('feat'))!);
     replyToLatest('getReflog', 'reflogData', { entries: [], hasMore: false, failed: true });
     await settle();
@@ -176,8 +177,7 @@ describe('Reflog — loading & data flow', () => {
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry({ message: 'commit: old repo' })]);
 
-    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
-    await fireEvent.click(filterBtns[0]);
+    await fireEvent.click(refFilter(container));
     const items = container.querySelectorAll<HTMLButtonElement>('.dropdown .dd-item');
     await fireEvent.click(Array.from(items).find(b => b.textContent?.includes('feat'))!);
     globalThis.__postedMessages = [];
@@ -229,9 +229,7 @@ describe('Reflog — search and filter', () => {
       entry({ selector: 'HEAD@{1}', message: 'checkout: y' }),
     ]);
     await waitUntil(() => container.querySelectorAll('.reflog-row').length === 2);
-    const filterBtns = container.querySelectorAll<HTMLButtonElement>('.filter-btn');
-    // action dropdown is the second filter-btn
-    await fireEvent.click(filterBtns[1]);
+    await fireEvent.click(actionFilter(container));
     const items = container.querySelectorAll<HTMLButtonElement>('.dd-item');
     const commitItem = Array.from(items).find(i => i.textContent?.trim().endsWith('commit'))!;
     await fireEvent.click(commitItem);
@@ -267,7 +265,7 @@ describe('Reflog — ref menu search', () => {
       .map(name => ({ name, current: name === 'main', ahead: 0, behind: 0, hash: 'h' }));
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    const button = container.querySelector<HTMLButtonElement>('.filter-btn')!;
+    const button = refFilter(container);
     await fireEvent.click(button);
     await fireEvent.input(container.querySelector('.dropdown .menu-search-input')!, { target: { value: 'LOGIN' } });
     expect(refs(container)).toEqual(['HEAD', 'feature/login']);
@@ -280,7 +278,7 @@ describe('Reflog — ref menu search', () => {
     branchStore.branches = Array.from({ length: 250 }, (_, i) => ({ name: `b${i}`, current: false, ahead: 0, behind: 0, hash: 'h' }));
     const { container } = render(Reflog, { active: true });
     await deliverReflog([entry()]);
-    await fireEvent.click(container.querySelector('.filter-btn')!);
+    await fireEvent.click(refFilter(container));
     expect(refs(container)).toHaveLength(201);
     expect(container.querySelector('.dd-more')!.textContent).toContain('50 more');
   });
