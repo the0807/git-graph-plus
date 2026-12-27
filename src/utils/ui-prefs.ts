@@ -8,10 +8,12 @@ const DIFF_MODES: readonly DiffMode[] = ['inline', 'side-by-side'];
 const FILE_VIEW_MODES: readonly FileViewMode[] = ['tree', 'list'];
 const FILE_SORT_KEYS: readonly FileSortKey[] = ['path', 'name', 'status'];
 
-export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 260, pipelineListFolded: false, hidePipelineRequests: false };
+export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 260, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false };
 
 /** How narrow and wide the list of pipelines can be made. */
 export const PIPELINE_LIST_WIDTH = { min: 240, max: 900 } as const;
+/** The same for the list of a run's jobs. */
+export const PIPELINE_JOBS_WIDTH = { min: 200, max: 700 } as const;
 
 function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find(a => a === value) ?? fallback;
@@ -21,9 +23,9 @@ function flagOf(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
-function widthOf(value: unknown, fallback: number): number {
+function widthOf(value: unknown, { min, max }: { min: number; max: number }, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.round(Math.min(PIPELINE_LIST_WIDTH.max, Math.max(PIPELINE_LIST_WIDTH.min, value)));
+  return Math.round(Math.min(max, Math.max(min, value)));
 }
 
 /**
@@ -37,7 +39,8 @@ export function resolveUiPrefs(stored: unknown, base: SavedUiPrefs = DEFAULT_UI_
     diffMode: oneOf(DIFF_MODES, s.diffMode, base.diffMode),
     fileViewMode: oneOf(FILE_VIEW_MODES, s.fileViewMode, base.fileViewMode),
     fileSortKey: oneOf(FILE_SORT_KEYS, s.fileSortKey, base.fileSortKey),
-    pipelineListWidth: widthOf(s.pipelineListWidth, base.pipelineListWidth),
+    pipelineListWidth: widthOf(s.pipelineListWidth, PIPELINE_LIST_WIDTH, base.pipelineListWidth),
+    pipelineJobsWidth: widthOf(s.pipelineJobsWidth, PIPELINE_JOBS_WIDTH, base.pipelineJobsWidth),
     pipelineListFolded: flagOf(s.pipelineListFolded, base.pipelineListFolded),
     hidePipelineRequests: flagOf(s.hidePipelineRequests, base.hidePipelineRequests),
   };

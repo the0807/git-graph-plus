@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { failedJobs, goesOn, isActive } from '../../../../src/pipelines/status';
   import type { JobAction, PipelineJob, PipelineRun, PipelinesData } from '../../../../src/pipelines/types';
+  import { DEFAULT_UI_PREFS, PIPELINE_JOBS_WIDTH } from '../../../../src/utils/ui-prefs';
   import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { elapsed, runTime } from '../../lib/pipeline-format';
@@ -12,10 +13,12 @@
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
+  import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { RunDetail } from '../../lib/utils/run-detail.svelte';
   import { secondClock } from '../../lib/utils/second-clock.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import JobLog from './JobLog.svelte';
   import PipelineConnect from './PipelineConnect.svelte';
@@ -184,7 +187,7 @@
     <button class="icon-btn" aria-label={t('pipelines.openInBrowser')} use:tooltip={t('pipelines.openInBrowser')} onclick={() => openUrl(run.url)}><i class="codicon codicon-link-external"></i></button>
   </div>
 
-  <div class="detail-body">
+  <div class="detail-body" style="--jobs-width: {uiPrefs.pipelineJobsWidth}px;">
     {#if detail.jobs === null}
       {#if detail.jobsFailed}
         {@render failure(t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), () => detail.loadJobs())}
@@ -198,6 +201,14 @@
         actionOf={other => (canChange ? jobAction(data.forge, run, other) : null)}
         changing={pipelineStore.changing !== null}
         onAction={changeJob}
+      />
+      <ColumnResizeHandle
+        bind:width={uiPrefs.pipelineJobsWidth}
+        initial={DEFAULT_UI_PREFS.pipelineJobsWidth}
+        {...PIPELINE_JOBS_WIDTH}
+        column="left"
+        label={t('pipelines.resizeJobs')}
+        onEnd={() => uiPrefs.setPipelineJobsWidth(uiPrefs.pipelineJobsWidth)}
       />
       {#if data.login}
         <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />
@@ -334,9 +345,11 @@
 
     .detail-body :global(.jobs) {
       width: auto;
+      max-width: none;
       max-height: 40%;
-      border-right: none;
       border-bottom: 1px solid var(--border-color);
     }
+
+    .detail-body :global(.resize-handle) { display: none; }
   }
 </style>

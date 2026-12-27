@@ -413,6 +413,8 @@ export interface SavedUiPrefs {
   fileSortKey: FileSortKey;
   /** In pixels. */
   pipelineListWidth: number;
+  /** Of the list of a run's jobs, in pixels. */
+  pipelineJobsWidth: number;
   /** The list of pipelines is folded away beside a run. */
   pipelineListFolded: boolean;
   /** Leave the runs of pull and merge requests out of the list of pipelines. */

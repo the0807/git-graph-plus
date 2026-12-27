@@ -822,6 +822,7 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.hideList': '隐藏列表',
   'pipelines.showList': '显示列表',
   'pipelines.jobs': 'Job 列表',
+  'pipelines.resizeJobs': '调整 Job 列表宽度',
   'pipelines.noJobs': '此 pipeline 没有 job。',
   'pipelines.allowedToFail': '{name}（允许失败）',
   'pipelines.notStarted': '等待开始',

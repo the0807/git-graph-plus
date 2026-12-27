@@ -822,6 +822,7 @@ export const en = {
   'pipelines.hideList': 'Hide the list',
   'pipelines.showList': 'Show the list',
   'pipelines.jobs': 'Jobs',
+  'pipelines.resizeJobs': 'Resize the job list',
   'pipelines.noJobs': 'This pipeline has no jobs.',
   'pipelines.allowedToFail': '{name} (allowed to fail)',
   'pipelines.notStarted': 'Waiting to start',

@@ -822,6 +822,7 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.hideList': '목록 숨기기',
   'pipelines.showList': '목록 표시',
   'pipelines.jobs': 'Job 목록',
+  'pipelines.resizeJobs': 'Job 목록 너비 조절',
   'pipelines.noJobs': '이 pipeline에는 job이 없습니다.',
   'pipelines.allowedToFail': '{name} (실패 허용)',
   'pipelines.notStarted': '시작을 기다리는 중',

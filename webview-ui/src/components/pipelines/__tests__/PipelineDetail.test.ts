@@ -39,6 +39,15 @@ const lines = (container: HTMLElement) => [...container.querySelectorAll('.log-l
 afterEach(() => { uiStore.animations = true; });
 
 describe('PipelineDetail', () => {
+  it('makes the job list wider, and keeps that', async () => {
+    const { container, getByRole } = await show(run(1), [job('1')]);
+    const width = () => container.querySelector<HTMLElement>('.detail-body')!.style.getPropertyValue('--jobs-width');
+    expect(width()).toBe('280px');
+    await fireEvent.keyDown(getByRole('separator', { name: 'Resize the job list' }), { key: 'ArrowRight' });
+    expect(width()).toBe('300px');
+    expect(of('setUiPref')).toEqual([{ pipelineJobsWidth: 300 }]);
+  });
+
   it('opens on a log when only a manual job is left', async () => {
     await show(run(1), [job('1'), job('2', { state: 'pending', finishedAt: null })]);
     expect(of('getJobLog').map(p => p.jobId)).toEqual(['1']);

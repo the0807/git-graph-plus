@@ -107,11 +107,12 @@
 
 <style>
   .jobs {
-    width: clamp(210px, 25%, 320px);
+    width: var(--jobs-width);
+    /* The log keeps some room, however wide this was made. */
+    max-width: calc(100% - 240px);
     flex-shrink: 0;
     overflow: auto;
     padding: 6px 0;
-    border-right: 1px solid var(--border-color);
   }
 
   .stage {
