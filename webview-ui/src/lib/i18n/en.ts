@@ -843,6 +843,7 @@ export const en = {
   'pipelines.jobs': 'Jobs',
   'pipelines.resizeJobs': 'Resize the job list',
   'pipelines.noJobs': 'This pipeline has no jobs.',
+  'pipelines.laterJobs': 'Jobs that depend on others appear once those finish.',
   'pipelines.allowedToFail': '{name} (allowed to fail)',
   'pipelines.notStarted': 'Waiting to start',
   'pipelines.logAfterEnd': 'GitHub provides a job\'s log once it ends. It will show here then.',

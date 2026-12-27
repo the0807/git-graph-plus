@@ -843,6 +843,7 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.jobs': 'Job 목록',
   'pipelines.resizeJobs': 'Job 목록 너비 조절',
   'pipelines.noJobs': '이 pipeline에는 job이 없습니다.',
+  'pipelines.laterJobs': '후속 job은 선행 job이 끝나면 표시됩니다.',
   'pipelines.allowedToFail': '{name} (실패 허용)',
   'pipelines.notStarted': '시작을 기다리는 중',
   'pipelines.logAfterEnd': 'GitHub는 job이 끝난 뒤에 로그를 제공합니다. 끝나면 여기에 표시됩니다.',

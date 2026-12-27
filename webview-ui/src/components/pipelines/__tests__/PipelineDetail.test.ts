@@ -76,6 +76,18 @@ describe('PipelineDetail', () => {
     expect(asked()).toBe(3);
   });
 
+  it('says that later jobs are still to come only while a GitHub run goes on', async () => {
+    const note = 'Jobs that depend on others appear once those finish.';
+    const shown = run(1, RUNNING);
+    const { rerender, text } = await show(shown, [job('1', RUNNING)]);
+    expect(text()).toContain(note);
+    await rerender({ data: ready([run(1)]), run: run(1) });
+    expect(text()).not.toContain(note);
+    // GitLab lists every job from the start.
+    await rerender({ data: ready([shown], { forge: 'gitlab' }), run: shown });
+    expect(text()).not.toContain(note);
+  });
+
   it('opens the log of the job that made the pipeline fail', async () => {
     const { container } = await show(run(1, { state: 'failed' }), [job('1'), job('2', { state: 'failed', allowFailure: true }), job('3', { state: 'failed' })]);
     expect(of('getJobLog')).toEqual([{ requestId: expect.any(String), remote: 'origin', jobId: '3' }]);

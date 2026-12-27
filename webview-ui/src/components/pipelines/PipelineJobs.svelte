@@ -28,9 +28,11 @@
     /** Whether a rerun or cancel is on its way. */
     changing: boolean;
     onAction: (job: PipelineJob, action: JobAction) => void;
+    /** Whether jobs may still come that aren't listed yet. */
+    mayGrow: boolean;
   }
 
-  let { jobs, shown, now, onPick, stepLines, pickedStep, onPickStep, actionOf, changing, onAction }: Props = $props();
+  let { jobs, shown, now, onPick, stepLines, pickedStep, onPickStep, actionOf, changing, onAction, mayGrow }: Props = $props();
 
   /** What the user folded or unfolded, by the job's id. */
   const chosen = new SvelteMap<string, boolean>();
@@ -103,6 +105,7 @@
       </div>
     {/if}
   {/each}
+  {#if mayGrow}<div class="later">{t('pipelines.laterJobs')}</div>{/if}
 </div>
 
 <style>
@@ -119,6 +122,12 @@
     padding: 0.6rem 1.2rem 0.2rem;
     font-size: var(--text-xs);
     font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .later {
+    padding: 0.8rem 1.2rem 0.4rem;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
   }
 

@@ -63,6 +63,9 @@
   // GitHub has a job's log only once it ends; without a login none is shown.
   const hasLog = $derived(job !== null && data.login === null && job.state !== 'pending' && !(data.forge === 'github' && isActive(job.state)));
 
+  // GitHub lists a job only once those it needs have ended.
+  const mayGrow = $derived(data.forge === 'github' && isActive(run.state) && detail.jobs !== null);
+
   // As text: an answer with nothing new must not ask again.
   const standing = $derived(`${run.state} ${run.startedAt} ${run.finishedAt}`);
   $effect(() => {
@@ -218,6 +221,7 @@
           actionOf={other => (canChange ? jobAction(data.forge, run, other) : null)}
           changing={pipelineStore.changing !== null}
           onAction={changeJob}
+          {mayGrow}
         />
       {/key}
       <ColumnResizeHandle

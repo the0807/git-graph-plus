@@ -843,6 +843,7 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.jobs': 'Job 列表',
   'pipelines.resizeJobs': '调整 Job 列表宽度',
   'pipelines.noJobs': '此 pipeline 没有 job。',
+  'pipelines.laterJobs': '后续 job 会在前置 job 结束后显示。',
   'pipelines.allowedToFail': '{name}（允许失败）',
   'pipelines.notStarted': '等待开始',
   'pipelines.logAfterEnd': 'GitHub 在 job 结束后才提供日志，届时会显示在这里。',
