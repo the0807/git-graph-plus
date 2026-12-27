@@ -14,6 +14,7 @@ import { GitWorktrees } from './git-worktrees';
 import { GitCommits } from './git-commits';
 import { GitBranches } from './git-branches';
 import { BranchCleaner } from './branch-cleanup';
+import { checkTagPush } from './tag-push-check';
 import { TagSync } from './tag-sync';
 import { GitRemotes } from './git-remotes';
 import { GitCommitGraph } from './git-commit-graph';
@@ -428,6 +429,7 @@ export class GitService {
   // --- Remotes (see GitRemotes) ---
   fetch(...args: Parameters<GitRemotes['fetch']>): ReturnType<GitRemotes['fetch']> { return this.remoteOps.fetch(...args); }
   tagClashes(...args: Parameters<TagSync['clashes']>): ReturnType<TagSync['clashes']> { return this.tagSync.clashes(...args); }
+  tagPushCheck(commit: string, remotes: readonly string[]): ReturnType<typeof checkTagPush> { return checkTagPush(this.host, commit, remotes); }
   replaceTags(...args: Parameters<TagSync['replace']>): ReturnType<TagSync['replace']> { return this.tagSync.replace(...args); }
   pull(...args: Parameters<GitRemotes['pull']>): ReturnType<GitRemotes['pull']> { return this.remoteOps.pull(...args); }
   addRemote(...args: Parameters<GitRemotes['addRemote']>): ReturnType<GitRemotes['addRemote']> { return this.remoteOps.addRemote(...args); }
@@ -448,7 +450,7 @@ export class GitService {
   pushTagToAllRemotes(name: string): Promise<void> { return this.pusher.pushTagToAllRemotes(name); }
   pushAllTags(remote?: string): Promise<string> { return this.pusher.pushAllTags(remote); }
   deleteRemoteBranch(name: string, remote?: string): Promise<string> { return this.pusher.deleteRemoteBranch(name, remote); }
-  deleteRemoteTag(name: string, remote?: string): Promise<string> { return this.pusher.deleteRemoteTag(name, remote); }
+  deleteRemoteTag(...args: Parameters<GitPush['deleteRemoteTag']>): ReturnType<GitPush['deleteRemoteTag']> { return this.pusher.deleteRemoteTag(...args); }
   deleteTagFromAllRemotes(name: string): Promise<void> { return this.pusher.deleteTagFromAllRemotes(name); }
 
   // --- Conflict prediction (see ConflictPredictor) ---

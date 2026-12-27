@@ -105,7 +105,12 @@ export const zh: Record<I18nKey, string> = {
   'createTag.namePlaceholder': '输入标签名',
   'createTag.message': '消息',
   'createTag.messagePlaceholder': '可选',
-  'createTag.pushToRemotes': 'Push 到所有远程仓库',
+  'createTag.pushTo': 'Push 到 \'{remote}\'',
+  'createTag.pushToAll': 'Push 到所有远程仓库',
+  'tagPush.commitsFirst': '先 push commit（{count} 个）',
+  'tagPush.commitsFirstOf': '先 push \'{branch}\' 的 commit（{count} 个）',
+  'tagPush.branch': '分支',
+  'tagPush.commitNotOnRemote': '此 commit 尚未在 {remotes} 上。只 push 标签可能会提前触发 CI。',
   'createTag.tagExists': '名为 \'{name}\' 的标签已存在。',
   'createTag.pathConflict': '与标签“{name}”冲突：标签名不能同时是其他标签的文件夹。',
   'createTag.branchConflict': '名为“{name}”的分支已存在。',
@@ -523,11 +528,13 @@ export const zh: Record<I18nKey, string> = {
   // Delete tag confirmation
   'deleteTag.title': '删除标签',
   'deleteTag.confirm': '确定要删除此标签吗？',
-  'deleteTag.deleteRemote': '同时从所有远程仓库删除',
+  'deleteTag.deleteFrom': '同时从 \'{remote}\' 删除',
+  'deleteTag.deleteFromAll': '同时从所有远程仓库删除',
 
   // Delete remote tag confirmation
   'deleteRemoteTag.title': '删除远程标签',
-  'deleteRemoteTag.confirm': '确定要从所有远程仓库删除此标签吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
+  'deleteRemoteTag.confirm': '确定要从 \'{remote}\' 删除此标签吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
+  'deleteRemoteTag.confirmAll': '确定要从所有远程仓库删除此标签吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
 
   // Delete remote branch
   'deleteRemoteBranch.title': '删除远程分支',
@@ -602,7 +609,8 @@ export const zh: Record<I18nKey, string> = {
   // Defaults
   'deleteBranch.forceWarning': '即使存在<span class="modal-emph modal-emph--danger">未 merge 的 commit</span> 也会强制删除分支。',
   'deleteBranch.deleteRemoteWarning': '将同时从远程删除该分支。此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
-  'deleteTag.deleteRemoteWarning': '将同时从所有远程仓库删除该标签。此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
+  'deleteTag.deleteFromWarning': '将同时从 \'{remote}\' 删除该标签。此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
+  'deleteTag.deleteFromAllWarning': '将同时从所有远程仓库删除该标签。此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
   'removeWorktree.deleteBranchWarning': 'Worktree 的分支也将<span class="modal-emph modal-emph--danger">一并删除</span>。',
 
   // Common

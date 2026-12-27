@@ -11,6 +11,7 @@
   "branchCreated": "分支 '{0}' 已创建",
   "publishBranchFailed": "分支已创建，但发布 '{0}' 失败：{1}",
   "pushTagAfterCreateFailed": "标签已创建，但 push '{0}' 失败：{1}",
+  "pushCommitsBeforeTagFailed": "标签 '{0}' 已创建，但 push 其 commit 失败，因此未 push 标签：{1}",
   "pushTagsAfterPushFailed": "已 push，但 push 标签失败：{0}",
   "setUpstreamAfterPushFailed": "已 push，但设置 upstream 失败：{0}",
   "branchCreatedAndCheckedOut": "已切换到新分支 '{0}'",

@@ -10,18 +10,29 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { newTagNameError } from '../../lib/utils/new-branch-name';
+  import TagRemoteSelect from '../common/TagRemoteSelect.svelte';
+  import { TagRemoteChoice } from '../../lib/tag-remote-choice.svelte';
+  import TagPushCommits from '../common/TagPushCommits.svelte';
+  import { TagPushPlan } from '../../lib/tag-push-plan.svelte';
+  import type { TagPush } from '../../../../src/git/types';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
     startPoint: string;
     onClose: () => void;
-    onCreate: (name: string, message: string, startPoint: string, push: boolean) => void;
+    onCreate: (name: string, message: string, startPoint: string, push?: TagPush) => void;
   }
 
   let { startPoint, onClose, onCreate }: Props = $props();
   let name = $state('');
   let message = $state('');
-  let push = $state(defaultsStore.current.createTag.push);
+  let pushChecked = $state(defaultsStore.current.createTag.push);
+  const choice = new TagRemoteChoice();
+  const push = $derived(pushChecked && choice.names.length > 0);
+
+  const plan = new TagPushPlan(() => ({
+    commit: startPoint.trim() || 'HEAD', remotes: push ? choice.targets : [], remote: choice.remote,
+  }));
   let nameInput: HTMLInputElement | undefined = $state();
   const isStartPointHash = $derived(isCommitHash(startPoint));
   const commitItem = $derived(commitListItem(startPoint));
@@ -32,7 +43,7 @@
   function handleSubmit() {
     const trimmed = name.trim();
     if (!trimmed || nameError) { return; }
-    onCreate(trimmed, message.trim(), startPoint.trim() || 'HEAD', push);
+    onCreate(trimmed, message.trim(), startPoint.trim() || 'HEAD', push ? plan.payload : undefined);
   }
 </script>
 
@@ -44,6 +55,7 @@
     <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createTag.commit')} />{/if}
+  {#if push}<TagRemoteSelect {choice} />{/if}
   <div class="modal-form-group">
     <label class="modal-field-label" for="create-tag-name">{t('createTag.name')}</label>
     <input
@@ -66,16 +78,19 @@
       rows="4"
     ></textarea>
   </div>
-  <div class="modal-form-group">
-    <label class="modal-checkbox">
-      <input type="checkbox" bind:checked={push} />
-      <span>{t('createTag.pushToRemotes')}</span>
-    </label>
-  </div>
+  {#if choice.names.length > 0}
+    <div class="modal-form-group">
+      <label class="modal-checkbox">
+        <input type="checkbox" bind:checked={pushChecked} />
+        <span>{choice.remote === undefined ? t('createTag.pushToAll') : t('createTag.pushTo', { remote: choice.remote })}</span>
+      </label>
+    </div>
+  {/if}
   <div class="modal-footer">
     {#if nameError}
       <ModalWarning text={nameError} />
     {/if}
+    <TagPushCommits {plan} />
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>
       <button class="primary" onclick={handleSubmit} disabled={!name.trim() || !!nameError}>{push ? t('createTag.createAndPush') : t('createTag.create')}</button>

@@ -5,7 +5,7 @@
   import Modal from '../common/Modal.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { remoteOptions } from '../../lib/remote-address';
+  import { ALL_REMOTES, remoteOptionsWithAll } from '../../lib/remote-address';
   import { requestTagClashes } from '../../lib/fetch-flow';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { tagReplacements } from '../../lib/tag-clash';
@@ -21,8 +21,6 @@
   }
 
   let { remotes, initialRemote, initialClashes, onClose, onFetch }: Props = $props();
-  /** The choice of every remote: no remote has an empty name. */
-  const ALL_REMOTES = '';
   let selected = $state(untrack(() => (remotes.length > 1 && defaultsStore.current.fetch.allRemotes ? ALL_REMOTES : initialRemote)));
 
   const target = $derived(selected === ALL_REMOTES ? undefined : selected);
@@ -65,7 +63,7 @@
     <div class="modal-form-group">
       <div class="modal-field-label">{t('fetch.remote')}</div>
       <ColorSelect
-        options={[{ value: ALL_REMOTES, label: t('fetch.allRemotes'), color: '' }, ...remoteOptions(remotes.map(r => r.name))]}
+        options={remoteOptionsWithAll(remotes.map(r => r.name))}
         value={selected}
         onChange={(v) => { selected = v; }}
         showDot={false}

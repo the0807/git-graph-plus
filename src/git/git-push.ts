@@ -32,6 +32,12 @@ export function assertPushed(outcome: PushOutcome): void {
   if (!outcome.pushed) throw new NoPushRemoteError(outcome.reason);
 }
 
+/** What a remote answers to deleting a ref that was never pushed to it, which
+ *  is already the wanted end state. */
+function isMissingRemoteRef(err: GitError): boolean {
+  return /remote ref does not exist/i.test(err.stderr);
+}
+
 /** The git access GitPush needs, provided by GitService. */
 export interface PushGitHost {
   readonly repoHost: RepoHost;
@@ -145,25 +151,27 @@ export class GitPush {
   }
 
   /**
-   * Pushes the current branch only up to `hash` (an ancestor of HEAD), leaving
-   * the later commits local: `git push <remote> <hash>:<ref>`.
-   * With `remote` the target is `<remote>/<current branch>`. Without it the
+   * Pushes the current branch, or `branch`, only up to `hash` (which it has),
+   * leaving the later commits local: `git push <remote> <hash>:<ref>`.
+   * With `remote` the target is `<remote>/<branch>`. Without it the
    * target is the upstream, the way a plain push of the branch would resolve it
    * (a renamed branch goes to its own name, see renamedUpstreamRemote, and so
    * does one pushed to another remote than its upstream's), or the default
    * remote when there is no upstream.
    * git ignores -u for a commit: the caller sets the upstream afterwards.
    */
-  async pushCommit(hash: string, remote?: string, options?: { force?: ForceMode }): Promise<PushOutcome> {
+  async pushCommit(hash: string, remote?: string, options?: { force?: ForceMode; branch?: string }): Promise<PushOutcome> {
     this.git.assertSafeRef(hash, 'push');
-    const current = (await this.git.branches()).find(b => b.current);
-    if (!current) {
+    const branches = await this.git.branches();
+    const pushed = branches.find(b => !b.remote && (options?.branch ? b.name === options.branch : b.current));
+    if (!pushed && options?.branch) throw new GitError(`No local branch '${options.branch}' to push`, null, []);
+    if (!pushed) {
       throw new GitError('No current branch to push (detached HEAD)', null, []);
     }
     let targetRemote = remote;
-    let targetRef = headRef(current.name);
-    if (!targetRemote && current.upstream) {
-      const target = await this.upstreamTarget(current.name);
+    let targetRef = headRef(pushed.name);
+    if (!targetRemote && pushed.upstream) {
+      const target = await this.upstreamTarget(pushed.name);
       if (target) ({ remote: targetRemote, ref: targetRef } = target);
     }
     if (!targetRemote) {
@@ -307,20 +315,23 @@ export class GitPush {
     return this.git.execWithAuthRetry(['push', r, '--delete', headRef(name)], r);
   }
 
-  async deleteRemoteTag(name: string, remote?: string): Promise<string> {
+  /** `missingOk`: a remote that doesn't have the tag is no failure. */
+  async deleteRemoteTag(name: string, remote?: string, options?: { missingOk?: boolean }): Promise<void> {
     this.git.assertSafeRef(name, 'push :refs/tags');
     const r = await this.remoteOr(remote, 'push :refs/tags');
-    return this.git.execWithAuthRetry(['push', r, `:${tagRef(name)}`], r);
+    try {
+      await this.git.execWithAuthRetry(['push', r, `:${tagRef(name)}`], r);
+    } catch (err) {
+      if (!(options?.missingOk && err instanceof GitError && isMissingRemoteRef(err))) throw err;
+    }
   }
 
   async deleteTagFromAllRemotes(name: string): Promise<void> {
     this.git.assertSafeRef(name, 'push :refs/tags');
-    // A remote the tag was never pushed to answers "remote ref does not
-    // exist": that is already the wanted end state.
     await this.onEveryRemote(
       r => this.git.execWithAuthRetry(['push', r, `:${tagRef(name)}`], r),
       'delete tag from',
-      err => /remote ref does not exist/i.test(err.stderr),
+      isMissingRemoteRef,
     );
   }
 }

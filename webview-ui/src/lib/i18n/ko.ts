@@ -105,7 +105,12 @@ export const ko: Record<I18nKey, string> = {
   'createTag.namePlaceholder': '태그 이름 입력',
   'createTag.message': '메시지',
   'createTag.messagePlaceholder': '선택 사항',
-  'createTag.pushToRemotes': '모든 리모트에 push',
+  'createTag.pushTo': '\'{remote}\'에 push',
+  'createTag.pushToAll': '모든 리모트에 push',
+  'tagPush.commitsFirst': 'Commit {count}개 먼저 push',
+  'tagPush.commitsFirstOf': '\'{branch}\'의 commit {count}개 먼저 push',
+  'tagPush.branch': '브랜치',
+  'tagPush.commitNotOnRemote': '이 commit은 아직 {remotes}에 없습니다. 태그만 push하면 CI가 먼저 실행될 수 있습니다.',
   'createTag.tagExists': '\'{name}\' 이름의 태그가 이미 존재합니다.',
   'createTag.pathConflict': '\'{name}\' 태그와 겹칩니다. 태그 이름은 다른 태그의 폴더로 함께 쓸 수 없습니다.',
   'createTag.branchConflict': '\'{name}\' 이름의 브랜치가 이미 존재합니다.',
@@ -523,11 +528,13 @@ export const ko: Record<I18nKey, string> = {
   // Delete tag confirmation
   'deleteTag.title': '태그 삭제',
   'deleteTag.confirm': '이 태그를 삭제하시겠습니까?',
-  'deleteTag.deleteRemote': '모든 리모트에서도 삭제',
+  'deleteTag.deleteFrom': '\'{remote}\'에서도 삭제',
+  'deleteTag.deleteFromAll': '모든 리모트에서도 삭제',
 
   // Delete remote tag confirmation
   'deleteRemoteTag.title': '리모트 태그 삭제',
-  'deleteRemoteTag.confirm': '모든 리모트에서 이 태그를 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
+  'deleteRemoteTag.confirm': '\'{remote}\'에서 이 태그를 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
+  'deleteRemoteTag.confirmAll': '모든 리모트에서 이 태그를 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
 
   // Delete remote branch
   'deleteRemoteBranch.title': '리모트 브랜치 삭제',
@@ -602,7 +609,8 @@ export const ko: Record<I18nKey, string> = {
   // Defaults
   'deleteBranch.forceWarning': 'Merge되지 않은 commit이 있어도 <span class="modal-emph modal-emph--danger">강제로 삭제</span>합니다.',
   'deleteBranch.deleteRemoteWarning': '리모트에서도 브랜치가 삭제됩니다. <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
-  'deleteTag.deleteRemoteWarning': '모든 리모트에서 태그가 삭제됩니다. <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
+  'deleteTag.deleteFromWarning': '\'{remote}\'에서도 태그가 삭제됩니다. <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
+  'deleteTag.deleteFromAllWarning': '모든 리모트에서 태그가 삭제됩니다. <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
   'removeWorktree.deleteBranchWarning': 'Worktree의 브랜치도 <span class="modal-emph modal-emph--danger">함께 삭제</span>됩니다.',
 
   // Common

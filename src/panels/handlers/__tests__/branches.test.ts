@@ -14,7 +14,7 @@ describe('branches handlers', () => {
     const order: string[] = [];
     gitReturns('createTag').mockImplementationOnce(async () => { order.push('create'); });
     gitReturns('pushTagToAllRemotes').mockImplementationOnce(async () => { order.push('push'); });
-    await send({ type: 'createTag', payload: { name: 'v1', push: true } });
+    await send({ type: 'createTag', payload: { name: 'v1', push: {} } });
     expect(order).toEqual(['create', 'push']);
     expect(h.ctxMocks.onPushed).toHaveBeenCalledWith(['refs/tags/v1']);
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('createTag');
@@ -22,31 +22,65 @@ describe('branches handlers', () => {
 
   it('createTag still completes when only its push fails, and reports the push', async () => {
     (h.gitProxy as Record<string, Mock>).pushTagToAllRemotes.mockRejectedValueOnce(new Error('denied'));
-    await send({ type: 'createTag', payload: { name: 'v1', push: true } });
+    await send({ type: 'createTag', payload: { name: 'v1', push: {} } });
     expect(h.ctxMocks.onPushed).not.toHaveBeenCalled();
     expect(h.posted.find(m => m.type === 'error')).toBeTruthy();
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('createTag');
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
   });
 
+  it('createTag pushes to the picked remote only, its commits first when asked', async () => {
+    const order: unknown[][] = [];
+    gitReturns('pushTag').mockImplementation(async (...args: unknown[]) => { order.push(['tag', ...args]); });
+    gitReturns('pushCommit').mockImplementation(async (...args: unknown[]) => { order.push(['commit', ...args]); return { pushed: true }; });
+    await send({ type: 'createTag', payload: { name: 'v1', ref: 'abc', push: { remote: 'fork' } } });
+    await send({ type: 'createTag', payload: { name: 'v2', ref: 'abc', push: { remote: 'fork', commitsFirst: { branch: 'topic', toUpstream: false } } } });
+    // The upstream may have another name than the branch: git-push finds it.
+    await send({ type: 'createTag', payload: { name: 'v3', push: { remote: 'fork', commitsFirst: { branch: 'topic', toUpstream: true } } } });
+    expect(order).toEqual([
+      ['tag', 'v1', 'fork'],
+      ['commit', 'refs/tags/v2^{commit}', 'fork', { branch: 'topic' }], ['tag', 'v2', 'fork'],
+      ['commit', 'refs/tags/v3^{commit}', undefined, { branch: 'topic' }], ['tag', 'v3', 'fork'],
+    ]);
+    expect(h.git.pushTagToAllRemotes).toBeUndefined();
+    expect(h.ctxMocks.onPushed.mock.calls).toEqual([[['refs/tags/v1']], [['refs/tags/v2']], [['refs/tags/v2']], [['refs/tags/v3']], [['refs/tags/v3']]]);
+  });
+
+  it('createTag keeps the tag local when its commits could not be pushed', async () => {
+    const push = { remote: 'fork', commitsFirst: { branch: 'topic', toUpstream: false } };
+    gitReturns('pushCommit').mockRejectedValueOnce(new Error('non-fast-forward')).mockResolvedValueOnce({ pushed: false, reason: 'no-remote' });
+    await send({ type: 'createTag', payload: { name: 'v1', push } });
+    await send({ type: 'createTag', payload: { name: 'v2', push } });
+    expect(h.git.pushTag).toBeUndefined();
+    expect(h.ctxMocks.onPushed).not.toHaveBeenCalled();
+    expect(h.posted.filter(m => m.type === 'error')).toHaveLength(2);
+    expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledTimes(2);
+  });
+
   it('deleteTag with deleteRemote deletes from the remotes only after the local delete', async () => {
     const order: string[] = [];
     gitReturns('deleteTag').mockImplementationOnce(async () => { order.push('local'); });
     gitReturns('deleteTagFromAllRemotes').mockImplementationOnce(async () => { order.push('remote'); });
-    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: true } });
+    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: {} } });
     expect(order).toEqual(['local', 'remote']);
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledTimes(1);
   });
 
+  it('deleteTag deletes from the picked remote only, which may not have the tag', async () => {
+    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: { remote: 'fork' } } });
+    expect(h.git.deleteRemoteTag).toHaveBeenCalledWith('v1', 'fork', { missingOk: true });
+    expect(h.git.deleteTagFromAllRemotes).toBeUndefined();
+  });
+
   it('deleteTag leaves the remotes alone when the local delete fails', async () => {
     (h.gitProxy as Record<string, Mock>).deleteTag.mockRejectedValueOnce(new Error('no such tag'));
-    await expect(send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: true } })).rejects.toThrow('no such tag');
+    await expect(send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: {} } })).rejects.toThrow('no such tag');
     expect((h.gitProxy as Record<string, Mock>).deleteTagFromAllRemotes).not.toHaveBeenCalled();
   });
 
   it('deleteTag still completes when only the remote delete fails, and reports it', async () => {
     (h.gitProxy as Record<string, Mock>).deleteTagFromAllRemotes.mockRejectedValueOnce(new Error('denied'));
-    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: true } });
+    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: {} } });
     expect(h.posted.find(m => m.type === 'error')).toBeTruthy();
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('deleteTag');
   });

@@ -53,7 +53,14 @@ class BranchStore {
     return this.trackedRemote(this._currentBranch);
   }
 
-  /** The same for any local branch. */
+  /** The remote preselected for a push: the one config makes git push the
+   *  current branch to, else its own. */
+  get currentPushRemote(): string | null {
+    const pushRemote = this._currentBranch?.pushRemote;
+    return pushRemote && this.remotes.some(r => r.name === pushRemote) ? pushRemote : this.currentRemote;
+  }
+
+  /** The same as currentRemote for any local branch. */
   remoteOf(branch: string): string | null {
     return this.trackedRemote(this.localBranches.find(b => b.name === branch));
   }

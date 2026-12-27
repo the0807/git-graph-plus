@@ -4,8 +4,9 @@ import { openPullRequestPage, openRemoteInBrowser } from '../../utils/open-remot
 import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
 import type { MessageHandlers } from './context';
+import { pushCommitsOfTag, pushTagTo } from './tag-remotes';
 import { assertPushed } from '../../git/git-push';
-import { headRef, tagRef } from '../../git/ref-names';
+import { headRef } from '../../git/ref-names';
 
 /** Fetch, pull, push and remote management. */
 export const remotesHandlers = {
@@ -34,6 +35,15 @@ export const remotesHandlers = {
       return null; // the webview says it couldn't check, and fetches all the same
     });
     ctx.post({ type: 'tagClashes', payload: { requestId, clashes } });
+  },
+
+  checkTagPush: async (ctx, message) => {
+    const { requestId, commit, remotes } = message.payload;
+    const check = await ctx.gitService.tagPushCheck(commit, remotes).catch((err: unknown) => {
+      logWarning('looking whether the remotes have a commit failed', err);
+      return { missingOn: [], branches: [] }; // it only adds a warning to the modal
+    });
+    ctx.post({ type: 'tagPushCheck', payload: { requestId, ...check } });
   },
 
   pull: async (ctx, message) => {
@@ -116,14 +126,13 @@ export const remotesHandlers = {
 
   // --- Tag Push ---
   pushTag: async (ctx, message) => {
-    if (message.payload.remote) {
-      await ctx.gitService.pushTag(message.payload.name, message.payload.remote);
-    } else {
-      await ctx.gitService.pushTagToAllRemotes(message.payload.name);
-    }
-    ctx.onPushed([tagRef(message.payload.name)]);
+    const { name, ...push } = message.payload;
+    await pushCommitsOfTag(ctx, name, push);
+    await pushTagTo(ctx, name, push);
     ctx.postOperationComplete('pushTag');
-    void vscode.window.showInformationMessage(t('tagPushed', message.payload.name));
+    void vscode.window.showInformationMessage(t('tagPushed', name));
+    // The branch on the remote moved too.
+    if ('commitsFirst' in push) await ctx.refreshAll();
   },
 
   pushAllTags: async (ctx, message) => {

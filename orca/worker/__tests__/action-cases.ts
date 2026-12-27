@@ -273,6 +273,15 @@ function testActionsOn({ hostId, viewHost = hostId, machine, options }: Place): 
     await act({ type: 'deleteRemoteTag', payload: { name: 'v1', remote: 'origin' } });
     await act({ type: 'deleteTag', payload: { name: 'v2' } });
     expect([onRemote(), git('tag')]).toEqual([['v2'], 'v1']);
+
+    // A new tag with its commit, to one remote; then gone from both.
+    git('commit', '--allow-empty', '-m', 'unpushed');
+    const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+    await act({ type: 'createTag', payload: { name: 'v3', message: 'annotated', ref: head(repo), push: { remote: 'origin', commitsFirst: { branch, toUpstream: false } } } });
+    expect(git('ls-remote', 'origin', `refs/heads/${branch}`)).toContain(head(repo));
+    expect(onRemote()).toEqual(['v2', 'v3']);
+    await act({ type: 'deleteTag', payload: { name: 'v3', deleteRemote: { remote: 'origin' } } });
+    expect([onRemote(), git('tag')]).toEqual([['v2'], 'v1']);
   });
 
   it('stashes', async () => {

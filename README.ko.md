@@ -87,7 +87,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **Cherry-pick & Revert** | 특정 커밋 적용 또는 되돌리기 (한 개 또는 여러 개 동시 선택), `--no-commit` 옵션 포함; merge 커밋은 첫 번째 부모 기준으로 처리 |
 | **Reset**                | soft, mixed, hard 모드로 임의의 커밋으로 reset                                          |
 | **마지막 작업 되돌리기** | 툴바 메뉴에서 마지막 commit, amend, merge, pull, rebase, cherry-pick, revert, reset, checkout을 되돌림. 빠지거나 돌아올 커밋을 먼저 보여 주며, 커밋하지 않은 변경은 유지하고, 한 번 더 되돌리면 원래대로 돌아감 |
-| **태그**                 | 경량 또는 주석 태그 생성; 태그 상세 보기, 리모트에 push, 로컬/리모트 삭제               |
+| **태그**                 | 경량 또는 주석 태그 생성; 태그 상세 보기, 고른 리모트(또는 전체)에 push하며 아직 없는 commit을 먼저 push 가능; 로컬 또는 고른 리모트에서 삭제 |
 | **Upstream 추적**        | upstream 설정 기반 로컬/리모트 브랜치 자동 매칭, Set Upstream 대화상자                  |
 
 ### 리모트 작업

@@ -50,10 +50,10 @@ function stashOf({ hash, index, message }: StashTarget): StashTarget {
   return { hash, index, message };
 }
 
-/** Push one tag (or all, for null) to the first remote, or open the
+/** Push one tag (or all, for null) to the remote preselected for a push, or open the
  *  no-remotes notice when there is none to push to. */
 function openPushTag(tagName: string | null): void {
-  const remote = branchStore.defaultRemote;
+  const remote = branchStore.currentPushRemote;
   if (remote) modalStore.openPushTag(tagName, remote);
   else modalStore.openNoRemotesError();
 }

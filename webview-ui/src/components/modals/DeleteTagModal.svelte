@@ -3,18 +3,22 @@
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
+  import TagRemoteSelect from '../common/TagRemoteSelect.svelte';
+  import { TagRemoteChoice } from '../../lib/tag-remote-choice.svelte';
+  import type { TagRemotes } from '../../../../src/git/types';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
     tagName: string;
-    hasRemote?: boolean;
     onClose: () => void;
-    onDelete: (deleteRemote: boolean) => void;
+    onDelete: (deleteRemote?: TagRemotes) => void;
   }
 
-  let { tagName, hasRemote = false, onClose, onDelete }: Props = $props();
-  let deleteRemote = $state(defaultsStore.current.deleteTag.deleteRemote);
-
+  let { tagName, onClose, onDelete }: Props = $props();
+  let deleteRemoteChecked = $state(defaultsStore.current.deleteTag.deleteRemote);
+  const choice = new TagRemoteChoice();
+  const hasRemote = $derived(choice.names.length > 0);
+  const deleteRemote = $derived(hasRemote && deleteRemoteChecked);
 </script>
 
 <Modal title={t('deleteTag.title')} {onClose}>
@@ -22,21 +26,22 @@
   <div class="modal-context-card">
     <span use:tooltip={tagName} class="modal-pill modal-pill--danger"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
   </div>
+  {#if deleteRemote}<TagRemoteSelect {choice} />{/if}
   {#if hasRemote}
     <div class="modal-form-group">
       <label class="modal-checkbox modal-checkbox--danger">
-        <input type="checkbox" bind:checked={deleteRemote} />
-        <span>{t('deleteTag.deleteRemote')}</span>
+        <input type="checkbox" bind:checked={deleteRemoteChecked} />
+        <span>{choice.remote === undefined ? t('deleteTag.deleteFromAll') : t('deleteTag.deleteFrom', { remote: choice.remote })}</span>
       </label>
     </div>
   {/if}
   <div class="modal-footer">
-    {#if hasRemote && deleteRemote}
-      <ModalWarning html={tHtml('deleteTag.deleteRemoteWarning')} />
+    {#if deleteRemote}
+      <ModalWarning html={choice.remote === undefined ? tHtml('deleteTag.deleteFromAllWarning') : tHtml('deleteTag.deleteFromWarning', { remote: choice.remote })} />
     {/if}
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="danger-btn" onclick={() => onDelete(hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+      <button class="danger-btn" onclick={() => onDelete(deleteRemote ? choice.payload : undefined)}>{t('sidebar.delete')}</button>
     </div>
   </div>
 </Modal>

@@ -29,8 +29,7 @@
   const asksRemote = $derived(publish && remoteNames.length > 1);
   // Null until picked: the remotes may arrive after the modal opened.
   let pickedRemote = $state<string | null>(null);
-  const publishRemote = $derived([pickedRemote, branchStore.currentBranch?.pushRemote].find(r => r && remoteNames.includes(r))
-    ?? branchStore.currentRemote ?? undefined);
+  const publishRemote = $derived((pickedRemote && remoteNames.includes(pickedRemote) ? pickedRemote : branchStore.currentPushRemote) ?? undefined);
   let nameInput: HTMLInputElement | undefined = $state();
   const isStartPointHash = $derived(isCommitHash(startPoint));
   const commitItem = $derived(commitListItem(startPoint));

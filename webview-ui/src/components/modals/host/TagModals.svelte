@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { branchStore } from '../../../lib/stores/branches.svelte';
   import { modalStore } from '../../../lib/stores/modals.svelte';
   import { getVsCodeApi } from '../../../lib/vscode-api';
   import CreateTagModal from '../CreateTagModal.svelte';
@@ -16,7 +15,6 @@
 {#if modalStore.deleteTag.show}
   <DeleteTagModal
     tagName={modalStore.deleteTag.name}
-    hasRemote={branchStore.remotes.length > 0}
     onClose={() => { modalStore.closeDeleteTag(); }}
     onDelete={(deleteRemote) => { const name = modalStore.deleteTag.name; modalStore.closeDeleteTag(); vscode.postMessage({ type: 'deleteTag', payload: { name, deleteRemote } }); }}
   />
@@ -33,14 +31,13 @@
 {#if modalStore.pushTag.show}
   <PushTagModal
     tagName={modalStore.pushTag.tagName}
-    remotes={branchStore.remotes}
     initialRemote={modalStore.pushTag.remote}
     onClose={() => { modalStore.closePushTag(); }}
-    onPush={(remote) => {
+    onPush={(push) => {
       const name = modalStore.pushTag.tagName;
       modalStore.closePushTag();
-      if (name === null) vscode.postMessage({ type: 'pushAllTags', payload: { remote } });
-      else vscode.postMessage({ type: 'pushTag', payload: { name, remote } });
+      if (name === null) vscode.postMessage({ type: 'pushAllTags', payload: { remote: push.remote } });
+      else vscode.postMessage({ type: 'pushTag', payload: { name, ...push } });
     }}
   />
 {/if}
@@ -57,6 +54,6 @@
   <DeleteRemoteTagModal
     tagName={modalStore.deleteRemoteTag.tagName}
     onClose={() => { modalStore.closeDeleteRemoteTag(); }}
-    onDelete={() => { const name = modalStore.deleteRemoteTag.tagName; modalStore.closeDeleteRemoteTag(); vscode.postMessage({ type: 'deleteRemoteTag', payload: { name } }); }}
+    onDelete={(remote) => { const name = modalStore.deleteRemoteTag.tagName; modalStore.closeDeleteRemoteTag(); vscode.postMessage({ type: 'deleteRemoteTag', payload: { name, remote } }); }}
   />
 {/if}

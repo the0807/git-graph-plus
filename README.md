@@ -87,7 +87,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Cherry-pick & Revert** | Apply or undo specific commits (one or several selected at once), with `--no-commit` option; merge commits are picked/reverted against their first parent |
 | **Reset**                | Reset to any commit with soft, mixed, or hard mode                                                    |
 | **Undo Last Action**     | Take back the last commit, amend, merge, pull, rebase, cherry-pick, revert, reset or checkout from the toolbar's menu, after seeing which commits leave or come back; uncommitted changes are kept, and undoing again redoes it |
-| **Tags**                 | Create lightweight or annotated tags; view tag details, push to remote, delete locally or from remote |
+| **Tags**                 | Create lightweight or annotated tags; view tag details, push to a remote you pick (or all of them), with its commits first when they are not there yet; delete locally or from the remote you pick |
 | **Upstream Tracking**    | Automatic local/remote branch matching based on upstream configuration, and a Set Upstream dialog      |
 
 ### Remote Operations

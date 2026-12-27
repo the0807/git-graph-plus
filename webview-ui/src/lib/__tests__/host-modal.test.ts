@@ -69,6 +69,13 @@ describe('openHostModal for a sidebar tag', () => {
     expect(modalStore.pushTag).toMatchObject({ show: true, tagName: 'v1', remote: 'upstream' });
   });
 
+  it('opens push tag on the remote git pushes the current branch to', () => {
+    const remotes = ['origin', 'fork'].map(name => ({ name, fetchUrl: '', pushUrl: '' }));
+    branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'abc', pushRemote: 'fork' }], tags: [], remotes, stashes: [], worktrees: [] });
+    openHostModal({ modal: 'pushTag', tagName: 'v1' });
+    expect(modalStore.pushTag.remote).toBe('fork');
+  });
+
   it('opens push all tags as the push tag modal without a tag', () => {
     branchStore.setData({ head: { detached: false, hash: 'abc' }, branches: [], tags: [], remotes: [{ name: 'upstream', fetchUrl: '', pushUrl: '' }], stashes: [], worktrees: [] });
     openHostModal({ modal: 'pushAllTags' });

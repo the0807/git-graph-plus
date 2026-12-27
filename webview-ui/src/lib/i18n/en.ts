@@ -103,7 +103,12 @@ export const en = {
   'createTag.namePlaceholder': 'Enter Tag Name',
   'createTag.message': 'Message',
   'createTag.messagePlaceholder': 'optional',
-  'createTag.pushToRemotes': 'Push to all remotes',
+  'createTag.pushTo': 'Push to \'{remote}\'',
+  'createTag.pushToAll': 'Push to all remotes',
+  'tagPush.commitsFirst': 'Push commits first ({count})',
+  'tagPush.commitsFirstOf': 'Push commits of \'{branch}\' first ({count})',
+  'tagPush.branch': 'Branch',
+  'tagPush.commitNotOnRemote': 'This commit is not on {remotes} yet. Pushing only the tag can start CI for it.',
   'createTag.tagExists': 'A tag named \'{name}\' already exists.',
   'createTag.pathConflict': 'Tag \'{name}\' is in the way: a tag can\'t be both a name and a folder of others.',
   'createTag.branchConflict': 'A branch named \'{name}\' already exists.',
@@ -521,11 +526,13 @@ export const en = {
   // Delete tag confirmation
   'deleteTag.title': 'Delete Tag',
   'deleteTag.confirm': 'Are you sure you want to delete this tag?',
-  'deleteTag.deleteRemote': 'Also delete from all remotes',
+  'deleteTag.deleteFrom': 'Also delete from \'{remote}\'',
+  'deleteTag.deleteFromAll': 'Also delete from all remotes',
 
   // Delete remote tag confirmation
   'deleteRemoteTag.title': 'Delete Remote Tag',
-  'deleteRemoteTag.confirm': 'Are you sure you want to delete this tag from all remotes? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
+  'deleteRemoteTag.confirm': 'Are you sure you want to delete this tag from \'{remote}\'? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
+  'deleteRemoteTag.confirmAll': 'Are you sure you want to delete this tag from all remotes? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
 
   // Delete remote branch
   'deleteRemoteBranch.title': 'Delete Remote Branch',
@@ -600,7 +607,8 @@ export const en = {
   // Defaults
   'deleteBranch.forceWarning': 'Force delete discards the branch even if it has <span class="modal-emph modal-emph--danger">unmerged commits</span>.',
   'deleteBranch.deleteRemoteWarning': 'The branch will also be deleted from the remote. This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
-  'deleteTag.deleteRemoteWarning': 'The tag will also be deleted from all remotes. This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
+  'deleteTag.deleteFromWarning': 'The tag will also be deleted from \'{remote}\'. This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
+  'deleteTag.deleteFromAllWarning': 'The tag will also be deleted from all remotes. This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
   'removeWorktree.deleteBranchWarning': 'The worktree\'s branch will also be <span class="modal-emph modal-emph--danger">deleted</span>.',
 
   // Common

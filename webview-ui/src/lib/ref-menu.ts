@@ -122,7 +122,7 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction
 }
 
 function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
-  const defaultRemote = branchStore.defaultRemote;
+  const pushRemote = branchStore.currentPushRemote;
   return {
     label: tag,
     icon: 'tag',
@@ -135,9 +135,9 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
       },
       ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(tagRef(tag), ctx)]),
       // Only with a remote to push to (as Delete Remote Tag below).
-      ...(defaultRemote ? [{
-        label: t('graph.pushTag', { tag, remote: defaultRemote }),
-        action: () => modalStore.openPushTag(tag, defaultRemote),
+      ...(pushRemote ? [{
+        label: t('graph.pushTag', { tag, remote: pushRemote }),
+        action: () => modalStore.openPushTag(tag, pushRemote),
       }] : []),
       MENU_SEPARATOR,
       copyItem(t('graph.copyTagName'), tag),

@@ -6,10 +6,11 @@ import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
+import { pushNewTag } from './tag-remotes';
 import { checkoutOptionsFor, checkoutWithLocalChanges, setAsideLocalChanges, stashIfDirty } from '../local-changes';
 import { panelStorage } from '../panel-storage';
 import { assertPushed } from '../../git/git-push';
-import { headRef, REMOTES_PREFIX, shortRefName, tagRef } from '../../git/ref-names';
+import { headRef, REMOTES_PREFIX, shortRefName } from '../../git/ref-names';
 
 /** Branches, tags and the commit operations on them: checkout, merge, reset, cherry-pick, revert, amend. */
 export const branchesHandlers = {
@@ -344,16 +345,8 @@ export const branchesHandlers = {
     await ctx.gitService.createTag(name, message.payload.ref, message.payload.message);
     // Optional follow-up, run here so it starts only once the tag exists (two
     // messages would run concurrently). Non-fatal: the tag is already created.
-    let pushed = false;
-    if (message.payload.push) {
-      try {
-        await ctx.gitService.pushTagToAllRemotes(name);
-        pushed = true;
-        ctx.onPushed([tagRef(name)]);
-      } catch (err) {
-        ctx.post({ type: 'error', payload: { message: t('pushTagAfterCreateFailed', name, errorMessageOf(err)) } });
-      }
-    }
+    const { push } = message.payload;
+    const pushed = push ? await pushNewTag(ctx, name, push) : false;
     ctx.postOperationComplete('createTag');
     void vscode.window.showInformationMessage(t('tagCreated', name));
     if (pushed) void vscode.window.showInformationMessage(t('tagPushed', name));
@@ -366,7 +359,10 @@ export const branchesHandlers = {
     // branch: the local tag is already gone.
     if (message.payload.deleteRemote) {
       try {
-        await ctx.gitService.deleteTagFromAllRemotes(message.payload.name);
+        const { remote } = message.payload.deleteRemote;
+        // The tag may never have been pushed there: then there is nothing to report.
+        if (remote) await ctx.gitService.deleteRemoteTag(message.payload.name, remote, { missingOk: true });
+        else await ctx.gitService.deleteTagFromAllRemotes(message.payload.name);
       } catch (err) {
         ctx.post({ type: 'error', payload: { message: t('deleteRemoteTagAfterDeleteFailed', message.payload.name, errorMessageOf(err)) } });
       }

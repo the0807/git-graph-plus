@@ -517,6 +517,24 @@ export type CommitRange =
   | { kind: 'notOnRemote'; remote: string; to: string }
   | { kind: 'rebase'; onto: string; branch: string };
 
+/** Where a tag is pushed to or deleted from: one remote, or all without a name. */
+export interface TagRemotes {
+  remote?: string;
+}
+
+/** The push of a tag. `commitsFirst` pushes `branch` up to the tagged commit
+ *  before it: to its upstream, or to the branch of its own name on `remote`. */
+export type TagPush = TagRemotes | { remote: string; commitsFirst: { branch: string; toUpstream: boolean } };
+
+/** What a push of a tag finds on the remotes, as of the last fetch. */
+export interface TagPushCheck {
+  /** The remotes no branch of which has the tagged commit, and how many commits they lack. */
+  missingOn: { remote: string; commits: number }[];
+  /** The local branches that could bring it there, the one checked out first.
+   *  Not looked up when nothing is missing. */
+  branches: string[];
+}
+
 /** A repository the workspace scan found, as the repo picker lists it. */
 export type RepoType = 'root' | 'submodule' | 'nested';
 

@@ -142,7 +142,7 @@ describe('App — modal action callbacks (exhaustive)', () => {
     ['pushAllTags', () => modalStore.openPushTag(null, 'origin'), { remote: 'origin' }],
     ['flowInit', () => modalStore.openFlowInit(), {}],
     ['flowAction', () => modalStore.openFlowFinish('feature', 'feature/login'), { flowType: 'feature', action: 'finish', name: 'login' }],
-    ['deleteRemoteTag', () => host({ modal: 'deleteRemoteTag', tagName: 'v9' }), { name: 'v9' }],
+    ['deleteRemoteTag', () => host({ modal: 'deleteRemoteTag', tagName: 'v9' }), { name: 'v9', remote: 'origin' }],
     ['deleteRemoteBranch', () => modalStore.openDeleteRemoteBranch('origin', 'feat'), {}],
     ['worktreeRemove', () => modalStore.openRemoveWorktree('/wt', 'feat'), { path: '/wt' }],
     ['stashDrop', () => host({ modal: 'stashDrop', hash: 'h1', index: 1, message: 'wip' }), { hash: 'h1' }],
@@ -250,8 +250,8 @@ describe('App — modal action callbacks (exhaustive)', () => {
     await fireEvent.input(input, { target: { value: 'v9' } });
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
-    const sent = globalThis.__postedMessages.map(m => m.data as { type: string; payload?: { push?: boolean } });
-    expect(sent.find(m => m.type === 'createTag')?.payload?.push).toBe(true);
+    const sent = globalThis.__postedMessages.map(m => m.data as { type: string; payload?: { push?: object } });
+    expect(sent.find(m => m.type === 'createTag')?.payload?.push).toEqual({ remote: 'origin' });
     expect(sent.some(m => m.type === 'pushTag')).toBe(false);
   });
 

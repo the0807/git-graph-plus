@@ -40,6 +40,14 @@ export function remoteOptions(names: readonly string[]) {
   return names.map(name => ({ value: name, label: name, color: '', hint: remoteHint(name) }));
 }
 
+/** The choice of every remote: no remote has an empty name. */
+export const ALL_REMOTES = '';
+
+/** The same with every remote as the first choice. */
+export function remoteOptionsWithAll(names: readonly string[]) {
+  return [{ value: ALL_REMOTES, label: t('fetch.allRemotes'), color: '' }, ...remoteOptions(names)];
+}
+
 /** Remote branches as the options of a ColorSelect. */
 export function remoteBranchOptions(branches: readonly string[]) {
   return branches.map(name => ({ value: name, label: name, color: '', icon: 'codicon-cloud', hint: remoteHint(remoteOf(name)) }));

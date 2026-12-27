@@ -114,6 +114,15 @@ describe('GitService', () => {
     });
   });
 
+  it('deleteRemoteTag fails when the remote has no such tag, unless that is fine', async () => {
+    let stderr = "error: unable to delete 'v1.0': remote ref does not exist";
+    mockExec(service, async (args) => { throw new GitError(stderr, 1, args); });
+    await expect(service.deleteRemoteTag('v1.0', 'origin')).rejects.toThrow('does not exist');
+    await expect(service.deleteRemoteTag('v1.0', 'origin', { missingOk: true })).resolves.toBeUndefined();
+    stderr = 'fatal: Authentication failed';
+    await expect(service.deleteRemoteTag('v1.0', 'origin', { missingOk: true })).rejects.toThrow('Authentication failed');
+  });
+
   describe('pushCommit', () => {
     let calls: string[][];
     let pushDefault: string | null;

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import CreateTagModal from '../CreateTagModal.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
+import { setRemotes, pickRemote, answerPushCheck } from './tag-remotes.helpers';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
 beforeEach(() => {
@@ -10,6 +11,7 @@ beforeEach(() => {
 
 describe('CreateTagModal — defaults store', () => {
   it('initializes push from defaultsStore.current.createTag.push', () => {
+    setRemotes(['origin']);
     defaultsStore.current.createTag = { push: false };
     const { container } = render(CreateTagModal, {
       startPoint: 'main',
@@ -37,6 +39,7 @@ describe('CreateTagModal', () => {
   });
 
   it('needs a name, then passes it with the message, start point and push choice', async () => {
+    setRemotes(['origin']);
     const onCreate = vi.fn();
     const { container } = render(CreateTagModal, { startPoint: 'abc1234', onClose: vi.fn(), onCreate });
     const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
@@ -46,6 +49,83 @@ describe('CreateTagModal', () => {
     await fireEvent.input(container.querySelector<HTMLTextAreaElement>('#create-tag-message')!, { target: { value: 'release notes' } });
     await fireEvent.click(container.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]')!);
     await fireEvent.click(submit);
-    expect(onCreate.mock.calls).toEqual([['v2.0', '', 'abc1234', true], ['v2.0', 'release notes', 'abc1234', false]]);
+    expect(onCreate.mock.calls).toEqual([['v2.0', '', 'abc1234', { remote: 'origin' }], ['v2.0', 'release notes', 'abc1234', undefined]]);
+  });
+
+  async function open(startPoint = 'abc1234') {
+    const onCreate = vi.fn();
+    const { container } = render(CreateTagModal, { startPoint, onClose: vi.fn(), onCreate });
+    await fireEvent.input(container.querySelector('#create-tag-name')!, { target: { value: 'v1' } });
+    const submit = async () => {
+      await fireEvent.click(container.querySelector('button.primary')!);
+      return onCreate.mock.lastCall![3] as unknown;
+    };
+    const boxes = () => [...container.querySelectorAll<HTMLInputElement>('.modal-checkbox input')];
+    return { container, submit, boxes, warning: () => container.querySelector('.modal-warning')?.textContent ?? '' };
+  }
+
+  it('offers no push without a remote', async () => {
+    const { container, submit, boxes } = await open();
+    expect(boxes()).toEqual([]);
+    expect(container.querySelector('button.primary')!.textContent).toBe('Create');
+    expect(await submit()).toBeUndefined();
+  });
+
+  it('pushes to the remote git pushes to, not to all, unless another is picked', async () => {
+    setRemotes(['origin', 'upstream', 'fork'], 'fork');
+    const { container, submit } = await open();
+    expect(await submit()).toEqual({ remote: 'fork' });
+    await pickRemote(container, 'upstream');
+    expect(await submit()).toEqual({ remote: 'upstream' });
+    await pickRemote(container, 'All remotes');
+    expect(await submit()).toEqual({});
+  });
+
+  it('warns about a commit the remote lacks, and can push the commits first', async () => {
+    setRemotes(['origin', 'fork'], undefined, 'origin/main');
+    const { container, submit, boxes, warning } = await open();
+    await answerPushCheck({ origin: 2 }, ['main']);
+    expect(warning()).toContain('origin');
+    expect(await submit()).toEqual({ remote: 'origin' });
+    // In the footer, which stays in view while the modal scrolls.
+    expect(container.querySelector('.modal-footer')!.contains(boxes()[1])).toBe(true);
+    await fireEvent.click(boxes()[1]);
+    expect(warning()).toBe('');
+    expect(await submit()).toEqual({ remote: 'origin', commitsFirst: { branch: 'main', toUpstream: true } });
+
+    // The other remote has it: nothing to push first, though the box was checked.
+    await pickRemote(container, 'fork');
+    await answerPushCheck({}, []);
+    expect(boxes()).toHaveLength(1);
+    expect(await submit()).toEqual({ remote: 'fork' });
+  });
+
+  it('pushes the commits of a branch that is not checked out, named, and picked when several have them', async () => {
+    setRemotes(['origin']);
+    const { container, submit, boxes } = await open();
+    await answerPushCheck({ origin: 1 }, ['feature/x']);
+    expect(boxes()[1].parentElement!.textContent).toContain('feature/x');
+    await fireEvent.click(boxes()[1]);
+    expect(container.querySelector('.color-select')).toBeNull();
+    expect(await submit()).toEqual({ remote: 'origin', commitsFirst: { branch: 'feature/x', toUpstream: false } });
+
+    const several = await open('def5678');
+    await answerPushCheck({ origin: 1 }, ['feature/x', 'feature/y']);
+    await fireEvent.click(several.boxes()[1]);
+    await pickRemote(several.container, 'feature/y');
+    expect(await several.submit()).toEqual({ remote: 'origin', commitsFirst: { branch: 'feature/y', toUpstream: false } });
+  });
+
+  it('only warns when no branch has the commit, or for all remotes', async () => {
+    setRemotes(['origin', 'fork']);
+    const { container, boxes, warning } = await open();
+    await answerPushCheck({ origin: 1 }, []);
+    expect(warning()).toContain('origin');
+    expect(boxes()).toHaveLength(1);
+    await pickRemote(container, 'All remotes');
+    await answerPushCheck({ fork: 3 }, ['main']);
+    expect(warning()).toContain('fork');
+    expect(warning()).not.toContain('origin');
+    expect(boxes()).toHaveLength(1);
   });
 });

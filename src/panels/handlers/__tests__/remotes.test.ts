@@ -37,6 +37,16 @@ describe('remotes handlers', () => {
     expect(h.git.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('checkTagPush answers also when git failed, claiming nothing', async () => {
+    const payload = { requestId: 'r', commit: 'abc', remotes: ['origin'] };
+    const found = { missingOn: [{ remote: 'origin', commits: 1 }], branches: ['main'] };
+    gitReturns('tagPushCheck', found).mockRejectedValueOnce(new Error('bad object'));
+    await send({ type: 'checkTagPush', payload });
+    await send({ type: 'checkTagPush', payload });
+    expect(h.git.tagPushCheck).toHaveBeenCalledWith('abc', ['origin']);
+    expect(h.posted).toEqual([found, { missingOn: [], branches: [] }].map(answer => ({ type: 'tagPushCheck', payload: { requestId: 'r', ...answer } })));
+  });
+
   it('getTagClashes answers also when a remote could not be read', async () => {
     h.gitProxy.tagClashes.mockRejectedValueOnce(new Error('offline'));
     await send({ type: 'getTagClashes', payload: { requestId: 'r', remote: 'origin' } });
@@ -124,6 +134,18 @@ describe('remotes handlers', () => {
     expect(h.git.pushAllTags).toHaveBeenCalledWith('fork');
     expect(h.ctxMocks.onPushed).toHaveBeenCalledWith([]);
     expect(V.showInformationMessage).toHaveBeenCalledWith('Pushed all tags');
+  });
+
+  it('pushTag pushes the commits first when asked, and not the tag when they are refused', async () => {
+    const payload = { name: 'v1', remote: 'fork', commitsFirst: { branch: 'topic', toUpstream: false } };
+    gitReturns('pushCommit', { pushed: true });
+    await send({ type: 'pushTag', payload });
+    expect(h.git.pushCommit).toHaveBeenCalledWith('refs/tags/v1^{commit}', 'fork', { branch: 'topic' });
+    expect(h.git.pushTag).toHaveBeenCalledTimes(1);
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
+    gitReturns('pushCommit').mockRejectedValueOnce(new Error('non-fast-forward'));
+    await expect(send({ type: 'pushTag', payload })).rejects.toThrow('non-fast-forward');
+    expect(h.git.pushTag).toHaveBeenCalledTimes(1);
   });
 
   it('tag push and remote tag delete go to one remote, or to all without one', async () => {

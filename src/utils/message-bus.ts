@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
 import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -123,6 +123,8 @@ export type WebviewMessage =
   | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
   | { type: 'fetch'; payload: { remote?: string; prune?: boolean; replaceTags?: TagReplacement[]; tagsChecked?: boolean } }
   | { type: 'getTagClashes'; payload: { requestId: string; remote?: string } }
+  /** Whether `remotes` have the commit a tag is on, before the tag is pushed. */
+  | { type: 'checkTagPush'; payload: { requestId: string; commit: string; remotes: string[] } }
   | { type: 'stashSave'; payload: { message?: string; includeUntracked?: boolean; keepIndex?: boolean } }
   | { type: 'stashApply'; payload: { hash: string; drop?: boolean } }
   | { type: 'cherryPick'; payload: { commit: string; commits?: string[]; noCommit?: boolean; pushAfter?: boolean } }
@@ -150,8 +152,8 @@ export type WebviewMessage =
   | { type: 'worktreeAdd'; payload: { path: string; branch?: string; newBranch?: string } }
   | { type: 'worktreeAddModalRequest'; payload: { startPoint?: string } }
   | { type: 'worktreeRemove'; payload: { path: string; deleteBranch?: string; forceDeleteBranch?: boolean } }
-  | { type: 'createTag'; payload: { name: string; ref?: string; message?: string; /** Then push the new tag to every remote. */ push?: boolean } }
-  | { type: 'deleteTag'; payload: { name: string; deleteRemote?: boolean } }
+  | { type: 'createTag'; payload: { name: string; ref?: string; message?: string; /** Then push the new tag. */ push?: TagPush } }
+  | { type: 'deleteTag'; payload: { name: string; /** Then delete it there too. */ deleteRemote?: TagRemotes } }
   | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }
   | { type: 'revealCommitInGraph'; payload: { hash: string; scrollOnly?: boolean } }
   /** Search all history, not just the loaded commits. */
@@ -174,9 +176,9 @@ export type WebviewMessage =
   | { type: 'lfsLock'; payload: { file: string } }
   | { type: 'lfsUnlock'; payload: { file: string; force?: boolean } }
   | { type: 'switchRepo'; payload: { path: string } }
-  | { type: 'pushTag'; payload: { name: string; remote?: string } }
+  | { type: 'pushTag'; payload: { name: string } & TagPush }
   | { type: 'pushAllTags'; payload: { remote?: string } }
-  | { type: 'deleteRemoteTag'; payload: { name: string; remote?: string } }
+  | { type: 'deleteRemoteTag'; payload: { name: string } & TagRemotes }
   | { type: 'copyToClipboard'; payload: { text: string } }
   | { type: 'saveCommitPatch'; payload: { hash: string; paths?: string[] } }
   | { type: 'restoreStashFiles'; payload: { hash: string; index: number; paths: string[] } }
@@ -259,6 +261,7 @@ export type ExtensionMessage =
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
   /** Null when a remote couldn't be read. */
   | { type: 'tagClashes'; payload: { requestId: string; clashes: TagClash[] | null } }
+  | { type: 'tagPushCheck'; payload: { requestId: string } & TagPushCheck }
   | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
   | { type: 'mergeMessageData'; payload: { requestId: string; message: string } }
