@@ -1,12 +1,16 @@
 import { GitError, RefusedError } from './git-error';
 import { autostashArgs } from './autostash';
+import type { RepoHost } from './repo-host';
 import { headRef, HEADS_PREFIX, REMOTES_PREFIX, TAGS_PREFIX } from './ref-names';
 
 /** The git access GitBranches needs, provided by GitService. */
 export interface BranchesGitHost {
+  readonly repoHost: RepoHost;
   exec(args: string[], options?: { stdin?: string }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   getRemoteNames(): Promise<string[]>;
+  gitDir(): Promise<string>;
+  warn(what: string, err?: unknown): void;
 }
 
 /** What a checkout does with local changes in the way: throw them away
@@ -141,14 +145,40 @@ export class GitBranches {
       // --ff: a `merge.ff` of false or only would make git refuse the squash.
       args.push('--ff', '--squash');
     }
-    await this.git.exec(args);
+    const squashMessage = options?.squash && options.message?.trim() ? options.message : null;
+    // Marks where git's comments start on a conflict, as above.
+    if (squashMessage) args.push('--cleanup=scissors');
+    try {
+      await this.git.exec(args);
+    } catch (err) {
+      if (squashMessage && await this.hasUnmergedFiles()) await this.keepSquashMessage(squashMessage);
+      throw err;
+    }
     if (options?.squash) {
       if (!(await this.hasStagedChanges())) return 'up-to-date';
+      // Kept for when the commit fails (a hook, no identity).
+      if (squashMessage) await this.keepSquashMessage(squashMessage);
       // Without a message, git's own SQUASH_MSG is used. --cleanup=whitespace:
       // commit.cleanup=strip would drop lines starting with `#`.
-      await this.git.exec(['commit', '--cleanup=whitespace', ...(options.message?.trim() ? ['-m', options.message] : ['--no-edit'])]);
+      await this.git.exec(['commit', '--cleanup=whitespace', ...(squashMessage ? ['-m', squashMessage] : ['--no-edit'])]);
     }
     return 'merged';
+  }
+
+  /** Put the user's message in place of the one git wrote for the squash
+   *  (it ignores `-m` there), so whatever commits it later uses theirs. */
+  private async keepSquashMessage(message: string): Promise<void> {
+    const { repoHost } = this.git;
+    try {
+      await repoHost.writeFile(repoHost.path.join(await this.git.gitDir(), 'SQUASH_MSG'), `${message.trimEnd()}\n`);
+    } catch (err) {
+      // The squash itself goes on, with git's message at worst.
+      this.git.warn('failed to keep the squash message', err);
+    }
+  }
+
+  private async hasUnmergedFiles(): Promise<boolean> {
+    return (await this.git.exec(['ls-files', '--unmerged']).catch(() => '')) !== '';
   }
 
   /** The shortest name git reads as the full ref `ref`: `feat`, or

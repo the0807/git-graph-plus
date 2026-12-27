@@ -115,7 +115,7 @@ export class GitOperation {
       case 'merge': await this.git.exec(await this.hasScissors() ? ['commit', '--cleanup=scissors'] : ['merge', '--continue']); break;
       // Not --no-edit: that skips the comment cleanup, and git's `# Conflicts:`
       // list would stay in the message. The editor is a no-op (gitEnv).
-      case 'squash': await this.git.exec(['commit']); break;
+      case 'squash': await this.git.exec(['commit', ...(await this.hasScissors() ? ['--cleanup=scissors'] : [])]); break;
       case 'rebase': await this.git.exec(['rebase', '--continue']); break;
       case 'am': await this.git.exec(['am', '--continue']); break;
       case 'cherry-pick': await this.continueSequence('cherry-pick', 'CHERRY_PICK_HEAD'); break;
@@ -123,8 +123,9 @@ export class GitOperation {
     }
   }
 
-  /** Whether the message of the merge in progress marks where git's comments
-   *  start, as one the user wrote does (GitBranches.merge). */
+  /** Whether the message of the merge or squash in progress marks where git's comments
+   *  start, as one the user wrote does (GitBranches.merge). A squash
+   *  has git's comments there too, after its SQUASH_MSG. */
   private async hasScissors(): Promise<boolean> {
     const { repoHost } = this.git;
     try {

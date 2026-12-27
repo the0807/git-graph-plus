@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { dirname, join } from 'path';
 import { GitService } from '../../git-service';
 import { TempRepo, commit, createTempRepo, currentBranch, head, runGit, seedBranches, writeFile } from './helpers';
 
@@ -180,6 +180,43 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       expect(runGit(repo.path, ['log', '-1', '--format=%B']).trim()).toBe('Add b\n\nsquashed from topic');
       expect(runGit(repo.path, ['log', '-1', '--format=%P']).trim()).toBe(base);
       expect(runGit(repo.path, ['show', '--name-only', '--format=', 'HEAD']).trim().split('\n')).toEqual(['b.txt', 'c.txt']);
+    });
+
+    describe('a squash message, when the squash is finished with continue', () => {
+      const body = () => runGit(repo.path, ['log', '-1', '--format=%B']).trimEnd();
+      beforeEach(() => {
+        commit(repo.path, 'init', { 'a.txt': 'a\n' });
+        runGit(repo.path, ['checkout', '-q', '-b', 'topic']);
+        commit(repo.path, 'on topic', { 'a.txt': 'topic\n' });
+        runGit(repo.path, ['checkout', '-q', 'main']);
+      });
+
+      it('is kept over a conflict, with its # lines and without git\'s conflict list', async () => {
+        commit(repo.path, 'on main', { 'a.txt': 'main\n' });
+        const message = 'Release 1.0\n\n# Added\n- a thing';
+        await expect(svc.merge('topic', { squash: true, message })).rejects.toThrow();
+        expect((await svc.getOperationState()).type).toBe('squash');
+        writeFile(repo.path, 'a.txt', 'both\n');
+        await svc.continueOperation();
+        expect(body()).toBe(message);
+        expect((await svc.getOperationState()).type).toBeNull();
+      });
+
+      it('is kept when the commit itself failed', async () => {
+        const hook = join(repo.path, '.git', 'hooks', 'pre-commit');
+        mkdirSync(dirname(hook), { recursive: true });
+        writeFileSync(hook, '#!/bin/sh\necho refused by a hook >&2\nexit 1\n', { mode: 0o755 });
+        await expect(svc.merge('topic', { squash: true, message: 'Mine' })).rejects.toThrow('refused by a hook');
+        rmSync(hook);
+        await svc.continueOperation();
+        expect(body()).toBe('Mine');
+      });
+
+      it('is not left behind by a merge git refused to start', async () => {
+        writeFile(repo.path, 'a.txt', 'local edit\n');
+        await expect(svc.merge('topic', { squash: true, message: 'Mine' })).rejects.toThrow();
+        expect((await svc.getOperationState()).type).toBeNull();
+      });
     });
 
     it('squash merge of a branch already merged makes no commit and reports up-to-date', async () => {
