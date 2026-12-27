@@ -1,5 +1,5 @@
 import { buildPathD } from '../graph-path';
-import { buildPathChunks, linksSortedByStart, ROW_HEIGHT, visibleLinks as linksInView, visiblePathIndices, X_SCALE } from '../graph-viewport';
+import { buildPathChunks, linksSortedByStart, rowHeight, visibleLinks as linksInView, visiblePathIndices, xScale } from '../graph-viewport';
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
 
@@ -9,9 +9,10 @@ export class GraphDrawing {
   // chunks on screen instead of scanning every path of a long history.
   private readonly chunks = $derived(buildPathChunks(commitStore.paths));
 
-  // Path geometry never changes, only which paths are on screen does. Precompute the
-  // SVG "d" string once per path (on data change) so scrolling never rebuilds them.
-  private readonly ds = $derived(commitStore.paths.map(p => buildPathD(p.points, uiStore.graphStyle, X_SCALE, ROW_HEIGHT)));
+  // Path geometry doesn't change with what is on screen. Precompute the SVG "d"
+  // string once per path (on a change of data or font size) so scrolling never
+  // rebuilds them.
+  private readonly ds = $derived(commitStore.paths.map(p => buildPathD(p.points, uiStore.graphStyle, xScale(), rowHeight())));
 
   readonly paths = $derived.by(() => visiblePathIndices(this.chunks, this.range().start, this.range().end).map(i => {
     const p = commitStore.paths[i];

@@ -105,7 +105,7 @@
 <style>
   /* Read-only: styled like the read-only message box in AmendModal. */
   .preview-message {
-    max-height: 120px;
+    max-height: 12rem;
     overflow-y: auto;
     font-family: var(--vscode-editor-font-family, monospace);
     white-space: pre-wrap;

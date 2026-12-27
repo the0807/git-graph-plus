@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { graphColorsStore } from '../graph-colors.svelte';
 import { commitStore } from '../commits.svelte';
-import { DEFAULT_GRAPH_COLORS, SCHEME_ROLE_COLORS, resolveGraphColor } from '../../utils/graph-color';
+import { DEFAULT_GRAPH_COLORS, DEFAULT_LIGHT_GRAPH_COLORS, SCHEME_ROLE_COLORS, resolveGraphColor } from '../../utils/graph-color';
 import type { Commit, GraphDotData } from '../../types';
 
 function commit(hash: string): Commit {
@@ -19,6 +19,25 @@ function dot(color: number, colorOverride?: string): GraphDotData {
 describe('graphColorsStore', () => {
   beforeEach(() => {
     graphColorsStore.set([...DEFAULT_GRAPH_COLORS]);
+  });
+
+  it('has the palette for the theme shown, also after it changes; one of the user\'s own is for both', async () => {
+    const stop = graphColorsStore.followTheme();
+    try {
+      for (const name of ['vscode-light', 'vscode-high-contrast-light']) {
+        graphColorsStore.set([]);
+        document.body.classList.add(name);
+        await vi.waitFor(() => expect(graphColorsStore.palette).toEqual(DEFAULT_LIGHT_GRAPH_COLORS));
+        graphColorsStore.set(['#123456']);
+        expect(graphColorsStore.palette).toEqual(['#123456']);
+        graphColorsStore.set(['#111111'], undefined, ['#222222']);
+        expect(graphColorsStore.palette).toEqual(['#222222']);
+        document.body.classList.remove(name);
+        await vi.waitFor(() => expect(graphColorsStore.palette).toEqual(['#111111']));
+      }
+    } finally {
+      stop();
+    }
   });
 
   it('starts with the default palette', async () => {

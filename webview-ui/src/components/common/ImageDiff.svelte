@@ -25,11 +25,13 @@
   // Swipe and onion skin lay one image over the other: with one side missing
   // there is nothing to compare, so only side by side is offered.
   const comparable = $derived(!!images.before.url && !!images.after.url);
-  const shownMode = $derived(comparable ? mode : 'side-by-side');
+  // Not known while they load: the choice stays, as the next file has it too.
+  const loading = $derived(images.before.url === undefined || images.after.url === undefined);
+  const shownMode = $derived(comparable || loading ? mode : 'side-by-side');
 </script>
 
 <div class="image-diff">
-  <div class="image-diff-toolbar pick-one" use:slideMark={shownMode}>
+  <div class="image-diff-toolbar segmented pick-one" use:slideMark={shownMode}>
     <button class:active={shownMode === 'side-by-side'} onclick={() => { mode = 'side-by-side'; }}>{t('imageDiff.sideBySide')}</button>
     <button class:active={shownMode === 'swipe'} disabled={!comparable} onclick={() => { mode = 'swipe'; }}>{t('imageDiff.swipe')}</button>
     <button class:active={shownMode === 'onion'} disabled={!comparable} onclick={() => { mode = 'onion'; }}>{t('imageDiff.onionSkin')}</button>
@@ -40,7 +42,7 @@
   {:else if shownMode === 'onion' && images.before.url && images.after.url}
     <ImageOnionSkin before={images.before.url} after={images.after.url} bind:opacity={onionOpacity} />
   {:else}
-    <div class="sbs-container motion-content">
+    <div class="sbs-container">
       <ImageDiffSide label={t('imageDiff.before')} image={images.before} />
       <ImageDiffSide label={t('imageDiff.after')} image={images.after} />
     </div>
@@ -51,34 +53,15 @@
   .image-diff {
     /* Behind an image, to show where it is transparent. */
     --checkerboard: repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 16px 16px;
-    padding: 8px;
+    padding: 0.8rem;
   }
 
   .image-diff-toolbar {
-    display: flex;
-    gap: 2px;
-    margin-bottom: 16px;
-    background: rgba(128, 128, 128, 0.15);
-    border-radius: 4px;
-    padding: 2px;
-    width: fit-content;
-  }
-
-  .image-diff-toolbar button {
-    padding: 3px 10px;
-    font-size: 11px;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--text-secondary);
-  }
-
-  .image-diff-toolbar button:disabled {
-    opacity: 0.4;
-    cursor: default;
+    margin-bottom: 1.6rem;
   }
 
   .sbs-container {
     display: flex;
-    gap: 8px;
+    gap: 0.8rem;
   }
 </style>

@@ -60,4 +60,9 @@ describe('StashSaveModal', () => {
     expect(includeUntrackedCheckbox.checked).toBe(false);
     expect(keepIndexCheckbox.checked).toBe(true);
   });
+
+  it('opens with the focus in the message', () => {
+    const { container } = render(StashSaveModal, baseProps);
+    expect(document.activeElement).toBe(container.querySelector('input.modal-input'));
+  });
 });

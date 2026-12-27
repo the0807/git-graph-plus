@@ -118,12 +118,23 @@
 /* The app as its tab opens, and the first graph in it. */
 .motion-open { animation: fade-in var(--motion-panel) ease-out; }
 
+/* A tooltip. It goes at once, as the pointer may be on to the next one. */
+.motion-tip { animation: fade-in var(--motion-hover) ease-out; }
+
 /* Says that something loads: not before that takes a moment, or it would flash. */
 .motion-wait { animation: fade-in var(--motion-content) ease-out var(--motion-wait-delay) backwards; }
+
+/* The graph while it is read again: it dims, and a spinner comes later still. */
+.motion-dim { transition: opacity var(--motion-fold); }
+.motion-late { animation: fade-in var(--motion-fold) ease-out 400ms backwards; }
 
 /* The arrow of a row that folds (what it holds: lib/fold-slide.ts). */
 .motion-chevron { transition: transform var(--motion-fold) ease-out; }
 .motion-chevron.open { transform: rotate(90deg); }
+
+/* The arrow of a button that opens a menu: up while it is open. */
+.motion-turn { transition: transform var(--motion-fold) ease-out; }
+[aria-expanded='true'] > .motion-turn { transform: rotate(180deg); }
 
 .motion-bar { animation: bar-in var(--motion-bar) ease-out; }
 
@@ -142,8 +153,11 @@
 
 /* With gitGraphPlus.animations off, or the OS "reduce motion" setting on
    (lib/motion.svelte.ts). Not the tint of HEAD's row: it says where a jump went. */
-.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-open, .motion-wait, .motion-bar) { animation: none; }
-.no-motion .motion-chevron { transition: none; }
+.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-open, .motion-tip, .motion-wait, .motion-bar) { animation: none; }
+.no-motion :is(.motion-chevron, .motion-turn) { transition: none; }
+/* Without the fade, but no sooner. */
+.no-motion .motion-dim { transition-duration: 0s; }
+.no-motion .motion-late { animation-duration: 0s; }
 /* On what a component's own style moves or resizes with a transition, which
    would win over a plain rule here. */
 .no-motion .motion-moves, .no-motion .motion-moves::after { transition: none !important; }

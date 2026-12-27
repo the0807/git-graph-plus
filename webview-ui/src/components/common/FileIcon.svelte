@@ -16,8 +16,8 @@
 
 <style>
   .file-icon {
-    width: 16px;
-    height: 16px;
+    width: 1.6rem;
+    height: 1.6rem;
     flex-shrink: 0;
     object-fit: contain;
   }

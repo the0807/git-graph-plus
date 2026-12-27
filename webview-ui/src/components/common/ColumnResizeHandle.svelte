@@ -2,11 +2,13 @@
   import { onDestroy } from 'svelte';
   import { separatorKeyValue } from '../../lib/separator-keys';
   import { trackDrag } from '../../lib/utils/drag';
+  import { unscaled } from '../../lib/ui-scale.svelte';
 
   // The handle between two columns, one of which it makes wider: with the
   // mouse, or with the arrow keys. A double click gives it its default width.
 
   interface Props {
+    /** As drawn at the default font size, like the others. */
     width: number;
     /** Its default width. */
     initial: number;
@@ -29,7 +31,7 @@
     const startWidth = width;
     const sign = column === 'right' ? -1 : 1;
     endResize = trackDrag(e, (dx) => {
-      width = Math.min(max, Math.max(min, startWidth + sign * dx));
+      width = Math.min(max, Math.max(min, startWidth + sign * unscaled(dx)));
     }, { cursor: 'col-resize', onEnd: () => { endResize = null; onEnd(); } });
   }
 
@@ -67,7 +69,7 @@
 
 <style>
   .resize-handle {
-    width: 4px;
+    width: 0.4rem;
     flex-shrink: 0;
     cursor: col-resize;
     background: transparent;

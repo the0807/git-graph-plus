@@ -17,4 +17,11 @@ describe('dialogs', () => {
       [...source.matchAll(/background(?:-color)?:\s*var\(--bg-(?:primary|secondary)\)/g)].map(match => `${file}: ${match[0]}`));
     expect(patches).toEqual([]);
   });
+
+  it('show the row of badges on the dialog itself, not in a box', () => {
+    const css = readFileSync(resolve(COMPONENTS, '../styles/modal.css'), 'utf8');
+    const row = /\.modal-context-card \{[^}]*\}/.exec(css)?.[0];
+    expect(row).toBeDefined();
+    expect(row).not.toMatch(/background|border|shadow/);
+  });
 });

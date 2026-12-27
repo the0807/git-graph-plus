@@ -64,11 +64,11 @@
   }
 </script>
 
-<div class="action-dropdown motion-popup" out:leaveCopy role="menu" tabindex="-1" bind:this={menuEl} style="left: {pos.x}px; top: {pos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleKeydown}>
+<div class="action-dropdown menu-surface motion-popup" out:leaveCopy role="menu" tabindex="-1" bind:this={menuEl} style="left: {pos.x}px; top: {pos.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={handleKeydown}>
   {#each REBASE_ACTIONS as act}
     {@const disabled = !foldable && foldsIn(act.value)}
     <button
-      class="action-option"
+      class="action-option menu-row"
       role="menuitem"
       class:active={active === act.value}
       {disabled}
@@ -86,49 +86,20 @@
   .action-dropdown {
     position: fixed;
     z-index: 3000;
-    background: var(--vscode-menu-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-menu-border, var(--border-color));
-    border-radius: var(--radius-box);
-    padding: 4px;
-    min-width: 200px;
+    min-width: 22rem;
     /* A short panel scrolls the menu rather than cutting it off. */
-    max-height: calc(100vh - 8px);
+    max-height: calc(100vh - 0.8rem);
     overflow-y: auto;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    font-size: var(--vscode-font-size, 13px);
   }
 
-  .action-option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 5px 8px;
-    border: none;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: var(--text-primary);
-    font-size: 11px;
-    cursor: pointer;
-    text-align: left;
-  }
-
-  .action-option:hover {
-    background: var(--bg-hover);
-  }
-
-  .action-option.active {
-    background: var(--bg-selected);
+  .action-option.active:not(:hover, :focus-visible) {
+    background: var(--fill);
   }
 
   .action-desc {
-    color: var(--text-secondary);
-    font-size: 10px;
+    color: inherit;
+    opacity: 0.7;
+    font-size: var(--text-sm);
     margin-left: auto;
-  }
-
-  .action-option[disabled] {
-    opacity: 0.35;
-    cursor: not-allowed;
   }
 </style>

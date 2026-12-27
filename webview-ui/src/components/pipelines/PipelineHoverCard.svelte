@@ -45,7 +45,7 @@
 {#if at && summary}
   <div
     id={PIPELINE_CARD_ID}
-    class="pipeline-card motion-popup"
+    class="pipeline-card card-surface motion-popup"
     class:motion-up={!below}
     out:leaveCopy
     role="tooltip"
@@ -78,40 +78,32 @@
   .pipeline-card {
     position: fixed;
     z-index: 2000;
-    min-width: min(320px, calc(100vw - 20px));
-    max-width: min(480px, calc(100vw - 20px));
-    padding: 10px 12px;
-    background: var(--vscode-editorWidget-background, var(--bg-secondary));
-    color: var(--text-primary);
-    border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
-    border-radius: var(--radius-box);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    min-width: min(32rem, calc(100vw - 2rem));
+    max-width: min(48rem, calc(100vw - 2rem));
+    padding: 1rem 1.2rem;
     pointer-events: none;
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .pipeline-card {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   }
 
   .summary, .run-line {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 3px 0;
+    gap: 0.7rem;
+    padding: 0.3rem 0;
   }
 
   .summary {
-    margin-bottom: 4px;
-    padding-bottom: 7px;
+    margin-bottom: 0.4rem;
+    padding-bottom: 0.7rem;
     border-bottom: 1px solid var(--border-color);
   }
 
   .run-name { font-weight: 600; }
+  .summary > .run-name, .secondary { flex-shrink: 0; white-space: nowrap; }
   .secondary, .time { color: var(--text-secondary); }
 
   .run-title {
     display: flex;
-    gap: 6px;
+    gap: 0.6rem;
     min-width: 0;
   }
 
@@ -119,11 +111,11 @@
     display: inline-flex;
     min-width: 0;
     margin-left: auto;
-    padding-left: 12px;
+    padding-left: 1.2rem;
   }
 
   .time {
-    min-width: 44px;
+    min-width: 4.4rem;
     margin-left: auto;
     text-align: right;
     white-space: nowrap;
@@ -134,17 +126,17 @@
 
   .problem {
     display: flex;
-    gap: 7px;
-    margin-top: 6px;
-    font-size: 12px;
+    gap: 0.7rem;
+    margin-top: 0.6rem;
+    font-size: var(--text-sm);
     color: var(--status-warning);
   }
 
-  .more, .hint { color: var(--text-secondary); font-size: 12px; }
+  .more, .hint { color: var(--text-secondary); font-size: var(--text-sm); }
 
   .hint {
-    margin-top: 6px;
-    padding-top: 6px;
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
     border-top: 1px solid var(--border-color);
   }
 </style>

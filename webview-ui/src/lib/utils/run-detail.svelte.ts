@@ -28,7 +28,7 @@ export class RunDetail {
   /** Whether a job goes on by itself. */
   readonly active = $derived(this.jobs?.some(goesOn) ?? false);
 
-  private jobsRequest: HostRequest<unknown> | null = null;
+  private jobsRequest = $state.raw<HostRequest<unknown> | null>(null);
   private logRequest: HostRequest<unknown> | null = null;
   /** The job `log` and `logRequest` are of. */
   private logOf: string | null = null;

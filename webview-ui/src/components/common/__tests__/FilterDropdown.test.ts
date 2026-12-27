@@ -72,4 +72,24 @@ describe('FilterDropdown', () => {
     const button = container.querySelector('.filter-btn')!;
     expect([button.textContent!.trim(), button.getAttribute('aria-label')]).toEqual(['2', 'Status 2']);
   });
+
+  it('without room for its label, shows its icon and that it opens a menu', () => {
+    const { container } = render(FilterDropdown, props({ icon: 'codicon-tag', compact: true }));
+    expect(container.querySelectorAll('.filter-btn > .codicon-tag, .filter-btn > .codicon-chevron-down')).toHaveLength(2);
+  });
+
+  it('moves with the arrows, and gives the focus back on Escape', async () => {
+    const { container } = render(FilterDropdown, props({ children: createRawSnippet(() => ({ render: () => '<div><input><button>One</button><button>Two</button></div>' })) }));
+    const button = container.querySelector<HTMLElement>('.filter-btn')!;
+    await fireEvent.click(button);
+    const [one, two] = container.querySelectorAll<HTMLElement>('.dropdown button');
+    const input = container.querySelector<HTMLElement>('.dropdown input')!;
+    input.focus();
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(one);
+    await fireEvent.keyDown(one, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(two);
+    await fireEvent.keyDown(two, { key: 'Escape' });
+    expect(document.activeElement).toBe(button);
+  });
 });

@@ -42,7 +42,7 @@
 <div class="{kind}-wrapper" onkeydown={handleKeydown} use:dismissOutside={dropdown.open ? dropdown.close : null}>
   {@render trigger()}
   {#if dropdown.open}
-    <div class="flow-dropdown motion-popup" out:leaveCopy class:more-dropdown={kind === 'more'} role={kind === 'more' ? 'menu' : undefined}>
+    <div class="flow-dropdown menu-surface motion-popup" out:leaveCopy class:more-dropdown={kind === 'more'} role={kind === 'more' ? 'menu' : undefined}>
       {@render children()}
     </div>
   {/if}
@@ -58,67 +58,16 @@
     position: absolute;
     top: 100%;
     right: 0;
-    margin-top: 4px;
+    margin-top: 0.4rem;
     width: max-content;
-    max-width: min(420px, calc(100vw - 28px));
-    background: var(--vscode-menu-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-menu-border, var(--border-color));
-    border-radius: 4px;
-    padding: 4px 0;
+    min-width: 18rem;
+    max-width: min(42rem, calc(100vw - 2.8rem));
     z-index: 100;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    font-size: var(--vscode-font-size, 13px);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .flow-dropdown {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  }
-
-  .flow-dropdown :global(.flow-dropdown-item) {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 3px 14px;
-    font-size: inherit;
-    text-align: left;
-    background: none;
-    border: none;
-    color: var(--vscode-menu-foreground, var(--text-primary));
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background var(--motion-hover);
-  }
-
-  .flow-dropdown :global(.flow-dropdown-item:hover:not(.disabled)) {
-    background: var(--vscode-menu-selectionBackground, var(--bg-selected));
-    color: var(--vscode-menu-selectionForeground, var(--text-selected));
-  }
-
-  .flow-dropdown :global(.flow-dropdown-item.disabled) {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .flow-dropdown :global(.flow-dropdown-separator) {
-    height: 1px;
-    margin: 4px 8px;
-    background: var(--border-color);
-  }
-
-  .flow-dropdown.more-dropdown :global(.flow-dropdown-item) {
-    gap: 8px;
-    padding: 4px 12px 4px 10px;
-  }
-
-  .flow-dropdown.more-dropdown :global(.flow-dropdown-item .codicon) {
-    font-size: 14px;
-    width: 14px;
-    flex-shrink: 0;
   }
 
   /* From the button, a wide menu would begin off screen: it ends where the
      toolbar does instead (.toolbar-right). */
-  @media (max-width: 520px) {
+  @container page (max-width: 52rem) {
     .flow-wrapper, .more-wrapper { position: static; }
   }
 </style>

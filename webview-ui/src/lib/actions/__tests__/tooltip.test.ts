@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { tooltip as tooltipAction, suppressTooltips as suppressAction } from '../tooltip';
+import { ifCut, tooltip as tooltipAction, suppressTooltips as suppressAction } from '../tooltip';
 
 // Every action and suppression a test makes is undone after it, even when an
 // assertion failed first: the module keeps its open tooltips and suppression
@@ -319,5 +319,61 @@ describe('tooltip action', () => {
     // Should sit at clamped/flipped coords, not at mouseX + 8 / mouseY + 14.
     expect(parseFloat(el.style.left)).toBeLessThan(1020);
     expect(parseFloat(el.style.top)).toBeLessThan(760);
+  });
+
+  it('hides on a press, on a scroll and on an Escape another handler keeps', () => {
+    const node = makeNode();
+    tooltip(node, 'tip');
+    node.addEventListener('keydown', e => e.stopPropagation());
+    for (const gone of [
+      () => node.dispatchEvent(new Event('pointerdown', { bubbles: true })),
+      () => node.dispatchEvent(new Event('scroll')),
+      () => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    ]) {
+      node.dispatchEvent(enterEvent());
+      vi.advanceTimersByTime(500);
+      expect(getTooltipEl()).not.toBeNull();
+      gone();
+      expect(getTooltipEl()).toBeNull();
+      node.dispatchEvent(new MouseEvent('mouseleave'));
+    }
+  });
+
+  it('waits for the mouse to move after a press, as when a modal it opened closes', () => {
+    const node = makeNode();
+    tooltip(node, 'tip');
+    node.dispatchEvent(enterEvent(50, 50));
+    node.dispatchEvent(new MouseEvent('pointerdown', { clientX: 50.6, clientY: 49.7 }));
+    node.dispatchEvent(new MouseEvent('mouseleave'));
+    node.dispatchEvent(enterEvent(50, 50));
+    vi.advanceTimersByTime(500);
+    expect(getTooltipEl()).toBeNull();
+    node.dispatchEvent(enterEvent(54, 50));
+    vi.advanceTimersByTime(500);
+    expect(getTooltipEl()).not.toBeNull();
+  });
+
+  it('is not shown on a button whose menu is open', () => {
+    const node = makeNode();
+    node.setAttribute('aria-expanded', 'true');
+    tooltip(node, 'tip');
+    node.dispatchEvent(enterEvent());
+    vi.advanceTimersByTime(500);
+    expect(getTooltipEl()).toBeNull();
+  });
+
+  it('ifCut gives the text only while it is cut', () => {
+    const node = makeNode();
+    node.style.textOverflow = 'ellipsis';
+    tooltip(node, ifCut('all of it'));
+    const width = vi.spyOn(node, 'scrollWidth', 'get').mockReturnValue(0);
+    node.dispatchEvent(enterEvent());
+    vi.advanceTimersByTime(500);
+    expect(getTooltipEl()).toBeNull();
+    node.dispatchEvent(new MouseEvent('mouseleave'));
+    width.mockReturnValue(200);
+    node.dispatchEvent(enterEvent());
+    vi.advanceTimersByTime(500);
+    expect(getTooltipEl()?.textContent).toBe('all of it');
   });
 });

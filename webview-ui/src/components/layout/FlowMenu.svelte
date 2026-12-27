@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { toolbarFlowMenu } from '../../lib/flow-menu';
   import { t } from '../../lib/i18n/index.svelte';
+  import { leaveCopy } from '../../lib/leave-copy';
   import { menuEntries } from '../../lib/menu';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
@@ -25,7 +27,13 @@
   let flowBranches = $state<FlowBranches>({});
   const flowMenu = $derived(toolbarFlowMenu(flowBranches));
 
+  // The type whose flyout is open: under the pointer, or with the focus in it, so
+  // Tab onto a type opens its flyout and Tab on through it keeps it open.
+  let hovered = $state<string | null>(null);
+  let focused = $state<string | null>(null);
+
   function openFlowDropdown() {
+    hovered = focused = null;
     dropdown.toggle();
     // Asked again on every open, as it can change outside the extension. What
     // is known stays until the answers come, so the menu doesn't jump.
@@ -88,56 +96,66 @@
 
 <ToolbarMenu {dropdown} kind="flow">
   {#snippet trigger()}
-    <ToolbarButton icon="git-branch" label={t('toolbar.branchMenu')} onclick={openFlowDropdown} aria-expanded={dropdown.open} />
+    <ToolbarButton icon="git-branch" label={t('toolbar.branchMenu')} arrow onclick={openFlowDropdown} aria-haspopup="true" aria-expanded={dropdown.open} />
   {/snippet}
-  <button class="flow-dropdown-item" onclick={() => { dropdown.close(); createBranchFromCurrent(); }}>
+  <button class="flow-dropdown-item menu-row" onclick={() => { dropdown.close(); createBranchFromCurrent(); }}>
     {t('flow.newBranch')}
   </button>
-  <button class="flow-dropdown-item" onclick={() => { dropdown.close(); createTagAtHead(); }}>
+  <button class="flow-dropdown-item menu-row" onclick={() => { dropdown.close(); createTagAtHead(); }}>
     {t('graph.newTag')}
   </button>
-  <button class="flow-dropdown-item" onclick={() => { dropdown.close(); newWorktree(); }}>
+  <button class="flow-dropdown-item menu-row" onclick={() => { dropdown.close(); newWorktree(); }}>
     {t('flow.newWorktree')}
   </button>
   {#if leanEnabled}
-    <div class="flow-dropdown-separator"></div>
-    <button class="flow-dropdown-item" title={t('flow.leanSync', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })} onclick={() => { dropdown.close(); leanSync(); }}>
+    <div class="flow-dropdown-separator menu-line"></div>
+    <button class="flow-dropdown-item menu-row" use:tooltip={ifCut(t('flow.leanSync', { current: currentBranchName ?? '', branch: defaultBranch ?? '' }))} onclick={() => { dropdown.close(); leanSync(); }}>
       <span class="flow-label">{t('flow.leanSync', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })}</span>
     </button>
-    <button class="flow-dropdown-item" title={t('flow.leanFinish', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })} onclick={() => { dropdown.close(); leanFinish(); }}>
+    <button class="flow-dropdown-item menu-row" use:tooltip={ifCut(t('flow.leanFinish', { current: currentBranchName ?? '', branch: defaultBranch ?? '' }))} onclick={() => { dropdown.close(); leanFinish(); }}>
       <span class="flow-label">{t('flow.leanFinish', { current: currentBranchName ?? '', branch: defaultBranch ?? '' })}</span>
     </button>
   {/if}
-  <div class="flow-dropdown-separator"></div>
+  <div class="flow-dropdown-separator menu-line"></div>
   {#if !flowStatus}
-    <div class="flow-dropdown-item disabled">{t('common.loading')}</div>
+    <div class="flow-dropdown-item menu-row disabled">{t('common.loading')}</div>
   {:else if flowStatus.cli !== 'next'}
-    <button class="flow-dropdown-item" onclick={() => { dropdown.close(); vscode.postMessage({ type: 'installGitFlow' }); }}>
+    <button class="flow-dropdown-item menu-row" onclick={() => { dropdown.close(); vscode.postMessage({ type: 'installGitFlow' }); }}>
       {t('flow.install')}
     </button>
   {:else if !flowStatus.initialized}
-    <button class="flow-dropdown-item" onclick={() => { dropdown.close(); modalStore.openFlowInit(); }}>
+    <button class="flow-dropdown-item menu-row" onclick={() => { dropdown.close(); modalStore.openFlowInit(); }}>
       {t('flow.initialize')}
     </button>
   {:else}
     {#each flowMenu as item (item.label)}
       {#if item.children}
-        <div class="flow-submenu-wrapper">
-          <button class="flow-dropdown-item flow-submenu-trigger" aria-haspopup="menu">
+        {@const open = hovered === item.label || focused === item.label}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="flow-submenu-wrapper"
+          onmouseenter={() => { hovered = item.label; }}
+          onmouseleave={() => { hovered = null; }}
+          onfocusin={() => { focused = item.label; }}
+          onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused = null; }}
+        >
+          <button class="flow-dropdown-item menu-row flow-submenu-trigger" aria-haspopup="menu" aria-expanded={open}>
             <span class="flow-label">{item.label}</span><i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
           </button>
-          <div class="flow-submenu motion-popup motion-to-left">
-            <div class="flow-submenu-list">
-              {#each menuEntries(item.children) as child (child.label)}
-                <button class="flow-dropdown-item" title={child.label} onclick={() => { dropdown.close(); child.action(); }}>
-                  <span class="flow-label">{child.label}</span>
-                </button>
-              {/each}
+          {#if open}
+            <div class="flow-submenu menu-surface motion-popup motion-to-left" out:leaveCopy>
+              <div class="flow-submenu-list">
+                {#each menuEntries(item.children) as child (child.label)}
+                  <button class="flow-dropdown-item menu-row" use:tooltip={ifCut(child.label)} onclick={() => { dropdown.close(); child.action(); }}>
+                    <span class="flow-label">{child.label}</span>
+                  </button>
+                {/each}
+              </div>
             </div>
-          </div>
+          {/if}
         </div>
       {:else}
-        <button class="flow-dropdown-item" onclick={() => { dropdown.close(); item.action(); }}>{item.label}</button>
+        <button class="flow-dropdown-item menu-row" onclick={() => { dropdown.close(); item.action(); }}>{item.label}</button>
       {/if}
     {/each}
   {/if}
@@ -148,12 +166,6 @@
     position: relative;
   }
 
-  .flow-submenu-trigger {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
   .flow-label {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -161,54 +173,38 @@
 
   /* Scrolls inside the flyout, whose hover bridge sticks out of it. */
   .flow-submenu-list {
-    max-height: min(400px, calc(100vh - 160px));
+    max-height: min(40rem, calc(100vh - 16rem));
     overflow-y: auto;
   }
 
   .flow-submenu-arrow {
     margin-left: auto;
-    padding-left: 12px;
-    font-size: 11px;
+    padding-left: 1.2rem;
+    font-size: var(--text-xs);
     opacity: 0.5;
   }
 
   .flow-submenu {
-    display: none;
     position: absolute;
-    top: -5px;
+    /* The menu's padding and border, so its first row is in line with the trigger. */
+    top: -0.5rem;
     right: 100%;
-    margin-right: 2px;
+    margin-right: 0.7rem;
     width: max-content;
-    max-width: min(320px, 50vw);
-    background: var(--vscode-menu-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-menu-border, var(--border-color));
-    border-radius: 4px;
-    padding: 4px 0;
+    max-width: min(32rem, 50vw);
     z-index: 101;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .flow-submenu {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 
   /* Transparent bridge spanning the gap between the trigger and the flyout
-     (which opens to the left). Without it, the cursor crossing the 2px
-     margin briefly hovers neither element and the pure-CSS :hover flyout
+     (which opens to the left). Without it, the cursor crossing the
+     margin briefly hovers neither element and the flyout
      snaps shut before the pointer reaches it. */
   .flow-submenu::after {
     content: '';
     position: absolute;
     top: 0;
     left: 100%;
-    width: 8px;
+    width: 1.2rem;
     height: 100%;
-  }
-
-  /* Hover for the mouse; focus inside for the keyboard, so Tab onto a
-     trigger opens its flyout and Tab on through it keeps it open. */
-  .flow-submenu-wrapper:hover > .flow-submenu,
-  .flow-submenu-wrapper:focus-within > .flow-submenu {
-    display: block;
   }
 </style>

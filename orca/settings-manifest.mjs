@@ -23,7 +23,6 @@ const CHOICES = {
   graphSortOrder: { 'author-date': 'Author date', date: 'Date (committer date)', topological: 'Topological (parents after children)' },
   graphStyle: { rounded: 'Rounded (smooth curves)', angular: 'Angular (right-angled elbows)' },
   graphColorScheme: { default: 'Default (12 colors)', highContrast: 'High contrast (10 strongly distinct colors)', colorblind: 'Colorblind (6 colors told apart in common color blindness)' },
-  branchBadgeBarThickness: { thin: 'Thin (4px)', medium: 'Medium (6px)', thick: 'Thick (8px)' },
   avatars: { online: 'Online (Gravatar, or GitHub for its noreply emails)', local: 'Local (generated, nothing sent over the network)', off: 'Off (names only)' },
   dateType: { absolute: 'Absolute (date and time)', relative: 'Relative (e.g. 5 minutes ago)' },
   'commitDetails.defaultTab': { commit: 'Commit (message, author, signature)', changes: 'Changes (changed files and diff)' },

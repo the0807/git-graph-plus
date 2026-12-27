@@ -6,7 +6,7 @@
   import { mergeFoldState, type Fold } from '../../lib/graph-fold';
   import { buildUncommittedMenu } from '../../lib/graph-menus';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { graphColumns, ROW_HEIGHT, type GraphColumns } from '../../lib/graph-viewport';
+  import { graphColumns, rowHeight, type GraphColumns } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
@@ -15,6 +15,7 @@
   import { graphViewStore } from '../../lib/stores/graph-view';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { rowFlashStore } from '../../lib/stores/row-effects.svelte';
+  import { scaled } from '../../lib/ui-scale.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
   import { isNearBottom, LOAD_MORE_COUNT, nextFill } from '../../lib/utils/auto-load';
@@ -142,6 +143,8 @@
   // Before the jumps: one asked for while the graph was away starts from there.
   // Sized first, so that the size arriving later doesn't scroll it elsewhere.
   $effect(() => {
+    // Also when the font size of the editor changed the height of the rows.
+    void rowHeight();
     if (scroll.container) untrack(() => { scroll.handleResize(); scroll.restore(); });
   });
   followGraphJumps({
@@ -166,18 +169,18 @@
   let hoveredHash = $state<string | null>(null);
   // The date column fits the widest date the current format/locale can produce
   // (relative times are much narrower than a full date).
-  const DATE_COL = { min: 60, max: 300, fallback: 150 };
+  const dateCol = $derived({ min: scaled(60), max: scaled(300), fallback: scaled(150) });
   let dateMeasureEl: HTMLDivElement | undefined = $state();
-  let dateColWidth = $derived(measureColumnWidth(dateMeasureEl, [t('graph.date'), ...dateFormatStore.widthSamples()], DATE_COL));
+  let dateColWidth = $derived(measureColumnWidth(dateMeasureEl, [t('graph.date'), ...dateFormatStore.widthSamples()], dateCol));
 
   // The pipeline icons end the message column, and get one of their own among
   // the pinned ones when the graph scrolls sideways. It is there before they
   // are, and without any: the messages would be cut anew when they come in.
-  const statusWidth = $derived(uiStore.showPipelineStatus ? 20 : 0);
+  const statusWidth = $derived(uiStore.showPipelineStatus ? scaled(20) : 0);
 
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message. Author/sha mirror the fixed CSS widths.
-  let metaWidth = $derived(statusWidth + 120 + 75 + dateColWidth);
+  let metaWidth = $derived(statusWidth + scaled(120 + 75) + dateColWidth);
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present. Keyed on the commits
@@ -206,7 +209,7 @@
     }
   });
 
-  let totalHeight = $derived(displayCommits.length * ROW_HEIGHT);
+  let totalHeight = $derived(displayCommits.length * rowHeight());
 
   // In huge repos (e.g. nixpkgs) hundreds of concurrent branches make the
   // graph wider than the viewport: rows then scroll sideways (see graphColumns).
@@ -294,7 +297,7 @@
   // enter/leave flicker.
   function handleRowHover(e: PointerEvent) {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const idx = Math.floor((e.clientY - rect.top) / ROW_HEIGHT);
+    const idx = Math.floor((e.clientY - rect.top) / rowHeight());
     hoveredHash = idx >= 0 && idx < displayCommits.length ? displayCommits[idx].hash : null;
   }
 
@@ -376,7 +379,7 @@
 <div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px;">
   <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if reloading}
-    <div class="reload-spinner"><span class="spinner" role="status" aria-label={t('common.loadingCommits')}></span></div>
+    <div class="reload-spinner motion-late"><span class="spinner" role="status" aria-label={t('common.loadingCommits')}></span></div>
   {/if}
   {#if commitStore.loading && !isSearchActive && !reloading}
     <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loadingCommits')}</div>
@@ -386,7 +389,7 @@
     <div class="empty-state">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
     <!-- Column headers -->
-    <div class="graph-header" class:motion-open={firstShown} bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
+    <div class="graph-header list-header" class:motion-open={firstShown} bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
       <div class="col-message">{t('graph.description')}</div>
       <div class="col-meta">
         {#if statusWidth > 0}<div style="width: {statusWidth}px;"></div>{/if}
@@ -398,7 +401,7 @@
 
     <!-- Virtual scroll container -->
     <div
-      class="scroll-content"
+      class="scroll-content motion-dim"
       class:motion-open={firstShown}
       style="height: {totalHeight}px; position: relative;{contentWidth ? ` width: ${contentWidth}px;` : ''}"
       role="presentation"
@@ -412,7 +415,7 @@
         uncommittedDot={range.start === 0 && displayCommits[0]?.hash === UNCOMMITTED_HASH ? 0 : -1}
         width={columns.graphWidth}
         height={totalHeight}
-        rowHeight={ROW_HEIGHT}
+        rowHeight={rowHeight()}
       />
 
       <FoldButtons dots={drawing.dots} commits={visibleCommits} width={columns.graphWidth} height={totalHeight} onContextMenu={openContextMenu} />
@@ -420,7 +423,7 @@
       <!-- Commit rows -->
       <div
         class="visible-rows"
-        style="position: absolute; top: {range.start * ROW_HEIGHT}px; width: 100%;"
+        style="position: absolute; top: {range.start * rowHeight()}px; width: 100%;"
         role="grid"
         aria-label={t('toolbar.history')}
         aria-rowcount={displayCommits.length}
@@ -490,10 +493,6 @@
   }
 
   /* A quick reload is over before either shows, so nothing flickers. */
-  .scroll-content {
-    transition: opacity 0.15s;
-  }
-
   .reloading .scroll-content {
     opacity: 0.45;
     transition-delay: 0.15s;
@@ -508,11 +507,6 @@
     z-index: 11;
     text-align: center;
     pointer-events: none;
-    animation: reload-spinner-in 0.15s 0.4s both;
-  }
-
-  @keyframes reload-spinner-in {
-    from { opacity: 0; }
   }
 
   /* The old graph during a change of view (graph-morph.ts), clipped to the view. */
@@ -524,23 +518,8 @@
   }
 
   /* ---- Header ---- */
-  .graph-header {
-    display: flex;
-    align-items: center;
-    height: 32px;
-    background: var(--bg-secondary);
-    border-bottom: 1px solid var(--border-color);
-    font-size: 0.9em;
-    font-weight: 600;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
-
   .graph-header > div {
-    padding: 0 10px;
+    padding: 0 1rem;
   }
 
   .visible-rows {
@@ -549,12 +528,14 @@
 
   /* ---- Columns ---- */
   .commit-graph :global(.col-message) {
+    /* The whole row's height, so that a badge's focus ring is not cut. */
+    align-self: stretch;
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 0 10px;
+    gap: 0.5rem;
+    padding: 0 1rem;
     overflow: hidden;
   }
 
@@ -573,7 +554,7 @@
     position: sticky;
     right: 0;
     z-index: 5;
-    background-color: var(--bg-secondary);
+    background-color: var(--bg-primary);
     /* Cancel the `.graph-header > div` padding so the header labels line up exactly
        with the overlay content below (whose cells carry their own padding). */
     padding: 0;
@@ -597,19 +578,19 @@
   }
 
   .commit-graph :global(.col-author) {
-    width: 120px;
+    width: 12rem;
     flex-shrink: 0;
-    padding: 0 10px;
+    padding: 0 1rem;
     color: var(--text-secondary);
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.4rem;
   }
 
   .commit-graph :global(.col-date) {
     width: var(--date-col-width, 150px);
     flex-shrink: 0;
-    padding: 0 10px;
+    padding: 0 1rem;
     color: var(--text-secondary);
     white-space: nowrap;
     /* Right-aligned so locale/relative dates of varying length line up. */
@@ -631,9 +612,9 @@
   }
 
   .commit-graph :global(.col-hash) {
-    width: 75px;
+    width: 7.5rem;
     flex-shrink: 0;
-    padding: 0 10px;
+    padding: 0 1rem;
     font-family: var(--vscode-editor-font-family, monospace);
     color: var(--text-secondary);
     /* Large repos abbreviate hashes to 10-12 chars; clip so they never spill

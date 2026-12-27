@@ -6,6 +6,8 @@ import { resetToFresh } from './reset-store';
 const UNKNOWN_HEAD: HeadInfo = { detached: false, hash: '' };
 
 class BranchStore {
+  /** Still those of the repository before: the new one's are on their way. */
+  outdated = $state(false);
   head = $state<HeadInfo>(UNKNOWN_HEAD);
   branches = $state<BranchInfo[]>([]);
   tags = $state<TagInfo[]>([]);
@@ -77,6 +79,7 @@ class BranchStore {
   }
 
   setData(data: BranchData) {
+    this.outdated = false;
     this.head = data.head;
     this.branches = data.branches;
     this.tags = data.tags;

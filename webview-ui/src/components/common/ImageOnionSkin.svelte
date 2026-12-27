@@ -16,7 +16,7 @@
 <div class="onion-container motion-content">
   <div class="onion-controls">
     <span class="onion-label">{t('imageDiff.before')}</span>
-    <input type="range" min="0" max="1" step="0.01" bind:value={opacity} />
+    <input type="range" min="0" max="1" step="0.01" aria-label={t('imageDiff.onionSkin')} bind:value={opacity} />
     <span class="onion-label">{t('imageDiff.after')}</span>
   </div>
   <div class="onion-images">
@@ -33,26 +33,27 @@
   .onion-controls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
     justify-content: center;
-    margin-bottom: 8px;
+    margin-bottom: 0.8rem;
   }
 
   .onion-label {
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-secondary);
   }
 
   .onion-controls input[type="range"] {
-    width: 150px;
+    width: 15rem;
+    accent-color: var(--accent);
   }
 
   .onion-images {
     position: relative;
     display: inline-block;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     overflow: hidden;
     background: var(--checkerboard);
   }
@@ -60,7 +61,7 @@
   .onion-image {
     display: block;
     max-width: 100%;
-    max-height: 400px;
+    max-height: 40rem;
     object-fit: contain;
   }
 

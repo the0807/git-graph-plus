@@ -18,7 +18,7 @@
   let { checked, onclick, tooltip: tip, name, children }: Props = $props();
 </script>
 
-<button class="dd-item" class:active={checked} aria-pressed={checked} {onclick} use:tooltip={tip ?? (name === undefined ? undefined : ifCut(name))}>
+<button class="dd-item menu-row" class:active={checked} aria-pressed={checked} {onclick} use:tooltip={tip ?? (name === undefined ? undefined : ifCut(name))}>
   <span class="dd-check" class:checked aria-hidden="true"></span>
   {@render children?.()}
   {#if name !== undefined}<span class="truncate">{name}</span>{/if}
@@ -26,10 +26,10 @@
 
 <style>
   .dd-check {
-    width: 14px;
-    height: 14px;
+    width: 1.4rem;
+    height: 1.4rem;
     border: 1px solid var(--text-secondary);
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     background: transparent;
     position: relative;
     flex-shrink: 0;
@@ -39,17 +39,5 @@
   .dd-check.checked {
     background: var(--vscode-button-background, #0078d4);
     border-color: var(--vscode-button-background, #0078d4);
-  }
-
-  .dd-check.checked::after {
-    content: '';
-    position: absolute;
-    left: 4px;
-    top: 1px;
-    width: 4px;
-    height: 8px;
-    border: solid var(--vscode-button-foreground, #fff);
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
   }
 </style>

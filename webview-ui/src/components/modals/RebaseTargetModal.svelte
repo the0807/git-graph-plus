@@ -6,7 +6,7 @@
   import DirtyChoice from '../common/DirtyChoice.svelte';
   import { watchDirtyState } from '../../lib/utils/dirty-check';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
   import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
@@ -51,16 +51,16 @@
   <p class="modal-desc">{t('rebaseTarget.desc')}</p>
   <div class="modal-context-card">
     {#if currentBranch}
-      <span use:tooltip={currentBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
+      <span use:tooltip={ifCut(currentBranch)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
       <i class="codicon codicon-arrow-right modal-arrow"></i>
     {/if}
-    <span use:tooltip={selectedBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectedBranch}</span></span>
+    <span use:tooltip={ifCut(selectedBranch)} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectedBranch}</span></span>
   </div>
 
   {#if branches.length > 1}
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('rebaseTarget.selectBranch')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="rebase-target-select-branch-label">{t('rebaseTarget.selectBranch')}</div>
+      <ColorSelect labelledby="rebase-target-select-branch-label"
         showDot={false}
         options={branches.map(b => ({ value: b, label: b, color: '', icon: 'codicon-git-branch' }))}
         value={selectedBranch}

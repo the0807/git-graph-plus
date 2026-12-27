@@ -73,6 +73,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('FileDiffView toolbar', () => {
+  it('offers the line layouts for text only: an image has its own ways to be compared', () => {
+    const toggles = (diff: DiffData) => {
+      const { container, unmount } = render(FileDiffView, { diff });
+      const count = container.querySelectorAll('.diff-mode-toggle').length;
+      unmount();
+      return count;
+    };
+    expect(toggles(sampleDiff())).toBe(1);
+    expect(toggles({ file: 'logo.png', isBinary: true, isImage: true, hunks: [] })).toBe(0);
+  });
+});
+
 describe('FileDiffView reverse context menu', () => {
   it('reports the hunk for a changed line', () => {
     const onReverse = vi.fn();

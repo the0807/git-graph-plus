@@ -6,7 +6,7 @@
   import CommitList from '../common/CommitList.svelte';
   import type { CommitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   export type CherryPickCommit = CommitListItem;
@@ -41,7 +41,7 @@
     <!-- Always the count, even for one commit: the list below names each SHA. -->
     <span class="modal-pill modal-pill--source"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{commits.length === 1 ? t('common.commitCountOne') : t('common.commitCount', { count: String(commits.length) })}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={branch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
+    <span use:tooltip={ifCut(branch)} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
   </div>
   <!-- Same list as the Squash modal, newest first. -->
   <CommitList commits={displayCommits} label={t('cherryPick.commits')} />

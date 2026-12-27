@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { AuthorStat } from '../../../../src/git/git-stats';
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { statsStore } from '../../lib/stores/stats.svelte';
-  import { displayName } from '../../lib/utils/github-login';
+  import { displayName, personTooltip } from '../../lib/utils/github-login';
   import { formatShare } from '../../lib/utils/share';
   import LoadMoreButton from './LoadMoreButton.svelte';
   import StatsSection from './StatsSection.svelte';
@@ -45,9 +46,9 @@
           {/if}
         {/if}
         <div class="author-info">
-          <span class="author-name truncate">{displayName(author.author, author.email)}</span>
+          <span class="author-name truncate" use:tooltip={ifCut(personTooltip(author.author, author.email))}>{displayName(author.author, author.email)}</span>
           <div class="author-bar-container">
-            <div class="author-bar motion-moves" class:motion-bar={growing} style="width: {(author.count / maxCount) * 100}%"></div>
+            <div class="author-bar" class:motion-bar={growing} style="width: {(author.count / maxCount) * 100}%"></div>
           </div>
         </div>
         <span class="author-count">{fmtCount(author.count)}</span>
@@ -65,16 +66,17 @@
   .author-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0.2rem;
   }
 
   .author-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
     font-size: inherit;
-    padding: 4px 6px;
-    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-control);
+    transition: background var(--motion-hover);
   }
 
   .author-row:hover {
@@ -82,17 +84,16 @@
   }
 
   .author-rank {
-    width: 24px;
+    min-width: 2.4rem;
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: var(--text-xs);
     text-align: right;
     flex-shrink: 0;
-    opacity: 0.6;
   }
 
   .author-avatar {
-    width: 22px;
-    height: 22px;
+    width: 2.6rem;
+    height: 2.6rem;
     border-radius: 50%;
     flex-shrink: 0;
   }
@@ -102,7 +103,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 0.3rem;
   }
 
   .author-name {
@@ -111,34 +112,33 @@
   }
 
   .author-bar-container {
-    height: 4px;
-    background: rgba(128, 128, 128, 0.1);
-    border-radius: 2px;
+    height: 0.6rem;
+    background: var(--fill);
+    border-radius: var(--radius-pill);
     overflow: hidden;
   }
 
   .author-bar {
     height: 100%;
     background: var(--vscode-charts-blue, #63b0f4);
-    border-radius: 2px;
-    transition: width var(--motion-bar);
+    border-radius: var(--radius-pill);
   }
 
   .author-count {
-    width: 40px;
+    min-width: 4rem;
     text-align: right;
     color: var(--text-primary);
-    font-size: 11px;
+    font-size: var(--text-sm);
     flex-shrink: 0;
     font-weight: 600;
     font-family: var(--vscode-editor-font-family, monospace);
   }
 
   .author-percent {
-    width: 32px;
+    width: 3.8rem;
     text-align: right;
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: var(--text-xs);
     flex-shrink: 0;
   }
 </style>

@@ -67,27 +67,27 @@
 </div>
 
 <style>
-  .picker { padding: 12px 16px; font-size: 13px; overflow-wrap: anywhere; }
-  p { margin: 0 0 12px; }
+  .picker { padding: 1.2rem 1.6rem; font-size: var(--text-base); overflow-wrap: anywhere; }
+  p { margin: 0 0 1.2rem; }
   label { font-weight: 600; }
-  .hint { margin-top: 4px; color: var(--vscode-descriptionForeground); }
+  .hint { margin-top: 0.4rem; color: var(--vscode-descriptionForeground); }
 
   select {
     display: block;
     width: 100%;
-    margin-bottom: 12px;
-    padding: 4px 6px;
+    margin-bottom: 1.2rem;
+    padding: 0.4rem 0.8rem;
     border: 1px solid var(--vscode-input-border, transparent);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     background: var(--vscode-input-background);
     color: var(--vscode-input-foreground);
     font: inherit;
   }
 
   button {
-    padding: 4px 12px;
+    padding: 0.4rem 1.2rem;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     background: var(--vscode-button-background);
     color: var(--vscode-button-foreground);
     cursor: pointer;
@@ -97,12 +97,12 @@
   button:disabled { opacity: 0.5; cursor: default; }
   select:focus-visible, button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
-  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-  [role=alert] { margin-top: 12px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+  [role=alert] { margin-top: 1.2rem; }
 
   pre {
-    margin: 0 0 12px;
-    font-size: 12px;
+    margin: 0 0 1.2rem;
+    font-size: var(--text-sm);
     white-space: pre-wrap;
     color: var(--vscode-descriptionForeground);
   }

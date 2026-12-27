@@ -1,7 +1,7 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { FlowConfig, FlowTopic } from '../../lib/types';
   import { flowFinishTitle } from '../../lib/flow-text';
   import { flowFinishSteps, type FlowFinishStep } from '../../lib/utils/flow-finish-steps';
@@ -46,7 +46,7 @@
   <p class="modal-desc">{t('flow.finish.confirm')}</p>
 
   <div class="modal-context-card">
-    <span use:tooltip={branchName} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+    <span use:tooltip={ifCut(branchName)} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
   </div>
 
   <div class="flow-steps">
@@ -73,11 +73,11 @@
 
 <style>
   .flow-steps {
-    background: rgba(128, 128, 128, 0.06);
+    background: var(--fill-soft);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
-    padding: 4px 0;
-    margin: 12px 0;
+    padding: 0.4rem 0;
+    margin: 1.2rem 0;
   }
 
   .modal-context-card {
@@ -87,8 +87,8 @@
   .flow-step {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
+    gap: 0.8rem;
+    padding: 0.6rem 1.2rem;
     font-size: inherit;
     color: var(--text-primary);
   }
@@ -97,11 +97,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 1.8rem;
+    height: 1.8rem;
     border-radius: 50%;
-    background: rgba(128, 128, 128, 0.2);
-    font-size: 10px;
+    background: var(--fill-strong);
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-secondary);
     flex-shrink: 0;
@@ -116,7 +116,7 @@
   .flow-step-content {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
     flex: 1;
     flex-wrap: wrap;
     min-width: 0;

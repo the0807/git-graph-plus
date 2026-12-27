@@ -4,8 +4,9 @@
   // menu with FilterOption entries, other `.dd-item` buttons and `.dd-sep` lines.
   import type { Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { leaveCopy } from '../../lib/leave-copy';
+  import { menuItemForKey } from '../../lib/menu-keys';
 
   interface Props {
     open: boolean;
@@ -27,6 +28,26 @@
 
   let { open = $bindable(), icon, label, active, count, tooltip: tip, compact = false, tall = false, fromLeft = false, children }: Props = $props();
 
+  let button: HTMLButtonElement | undefined = $state();
+
+  /** The arrows move in the open menu, and not the graph's selection. Esc, with
+   *  which the owner closes it, gives the focus back to the button. */
+  function handleKeydown(e: KeyboardEvent) {
+    if (!open || !menu) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (e.key === 'Escape') {
+      if (menu.contains(active)) button?.focus();
+      return;
+    }
+    // In the search field these move the caret.
+    if (active instanceof HTMLInputElement && (e.key === 'Home' || e.key === 'End')) return;
+    const next = menuItemForKey(e.key, [...menu.querySelectorAll<HTMLElement>('input, button:not(:disabled)')], active);
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    next.focus();
+  }
+
   const MARGIN = 8;
   let menu: HTMLDivElement | undefined = $state();
   let wrap: HTMLDivElement | undefined = $state();
@@ -46,12 +67,13 @@
     opened ??= !fromLeft && right - width >= MARGIN ? { side: 'right', at: right }
       : { side: 'left', at: Math.max(MARGIN, Math.min(left, window.innerWidth - MARGIN - width)) };
     place = opened.side === 'right' ? `right: ${right - opened.at}px;`
-      : `left: ${opened.at - left}px; max-width: min(420px, ${window.innerWidth - MARGIN - opened.at}px);`;
+      : `left: ${opened.at - left}px; max-width: min(42rem, ${window.innerWidth - MARGIN - opened.at}px);`;
   });
 </script>
 
-<div class="filter-wrap" bind:this={wrap} use:dismissOutside={open ? () => { open = false; } : null}>
-  <button class="filter-btn" class:active aria-label={compact ? [label, active && count].filter(Boolean).join(' ') : undefined} aria-haspopup="true" aria-expanded={open} onclick={() => { open = !open; }} use:tooltip={tip}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="filter-wrap" onkeydown={handleKeydown} bind:this={wrap} use:dismissOutside={open ? () => { open = false; } : null}>
+  <button bind:this={button} class="filter-btn" class:active class:compact aria-label={compact ? [label, active && count].filter(Boolean).join(' ') : undefined} aria-haspopup="true" aria-expanded={open} onclick={() => { open = !open; }} use:tooltip={!compact && tip === label ? ifCut(tip) : tip}>
     <i class="codicon {icon} filter-btn-icon"></i>
     {#if !compact || (active && count)}
       <span class="filter-label">
@@ -60,11 +82,11 @@
       </span>
     {/if}
     <!-- The count takes its place, for the button to keep its width. -->
-    {#if !(compact && active && count)}<i class="codicon {open ? 'codicon-chevron-up' : 'codicon-chevron-down'} chevron"></i>{/if}
+    {#if !(compact && active && count)}<i class="codicon codicon-chevron-down chevron motion-turn"></i>{/if}
   </button>
 
   {#if open}
-    <div class="dropdown motion-popup" out:leaveCopy class:tall bind:this={menu} style={place}>
+    <div class="dropdown menu-surface motion-popup" out:leaveCopy class:tall bind:this={menu} style={place}>
       {@render children()}
     </div>
   {/if}
@@ -79,108 +101,69 @@
   .filter-btn {
     display: flex;
     align-items: center;
-    gap: 4px;
-    height: 30px;
-    padding: 0 8px;
-    background: transparent;
+    gap: 0.4rem;
+    height: var(--control-height);
+    padding: 0 0.7rem;
+    background: var(--fill-soft);
+    border: 1px solid var(--fill);
     color: var(--text-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    font-size: inherit;
-    font-family: inherit;
-    cursor: pointer;
+    border-radius: var(--radius-control);
     white-space: nowrap;
-    transition: color var(--motion-hover), border-color var(--motion-hover);
-    max-width: 140px;
+    transition: color var(--motion-hover), background var(--motion-hover);
+    max-width: min(15rem, 100%);
   }
 
+  .filter-btn.compact { padding: 0 0.6rem; }
+
   .filter-btn:hover {
+    background: var(--fill);
     color: var(--text-primary);
-    border-color: var(--vscode-focusBorder, #007fd4);
   }
 
   .filter-btn.active {
-    color: var(--vscode-focusBorder, #007fd4);
-    border-color: var(--vscode-focusBorder, #007fd4);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-text);
   }
 
-  .filter-btn-icon { font-size: 13px; flex-shrink: 0; }
+  .filter-btn-icon { flex-shrink: 0; }
 
   .filter-label {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.4rem;
   }
 
-  .chevron { font-size: 12px; opacity: 0.7; flex-shrink: 0; }
+  .chevron { font-size: var(--text-sm); opacity: 0.7; flex-shrink: 0; }
 
   .filter-count {
-    background: var(--vscode-focusBorder, #007fd4);
-    color: var(--vscode-button-foreground, #fff);
-    border-radius: 8px;
-    padding: 0 5px;
-    font-size: 10px;
-    line-height: 16px;
-    height: 16px;
-    display: inline-flex;
-    align-items: center;
     flex-shrink: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   .dropdown {
     position: absolute;
-    top: calc(100% + 4px);
-    background: var(--vscode-menu-background, #252526);
-    border: 1px solid var(--vscode-menu-border, #454545);
-    border-radius: 6px;
-    padding: 4px 0;
-    min-width: 160px;
+    top: calc(100% + 0.4rem);
+    min-width: 18rem;
     z-index: 100;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .dropdown {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   }
 
   /* As wide as its longest name, which its button would not leave room for. */
   .dropdown.tall {
-    min-width: 200px;
+    min-width: 20rem;
     width: max-content;
-    max-width: min(420px, calc(100vw - 20px));
-    max-height: 320px;
+    max-width: min(42rem, calc(100vw - 2rem));
+    max-height: 32rem;
     overflow-y: auto;
-  }
-
-  .dropdown :global(.dd-item) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 5px 12px;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    font-size: inherit;
-    font-family: inherit;
-    cursor: pointer;
-    text-align: left;
-  }
-
-  .dropdown :global(.dd-item:hover) {
-    background: var(--vscode-menu-selectionBackground, rgba(255,255,255,0.1));
-    color: var(--text-primary);
-  }
-
-  .dropdown :global(.dd-item.active) {
-    color: var(--text-primary);
   }
 
   .dropdown :global(.dd-sep) {
     height: 1px;
     background: var(--border-color);
-    margin: 3px 0;
+    margin: 0.4rem 0.6rem;
   }
 </style>

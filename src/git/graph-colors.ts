@@ -9,15 +9,15 @@ export const GRAPH_COLOR_SCHEMES = {
   default: [
     '#63b0f4', '#73d13d', '#ff7a45', '#b37feb',
     '#f759ab', '#36cfc9', '#ffc53d', '#ff4d4f',
-    '#597ef7', '#9254de', '#43e8d8', '#faad14',
+    '#597ef7', '#9254de', '#6a9456', '#f3b6d6',
   ],
-  // One saturated color per hue, spaced well apart (#85). This palette and
-  // the next keep at least 3:1 contrast on both dark (#1e1e1e) and light
+  // Spaced well apart (#85), the last two muted, as there is no other hue
+  // left between the rest. This palette and the next keep at least 3:1 contrast on both dark (#1e1e1e) and light
   // (#ffffff) editor backgrounds, since the graph draws on either.
   highContrast: [
     '#e6194b', '#38a745', '#4363d8', '#ef6a0c',
-    '#0b9fc0', '#f032e6', '#a89200', '#469990',
-    '#769f0e', '#9a6324',
+    '#0b9fc0', '#f032e6', '#a89200', '#9a6324',
+    '#9d679b', '#007e6a',
   ],
   // Paul Tol's "bright" scheme, kept apart under the common forms of color
   // blindness, with its red, yellow, cyan and purple shifted in lightness to keep
@@ -34,6 +34,17 @@ export type GraphColorScheme = keyof typeof GRAPH_COLOR_SCHEMES;
  * the graph builder hands out; the webview wraps them onto the palette in use.
  */
 export const DEFAULT_GRAPH_COLORS: string[] = GRAPH_COLOR_SCHEMES.default;
+
+/**
+ * The default palette for a light theme: the same hues, as dark as 3:1 contrast
+ * on white takes. One color can't be bright enough on dark and dark enough on
+ * white without looking dull on both.
+ */
+export const DEFAULT_LIGHT_GRAPH_COLORS: string[] = [
+  '#4b98db', '#4fa703', '#ef6c35', '#ae7ae6',
+  '#f557a9', '#06a39e', '#bb8b00', '#ff4d4f',
+  '#597ef7', '#9254de', '#6a9456', '#b484a0',
+];
 
 /**
  * Fixed colors that mark what a ref is or does, apart from its lane: the
@@ -59,6 +70,8 @@ export const SCHEME_ROLE_COLORS: Record<GraphColorScheme, RoleColors> = {
 /** The palette and role colors the webview draws with. */
 export interface GraphColorSettings {
   colors: string[];
+  /** In place of `colors` in a light theme, where the palette has its own. */
+  lightColors?: string[];
   roles: RoleColors;
 }
 
@@ -85,6 +98,11 @@ export function resolveGraphColors(rawColors: unknown, rawScheme?: unknown): str
     if (colors.length > 0) return colors;
   }
   return GRAPH_COLOR_SCHEMES[schemeOf(rawScheme)];
+}
+
+/** The palette for a light theme, if the one in use has its own. */
+export function lightGraphColors(colors: string[]): string[] | undefined {
+  return colors === DEFAULT_GRAPH_COLORS ? DEFAULT_LIGHT_GRAPH_COLORS : undefined;
 }
 
 /** The role colors of `gitGraphPlus.graphColorScheme`; a custom palette

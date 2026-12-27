@@ -45,7 +45,8 @@ export function buildPathD(
       if (i < points.length - 1) {
         // Middle: CubicBezier S-curve
         const midY = (last.y + cur.y) / 2;
-        parts.push(`C ${last.x} ${midY + 4}, ${cur.x} ${midY - 4}, ${cur.x} ${cur.y}`);
+        const bend = rowHeight * 4 / 30;
+        parts.push(`C ${last.x} ${midY + bend}, ${cur.x} ${midY - bend}, ${cur.x} ${cur.y}`);
       } else {
         // Last: QuadraticBezier with control at (last.x, cur.y)
         parts.push(`Q ${last.x} ${cur.y}, ${cur.x} ${cur.y}`);

@@ -48,7 +48,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="commit-hover-card motion-popup"
+  class="commit-hover-card card-surface motion-popup"
   class:motion-up={above}
   out:leaveCopy
   bind:this={cardEl}
@@ -95,47 +95,39 @@
   .commit-hover-card {
     position: fixed;
     z-index: 2000;
-    background: var(--vscode-editorWidget-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
-    border-radius: 6px;
-    padding: 12px;
+    padding: 1.2rem;
     /* Never wider than the viewport: the details panel can be narrower than 320px. */
-    min-width: min(320px, calc(100vw - 20px));
-    max-width: min(480px, calc(100vw - 20px));
+    min-width: min(32rem, calc(100vw - 2rem));
+    max-width: min(48rem, calc(100vw - 2rem));
     box-sizing: border-box;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-    font-size: var(--vscode-font-size, 13px);
+    font-size: var(--text-base);
     pointer-events: auto;
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-hover-card {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   }
 
   .author-row {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: 1rem;
+    margin-bottom: 1.2rem;
   }
 
   .avatar {
-    width: 28px;
-    height: 28px;
+    width: 2.8rem;
+    height: 2.8rem;
     border-radius: 50%;
   }
 
   .author-meta {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0.2rem;
     min-width: 0;
   }
 
   .name-line {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: 0.6rem;
     flex-wrap: wrap;
   }
 
@@ -155,7 +147,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 0.6rem;
     color: var(--text-secondary);
     font-size: 0.9em;
   }
@@ -167,9 +159,9 @@
   .commit-hash {
     font-family: var(--vscode-editor-font-family, monospace);
     opacity: 0.6;
-    background: rgba(128, 128, 128, 0.1);
-    padding: 0 4px;
-    border-radius: 3px;
+    background: var(--fill-soft);
+    padding: 0 0.4rem;
+    border-radius: var(--radius-small);
   }
 
   .commit-subject {
@@ -178,11 +170,11 @@
     word-break: break-word;
     color: var(--text-primary);
     border-top: 1px solid var(--border-color);
-    padding-top: 10px;
+    padding-top: 1rem;
   }
 
   .commit-body {
-    margin-top: 6px;
+    margin-top: 0.6rem;
     color: var(--text-secondary);
     font-size: 0.92em;
     line-height: 1.45;
@@ -199,8 +191,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    margin: -4px 0 10px;
+    gap: 0.4rem;
+    margin: -0.4rem 0 1rem;
   }
 
   /* Hover card size; the look is the shared .ref-badge (shared.css). */

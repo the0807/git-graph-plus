@@ -20,7 +20,7 @@
     signature: CommitSignature | null;
     /** Owned by the details panel, so the choice survives a tab switch. */
     messageOverride: MessageOverride | null;
-    onParentEnter: (e: MouseEvent, hash: string) => void;
+    onParentEnter: (e: Event, hash: string) => void;
     onParentLeave: () => void;
   }
 
@@ -46,7 +46,7 @@
     {#if shownRefs.length > 0}
       <div class="meta-row">
         <span class="meta-label">{t('details.refs')}</span>
-        <span class="meta-value">
+        <span class="meta-value refs">
           {#each shownRefs as ref}
             <RefBadge {ref} {laneColor} />
           {/each}
@@ -58,7 +58,7 @@
       <span class="meta-value mono">{commit.hash}
         <span class="copy-btns">
           <button
-            class="copy-btn"
+            class="copy-btn icon-btn"
             onclick={() => vscode.postMessage({ type: 'copyToClipboard', payload: { text: commit.hash } })}
             aria-label={t('details.copyFullSha')}
             use:tooltip={t('details.copyFullSha')}
@@ -66,7 +66,7 @@
             <i class="codicon codicon-copy"></i>
           </button>
           <button
-            class="copy-btn"
+            class="copy-btn icon-btn"
             onclick={() => vscode.postMessage({ type: 'copyToClipboard', payload: { text: commit.abbreviatedHash } })}
             aria-label={t('details.copyShortSha')}
             use:tooltip={t('details.copyShortSha')}
@@ -93,12 +93,13 @@
       <div class="meta-row">
         <span class="meta-label">{t('details.parents')}</span>
         <span class="meta-value mono">
-          {#each commit.parents as parent, i}
-            {#if i > 0}, {/if}
+          {#each commit.parents as parent}
             <button
               class="parent-link"
               onmouseenter={(e) => onParentEnter(e, parent)}
               onmouseleave={onParentLeave}
+              onfocus={(e) => { if (e.currentTarget.matches(':focus-visible')) onParentEnter(e, parent); }}
+              onblur={onParentLeave}
               onclick={() => {
                 onParentLeave();
                 // Select it in the graph and scroll there, unhiding a
@@ -121,38 +122,34 @@
   .info-section {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 1.2rem;
   }
 
   .info-columns {
     display: flex;
-    gap: 20px;
-    margin-bottom: 4px;
+    flex-wrap: wrap;
+    gap: 1rem 2.4rem;
+    margin-bottom: 0.2rem;
   }
 
   /* ── Meta rows ── */
   .meta-rows {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 0 5px; /* slight horizontal padding for alignment */
+    gap: 0.5rem;
   }
 
   .meta-row {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    gap: 1.2rem;
   }
 
   .meta-label {
-    width: 70px;
+    width: 7.2rem;
     flex-shrink: 0;
-    font-size: 0.85em;
-    font-weight: 700;
+    font-size: var(--text-sm);
     color: var(--text-secondary);
-    opacity: 0.8;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
 
   .meta-value {
@@ -160,8 +157,9 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.4rem;
     flex-wrap: wrap;
+    overflow-wrap: anywhere;
   }
 
   .mono {
@@ -169,41 +167,28 @@
   }
 
   .sig-value {
-    gap: 8px;
+    gap: 0.8rem;
   }
 
   .sig-detail {
-    font-size: 0.85em;
+    font-size: var(--text-sm);
     color: var(--text-secondary);
   }
 
   .copy-btns {
     display: inline-flex;
-    gap: 2px;
-    margin-left: 4px;
+    margin-left: 0.2rem;
     align-items: center;
   }
 
   .copy-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    padding: 2px;
-    border-radius: 3px;
-    display: inline-flex;
-    align-items: center;
-    opacity: 0.6;
-    transition: opacity var(--motion-hover), background var(--motion-hover);
-  }
-
-  .copy-btn:hover {
-    opacity: 1;
-    background: rgba(128, 128, 128, 0.2);
+    min-width: 2rem;
+    height: 1.8rem;
+    padding: 0 0.2rem;
   }
 
   .copy-btn i {
-    font-size: 1.1em;
+    font-size: 1.4rem;
   }
 
   .parent-link {
@@ -219,9 +204,11 @@
     text-decoration: underline;
   }
 
+  /* As far apart as in the graph. */
+  .refs { gap: 0.5rem; }
+
   /* Details size; the look is the shared .ref-badge (shared.css). */
   .meta-value :global(.ref-badge) {
     font-size: 0.9em;
-    margin-right: 6px;
   }
 </style>

@@ -1,14 +1,11 @@
 import type { HighlighterCore } from 'shiki';
 import type { SyntaxTheme } from '../../../../src/utils/theme-types';
+import { isLightTheme } from './light-theme';
 
 /** Theme that matches the current VS Code color theme, so highlighted tokens
- *  sit correctly on the diff background (dark-plus on dark, light-plus on light).
- *  VS Code gives a high-contrast light theme its own class, not `vscode-light`. */
+ *  sit correctly on the diff background (dark-plus on dark, light-plus on light). */
 export function activeShikiTheme(): 'dark-plus' | 'light-plus' {
-  const classes = typeof document === 'undefined' ? null : document.body.classList;
-  return classes?.contains('vscode-light') || classes?.contains('vscode-high-contrast-light')
-    ? 'light-plus'
-    : 'dark-plus';
+  return isLightTheme() ? 'light-plus' : 'dark-plus';
 }
 
 // Shiki cannot unload a theme, so every user theme is loaded under this one

@@ -935,22 +935,6 @@
             "markdownDescription": "%config.branchColors%",
             "order": 4
           },
-          "gitGraphPlus.branchBadgeBarThickness": {
-            "type": "string",
-            "enum": [
-              "thin",
-              "medium",
-              "thick"
-            ],
-            "enumDescriptions": [
-              "%config.branchBadgeBarThickness.enum.thin%",
-              "%config.branchBadgeBarThickness.enum.medium%",
-              "%config.branchBadgeBarThickness.enum.thick%"
-            ],
-            "default": "thin",
-            "description": "%config.branchBadgeBarThickness%",
-            "order": 5
-          },
           "gitGraphPlus.avatars": {
             "type": "string",
             "enum": [

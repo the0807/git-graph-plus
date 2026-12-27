@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { reflogActionColor } from '../../lib/reflog-action';
@@ -78,16 +78,18 @@
     {/if}
   </SearchField>
 
-  <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={t('reflog.filterRef')} tall>
+  <FilterDropdown bind:open={filter.refOpen} icon="codicon-git-branch" label={selectedRef} active={refActive} tooltip={`${t('reflog.filterRef')}: ${selectedRef}`} tall>
     <BranchMenuSearch bind:value={filter.refQuery} />
     {#each refOptions as ref (ref)}
       <button
-        class="dd-item"
+        class="dd-item menu-row"
         class:active={selectedRef === ref}
+        aria-pressed={selectedRef === ref}
+        use:tooltip={ifCut(ref)}
         onclick={() => pickRef(ref)}
       >
         <span class="dd-radio" class:checked={selectedRef === ref}></span>
-        <span class="dd-ref-name">{ref}</span>
+        <span class="dd-ref-name truncate">{ref}</span>
       </button>
     {/each}
     <BranchMenuMore total={refMatches.length} />
@@ -111,6 +113,7 @@
   <button
     class="square-btn toggle-btn"
     class:active={filter.danglingOnly}
+    aria-pressed={filter.danglingOnly}
     onclick={() => { filter.danglingOnly = !filter.danglingOnly; }}
     aria-label={t('reflog.filterDanglingOnly')}
     use:tooltip={t('reflog.filterDanglingOnly')}
@@ -123,26 +126,25 @@
   /* ── Lost commits toggle ────────────────────────── */
   /* Dangling commits: the warning color, not the usual focus blue. */
   .toggle-btn:hover:not(:disabled) {
-    color: var(--vscode-editorWarning-foreground, #ff9800);
-    border-color: var(--vscode-editorWarning-foreground, #ff9800);
+    color: var(--status-warning);
   }
 
-  .toggle-btn.active {
-    color: var(--vscode-editorWarning-foreground, #ff9800);
-    border-color: var(--vscode-editorWarning-foreground, #ff9800);
-    background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #ff9800) 12%, transparent);
+  .toggle-btn.active:not(:disabled) {
+    border-color: var(--status-warning);
+    color: var(--status-warning);
+    background: color-mix(in srgb, var(--status-warning) 14%, transparent);
   }
 
   /* ── Dropdowns ───────────────────────────────────────── */
 
   .dd-ref-name {
     font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .dd-radio {
-    width: 14px;
-    height: 14px;
+    width: 1.4rem;
+    height: 1.4rem;
     border: 1px solid var(--text-secondary);
     border-radius: 50%;
     flex-shrink: 0;
@@ -156,14 +158,14 @@
   .dd-radio.checked::after {
     content: '';
     position: absolute;
-    inset: 3px;
+    inset: 0.3rem;
     background: var(--vscode-button-background, #0078d4);
     border-radius: 50%;
   }
 
   .action-dot-sm {
-    width: 8px;
-    height: 8px;
+    width: 0.8rem;
+    height: 0.8rem;
     border-radius: 50%;
     flex-shrink: 0;
   }

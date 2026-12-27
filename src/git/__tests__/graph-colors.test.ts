@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_GRAPH_COLORS, GRAPH_COLOR_SCHEMES, HEX_COLOR, SCHEME_ROLE_COLORS, resolveGraphColors, resolveRoleColors } from '../graph-colors';
+import { DEFAULT_GRAPH_COLORS, DEFAULT_LIGHT_GRAPH_COLORS, GRAPH_COLOR_SCHEMES, HEX_COLOR, SCHEME_ROLE_COLORS, lightGraphColors, resolveGraphColors, resolveRoleColors } from '../graph-colors';
 
 interface PackageJson {
   contributes: { configuration: Array<{ properties: Record<string, { enum?: string[] } | undefined> }> };
@@ -47,9 +47,18 @@ describe('resolveGraphColors', () => {
     expect(resolveGraphColors(null)).toEqual(DEFAULT_GRAPH_COLORS);
   });
 
-  it('default palette is the original 12-color set', () => {
+  it('has a default palette for dark and one for light themes, each with 3:1 contrast there', () => {
     expect(DEFAULT_GRAPH_COLORS).toHaveLength(12);
-    expect(DEFAULT_GRAPH_COLORS[0]).toBe('#63b0f4');
+    expect(DEFAULT_LIGHT_GRAPH_COLORS).toHaveLength(12);
+    expect(new Set(DEFAULT_LIGHT_GRAPH_COLORS).size).toBe(12);
+    for (const color of DEFAULT_GRAPH_COLORS) expect(contrast(color, '#1e1e1e'), color).toBeGreaterThanOrEqual(3);
+    for (const color of DEFAULT_LIGHT_GRAPH_COLORS) expect(contrast(color, '#ffffff'), color).toBeGreaterThanOrEqual(3);
+  });
+
+  it('takes the light palette only for the default one', () => {
+    expect(lightGraphColors(resolveGraphColors([]))).toBe(DEFAULT_LIGHT_GRAPH_COLORS);
+    expect(lightGraphColors(resolveGraphColors([], 'highContrast'))).toBeUndefined();
+    expect(lightGraphColors(resolveGraphColors(['#123456']))).toBeUndefined();
   });
 
   it('uses the chosen scheme when no custom colors are set', () => {

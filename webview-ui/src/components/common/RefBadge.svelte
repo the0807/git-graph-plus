@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { Ref } from '../../lib/types';
-  import { isWorktreeRef, refBadgeColor, refLabel } from '../../lib/ref-badge';
+  import { isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../../lib/ref-badge';
   import { withRemoteAddress } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
@@ -15,26 +15,19 @@
 
 <span
   class="ref-badge"
-  class:badge-fixed={ref.type === 'tag' || worktree}
   class:badge-head={ref.type === 'head'}
   style="--badge-color: {refBadgeColor(ref, worktree, laneColor)};"
   use:tooltip={ref.type === 'remote-branch' && ref.remote ? withRemoteAddress(refLabel(ref), ref.remote) : ifCut(refLabel(ref))}
 >
-  {#if icon}
-    <i class="codicon codicon-{icon} ref-icon"></i>
-  {:else if ref.type === 'remote-branch'}
-    <i class="codicon codicon-cloud ref-icon"></i>
-  {:else if ref.type === 'tag'}
-    <i class="codicon codicon-tag ref-icon"></i>
-  {/if}
+  <span class="badge-mark">
+    {#each icon ? [icon] : refBadgeIcons(ref, worktree) as name}<i class="codicon codicon-{name}"></i>{/each}
+  </span>
   <span class="ref-name truncate">{refLabel(ref)}</span>
 </span>
 
 <style>
   .ref-badge {
-    gap: 4px;
     max-width: 100%;
-    line-height: 1.4;
     cursor: default;
   }
 </style>

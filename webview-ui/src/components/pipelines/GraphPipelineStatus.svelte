@@ -68,7 +68,7 @@
     display: flex;
     flex-shrink: 0;
     margin-left: auto;
-    padding: 2px;
+    padding: 0.2rem;
     background: transparent;
   }
 

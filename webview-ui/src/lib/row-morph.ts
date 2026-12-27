@@ -1,4 +1,4 @@
-import { ROW_HEIGHT } from './graph-viewport';
+import { rowHeight } from './graph-viewport';
 
 /**
  * How the rows of one graph become those of another: rows that go shrink to
@@ -55,11 +55,11 @@ export function rowMorph(before: readonly string[], after: readonly string[]): R
     }
   }
   const map = (rows: readonly string[], counts: number[], otherCount: number) => (y: number): number => {
-    const row = Math.floor(y / ROW_HEIGHT);
+    const row = Math.floor(y / rowHeight());
     if (row < 0) return y;
-    if (row >= rows.length) return y + (otherCount - rows.length) * ROW_HEIGHT;
+    if (row >= rows.length) return y + (otherCount - rows.length) * rowHeight();
     // A row that comes or goes has no height there.
-    return counts[row] * ROW_HEIGHT + (kept.has(rows[row]) ? y - row * ROW_HEIGHT : 0);
+    return counts[row] * rowHeight() + (kept.has(rows[row]) ? y - row * rowHeight() : 0);
   };
   return {
     fromOld: map(after, above.after, before.length),

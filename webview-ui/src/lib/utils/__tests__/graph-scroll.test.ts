@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { graphColumns, ROW_HEIGHT } from '../../graph-viewport';
+import { graphColumns, rowHeight } from '../../graph-viewport';
 import { graphViewStore } from '../../stores/graph-view';
 import { uiStore } from '../../stores/ui.svelte';
 import { GraphScroll } from '../graph-scroll.svelte';
@@ -53,9 +53,9 @@ describe('GraphScroll', () => {
   it('centers a row below the header, and says when there is no layout to scroll', () => {
     expect(scroll.center('50')).toBe(true);
     finishGlide();
-    expect(el.scrollTop).toBe(50 * ROW_HEIGHT + ROW_HEIGHT / 2 - 150);
+    expect(el.scrollTop).toBe(50 * rowHeight() + rowHeight() / 2 - 150);
     scroll.scrollIntoView('gone', 'center');
-    expect(el.scrollTop).toBe(50 * ROW_HEIGHT + ROW_HEIGHT / 2 - 150);
+    expect(el.scrollTop).toBe(50 * rowHeight() + rowHeight() / 2 - 150);
     resize(el, { clientHeight: 0 });
     expect(scroll.center('10')).toBe(false);
   });
@@ -64,11 +64,11 @@ describe('GraphScroll', () => {
     graphViewStore.anchor = { hash: '40', offset: 7 };
     scroll.notePlace();
     scroll.keepPlace([]);
-    expect([el.scrollTop, scroll.top]).toEqual([40 * ROW_HEIGHT + 7, 40 * ROW_HEIGHT + 7]);
+    expect([el.scrollTop, scroll.top]).toEqual([40 * rowHeight() + 7, 40 * rowHeight() + 7]);
   });
 
   it('goes straight to near a far row and glides the rest, from the side it came from', () => {
-    const target = (row: number) => row * ROW_HEIGHT + ROW_HEIGHT / 2 - 150;
+    const target = (row: number) => row * rowHeight() + rowHeight() / 2 - 150;
     scroll.center('90');
     expect(el.scrollTop).toBe(target(90) - 480);
     runFrames(0);
@@ -106,7 +106,7 @@ describe('GraphScroll', () => {
     resize(el, { clientHeight: 180 });
     scroll.handleResize();
     expect(el.scrollTop).toBeGreaterThan(0);
-    expect(10 * ROW_HEIGHT).toBeLessThanOrEqual(el.scrollTop + 150);
+    expect(10 * rowHeight()).toBeLessThanOrEqual(el.scrollTop + 150);
 
     el.scrollTop = 0;
     uiStore.selectedCommitHash = '60';

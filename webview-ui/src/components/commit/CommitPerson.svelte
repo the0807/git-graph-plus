@@ -6,8 +6,8 @@
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit, CommitSignature } from '../../lib/types';
-  import { tooltip } from '../../lib/actions/tooltip';
-  import { displayName } from '../../lib/utils/github-login';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
+  import { displayName, personTooltip } from '../../lib/utils/github-login';
 
   interface Props {
     label: string;
@@ -27,12 +27,16 @@
     {/if}
     <div class="person-details">
       <div class="person-name">
-        {displayName(person.name, person.email)}
-        <span class="person-email">&lt;{person.email}&gt;</span>
+        <span class="person-id" use:tooltip={ifCut(personTooltip(person.name, person.email))}>
+          <span class="truncate">{displayName(person.name, person.email)}</span>
+          <span class="person-email truncate">&lt;{person.email}&gt;</span>
+        </span>
         {#if signature && signature.status !== 'none'}
           <i
             class="codicon codicon-{signature.status === 'good' ? 'pass' : 'question'} sig-glyph sig-glyph-{signature.status}"
             in:arrivalFade
+            role="img"
+            aria-label={signature.status === 'good' ? t('signature.verified') : t('signature.unverified')}
             use:tooltip={signature.status === 'good' ? t('signature.verified') : t('signature.unverified')}
           ></i>
         {/if}
@@ -44,24 +48,20 @@
 
 <style>
   .info-column {
-    flex: 1;
+    flex: 1 1 18rem;
     min-width: 0;
   }
 
   .info-label {
-    font-size: 0.85em;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    font-size: var(--text-sm);
     color: var(--text-secondary);
-    margin-bottom: 4px;
-    opacity: 0.8;
-    text-transform: uppercase;
+    margin-bottom: 0.4rem;
   }
 
   .person-info {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: 0.8rem;
   }
 
   .avatar-lg {
@@ -80,44 +80,45 @@
     height: 2.8em;
   }
 
+  .person-name,
+  .person-id {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
   .person-name {
     font-weight: 600;
     line-height: 1.2;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
+  .person-id > .truncate { min-width: 0; }
+
   .person-email {
+    /* Gives way before the name does. */
+    flex-shrink: 1000;
     font-weight: 400;
-    color: var(--text-secondary);
     font-size: 0.92em;
-    opacity: 0.7;
+    color: var(--text-secondary);
   }
 
   .person-date {
     font-size: 0.92em;
     color: var(--text-secondary);
-    margin-top: 2px;
-    opacity: 0.8;
+    margin-top: 0.2rem;
   }
 
-  /* Inline status glyph shown right after the author email. The single space
-     between the email span and this icon comes from the markup whitespace, so
-     no extra left margin (which would read as a double space). */
   .sig-glyph {
+    flex-shrink: 0;
     font-size: 0.95em;
-    vertical-align: middle;
   }
 
   .sig-glyph-good {
-    color: var(--vscode-testing-iconPassed, #4caf50);
+    color: var(--status-success);
   }
 
   .sig-glyph-unverified {
-    color: var(--vscode-editorWarning-foreground, #d7a000);
+    color: var(--status-warning);
   }
 </style>

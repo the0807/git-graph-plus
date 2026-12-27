@@ -1,5 +1,7 @@
 import { mount } from 'svelte';
 import menus from 'virtual:sidebar-menus';
+import '../../webview-ui/src/styles/icons.css';
+import '../../webview-ui/src/styles/tokens.css';
 import '../../webview-ui/src/styles/global.css';
 import '../../webview-ui/src/styles/shared.css';
 import '../../webview-ui/src/styles/motion.css';

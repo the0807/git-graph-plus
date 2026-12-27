@@ -106,6 +106,8 @@ export class PanelRepos {
     } catch (err) {
       // The dropdown keeps the last list it had; say why it didn't update.
       logWarning('listing the repositories failed', err);
+      // The toolbar shows nothing of the repository before the first one.
+      if (this.known.length === 0) this.postWithActive();
     }
   }
 }

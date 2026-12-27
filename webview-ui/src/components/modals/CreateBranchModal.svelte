@@ -10,7 +10,7 @@
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
   import { remoteOptions } from '../../lib/remote-address';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
@@ -47,15 +47,15 @@
 <Modal title={t('createBranch.title')} {onClose} wide={!!commitItem}>
   <p class="modal-desc">{t('createBranch.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={isStartPointHash ? shortHash(startPoint) : startPoint} class="modal-pill modal-pill--source"><i class="codicon {isStartPointHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{isStartPointHash ? shortHash(startPoint) : startPoint}</span></span>
+    <span use:tooltip={isStartPointHash ? startPoint : ifCut(startPoint)} class="modal-pill modal-pill--source"><i class="codicon {isStartPointHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{isStartPointHash ? shortHash(startPoint) : startPoint}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
+    <span use:tooltip={ifCut(name.trim() || '...')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createBranch.commit')} />{/if}
   {#if asksRemote && publishRemote}
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('createBranch.remote')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="create-branch-remote-label">{t('createBranch.remote')}</div>
+      <ColorSelect labelledby="create-branch-remote-label"
         options={remoteOptions(remoteNames)}
         value={publishRemote}
         onChange={(v) => { pickedRemote = v; }}

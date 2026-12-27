@@ -64,6 +64,12 @@ const LIGHT: Record<string, string> = {
   'textLink-foreground': '#005fb8',
   'textLink-activeForeground': '#005fb8',
   'scrollbarSlider-background': 'rgba(100, 100, 100, 0.4)',
+  // The fallbacks in tokens.css are for a dark background.
+  'charts-orange': '#b35900',
+  'charts-green': '#2e7d32',
+  'charts-yellow': '#8f6200',
+  'charts-red': '#c72e2e',
+  'charts-purple': '#652d90',
 };
 
 /** Used in place of the blue where the theme's `primary` has a hue. */

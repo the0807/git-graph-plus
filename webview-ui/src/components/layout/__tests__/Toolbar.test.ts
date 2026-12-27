@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import Toolbar from '../Toolbar.svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
+import { applyStoreMessage } from '../../../lib/store-messages';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
@@ -282,7 +283,39 @@ describe('Toolbar — branch badges', () => {
     }
   });
 
+  it('shows the branch with the repository, which would push it aside', async () => {
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }];
+    const { container } = render(Toolbar);
+    expect(container.querySelector('.branch-name')).toBeNull();
+    uiStore.repos = [{ path: '/r/app', name: 'app', type: 'root' }];
+    uiStore.activeRepo = '/r/app';
+    await tick();
+    expect(container.querySelector('.repo-name')?.textContent?.trim()).toBe('app');
+    expect(container.querySelector('.branch-name')?.textContent).toBe('main');
+  });
+
+  it('marks the branch button as one that opens a menu', () => {
+    const { container } = render(Toolbar);
+    const marked = [...container.querySelectorAll('.toolbar-btn:has(> .codicon-chevron-down)')];
+    expect(marked.map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-haspopup')])).toEqual([['Branch Actions', 'true']]);
+  });
+
+  it('hides the branch of the repository it switched away from', async () => {
+    const branch = (name: string) => ({ name, current: true, ahead: 0, behind: 0, hash: 'h' });
+    branchStore.branches = [branch('main')];
+    uiStore.activeRepo = '/r/app';
+    const { container } = render(Toolbar);
+    expect(container.querySelector('.branch-name')?.textContent).toBe('main');
+    applyStoreMessage({ type: 'repoChanged', payload: { what: 'repo' } });
+    await tick();
+    expect(container.querySelector('.branch-name')).toBeNull();
+    branchStore.setData({ head: { detached: false, hash: 'h' }, branches: [branch('dev')], tags: [], remotes: [], stashes: [], worktrees: [] });
+    await tick();
+    expect(container.querySelector('.branch-name')?.textContent).toBe('dev');
+  });
+
   it('shows only the short SHA with a commit icon when HEAD is detached', () => {
+    uiStore.activeRepo = '/r/app';
     branchStore.branches = [{ name: 'main', current: false, ahead: 0, behind: 0, hash: 'h' }];
     branchStore.head = { detached: true, hash: 'abc1234def567' };
     const { container } = render(Toolbar);
@@ -535,7 +568,11 @@ describe('Toolbar — flow buttons', () => {
       await fireEvent.click(getFlow(container));
       postFromHost('flowStatus', { cli: 'next', initialized: true, config });
       const item = () => [...container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item')].find(i => i.textContent?.trim() === label);
-      await waitFor(() => expect(item()).toBeDefined());
+      await waitFor(async () => {
+        const flyout = container.querySelector('.flow-submenu-wrapper');
+        if (flyout) await fireEvent.mouseEnter(flyout);
+        expect(item()).toBeDefined();
+      });
       await fireEvent.click(item()!);
       expect(openFlowStart).toHaveBeenLastCalledWith(type);
     }
@@ -552,6 +589,8 @@ describe('Toolbar — flow buttons', () => {
       return found!;
     });
     trigger.focus();
+    await tick();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(trigger, { key: 'ArrowRight' });
     const inside = [...trigger.parentElement!.querySelectorAll<HTMLElement>('.flow-submenu button')];
     expect(document.activeElement).toBe(inside[0]);
@@ -573,9 +612,14 @@ describe('Toolbar — flow buttons', () => {
           release: ['release/1.0'],
           hotfix: ['hotfix/2.1'],
         });
-      await waitFor(() => {
-        expect(container.querySelector('.flow-dropdown')?.textContent ?? '').toContain(branchName);
-      });
+      const wrappers = () => [...container.querySelectorAll<HTMLElement>('.flow-submenu-wrapper')];
+      await waitFor(() => expect(wrappers()).not.toHaveLength(0));
+      expect(container.querySelector('.flow-submenu')).toBeNull();
+      for (const wrapper of wrappers()) {
+        await fireEvent.mouseEnter(wrapper);
+        if (wrapper.textContent?.includes(branchName)) break;
+        await fireEvent.mouseLeave(wrapper);
+      }
       const target = Array.from(container.querySelectorAll<HTMLButtonElement>('.flow-dropdown-item'))
         .find(i => i.textContent?.trim() === branchName)!;
       await fireEvent.click(target);

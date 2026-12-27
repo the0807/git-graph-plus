@@ -11,10 +11,10 @@
   const total = $derived(commits ? `${commits.hashes.length}${commits.truncated ? '+' : ''}` : '');
 </script>
 
-<GraphBanner icon="history" text={t('graph.fileHistoryBanner', { path: fileHistoryStore.path ?? '' })} onClear={fileHistoryStore.close}>
+<GraphBanner icon="history" title={t('graph.fileHistoryBanner')} text={fileHistoryStore.path ?? ''} onClear={fileHistoryStore.close}>
   {#if commits}
     <span class="history-count" role="status">
-      {commits.hashes.length === 0 ? t('graph.noResults') : `${fileHistoryStore.index < 0 ? '-' : fileHistoryStore.index + 1}/${total}`}
+      {commits.hashes.length === 0 ? t('graph.noResults') : fileHistoryStore.index < 0 ? total : `${fileHistoryStore.index + 1}/${total}`}
     </span>
     <button class="banner-btn" disabled={!fileHistoryStore.canStep(-1)} aria-label={t('graph.fileHistoryNewer')} use:tooltip={t('graph.fileHistoryNewer')} onclick={() => fileHistoryStore.step(-1)}>
       <i class="codicon codicon-chevron-up"></i>
@@ -23,7 +23,7 @@
       <i class="codicon codicon-chevron-down"></i>
     </button>
   {:else}
-    <span class="spinner" role="status" aria-label={t('common.loading')}></span>
+    <span class="motion-wait"><span class="spinner" role="status" aria-label={t('common.loading')}></span></span>
   {/if}
 </GraphBanner>
 

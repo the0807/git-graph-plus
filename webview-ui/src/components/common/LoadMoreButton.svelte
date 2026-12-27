@@ -24,19 +24,19 @@
   .load-more-row {
     display: flex;
     justify-content: center;
-    padding: 10px 0 12px;
+    padding: 1rem 0 1.2rem;
   }
 
   .load-more-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 16px;
+    gap: 0.6rem;
+    padding: 0.5rem 1.6rem;
     font-size: inherit;
     background: transparent;
     color: var(--text-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     cursor: pointer;
   }
 

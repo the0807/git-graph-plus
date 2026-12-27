@@ -12,7 +12,7 @@ it('draws the mark on a checked control in the text color of a button', () => {
     .flatMap(file => [...readFileSync(join(SRC, file), 'utf8').matchAll(/^ *([^\n{}]*checked[^\n{}]*::after\)?) \{([^}]*)\}/gm)]
       .map(([, selector, body]) => ({ name: `${file}: ${selector}`, selector, body })))
     .filter(({ selector }) => !/--danger/.test(selector));
-  expect(rules.length).toBeGreaterThanOrEqual(5);
+  expect(rules.length).toBeGreaterThanOrEqual(3);
   // A mark in the button color itself stands on an unfilled control.
   const follows = /(?:border|background): (?:solid )?var\(--vscode-button-(?:foreground|background), /;
   expect(rules.filter(({ body }) => !follows.test(body)).map(({ name }) => name)).toEqual([]);

@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from '../App.svelte';
 import { makeCommit, makeGraphData } from '../components/graph/__tests__/CommitGraph.helpers';
-import { ROW_HEIGHT } from '../lib/graph-viewport';
+import { rowHeight } from '../lib/graph-viewport';
 import { uiStore } from '../lib/stores/ui.svelte';
 import { getVsCodeApi } from '../lib/vscode-api';
 import { postFromHost } from './host-reply';
@@ -24,5 +24,5 @@ it('goes back to the commit and the place of before it was loaded again', async 
   postFromHost('logData', { ...makeGraphData(Array.from({ length: 60 }, (_, i) => makeCommit(`h${i}`, `c${i}`))), currentLimit: 300 });
   await tick();
   expect(uiStore.selectedCommitHash).toBe('h30');
-  expect(container.querySelector('.commit-graph')!.scrollTop).toBe(25 * ROW_HEIGHT + 4);
+  expect(container.querySelector('.commit-graph')!.scrollTop).toBe(25 * rowHeight() + 4);
 });

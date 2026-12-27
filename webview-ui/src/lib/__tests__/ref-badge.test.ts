@@ -1,6 +1,6 @@
 import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
 import { describe, it, expect } from 'vitest';
-import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refLabel } from '../ref-badge';
+import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../ref-badge';
 import type { Ref } from '../types';
 
 const ref = (type: Ref['type'], name: string, remote = ''): Ref =>
@@ -10,6 +10,14 @@ describe('refLabel', () => {
   it('prefixes a remote branch with its remote', () => {
     expect(refLabel(ref('remote-branch', 'main', 'origin'))).toBe('origin/main');
     expect(refLabel(ref('branch', 'feat/a'))).toBe('feat/a');
+  });
+});
+
+describe('refBadgeIcons', () => {
+  it('names the kind of every ref, with the check mark first on the current branch', () => {
+    const kinds = [ref('branch', 'a'), ref('head', 'a'), ref('remote-branch', 'a', 'origin'), ref('tag', 'v1'), ref('stash', 'stash@{0}')];
+    expect(kinds.map(r => refBadgeIcons(r, false))).toEqual([['git-branch'], ['check'], ['cloud'], ['tag'], ['archive']]);
+    expect(kinds.slice(0, 2).map(r => refBadgeIcons(r, true))).toEqual([['worktree'], ['check', 'worktree']]);
   });
 });
 

@@ -287,7 +287,6 @@ export type ExtensionMessage =
   | { type: 'setDoubleClickCheckout'; payload: { commitRow: boolean; refBadge: boolean } }
   | { type: 'setAvatarMode'; payload: { mode: AvatarMode } }
   | { type: 'setDateFormat'; payload: DateFormatSettings }
-  | { type: 'setBadgeBarThickness'; payload: { width: number } }
   /** VS Code's `editor.tabSize`, for the diff view. */
   | { type: 'setTabSize'; payload: { size: number } }
   | { type: 'setGraphColors'; payload: GraphColorSettings }

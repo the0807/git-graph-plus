@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type { BranchCleanup, CleanupBranch, CleanupCandidate } from '../../../../src/git/types';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
@@ -76,8 +76,8 @@
         <section>
           <label class="modal-checkbox clean-up-header">
             <input type="checkbox" checked={allPicked(rows)} indeterminate={!allPicked(rows) && somePicked(rows)} onchange={e => pick(rows, e.currentTarget.checked)} />
-            <span class="clean-up-label" use:tooltip={label}>{label}</span>
-            <span class="clean-up-count">{rows.length}</span>
+            <span class="clean-up-label" use:tooltip={ifCut(label)}>{label}</span>
+            <span class="clean-up-count count-pill">{rows.length}</span>
           </label>
           <ul>
             {#each rows as row (row.name)}
@@ -87,13 +87,13 @@
                   <span class="clean-up-branch">
                     <span class="clean-up-line">
                       <i class="codicon codicon-git-branch"></i>
-                      <span class="clean-up-name" use:tooltip={row.name}>{row.name}</span>
+                      <span class="clean-up-name" use:tooltip={ifCut(row.name)}>{row.name}</span>
                       {#if row.unmerged}<span class="clean-up-unmerged">{unmergedText(row.unmerged)}</span>{/if}
                     </span>
                     <!-- Its last commit, to tell what the branch was for. -->
                     <span class="clean-up-line clean-up-commit">
                       <span class="clean-up-hash" use:tooltip={row.hash}>{shortHash(row.hash)}</span>
-                      <span class="clean-up-subject" use:tooltip={row.subject}>{row.subject}</span>
+                      <span class="clean-up-subject" use:tooltip={ifCut(row.subject)}>{row.subject}</span>
                       <CommitMeta author={row.author} authorEmail={row.authorEmail} date={row.date} />
                     </span>
                   </span>
@@ -109,7 +109,7 @@
     {#if losesCommits}
       <ModalWarning text={t('cleanUp.unmergedWarning')} />
     {/if}
-    <div class="form-actions clean-up-actions">
+    <div class="form-actions">
       {#if total > 0}
         <!-- Where the other modals tell whether there will be conflicts. -->
         <span class="modal-status" class:is-warning={losesCommits} class:is-success={chosen.length > 0 && !losesCommits} role="status">
@@ -134,32 +134,35 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 0.6rem;
     margin: 0;
-    padding: 24px 0;
+    padding: 2.4rem 0;
     color: var(--text-secondary);
   }
   .clean-up-list {
-    margin-bottom: 10px;
+    margin-bottom: 1rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
-    max-height: min(46vh, 420px);
+    max-height: min(46vh, 42rem);
     overflow-x: hidden;
     overflow-y: auto;
   }
   .clean-up-list ul {
     list-style: none;
     margin: 0;
-    padding: 4px 0;
+    padding: 0;
+  }
+  .clean-up-list li + li {
+    border-top: 1px solid var(--border-color);
   }
   .clean-up-header {
     position: sticky;
     top: 0;
     z-index: 1;
-    gap: 8px;
-    padding: 7px 12px;
+    gap: 0.8rem;
+    padding: 0.7rem 1.2rem;
     /* The tint lies over the modal's own color, as rows scroll beneath. */
-    background: linear-gradient(rgba(128, 128, 128, 0.12), rgba(128, 128, 128, 0.12)), var(--vscode-editorWidget-background, var(--bg-secondary));
+    background: linear-gradient(var(--fill), var(--fill)), var(--vscode-editorWidget-background, var(--bg-secondary));
     border-bottom: 1px solid var(--border-color);
   }
   section + section .clean-up-header {
@@ -170,26 +173,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text-primary);
     font-weight: 600;
-  }
-  .clean-up-count {
-    flex-shrink: 0;
-    padding: 0 6px;
-    border-radius: 8px;
-    background: rgba(128, 128, 128, 0.25);
-    font-size: 11px;
   }
   /* The whole row is the checkbox's label, so a click anywhere picks it. */
   .clean-up-row {
     align-items: flex-start;
-    gap: 8px;
-    padding: 5px 12px;
-    line-height: 18px;
+    gap: 0.8rem;
+    padding: 0.5rem 1.2rem;
+    line-height: 1.8rem;
+    transition: background var(--motion-hover);
   }
   /* On the line of the branch's name, whose icon is as large. */
   .clean-up-row input {
-    margin: 2px 0;
+    margin: 0.2rem 0;
   }
   .clean-up-row:hover {
     background: var(--bg-hover);
@@ -201,14 +197,14 @@
   .clean-up-line {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
     min-width: 0;
   }
   .clean-up-commit {
     align-items: baseline;
     /* Under the branch's name: past its icon and gap. */
-    padding-left: 20px;
-    font-size: 11px;
+    padding-left: 2rem;
+    font-size: var(--text-xs);
   }
   .clean-up-hash {
     flex-shrink: 0;
@@ -223,7 +219,7 @@
   }
   .clean-up-row .codicon {
     flex-shrink: 0;
-    font-size: 14px;
+    font-size: 1.4rem;
   }
   .clean-up-name {
     flex: 1;
@@ -231,17 +227,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text-primary);
   }
   .clean-up-unmerged {
     flex-shrink: 0;
-    padding: 0 6px;
-    border-radius: 8px;
+    padding: 0 0.6rem;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--status-warning) 15%, transparent);
     color: var(--status-warning);
-    font-size: 11px;
-  }
-  .clean-up-actions {
-    align-items: center;
+    font-size: var(--text-xs);
   }
 </style>

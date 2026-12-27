@@ -20,14 +20,4 @@
   }[action]);
 </script>
 
-<button class="list-btn" aria-label={label} use:tooltip={label} {onclick}><i class="codicon codicon-{icon}"></i></button>
-
-<style>
-  .list-btn {
-    display: flex;
-    flex-shrink: 0;
-    padding: 5px;
-    background: transparent;
-    color: var(--text-secondary);
-  }
-</style>
+<button class="list-btn icon-btn" aria-label={label} use:tooltip={label} {onclick}><i class="codicon codicon-{icon}"></i></button>

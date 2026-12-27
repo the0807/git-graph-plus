@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { JobAction, PipelineJob, PipelineStep } from '../../../../src/pipelines/types';
   import { SvelteMap } from 'svelte/reactivity';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { foldSlide } from '../../lib/fold-slide';
   import { t } from '../../lib/i18n/index.svelte';
   import { hasOutput } from '../../lib/log-steps';
-  import { elapsed, waited } from '../../lib/pipeline-format';
+  import { elapsed, jobTime, waited } from '../../lib/pipeline-format';
   import { ACTION_ICONS } from '../../lib/pipeline-rerun';
   import PipelineIcon from './PipelineIcon.svelte';
 
@@ -54,14 +54,14 @@
 
 {#snippet stepRow(step: PipelineStep)}
   <PipelineIcon state={step.state} />
-  <span class="name truncate" use:tooltip={step.name}>{step.name}</span>
-  {#if step.state !== 'pending'}<span class="time">{elapsed(step, now)}</span>{/if}
+  <span class="name truncate" use:tooltip={ifCut(step.name)}>{step.name}</span>
+  {#if jobTime(step, now)}<span class="time">{jobTime(step, now)}</span>{/if}
 {/snippet}
 
 <div class="jobs motion-content" class:has-actions={hasActions} role="group" aria-label={t('pipelines.jobs')}>
   {#each jobs as job, i (job.id)}
     {@const action = actionOf(job)}
-    {#if job.stage && job.stage !== jobs[i - 1]?.stage}<div class="stage truncate">{job.stage}</div>{/if}
+    {#if job.stage && job.stage !== jobs[i - 1]?.stage}<div class="stage truncate" use:tooltip={ifCut(job.stage)}>{job.stage}</div>{/if}
     <div class="job-row" class:no-action={!action} class:shown={job.id === shown} class:selected={job.id === shown && (pickedStep === null || !isOpen(job.id))}>
       {#if job.steps.length > 0}
         <button class="fold" aria-label={t('pipelines.stepsOf', { name: job.name })} aria-expanded={isOpen(job.id)} onclick={() => chosen.set(job.id, !isOpen(job.id))}>
@@ -73,19 +73,19 @@
       <button
         class="job"
         aria-pressed={job.id === shown}
-        use:tooltip={job.allowFailure ? t('pipelines.allowedToFail', { name: job.name }) : job.name}
+        use:tooltip={job.allowFailure ? t('pipelines.allowedToFail', { name: job.name }) : ifCut(job.name)}
         onclick={() => pick(job.id)}
       >
         <PipelineIcon state={job.state} />
         <span class="name truncate">{job.name}</span>
-        {#if job.state !== 'pending'}
-          <span class="time" use:tooltip={timesOf(job)}>{elapsed(job, now)}</span>
-        {:else if waited(job, now)}
+        {#if jobTime(job, now)}
+          <span class="time" use:tooltip={timesOf(job)}>{jobTime(job, now)}</span>
+        {:else if job.state === 'pending' && waited(job, now)}
           <span class="time">{t('pipelines.waiting', { time: waited(job, now) })}</span>
         {/if}
       </button>
       {#if action}
-        <button class="job-action" disabled={changing} aria-label="{t(`${action}Job.title`)}: {job.name}" use:tooltip={t(`${action}Job.title`)} onclick={() => onAction(job, action)}>
+        <button class="job-action icon-btn" disabled={changing} aria-label="{t(`${action}Job.title`)}: {job.name}" use:tooltip={t(`${action}Job.title`)} onclick={() => onAction(job, action)}>
           <i class="codicon codicon-{ACTION_ICONS[action]}"></i>
         </button>
       {/if}
@@ -109,15 +109,15 @@
   .jobs {
     width: var(--jobs-width);
     /* The log keeps some room, however wide this was made. */
-    max-width: calc(100% - 240px);
+    max-width: calc(100% - 24rem);
     flex-shrink: 0;
     overflow: auto;
-    padding: 6px 0;
+    padding: 0.6rem 0;
   }
 
   .stage {
-    padding: 6px 12px 2px;
-    font-size: 11px;
+    padding: 0.6rem 1.2rem 0.2rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-secondary);
   }
@@ -125,33 +125,34 @@
   .job-row {
     display: flex;
     align-items: center;
+    transition: background var(--motion-hover);
   }
 
   .fold, .no-fold {
-    width: 24px;
+    width: 2.4rem;
     flex-shrink: 0;
   }
 
   .fold {
     display: flex;
     justify-content: center;
-    padding: 5px 0;
-    margin-left: 4px;
+    padding: 0.5rem 0;
+    margin-left: 0.4rem;
     background: transparent;
     color: inherit;
     border-radius: 0;
   }
 
-  .no-fold { margin-left: 4px; }
-  .fold + .job, .no-fold + .job { padding-left: 2px; }
+  .no-fold { margin-left: 0.4rem; }
+  .fold + .job, .no-fold + .job { padding-left: 0.2rem; }
 
   .job, .step {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 0.7rem;
     width: 100%;
     min-width: 0;
-    padding: 5px 12px;
+    padding: 0.5rem 1.2rem;
     text-align: left;
   }
 
@@ -163,11 +164,7 @@
   .job, .step { border-radius: 0; }
 
   .job-action {
-    display: flex;
-    flex-shrink: 0;
-    margin-right: 6px;
-    padding: 3px;
-    background: transparent;
+    margin-right: 0.6rem;
     color: inherit;
   }
 
@@ -184,9 +181,9 @@
   :is(.fold, .job, button.step):focus-visible { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: -1px; }
 
   /* A button's line height, also before the log makes it one: the rows would move. */
-  .step { padding: 3px 12px 3px 40px; font-size: 12px; line-height: normal; }
+  .step { padding: 0.3rem 1.2rem 0.3rem 4rem; font-size: var(--text-sm); line-height: normal; }
   /* The times stay in line with those before a button. */
-  .has-actions :is(.no-action .job, .step) { padding-right: 40px; }
+  .has-actions :is(.no-action .job, .step) { padding-right: 4.2rem; }
   .name { flex: 1; min-width: 0; }
   .time { white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 </style>

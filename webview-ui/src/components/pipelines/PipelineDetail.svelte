@@ -29,6 +29,7 @@
   import PipelineIcon from './PipelineIcon.svelte';
   import PipelineJobs from './PipelineJobs.svelte';
   import PipelineRef from './PipelineRef.svelte';
+  import { rem } from '../../lib/ui-scale.svelte';
 
   // One run: its jobs, and the log of one of them. Its owner makes a new one
   // for another run.
@@ -113,6 +114,8 @@
   const canChange = $derived(data.mayChange && data.remote !== null);
   const actions = $derived(canChange ? headerActions(data.forge, run, scopes, job) : []);
   const ACTION_LABELS = { rerun: 'rerunPipeline.rerun', cancel: 'common.cancel' } as const satisfies Record<JobAction, string>;
+  /** Whether the host was asked for it: a job's own is told from its row. */
+  const changes = (action: JobAction) => pipelineStore.changing === `${action}Pipeline`;
   let menu = $state.raw<{ action: JobAction; x: number; y: number; items: MenuItem[] } | null>(null);
 
   function changeJob({ id, name }: PipelineJob, action: JobAction) {
@@ -151,11 +154,11 @@
   const openUrl = (url: string) => getVsCodeApi().postMessage({ type: 'openExternalUrl', payload: { url } });
 </script>
 
-{#snippet failure(text: string, retry: (() => void) | null)}
+{#snippet failure(text: string, retry: (() => void) | null, asking: boolean)}
   <div class="wait" role="status">
     <i class="codicon codicon-warning"></i>
     <div>{text}</div>
-    {#if retry}<button class="labelled" onclick={retry}><i class="codicon codicon-refresh"></i> {t('pipelines.checkAgain')}</button>{/if}
+    {#if retry}<button class="labelled" disabled={asking} aria-busy={asking} onclick={retry}>{#if asking}<span class="spinner"></span>{:else}<i class="codicon codicon-refresh"></i>{/if} {t('pipelines.checkAgain')}</button>{/if}
   </div>
 {/snippet}
 
@@ -169,12 +172,12 @@
         <span class:secondary={!!run.name}>#{run.number}</span>
         <PipelineRef {run} />
       </div>
-      {#if runTitle(run)}<div class="commit-title truncate" use:tooltip={runTitle(run)}>{runTitle(run)}</div>{/if}
+      {#if runTitle(run)}<div class="commit-title truncate" use:tooltip={ifCut(runTitle(run))}>{runTitle(run)}</div>{/if}
       <div class="facts">
         <span class="state {run.state}">{t(`pipelines.state.${run.state}`)}</span>
         {#if runTime(run, clock.now)}<span class="time">{runTime(run, clock.now)}</span>{/if}
         <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt, 'narrow')}</span>
-        {#if run.actor}<span class="truncate">{run.actor}</span>{/if}
+        {#if run.actor}<span class="truncate" use:tooltip={ifCut(run.actor)}>{run.actor}</span>{/if}
         <button
           class="commit"
           onmouseenter={(e) => preview.enter(e, run.hash)}
@@ -188,23 +191,24 @@
       <button
         class="labelled"
         disabled={pipelineStore.changing !== null}
+        aria-busy={changes(action)}
         use:tooltip={targets.length === 1 && targets[0] === 'Job' ? job?.name : undefined}
         aria-haspopup={targets.length > 1 ? 'menu' : undefined}
         aria-expanded={targets.length > 1 ? open : undefined}
         onmousedown={(e) => { if (open) e.stopPropagation(); /* The click closes it; the menu would first, and the click open it again. */ }}
         onclick={(e) => { if (targets.length > 1) toggleMenu(action, targets, e.currentTarget); else start(action, targets[0]); }}
       >
-        <i class="codicon codicon-{ACTION_ICONS[action]}"></i>
+        {#if changes(action)}<span class="spinner"></span>{:else}<i class="codicon codicon-{ACTION_ICONS[action]}"></i>{/if}
         {targets.length > 1 ? t(ACTION_LABELS[action]) : t(`${action}${targets[0]}.title`)}
-        {#if targets.length > 1}<i class="codicon codicon-chevron-down"></i>{/if}
+        {#if targets.length > 1}<i class="codicon codicon-chevron-down menu-arrow motion-turn"></i>{/if}
       </button>
     {/each}
     <button class="icon-btn" aria-label={t('pipelines.openInBrowser')} use:tooltip={t('pipelines.openInBrowser')} onclick={() => openUrl(run.url)}><i class="codicon codicon-link-external"></i></button>
   </div>
 
-  <div class="detail-body" style="--jobs-width: {uiPrefs.pipelineJobsWidth}px;">
+  <div class="detail-body" style="--jobs-width: {rem(uiPrefs.pipelineJobsWidth)};">
     {#if detail.jobs === null && detail.jobsFailed}
-      {@render failure(t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), () => detail.loadJobs())}
+      {@render failure(t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), () => detail.loadJobs(), detail.loadingJobs)}
     {:else if detail.jobs !== null && job === null}
       <div class="wait">{t('pipelines.noJobs')}</div>
     {:else}
@@ -240,7 +244,7 @@
           <JobLog bind:this={jobLog} log={detail.log} name={job.name} state={job.state} steps={job.steps} {starts} {pickedStep} now={clock.now} />
         {/key}
       {:else if job && detail.logFailed}
-        {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), detail.logFailed === 'expired' ? null : () => detail.loadLog(job.id))}
+        {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), detail.logFailed === 'expired' ? null : () => detail.loadLog(job.id), detail.loadingLog)}
       {:else}
         <!-- For the jobs, then for the log: one spinner, which stays in its place. -->
         <div class="empty-state wait motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
@@ -265,36 +269,36 @@
   .detail-header {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 0.8rem;
+    padding: 1rem var(--gutter);
     border-bottom: 1px solid var(--border-color);
   }
 
   /* Where the button above the list was. */
-  .to-list { align-self: flex-start; margin: -3px 0 0 2px; }
+  .to-list { align-self: flex-start; margin: -0.3rem 0 0 0.2rem; }
 
-  .heading { flex: 1; min-width: 0; padding-left: 24px; }
+  .heading { flex: 1; min-width: 0; padding-left: 2.4rem; }
 
   .title {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
   }
 
   /* Before the name, with the lines below in line with it. */
-  .title > :global(.pipeline-icon) { margin: 0 2px 0 -24px; }
+  .title > :global(.pipeline-icon) { margin: 0 0.2rem 0 -2.4rem; }
 
   .run-name { font-weight: 600; }
   .secondary { color: var(--text-secondary); }
   .time { font-variant-numeric: tabular-nums; }
 
-  .commit-title { margin-top: 4px; }
+  .commit-title { margin-top: 0.3rem; }
 
   .facts {
     display: flex;
     min-width: 0;
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: 0.4rem;
+    font-size: var(--text-sm);
     white-space: nowrap;
     color: var(--text-secondary);
   }
@@ -302,14 +306,14 @@
   .facts > :global(* + *)::before {
     content: '·';
     display: inline-block;
-    margin: 0 5px;
+    margin: 0 0.5rem;
     color: var(--text-secondary);
   }
 
   .state { font-weight: 600; }
   .state.failed { color: var(--status-danger); }
   .state.passed { color: var(--status-success); }
-  .state:is(.running, .pending) { color: var(--status-warning); }
+  .state:is(.running, .pending) { color: var(--status-running); }
 
   .commit {
     padding: 0;
@@ -320,14 +324,6 @@
 
   .commit:hover { text-decoration: underline; }
 
-  .icon-btn {
-    display: flex;
-    flex-shrink: 0;
-    padding: 5px;
-    background: transparent;
-    color: var(--text-secondary);
-  }
-
   .detail-body {
     flex: 1;
     min-height: 0;
@@ -337,13 +333,13 @@
   .wait {
     flex: 1;
     align-self: center;
-    max-width: 420px;
+    max-width: 42rem;
     margin: 0 auto;
-    padding: 20px;
+    padding: 2rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 1rem;
     text-align: center;
   }
 
@@ -352,11 +348,13 @@
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
   }
 
+  .menu-arrow { font-size: 1.2rem; }
+
   /* No room for the jobs beside the log. */
-  @container (max-width: 480px) {
+  @container (max-width: 48rem) {
     .detail-body { flex-direction: column; }
 
     .detail-body :global(.jobs) {

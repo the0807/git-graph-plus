@@ -14,7 +14,6 @@ describe('applyStoreMessage', () => {
     const cases: Array<[ExtensionMessage, () => unknown, unknown]> = [
       [{ type: 'setDoubleClickCheckout', payload: { commitRow: true, refBadge: false } },
         () => [uiStore.dblClickCheckoutCommitRow, uiStore.dblClickCheckoutRefBadge], [true, false]],
-      [{ type: 'setBadgeBarThickness', payload: { width: 4 } }, () => uiStore.badgeBarWidth, 4],
       [{ type: 'setCommitDetailsDefaultTab', payload: { tab: 'changes' } }, () => uiStore.commitDetailsDefaultTab, 'changes'],
       [{ type: 'setCommitDetailsLayout', payload: { layout: 'combined' } }, () => uiStore.commitDetailsLayout, 'combined'],
       [{ type: 'setShowReflogCommits', payload: { enabled: true } }, () => uiStore.showReflogCommits, true],

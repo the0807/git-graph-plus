@@ -15,6 +15,8 @@ export class CommitChanges {
   // Raw: replaced whole, never edited in place, and a large commit's diffs
   // (every line of every hunk) are too big to proxy deeply.
   files = $state.raw<ChangedFile[]>([]);
+  /** Whether `files` has come; until then, none doesn't mean nothing changed. */
+  loaded = $state(false);
   private diffs = $state.raw<DiffData[]>([]);
   // A 3+ commit selection: which selected commits changed each file (null
   // outside that mode), and the per-commit diffs of the files opened so far.
@@ -35,6 +37,7 @@ export class CommitChanges {
 
   clear(): void {
     this.files = [];
+    this.loaded = false;
     this.withoutDiff = new Map();
     this.diffs = [];
     this.resetMultiCommit();
@@ -120,6 +123,7 @@ export class CommitChanges {
       case 'multiCommitFilesData':
         if (this.commit() || !uiStore.comparing) return; // only valid in compare mode
         this.files = msg.payload.files.map(({ commits: _commits, ...f }) => f);
+        this.loaded = true;
         this.diffs = [];
         this.multiFileCommits = new Map(msg.payload.files.map(f => [f.path, f.commits]));
         this.sectionCache = new Map();
@@ -137,6 +141,7 @@ export class CommitChanges {
         // Discard stale responses from previous commit selections
         if (msg.payload.hash !== this.hash) return;
         this.files = msg.payload.files;
+        this.loaded = true;
         this.resetMultiCommit();
         break;
       case 'fileDiffData': {

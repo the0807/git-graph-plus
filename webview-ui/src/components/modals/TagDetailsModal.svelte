@@ -1,7 +1,7 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
 
   interface Props {
     name: string;
@@ -14,7 +14,7 @@
 
 <Modal title={t('graph.showTagDetails', { tag: name })} {onClose}>
   <div class="modal-context-card">
-    <span use:tooltip={name} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>
+    <span use:tooltip={ifCut(name)} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>
   </div>
   {#if message}
     <div class="modal-form-group">

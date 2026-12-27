@@ -1,12 +1,14 @@
 <script lang="ts">
   import { tooltip } from '../../lib/actions/tooltip';
   import { setMergeCollapsed } from '../../lib/graph-fold';
-  import { laneX, ROW_HEIGHT } from '../../lib/graph-viewport';
+  import { laneX, rowHeight } from '../../lib/graph-viewport';
+  import { scaled } from '../../lib/ui-scale.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import type { Commit, GraphDotData } from '../../lib/types';
 
   // Fold hit targets: the graph's SVG ignores pointer events (rows sit beneath
-  // it), so foldable merge dots get their own small buttons on top.
+  // it), so foldable merge dots get their own small buttons on top. For the mouse:
+  // the keyboard folds with the arrow keys, and the graph is one tab stop.
 
   interface Props {
     /** The dots on screen, and the commit of each. */
@@ -26,7 +28,8 @@
     {#if dot.fold && hitCommit}
       <button
         class="fold-hit"
-        style="left: {laneX(dot.center.x) - 7}px; top: {dot.center.y * ROW_HEIGHT - 7}px;"
+        tabindex={-1}
+        style="left: {laneX(dot.center.x) - scaled(7)}px; top: {dot.center.y * rowHeight() - scaled(7)}px;"
         aria-label={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
         use:tooltip={dot.fold === 'collapsed' ? t('graph.expandMerge') : t('graph.collapseMerge')}
         onpointerdown={(e) => e.stopPropagation()}
@@ -50,17 +53,13 @@
 
   .fold-hit {
     position: absolute;
-    width: 14px;
-    height: 14px;
+    width: 1.4rem;
+    height: 1.4rem;
     padding: 0;
     border: none;
     border-radius: 50%;
     background: transparent;
     cursor: pointer;
     pointer-events: auto;
-  }
-
-  .fold-hit:focus-visible {
-    outline: 1px solid var(--vscode-focusBorder, #007fd4);
   }
 </style>

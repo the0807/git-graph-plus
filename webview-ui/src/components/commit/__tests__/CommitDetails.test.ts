@@ -328,7 +328,7 @@ describe('CommitDetails — refs rendering', () => {
     expect(text).toMatch(/v1\.0/);
   });
 
-  it('applies badge-head to the current branch and badge-fixed to tags', async () => {
+  it('fills the badge of the current branch and shows the icon of each kind', async () => {
     const { container } = render(CommitDetails, {
       commit: commit({
         refs: [
@@ -342,11 +342,10 @@ describe('CommitDetails — refs rendering', () => {
     const badges = Array.from(container.querySelectorAll('.ref-badge'));
     const byText = (txt: string) => badges.find(b => (b.textContent ?? '').includes(txt))!;
     expect(byText('main').classList.contains('badge-head')).toBe(true);
-    expect(byText('main').classList.contains('badge-fixed')).toBe(false);
     expect(byText('feature').classList.contains('badge-head')).toBe(false);
-    expect(byText('feature').classList.contains('badge-fixed')).toBe(false);
-    expect(byText('v1.0').classList.contains('badge-fixed')).toBe(true);
     expect(byText('v1.0').classList.contains('badge-head')).toBe(false);
+    expect(['main', 'feature', 'v1.0'].map(name => byText(name).querySelector('.badge-mark .codicon')!.classList[1]))
+      .toEqual(['codicon-check', 'codicon-git-branch', 'codicon-tag']);
   });
 
   it('hides REFS row when only stash or remote HEAD refs exist', async () => {

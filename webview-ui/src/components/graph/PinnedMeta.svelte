@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { ROW_HEIGHT } from '../../lib/graph-viewport';
+  import { rowHeight } from '../../lib/graph-viewport';
   import type { Commit } from '../../lib/types';
   import CommitMetaCells from './CommitMetaCells.svelte';
 
@@ -35,7 +35,7 @@
     <div
       id="meta-{commit.hash}"
       class={['meta-row', rowStateClasses(commit, rowState)]}
-      style="top: {index * ROW_HEIGHT}px; height: {ROW_HEIGHT}px;"
+      style="top: {index * rowHeight()}px; height: {rowHeight()}px;"
       tabindex={-1}
       onclick={(e) => clicks.row(commit, e)}
       ondblclick={() => clicks.rowDouble(commit)}
@@ -48,11 +48,6 @@
 </div>
 
 <style>
-  .meta-row.unreachable {
-    opacity: 0.45;
-    font-style: italic;
-  }
-
   /* Pinned meta columns. A direct child of .scroll-content with a z-index above the
      graph SVG (3), so it reliably covers the lanes scrolling underneath — no reliance
      on descendants escaping the rows' stacking context. */
@@ -72,19 +67,29 @@
     right: 0;
     display: flex;
     align-items: center;
-    background-color: var(--bg-primary);
+    /* Opaque under any theme's color for a state: the graph scrolls beneath. */
+    background: linear-gradient(var(--row-tint), var(--row-tint)), var(--bg-primary);
     cursor: pointer;
     user-select: none;
     /* Match the commit row's background transition so the message and the pinned
        author/hash/date highlight in lock-step instead of one snapping early. */
-    transition: background var(--motion-hover);
+    transition: --row-tint var(--motion-hover);
+  }
+
+  /* The overlay's share of a selected row's outline in high contrast. */
+  .meta-row.selected {
+    --row-tint: var(--bg-selected);
+    box-shadow:
+      inset 0 1px 0 var(--vscode-contrastActiveBorder, transparent),
+      inset 0 -1px 0 var(--vscode-contrastActiveBorder, transparent),
+      inset -1px 0 0 var(--vscode-contrastActiveBorder, transparent);
   }
 
   /* The overlay's share of the right-click highlight border: top, bottom and right
      edges only, so it joins seamlessly with the commit row's outline (which covers
      the message side and left edge) into one box around the whole row — no seam. */
   .meta-row.highlighted:not(.selected) {
-    background-color: var(--bg-hover);
+    --row-tint: var(--bg-hover);
     box-shadow:
       inset 0 1px 0 var(--vscode-focusBorder, #007fd4),
       inset 0 -1px 0 var(--vscode-focusBorder, #007fd4),
@@ -112,21 +117,16 @@
       inset -1px 0 0 var(--vscode-list-focusOutline, var(--vscode-focusBorder, #007fd4));
   }
 
-  .meta-row.hovered { background-color: var(--bg-hover); }
+  .meta-row.hovered:not(.selected) { --row-tint: var(--bg-hover); }
 
-  .meta-row.selected { background-color: var(--bg-selected); }
+  .meta-row.search-current { --row-tint: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 20%, transparent); }
 
-  .meta-row.search-dim { opacity: 0.3; }
-
-  .meta-row.search-current { background-color: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 20%, var(--bg-primary)); }
-
-  .meta-row.compare-base,
-  .meta-row.compare-active { background-color: color-mix(in srgb, #63b0f4 12%, var(--bg-primary)); }
+  .meta-row:is(.compare-base, .compare-active):not(.selected) { --row-tint: color-mix(in srgb, var(--accent) 16%, transparent); }
 
   .meta-row.bisect-bad,
-  .meta-row.bisect-start-bad { background-color: color-mix(in srgb, var(--status-danger) 12%, var(--bg-primary)); }
+  .meta-row.bisect-start-bad { --row-tint: color-mix(in srgb, var(--status-danger) 12%, transparent); }
 
-  .meta-row.bisect-start-good { background-color: color-mix(in srgb, var(--status-success) 12%, var(--bg-primary)); }
+  .meta-row.bisect-start-good { --row-tint: color-mix(in srgb, var(--status-success) 12%, transparent); }
 
-  .meta-row.bisect-culprit { background-color: color-mix(in srgb, var(--status-attention) 15%, var(--bg-primary)); }
+  .meta-row.bisect-culprit { --row-tint: color-mix(in srgb, var(--status-attention) 15%, transparent); }
 </style>

@@ -27,11 +27,11 @@
   .commit-meta {
     display: flex;
     align-items: baseline;
-    gap: 4px;
+    gap: 0.4rem;
     flex-shrink: 1;
     min-width: 0;
     max-width: 40%;
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     white-space: nowrap;
   }

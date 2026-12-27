@@ -89,19 +89,17 @@
 
 <style>
   .remote-icon {
-    font-size: 13px;
+    font-size: var(--text-base);
   }
 
   .dd-section-header {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 3px 12px;
-    font-size: 10px;
+    gap: 0.4rem;
+    padding: 0.3rem 1rem;
+    font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.06em;
     color: var(--text-secondary);
-    text-transform: uppercase;
     cursor: default;
   }
 </style>

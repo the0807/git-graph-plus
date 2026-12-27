@@ -97,7 +97,8 @@
   // do nothing. Trigger the first non-disabled `.primary` button inside the modal.
   function handleDialogKeydown(e: KeyboardEvent) {
     if (e.key === 'Tab') { trapTab(e); return; }
-    if (e.key !== 'Enter') { return; }
+    // One that was handled opened something of its own, like the list of conflicts.
+    if (e.key !== 'Enter' || e.defaultPrevented) { return; }
     const target = e.target as HTMLElement | null;
     // Don't hijack Enter from inputs/textareas/selects — they have their own behavior.
     if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) { return; }
@@ -124,7 +125,7 @@
   >
     <div class="modal-header">
       <span class="modal-title" id={titleId}>{title}</span>
-      <button class="modal-close" onclick={onClose} aria-label={t('common.close')} use:tooltip={t('common.closeEsc')}><i class="codicon codicon-close"></i></button>
+      <button class="modal-close icon-btn" onclick={onClose} aria-label={t('common.close')} use:tooltip={t('common.closeEsc')}><i class="codicon codicon-close"></i></button>
     </div>
     <div class="modal-body" class:modal-body--fill={fillBody} use:footerHeight>
       {@render children()}
@@ -136,7 +137,7 @@
   .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.2);
+    background: var(--overlay-color);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -146,58 +147,38 @@
   .modal {
     position: relative;
     background: var(--vscode-editorWidget-background, var(--bg-secondary));
-    border: 1px solid rgba(128, 128, 128, 0.3);
-    border-radius: 8px;
-    width: 480px;
+    border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
+    border-radius: var(--radius-dialog);
+    width: min(48rem, calc(100vw - 2.4rem));
     max-height: 80vh;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    box-shadow: var(--shadow-dialog);
     outline: none;
   }
 
   .modal--wide {
-    width: min(760px, 92vw);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .modal {
-    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.08);
+    width: min(76rem, calc(100vw - 2.4rem));
   }
 
   .modal-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 12px 14px 20px;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+    gap: 1.2rem;
+    padding: 1.4rem 1.4rem 0.8rem 2rem;
     flex-shrink: 0;
   }
 
   .modal-title {
-    font-weight: 700;
-    font-size: 15px;
-  }
-
-  .modal-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 14px;
-    line-height: 1;
-    padding: 4px 8px;
-    border-radius: var(--radius-control);
-  }
-
-  .modal-close:hover {
-    background: rgba(128, 128, 128, 0.2);
-    color: var(--text-primary);
+    min-width: 0;
+    font-weight: 600;
+    font-size: var(--text-lg);
   }
 
   /* Not positioned: the buttons are placed on the dialog (modal.css), below it. */
   .modal-body {
-    padding: 18px 20px;
+    padding: 0.4rem 2rem 1.8rem;
     margin-bottom: var(--modal-footer-height, 0);
     overflow-y: auto;
     flex: 1;

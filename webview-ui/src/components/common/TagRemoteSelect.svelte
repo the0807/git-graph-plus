@@ -16,8 +16,8 @@
 <!-- With a single remote there is nothing to pick. -->
 {#if choice.names.length > 1}
   <div class="modal-form-group">
-    <div class="modal-field-label">{t('push.remote')}</div>
-    <ColorSelect
+    <div class="modal-field-label" id="push-remote-label">{t('push.remote')}</div>
+    <ColorSelect labelledby="push-remote-label"
       options={all ? remoteOptionsWithAll(choice.names) : remoteOptions(choice.names)}
       value={choice.value}
       onChange={(v) => { choice.pick(v); }}

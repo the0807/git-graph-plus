@@ -19,14 +19,16 @@
 <div class="sbs-panel">
   <div class="sbs-label">{label}</div>
   {#if image.url}
-    <div class="sbs-image-wrapper">
+    <div class="sbs-image-wrapper motion-content">
       <img src={image.url} alt={label} class="diff-image" />
       {#if image.info}
         <div class="image-info">{t('imageDiff.dimensions', { width: image.info.width, height: image.info.height, size: formatBytes(image.info.bytes) })}</div>
       {/if}
     </div>
+  {:else if image.url === undefined}
+    <div class="no-image motion-wait">{t('common.loading')}</div>
   {:else}
-    <div class="no-image">{image.url === undefined ? t('common.loading') : t('imageDiff.noImage')}</div>
+    <div class="no-image">{t('imageDiff.noImage')}</div>
   {/if}
 </div>
 
@@ -48,35 +50,35 @@
   }
 
   .sbs-label {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
-    margin-bottom: 4px;
+    margin-bottom: 0.4rem;
     font-weight: 600;
   }
 
   .image-info {
-    margin-top: 4px;
-    padding: 3px 8px;
-    font-size: 11px;
+    margin-top: 0.4rem;
+    padding: 0.3rem 0.8rem;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
-    background: rgba(128, 128, 128, 0.15);
-    border-radius: 3px;
+    background: var(--fill);
+    border-radius: var(--radius-small);
   }
 
   .diff-image {
     max-width: 100%;
-    max-height: 400px;
+    max-height: 40rem;
     object-fit: contain;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     background: var(--checkerboard);
   }
 
   .no-image {
-    padding: 40px;
+    padding: 4rem;
     color: var(--text-secondary);
-    font-size: 12px;
+    font-size: var(--text-sm);
     border: 1px dashed var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
   }
 </style>

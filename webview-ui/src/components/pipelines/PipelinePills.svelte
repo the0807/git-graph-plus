@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { PipelineJob, PipelineRun } from '../../../../src/pipelines/types';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { REF_ICONS } from '../../lib/pipeline-format';
 
   // The run a modal is about, or a job of it: its name, and what it ran for.
@@ -11,9 +11,9 @@
 </script>
 
 <div class="modal-context-card">
-  <span use:tooltip={name} class="modal-pill modal-pill--source"><i class="codicon codicon-play-circle"></i><span class="modal-pill-text">{name}</span></span>
+  <span use:tooltip={ifCut(name)} class="modal-pill modal-pill--source"><i class="codicon codicon-play-circle"></i><span class="modal-pill-text">{name}</span></span>
   {#if run.ref}
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={run.ref} class="modal-pill {run.refKind === 'tag' ? 'modal-pill--tag' : 'modal-pill--target'}"><i class="codicon codicon-{REF_ICONS[run.refKind]}"></i><span class="modal-pill-text">{run.ref}</span></span>
+    <span use:tooltip={ifCut(run.ref)} class="modal-pill {run.refKind === 'tag' ? 'modal-pill--tag' : 'modal-pill--target'}"><i class="codicon codicon-{REF_ICONS[run.refKind]}"></i><span class="modal-pill-text">{run.ref}</span></span>
   {/if}
 </div>

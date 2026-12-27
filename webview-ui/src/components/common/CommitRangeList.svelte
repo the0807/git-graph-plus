@@ -66,6 +66,6 @@
   .commit-range-loading {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 0.5rem;
   }
 </style>

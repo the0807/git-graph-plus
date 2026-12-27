@@ -31,8 +31,11 @@ describe('CommitDetails — files list', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     deliverCommitDiff('OTHER', [{ path: 'x.ts', status: 'M' }]);
     await settle();
-    const counts = Array.from(container.querySelectorAll('.tab-count')).map(c => c.textContent?.trim());
-    expect(counts).toContain('0'); // still 0 files
+    // Still not known, which is not the same as none.
+    expect(container.querySelector('.tab-count')).toBeNull();
+    deliverCommitDiff('h1', []);
+    await settle();
+    expect(container.querySelector('.tab-count')?.textContent?.trim()).toBe('0');
   });
 });
 
@@ -536,16 +539,16 @@ describe('CommitDetails — tree indentation and guides', () => {
     uiStore.treeIndent = 12;
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'M' }]);
-    expect(rowFor(container, 'src').style.paddingLeft).toBe('8px');
-    expect(rowFor(container, 'lib').style.paddingLeft).toBe('20px');
-    expect(rowFor(container, 'a.ts').style.paddingLeft).toBe('32px');
+    expect(rowFor(container, 'src').style.paddingLeft).toBe('0.8rem');
+    expect(rowFor(container, 'lib').style.paddingLeft).toBe('2rem');
+    expect(rowFor(container, 'a.ts').style.paddingLeft).toBe('3.2rem');
   });
 
   it('draws one guide per ancestor level, under each parent chevron', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openTree(container, [{ path: 'src/lib/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'M' }]);
     const guides = Array.from(rowFor(container, 'a.ts').querySelectorAll<HTMLElement>('.indent-guide'));
-    expect(guides.map(g => g.style.left)).toEqual(['16px', '24px']);
+    expect(guides.map(g => g.style.left)).toEqual(['1.6rem', '2.4rem']);
     expect(rowFor(container, 'src').querySelectorAll('.indent-guide')).toHaveLength(0);
   });
 

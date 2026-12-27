@@ -38,4 +38,10 @@ describe('RenameBranchModal', () => {
       expect(container.querySelector('.modal-warning')).not.toBeNull();
     }
   });
+
+  it('opens with the name selected, to type over', () => {
+    const { container } = render(RenameBranchModal, { oldName: 'feature/x', onClose: vi.fn(), onRename: vi.fn() });
+    const input = container.querySelector<HTMLInputElement>('#rename-branch-input')!;
+    expect([document.activeElement, input.selectionStart, input.selectionEnd]).toEqual([input, 0, 9]);
+  });
 });

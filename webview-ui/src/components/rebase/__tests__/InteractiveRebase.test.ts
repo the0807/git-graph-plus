@@ -157,13 +157,13 @@ describe('InteractiveRebase — action changes', () => {
       commit({ hash: 'c2', subject: 'two' }),
     ]);
     await waitUntil(() => container.querySelector('.todo-item'));
-    expect(container.querySelector('.rebase-drop-warning')).toBeNull();
+    expect(container.querySelector('.modal-warning--danger')).toBeNull();
     const badges = container.querySelectorAll<HTMLButtonElement>('.action-badge');
     await fireEvent.click(badges[1]);
     const opts = container.querySelectorAll<HTMLButtonElement>('.action-option');
     await fireEvent.click(Array.from(opts).find(o => o.textContent?.toLowerCase().includes('drop'))!);
     await waitFor(() => {
-      expect(container.querySelector('.rebase-drop-warning')).not.toBeNull();
+      expect(container.querySelector('.modal-warning--danger')).not.toBeNull();
     });
   });
 
@@ -815,7 +815,7 @@ describe('InteractiveRebase - uncommitted changes (#131)', () => {
     return { ...r, onClose };
   }
   const checkbox = (c: HTMLElement) => c.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]');
-  const warning = (c: HTMLElement) => c.querySelector('.modal-footer .modal-warning:not(.rebase-drop-warning)');
+  const warning = (c: HTMLElement) => c.querySelector('.modal-footer .modal-warning:not(.modal-warning--danger)');
   const startBtn = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('button.primary')!;
 
   it('checks for uncommitted changes on mount', () => {

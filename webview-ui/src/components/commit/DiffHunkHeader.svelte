@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
 
   // The bar above a hunk: its line range and what can be reversed.
@@ -13,14 +14,18 @@
   }
 
   let { label, onReverseHunk, selectedCount = 0, onReverseLines }: Props = $props();
+
+  /** Where there is no room for the button's text. */
+  const ifIconOnly = (text: string) => (button: HTMLElement): string | undefined =>
+    button.querySelector<HTMLElement>('.button-text')?.offsetWidth ? undefined : text;
 </script>
 
 <div class="diff-hunk-header">
   <div class="hunk-header-inner">
-    <span class="diff-hunk-range" title={label}>{label}</span>
+    <span class="diff-hunk-range" use:tooltip={ifCut(label)}>{label}</span>
     {#if onReverseHunk}
       <button class="hunk-action-btn hunk-hunk-btn" onclick={onReverseHunk}
-              aria-label={t('file.reverseHunk')} title={t('file.reverseHunk')}>
+              aria-label={t('file.reverseHunk')} use:tooltip={ifIconOnly(t('file.reverseHunk'))}>
         <i class="codicon codicon-discard"></i>
         <span class="button-text">{t('file.reverseHunk')}</span>
       </button>
@@ -28,7 +33,7 @@
     <!-- Last, so that it doesn't push the other button away as it appears. -->
     {#if selectedCount > 0}
       <button class="hunk-action-btn hunk-lines-btn" onclick={onReverseLines}
-              aria-label={t('file.reverseLines')} title={t('file.reverseLines')}>
+              aria-label={t('file.reverseLines')} use:tooltip={ifIconOnly(t('file.reverseLines'))}>
         <i class="codicon codicon-discard"></i>
         <span><span class="button-text">{t('file.reverseLines')}</span> ({selectedCount})</span>
       </button>
@@ -43,11 +48,11 @@
     height: var(--diff-header-height);
     display: flex;
     align-items: center;
-    padding: 2px 8px;
-    background: var(--bg-secondary);
+    padding: 0.2rem 0.8rem;
+    background: linear-gradient(var(--fill-soft), var(--fill-soft)), var(--bg-primary);
     color: var(--text-secondary);
     /* Smaller than the code, but readable with a small editor font too. */
-    font-size: max(12px, 0.85em);
+    font-size: max(1.2rem, 0.85em);
     border-bottom: 1px solid var(--border-color);
   }
 
@@ -59,16 +64,16 @@
   .hunk-header-inner {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
     position: sticky;
-    left: 8px;
+    left: 0.8rem;
     /* No wider than what is in view (.diff-panel is the container), less the
        bar's padding: the label gives way, and the buttons stay in view. */
-    max-width: calc(100cqw - 16px);
+    max-width: calc(100cqw - 1.6rem);
   }
 
-  /* In a narrow panel their titles still say what they do. */
-  @container (max-width: 440px) {
+  /* In a narrow panel their tooltips still say what they do. */
+  @container (max-width: 44rem) {
     .button-text { display: none; }
   }
 
@@ -86,15 +91,15 @@
   .hunk-action-btn {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.4rem;
     flex-shrink: 0;
     white-space: nowrap;
-    padding: 1px 6px;
+    padding: 1px 0.6rem;
     background: transparent;
     border: none;
     cursor: pointer;
     font-size: inherit;
-    color: var(--vscode-errorForeground, #f44336);
+    color: var(--status-danger);
     transition: opacity var(--motion-hover), background var(--motion-hover);
   }
 
@@ -103,10 +108,6 @@
   .hunk-hunk-btn {
     opacity: 0;
     transition: opacity var(--motion-hover);
-  }
-
-  .hunk-lines-btn {
-    opacity: 1;
   }
 
   .hunk-action-btn:hover {

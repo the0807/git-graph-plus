@@ -61,8 +61,8 @@
   <p class="modal-desc">{t('fetch.desc')}</p>
   {#if remotes.length > 1}
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('fetch.remote')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="fetch-remote-label">{t('fetch.remote')}</div>
+      <ColorSelect labelledby="fetch-remote-label"
         options={remoteOptionsWithAll(remotes.map(r => r.name))}
         value={selected}
         onChange={(v) => { selected = v; }}

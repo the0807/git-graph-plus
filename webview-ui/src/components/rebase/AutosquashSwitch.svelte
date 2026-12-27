@@ -24,9 +24,9 @@
   .autosquash-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    margin-bottom: 10px;
+    gap: 1rem;
+    padding: 0.8rem 1rem;
+    margin-bottom: 1rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
     cursor: pointer;
@@ -41,13 +41,13 @@
   }
 
   .autosquash-label {
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 600;
     color: var(--text-primary);
   }
 
   .autosquash-desc {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
   }
 
@@ -57,8 +57,8 @@
     position: relative;
     display: inline-block;
     flex-shrink: 0;
-    width: 30px;
-    height: 16px;
+    width: 3rem;
+    height: 1.6rem;
   }
 
   .autosquash-switch input {
@@ -75,7 +75,7 @@
   .autosquash-slider {
     position: absolute;
     inset: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-pill);
     background: var(--border-color);
     transition: background var(--motion-fold);
     pointer-events: none;
@@ -84,10 +84,10 @@
   .autosquash-slider::after {
     content: '';
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 12px;
-    height: 12px;
+    top: 0.2rem;
+    left: 0.2rem;
+    width: 1.2rem;
+    height: 1.2rem;
     border-radius: 50%;
     background: #fff;
     transition: transform var(--motion-fold);
@@ -99,7 +99,7 @@
 
   .autosquash-switch input:checked + .autosquash-slider::after {
     background: var(--vscode-button-foreground, #fff);
-    transform: translateX(14px);
+    transform: translateX(1.4rem);
   }
 
   .autosquash-switch input:focus-visible + .autosquash-slider {

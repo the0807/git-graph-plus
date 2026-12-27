@@ -52,10 +52,10 @@
   .remote-name {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 0.3rem;
   }
 
   .remote-icon {
-    font-size: 13px;
+    font-size: var(--text-base);
   }
 </style>

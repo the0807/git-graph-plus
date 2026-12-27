@@ -80,7 +80,6 @@ class UiStore {
   activeRepo = $state('');
   homeDir = $state('');
   operating = $state<Operating | null>(null);
-  badgeBarWidth = $state(4);
   /** Columns a tab takes in a diff (VS Code's `editor.tabSize`). */
   tabSize = $state(4);
   graphStyle = $state<GraphStyle>('rounded');

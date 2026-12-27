@@ -302,7 +302,6 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | `repoLinkRemote`의 리모트 기반으로 `#123`과 `!123`을 이슈와 PR/MR로 자동 링크 (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, 호스트명에 `gitlab`, `gitea`, `forgejo` 포함, 또는 `repoLinkHosts`) |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | 설치형 호스트를 `github`/`gitlab`/`gitea`(Forgejo 포함)/`bitbucket`(Data Center)으로 지정해 `#123`도 자동 링크, 예: `{ "lab.company.com": "gitlab" }` |
 | `gitGraphPlus.repoLinkRemote`          | `""`          | 자동 링크가 열 이슈와 PR의 리모트, 예: fork에서는 `upstream`. 비워 두면 Git의 `checkout.defaultRemote`, `origin`, 첫 번째 리모트 순 |
-| `gitGraphPlus.branchBadgeBarThickness` | `thin`        | 브랜치 배지 색상 바 두께 (`thin`, `medium`, `thick`)  |
 | `gitGraphPlus.branchColors`            | `[]`          | 이름 패턴별 고정 브랜치 색 (정규식 → hex)             |
 | `gitGraphPlus.graphColorScheme`        | `default`     | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 색: `default`, `highContrast`, `colorblind` |
 | `gitGraphPlus.graphColors`             | `[]`          | 사용자 지정 레일 팔레트 (hex 문자열), 색 구성 대신 사용 |

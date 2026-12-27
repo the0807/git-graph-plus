@@ -8,6 +8,7 @@
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
+  import { bannerSlide } from '../../lib/banner-slide';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { BranchInfo } from '../../lib/types';
@@ -94,8 +95,9 @@
   onDestroy(() => search.dispose());
 </script>
 
+<!-- Bisect's bar takes its place, and moves the same way: the graph stays where it is. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="search-bar" role="group" onkeydown={handleKeydown}>
+<div class="search-bar" role="group" onkeydown={handleKeydown} transition:bannerSlide>
   <SearchField bind:value={search.query} bind:inputEl placeholder={t('search.placeholder')} noResults={search.foundNothing} oninput={search.onInput}>
     {#if search.query}
       <span class="search-count" class:empty={search.foundNothing}>
@@ -177,23 +179,23 @@
   }
 
   .history-spinner {
-    width: 11px;
-    height: 11px;
-    margin: 0 2px;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0 0.2rem;
     flex-shrink: 0;
   }
 
   .history-warning {
-    font-size: 14px;
-    color: var(--vscode-editorWarning-foreground, #cca700);
+    font-size: 1.4rem;
+    color: var(--status-warning);
     flex-shrink: 0;
   }
 
   .nav-divider {
     width: 1px;
-    height: 14px;
+    height: 1.4rem;
     background: var(--border-color);
-    margin: 0 2px;
+    margin: 0 0.2rem;
     flex-shrink: 0;
   }
 </style>

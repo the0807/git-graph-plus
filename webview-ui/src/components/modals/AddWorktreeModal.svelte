@@ -7,7 +7,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import ChoiceCards, { type ChoiceCard } from '../common/ChoiceCards.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { isCommitHash } from '../../lib/utils/git-ref';
@@ -135,7 +135,7 @@
 <Modal title={t('worktree.addTitle')} {onClose}>
   <p class="modal-desc">{t('worktree.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={targetBranch || '...'} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{targetBranch || '...'}</span></span>
+    <span use:tooltip={ifCut(targetBranch || '...')} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{targetBranch || '...'}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={location.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{lastSegment(location.trim()) || '...'}</span></span>
   </div>
@@ -146,8 +146,8 @@
 
   {#if mode === 'existing'}
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('worktree.existingBranch')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="worktree-existing-branch-label">{t('worktree.existingBranch')}</div>
+      <ColorSelect labelledby="worktree-existing-branch-label"
         options={availableExistingBranches.map(b => ({ value: b, label: b, color: '' }))}
         value={existingBranch}
         onChange={(v) => { existingBranch = v; }}
@@ -156,8 +156,8 @@
     </div>
   {:else}
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('worktree.startAt')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="worktree-start-at-label">{t('worktree.startAt')}</div>
+      <ColorSelect labelledby="worktree-start-at-label"
         options={startAtOptions.map(b => ({ value: b, label: refLabel(b), color: '' }))}
         value={startAt}
         onChange={(v) => { startAt = v; }}
@@ -194,7 +194,7 @@
 <style>
   .location-row {
     display: flex;
-    gap: 6px;
+    gap: 0.6rem;
   }
 
   .location-input {

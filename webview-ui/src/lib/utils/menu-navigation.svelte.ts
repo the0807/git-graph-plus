@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 import { menuItemForKey } from '../menu-keys';
+import { scaled } from '../ui-scale.svelte';
 
 /** Enabled items of one menu level (top level or the open submenu). */
 export function levelItems(scope: Element | null | undefined): HTMLElement[] {
@@ -11,6 +12,8 @@ export function levelItems(scope: Element | null | undefined): HTMLElement[] {
 
 export function focusItem(el: HTMLElement | undefined): void {
   el?.focus({ preventScroll: true });
+  // Only there: elsewhere it could scroll the page, which closes the menu.
+  if (el?.closest('.context-menu.tall')) el.scrollIntoView({ block: 'nearest' });
 }
 
 /** Focus and submenus of a context menu, by keyboard and pointer. */
@@ -18,16 +21,23 @@ export class MenuNavigation {
   activeSubmenu = $state<number | null>(null);
   submenuOnLeft = $state(false);
   submenuOffsetY = $state(0);
+  /** The menu is taller than the window, and scrolls. */
+  tall = $state(false);
+  /** Where the submenu goes in the window: a menu that scrolls would cut it off. */
+  private submenuPlace = $state('');
+  readonly submenuStyle = $derived(this.tall ? this.submenuPlace : `top: calc(-5px + ${this.submenuOffsetY}px);`);
 
   constructor(private readonly menu: () => HTMLElement | undefined, private readonly close: () => void) {}
 
   openSubmenu(idx: number, wrapper: HTMLElement, childCount: number): void {
     this.activeSubmenu = idx;
     const rect = wrapper.getBoundingClientRect();
-    this.submenuOnLeft = rect.right + 190 > window.innerWidth;
-    const submenuHeight = childCount * 30 + 8;
+    this.submenuOnLeft = rect.right + scaled(190) > window.innerWidth;
+    const submenuHeight = scaled(childCount * 30 + 8);
     const overflow = rect.top + submenuHeight - window.innerHeight + 4;
     this.submenuOffsetY = overflow > 0 ? -overflow : 0;
+    const side = this.submenuOnLeft ? `right: ${window.innerWidth - rect.left}px; left: auto` : `left: ${rect.right}px`;
+    this.submenuPlace = `position: fixed; top: ${Math.max(0, rect.top - 5 + this.submenuOffsetY)}px; ${side};`;
   }
 
   private submenuEl(): HTMLElement | null { return this.menu()?.querySelector<HTMLElement>('.submenu') ?? null; }

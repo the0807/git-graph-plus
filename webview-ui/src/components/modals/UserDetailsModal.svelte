@@ -7,7 +7,7 @@
   import Modal from '../common/Modal.svelte';
   import ChoiceCards, { type ChoiceCard } from '../common/ChoiceCards.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import type { UserDetails, UserIdentity, UserConfigScope } from '../../lib/types';
 
@@ -133,8 +133,8 @@
       <div class="ud-identity-text">
         <div class="ud-identity-caption">{t('userDetails.effective')}</div>
         {#if hasAny(effective)}
-          <div class="ud-identity-name" use:tooltip={effective.name ?? ''}>{effective.name ?? t('userDetails.noName')}</div>
-          <div class="ud-identity-email" use:tooltip={effective.email ?? ''}>{effective.email ?? t('userDetails.noEmail')}</div>
+          <div class="ud-identity-name" use:tooltip={ifCut(effective.name ?? '')}>{effective.name ?? t('userDetails.noName')}</div>
+          <div class="ud-identity-email" use:tooltip={ifCut(effective.email ?? '')}>{effective.email ?? t('userDetails.noEmail')}</div>
         {:else}
           <div class="ud-identity-name">{t('userDetails.notSet')}</div>
           <div class="ud-identity-email">{t('userDetails.notSetHint')}</div>
@@ -209,7 +209,7 @@
   .ud-loading {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
     color: var(--text-secondary);
     margin: 0;
   }
@@ -218,18 +218,18 @@
   .ud-identity {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 1.2rem;
+    margin-bottom: 1.6rem;
     min-width: 0;
   }
 
   .ud-avatar {
-    width: 36px;
-    height: 36px;
+    width: 3.6rem;
+    height: 3.6rem;
     border-radius: 50%;
     flex-shrink: 0;
     object-fit: cover;
-    background: rgba(128, 128, 128, 0.15);
+    background: var(--fill);
   }
 
   .ud-avatar--icon {
@@ -240,7 +240,7 @@
   }
 
   .ud-avatar--icon .codicon {
-    font-size: 20px;
+    font-size: 2rem;
   }
 
   .ud-identity-text {
@@ -252,7 +252,7 @@
   }
 
   .ud-identity-caption {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
   }
 
@@ -280,10 +280,10 @@
 
   .ud-source {
     flex-shrink: 0;
-    font-size: 11px;
-    padding: 1px 8px;
-    border-radius: 10px;
-    background: rgba(128, 128, 128, 0.15);
+    font-size: var(--text-xs);
+    padding: 1px 0.8rem;
+    border-radius: var(--radius-pill);
+    background: var(--fill);
     color: var(--text-secondary);
   }
 
@@ -291,19 +291,21 @@
   .ud-remove {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.4rem;
     background: transparent;
-    color: var(--vscode-errorForeground, #f44336);
+    color: var(--status-danger);
   }
 
   .ud-remove:hover {
-    background: color-mix(in srgb, var(--vscode-errorForeground, #f44336) 12%, transparent);
+    background: color-mix(in srgb, var(--status-danger) 12%, transparent);
   }
 
   .ud-remove.confirm {
-    background: var(--vscode-errorForeground, #f44336);
+    background: var(--button-danger-bg);
     color: #fff;
   }
+
+  .ud-remove.confirm:hover { background: var(--button-danger-hover-bg); }
 
   .ud-spacer {
     flex: 1;

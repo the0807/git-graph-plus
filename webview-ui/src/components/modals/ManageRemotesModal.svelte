@@ -3,7 +3,7 @@
   import { newRemoteNameError } from '../../lib/utils/new-remote-name';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { safeRemoteUrl } from '../../../../src/git/remote-address';
   import { addressText } from '../../lib/remote-address';
   import type { RemoteInfo } from '../../lib/types';
@@ -18,6 +18,12 @@
   }
 
   let { remotes, onClose, onAdd, onRemove, onSetUrl, onOpenInBrowser }: Props = $props();
+
+  /** The row shows the fetch address; one to push to is only told here. */
+  const addressTip = (remote: RemoteInfo) => {
+    const text = addressText(remote);
+    return text === safeRemoteUrl(remote.fetchUrl) ? ifCut(text) : text;
+  };
 
   // Any git host works (GitHub, GitLab, Bitbucket, self-hosted, ...): a remote
   // is just a name + URL, and auth goes through the user's git credentials.
@@ -90,7 +96,7 @@
       {#each remotes as remote (remote.name)}
         <li class="remote-row" data-remote={remote.name}>
           <i class="codicon codicon-cloud remote-icon"></i>
-          <span class="remote-name" use:tooltip={remote.name}>{remote.name}</span>
+          <span class="remote-name" use:tooltip={ifCut(remote.name)}>{remote.name}</span>
           {#if editing === remote.name}
             <!-- svelte-ignore a11y_autofocus -->
             <input
@@ -104,29 +110,29 @@
                 else if (e.key === 'Escape') { e.stopPropagation(); editing = null; }
               }}
             />
-            <button class="remote-btn" onclick={() => saveEdit(remote)} aria-label={t('manageRemotes.save')} use:tooltip={t('manageRemotes.save')}>
+            <button class="remote-btn icon-btn" onclick={() => saveEdit(remote)} aria-label={t('manageRemotes.save')} use:tooltip={t('manageRemotes.save')}>
               <i class="codicon codicon-check"></i>
             </button>
-            <button class="remote-btn" onclick={() => { editing = null; }} aria-label={t('common.cancel')} use:tooltip={t('common.cancel')}>
+            <button class="remote-btn icon-btn" onclick={() => { editing = null; }} aria-label={t('common.cancel')} use:tooltip={t('common.cancel')}>
               <i class="codicon codicon-close"></i>
             </button>
           {:else}
-            <span class="remote-url" use:tooltip={addressText(remote)}>{safeRemoteUrl(remote.fetchUrl)}</span>
+            <span class="remote-url" use:tooltip={addressTip(remote)}>{safeRemoteUrl(remote.fetchUrl)}</span>
             {#if confirmRemove === remote.name}
-              <button class="remote-btn remote-btn--danger remote-confirm" onclick={() => { confirmRemove = null; onRemove(remote.name); }}>
+              <button class="remote-btn icon-btn remote-btn--danger remote-confirm" onclick={() => { confirmRemove = null; onRemove(remote.name); }}>
                 {t('manageRemotes.confirmRemove')}
               </button>
-              <button class="remote-btn" onclick={() => { confirmRemove = null; }} aria-label={t('common.cancel')} use:tooltip={t('common.cancel')}>
+              <button class="remote-btn icon-btn" onclick={() => { confirmRemove = null; }} aria-label={t('common.cancel')} use:tooltip={t('common.cancel')}>
                 <i class="codicon codicon-close"></i>
               </button>
             {:else}
-              <button class="remote-btn" onclick={() => onOpenInBrowser(remote.name)} aria-label={t('manageRemotes.openInBrowser')} use:tooltip={t('manageRemotes.openInBrowser')}>
+              <button class="remote-btn icon-btn" onclick={() => onOpenInBrowser(remote.name)} aria-label={t('manageRemotes.openInBrowser')} use:tooltip={t('manageRemotes.openInBrowser')}>
                 <i class="codicon codicon-link-external"></i>
               </button>
-              <button class="remote-btn" onclick={() => startEdit(remote)} aria-label={t('manageRemotes.editUrl')} use:tooltip={t('manageRemotes.editUrl')}>
+              <button class="remote-btn icon-btn" onclick={() => startEdit(remote)} aria-label={t('manageRemotes.editUrl')} use:tooltip={t('manageRemotes.editUrl')}>
                 <i class="codicon codicon-edit"></i>
               </button>
-              <button class="remote-btn remote-btn--danger" onclick={() => { editing = null; confirmRemove = remote.name; }} aria-label={t('manageRemotes.remove')} use:tooltip={t('manageRemotes.remove')}>
+              <button class="remote-btn icon-btn remote-btn--danger" onclick={() => { editing = null; confirmRemove = remote.name; }} aria-label={t('manageRemotes.remove')} use:tooltip={t('manageRemotes.remove')}>
                 <i class="codicon codicon-trash"></i>
               </button>
             {/if}
@@ -170,24 +176,24 @@
 <style>
   .remote-empty {
     color: var(--text-secondary);
-    font-size: 12px;
-    margin: 0 0 12px;
+    font-size: var(--text-sm);
+    margin: 0 0 1.2rem;
   }
   .remote-list {
     list-style: none;
-    margin: 0 0 14px;
+    margin: 0 0 1.4rem;
     padding: 0;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
-    max-height: 240px;
+    max-height: 24rem;
     overflow-y: auto;
   }
   .remote-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    min-height: 32px;
+    gap: 0.8rem;
+    padding: 0.6rem 0.8rem;
+    min-height: 3.2rem;
   }
   .remote-row + .remote-row {
     border-top: 1px solid var(--border-color);
@@ -199,7 +205,7 @@
   .remote-name {
     font-weight: 600;
     flex-shrink: 0;
-    max-width: 140px;
+    max-width: 14rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -209,7 +215,7 @@
     min-width: 0;
     color: var(--text-secondary);
     font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 12px;
+    font-size: var(--text-sm);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -218,47 +224,29 @@
     flex: 1;
     min-width: 0;
   }
-  .remote-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 24px;
-    height: 24px;
-    padding: 0 4px;
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-small);
-    color: var(--text-secondary);
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .remote-btn:hover {
-    background: var(--bg-hover);
-    color: var(--text-primary);
-  }
-  .remote-btn--danger:hover,
-  .remote-confirm {
-    color: var(--vscode-errorForeground, #f14c4c);
+  /* Over the .icon-btn's own, which comes later. */
+  .remote-row .remote-btn--danger:hover,
+  .remote-row .remote-confirm {
+    color: var(--status-danger);
   }
   .remote-confirm {
-    font-size: 12px;
-    padding: 0 8px;
+    font-size: var(--text-sm);
+    padding: 0 0.8rem;
   }
   .remote-add-row {
     display: flex;
-    gap: 8px;
+    gap: 0.8rem;
   }
   .remote-add-name {
-    flex: 0 0 140px;
+    flex: 0 0 14rem;
   }
   .remote-add-url {
     flex: 1;
     min-width: 0;
   }
   .remote-error {
-    color: var(--vscode-errorForeground, #f14c4c);
-    font-size: 12px;
-    margin: 6px 0 0;
+    color: var(--status-danger);
+    font-size: var(--text-sm);
+    margin: 0.6rem 0 0;
   }
 </style>

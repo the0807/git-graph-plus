@@ -4,7 +4,7 @@
   import TagRemoteSelect from '../common/TagRemoteSelect.svelte';
   import { TagRemoteChoice } from '../../lib/tag-remote-choice.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import TagPushBranchSelect from '../common/TagPushBranchSelect.svelte';
   import TagPushCommits from '../common/TagPushCommits.svelte';
   import TagPushWarning from '../common/TagPushWarning.svelte';
@@ -34,7 +34,7 @@
     {#if tagName === null}
       <span class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{t('pushTag.allTags')}</span></span>
     {:else}
-      <span use:tooltip={tagName} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
+      <span use:tooltip={ifCut(tagName)} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
     {/if}
     <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={choice.remote === undefined ? t('fetch.allRemotes') : withRemoteAddress(choice.remote, choice.remote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{choice.remote ?? t('fetch.allRemotes')}</span></span>

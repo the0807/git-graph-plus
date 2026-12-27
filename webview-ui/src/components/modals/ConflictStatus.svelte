@@ -23,6 +23,8 @@
 </script>
 
 <!-- Another element for the result, or it would go on with the motion of the wait. -->
+<!-- One that stays, or a screen reader would not tell of the result. -->
+<div class="status" role="status">
 {#key prediction === null}
   <div
     class={['modal-status', prediction === null ? 'motion-wait' : 'motion-content']}
@@ -46,4 +48,9 @@
     {/if}
   </div>
 {/key}
+</div>
 
+<style>
+  /* Not a box of its own between the row and what is in it. */
+  .status { display: contents; }
+</style>

@@ -1,4 +1,5 @@
 import { motionOff } from './motion.svelte';
+import { removeAfterAnimation } from './remove-after-animation';
 
 const FIELDS = 'input, textarea, select';
 
@@ -55,17 +56,13 @@ export function leaveCopy(node: HTMLElement): { duration: number } {
     // Read in px, which smaller text in it would inherit as it is: the copy would be taller.
     const ratio = parseFloat(style.lineHeight) / parseFloat(style.fontSize);
     if (ratio > 0) copy.style.lineHeight = String(ratio);
-    Object.assign(copy.style, { position: 'fixed', inset: 'auto', margin: '0', boxSizing: 'border-box', top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` });
+    Object.assign(copy.style, { position: 'fixed', inset: 'auto', margin: '0', boxSizing: 'border-box', top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px`, transform: 'none' });
     copy.classList.add('motion-leave');
     copy.inert = true;
     copy.setAttribute('aria-hidden', 'true');
     document.body.append(copy);
     scroll();
-    const done = (e: AnimationEvent) => { if (e.target === copy) copy.remove(); };
-    copy.addEventListener('animationend', done);
-    copy.addEventListener('animationcancel', done);
-    // Without an animation there is no end to wait for.
-    if (['', 'none'].includes(getComputedStyle(copy).animationName ?? '')) copy.remove();
+    removeAfterAnimation(copy);
   }
   return { duration: 0 };
 }

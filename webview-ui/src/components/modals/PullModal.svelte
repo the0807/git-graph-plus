@@ -1,7 +1,7 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { remoteBranchTip } from '../../lib/remote-address';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
@@ -22,7 +22,7 @@
   <div class="modal-context-card">
     <span use:tooltip={remoteBranchTip(upstream)} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{upstream}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={currentBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
+    <span use:tooltip={ifCut(currentBranch)} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
   </div>
   <div class="modal-form-group">
     <label class="modal-checkbox">

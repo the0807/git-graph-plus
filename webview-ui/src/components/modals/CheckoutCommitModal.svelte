@@ -12,7 +12,7 @@
   import { watchDirtyState } from '../../lib/utils/dirty-check';
   import { isCommitHash } from '../../lib/utils/git-ref';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { remoteBranchOptions, remoteBranchTip } from '../../lib/remote-address';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
@@ -70,14 +70,14 @@
   {#if selectableBranches.length > 1}
     <div class="modal-context-card">
       {#if currentBranch}
-        <span use:tooltip={currentBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
+        <span use:tooltip={ifCut(currentBranch)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
         <i class="codicon codicon-arrow-right modal-arrow"></i>
       {/if}
-      <span use:tooltip={selectedBranch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectedBranch}</span></span>
+      <span use:tooltip={ifCut(selectedBranch)} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectedBranch}</span></span>
     </div>
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('checkoutCommit.selectBranch')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="checkout-commit-select-branch-label">{t('checkoutCommit.selectBranch')}</div>
+      <ColorSelect labelledby="checkout-commit-select-branch-label"
         showDot={false}
         options={selectableBranches.map(branch => ({
           value: branch,
@@ -92,10 +92,10 @@
   {:else if selectableBranches.length === 1}
     <div class="modal-context-card">
       {#if currentBranch}
-        <span use:tooltip={currentBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
+        <span use:tooltip={ifCut(currentBranch)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{currentBranch}</span></span>
         <i class="codicon codicon-arrow-right modal-arrow"></i>
       {/if}
-      <span use:tooltip={selectableBranches[0]} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectableBranches[0]}</span></span>
+      <span use:tooltip={ifCut(selectableBranches[0])} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{selectableBranches[0]}</span></span>
     </div>
   {:else if remoteNames.length > 0}
     <div class="modal-context-card">
@@ -103,8 +103,8 @@
     </div>
     {#if remoteNames.length > 1}
       <div class="modal-form-group">
-        <div class="modal-field-label">{t('checkoutCommit.selectBranch')}</div>
-        <ColorSelect
+        <div class="modal-field-label" id="checkout-commit-select-branch-label">{t('checkoutCommit.selectBranch')}</div>
+        <ColorSelect labelledby="checkout-commit-select-branch-label"
           showDot={false}
           options={remoteBranchOptions(remoteNames)}
           value={selectedRemote}

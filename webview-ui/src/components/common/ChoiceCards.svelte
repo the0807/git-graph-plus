@@ -17,6 +17,7 @@
 </script>
 
 <script lang="ts" generics="V extends string">
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { slideMark } from '../../lib/actions/slide-mark';
 
   interface Props {
@@ -60,6 +61,7 @@
       disabled={o.disabled}
       data-value={o.value}
       onclick={() => onChange(o.value)}
+      use:tooltip={ifCut([o.title, o.detail].filter(Boolean).join('\n'))}
     >
       <span class="choice-head">
         {#if typeof o.icon === 'string'}
@@ -80,16 +82,16 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 0.8rem;
   }
 
   .choice-card {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
+    gap: 0.4rem;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 0.8rem 1rem;
     text-align: left;
     font-size: inherit;
     font-weight: normal;
@@ -134,18 +136,18 @@
   .choice-head {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
     min-width: 0;
   }
 
   .choice-head .codicon {
-    font-size: 14px;
+    font-size: 1.4rem;
     flex-shrink: 0;
   }
 
   .choice-logo {
-    width: 14px;
-    height: 14px;
+    width: 1.4rem;
+    height: 1.4rem;
     flex-shrink: 0;
   }
 
@@ -162,8 +164,8 @@
   }
 
   .choice-detail {
-    padding-left: 20px;
-    font-size: 11px;
+    padding-left: 2rem;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;

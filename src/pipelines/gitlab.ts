@@ -129,8 +129,10 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
     async jobs(runId) {
       const id = assertId(runId);
       const jobs = await readAllPages(query => get<Job[]>(`/pipelines/${id}/jobs?${query}`));
-      // The newest job comes first; their ids follow the stages.
-      return jobs.sort((a, b) => a.id - b.id).map((job): PipelineJob => ({
+      // The newest job comes first; their ids follow the stages, but for a job
+      // that ran again, whose new one is past them all.
+      const stages = [...new Set(jobs.sort((a, b) => a.id - b.id).map(job => job.stage))];
+      return stages.flatMap(stage => jobs.filter(job => job.stage === stage)).map((job): PipelineJob => ({
         id: String(job.id),
         name: job.name,
         stage: job.stage,

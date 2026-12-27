@@ -58,7 +58,7 @@
 
 <style>
   .resize-handle-h {
-    height: 12px;
+    height: 0.9rem;
     cursor: ns-resize;
     flex-shrink: 0;
     display: flex;
@@ -68,10 +68,10 @@
   }
 
   .resize-handle-line {
-    width: 80px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--border-color);
+    width: 4rem;
+    height: 0.3rem;
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
     transition: background var(--motion-hover), width var(--motion-hover);
   }
 
@@ -80,6 +80,6 @@
   .resize-handle-h:focus-visible .resize-handle-line,
   .resize-handle-h:hover .resize-handle-line {
     background: var(--vscode-focusBorder, #007fd4);
-    width: 120px;
+    width: 7.2rem;
   }
 </style>

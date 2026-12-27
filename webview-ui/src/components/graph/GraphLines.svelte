@@ -6,6 +6,7 @@
   import { resolveGraphColor } from '../../lib/utils/graph-color';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
+  import { scaled } from '../../lib/ui-scale.svelte';
 
   interface Props {
     /** On-screen rails, each with its precomputed SVG path. */
@@ -25,7 +26,7 @@
   // Reflog-only commits (#64): gray rails and the uncommitted node's dashed
   // gray ring, so they read as history no ref holds any more.
   const UNREACHABLE_COLOR = '#888888';
-  const UNREACHABLE_DASH = '3 2';
+  const unreachableDash = $derived(`${scaled(3)} ${scaled(2)}`);
 
   /** The codicon font's `pinned`. */
   const PIN_GLYPH = '\ueba0';
@@ -45,10 +46,10 @@
     {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
     {#if path.d && path.unreachable}
       <!-- Reflog-only stretch (#64): gray, no glow -->
-      <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
+      <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
     {:else if path.d}
-      <path d={path.d} fill="none" stroke={pathColor} stroke-width="5" opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin} />
-      <path d={path.d} fill="none" stroke={pathColor} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
+      <path d={path.d} fill="none" stroke={pathColor} stroke-width={scaled(5)} opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin} />
+      <path d={path.d} fill="none" stroke={pathColor} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
     {/if}
   {/each}
 
@@ -67,16 +68,16 @@
     {#if link.unreachable}
       <path
         d={linkD}
-        fill="none" stroke={UNREACHABLE_COLOR} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
+        fill="none" stroke={UNREACHABLE_COLOR} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
       />
     {:else}
       <path
         d={linkD}
-        fill="none" stroke={linkColor} stroke-width="5" opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin}
+        fill="none" stroke={linkColor} stroke-width={scaled(5)} opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin}
       />
       <path
         d={linkD}
-        fill="none" stroke={linkColor} stroke-width="2" opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
+        fill="none" stroke={linkColor} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
       />
     {/if}
   {/each}
@@ -87,31 +88,31 @@
     {@const dx = laneX(dot.center.x)}
     {@const dy = dot.center.y * rowHeight}
     {#if i === uncommittedDot}
-      <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
+      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
     {:else if dot.fold}
       <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
-      <circle cx={dx} cy={dy} r={5.5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
+      <circle cx={dx} cy={dy} r={scaled(5.5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
       <path
         class="fold-chevron"
         d={dot.fold === 'collapsed'
-          ? `M ${dx - 1.25} ${dy - 2.5} L ${dx + 1.25} ${dy} L ${dx - 1.25} ${dy + 2.5}`
-          : `M ${dx - 2.5} ${dy - 1.25} L ${dx} ${dy + 1.25} L ${dx + 2.5} ${dy - 1.25}`}
-        fill="none" stroke={dotColor} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+          ? `M ${dx - scaled(1.25)} ${dy - scaled(2.5)} L ${dx + scaled(1.25)} ${dy} L ${dx - scaled(1.25)} ${dy + scaled(2.5)}`
+          : `M ${dx - scaled(2.5)} ${dy - scaled(1.25)} L ${dx} ${dy + scaled(1.25)} L ${dx + scaled(2.5)} ${dy - scaled(1.25)}`}
+        fill="none" stroke={dotColor} stroke-width={scaled(1.5)} stroke-linecap="round" stroke-linejoin="round"
       />
     {:else if dot.unreachable}
       <!-- Reflog-only commit (#64): same dashed gray ring as the uncommitted node -->
-      <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" stroke-dasharray={UNREACHABLE_DASH} />
+      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
     {:else if dot.type === 'head'}
-      <circle cx={dx} cy={dy} r={5} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="2" />
+      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(2)} />
     {:else if dot.type === 'merge'}
-      <circle cx={dx} cy={dy} r={4} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width="1.5" />
-      <circle cx={dx} cy={dy} r={2} fill={dotColor} />
+      <circle cx={dx} cy={dy} r={scaled(4)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
+      <circle cx={dx} cy={dy} r={scaled(2)} fill={dotColor} />
     {:else}
-      <circle cx={dx} cy={dy} r={4} fill={dotColor} />
+      <circle cx={dx} cy={dy} r={scaled(4)} fill={dotColor} />
     {/if}
     {#if dot.pinned}
       <!-- Above the node, whose own shape says HEAD, merge or fold -->
-      <text class="pin" x={dx} y={dy - 7} fill={dotColor}>{PIN_GLYPH}</text>
+      <text class="pin" x={dx} y={dy - scaled(7)} fill={dotColor}>{PIN_GLYPH}</text>
     {/if}
   {/each}
 </svg>
@@ -125,10 +126,10 @@
 
   /* Outlined in the background color, to stand out from a line behind it. */
   .pin {
-    font: 10px/1 codicon;
+    font: 1rem/1 codicon;
     text-anchor: middle;
     stroke: var(--bg-primary, #1e1e1e);
-    stroke-width: 3px;
+    stroke-width: 0.3rem;
     paint-order: stroke;
   }
 </style>

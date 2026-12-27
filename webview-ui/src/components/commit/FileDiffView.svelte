@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { slideMark } from '../../lib/actions/slide-mark';
   import type { ReverseTarget } from '../../lib/diff-line-menu';
   import { t } from '../../lib/i18n/index.svelte';
@@ -119,26 +120,29 @@
 
 <div class="diff-wrapper motion-content" class:stacked style:tab-size={uiStore.tabSize}>
   <div class="diff-toolbar">
-    {#if heading}<div class="diff-commit-label" title={heading}>{heading}</div>{/if}
+    {#if heading}<div class="diff-commit-label" use:tooltip={ifCut(heading)}>{heading}</div>{/if}
     <div class="diff-toolbar-row">
-      <span class="diff-file-name" title={diff.file}>
+      <span class="diff-file-name" use:tooltip={ifCut(diff.file)}>
         {#if diff.file.includes('/')}
           <span class="diff-dir">{diff.file.substring(0, diff.file.lastIndexOf('/') + 1)}</span>
         {/if}
         <span class="diff-base">{diff.file.split('/').pop()}</span>
       </span>
-      <div class="segmented pick-one diff-mode-toggle" use:slideMark={diffMode}>
-        <button
-          class:active={diffMode === 'inline'}
-          aria-pressed={diffMode === 'inline'}
-          onclick={() => { uiPrefs.setDiffMode('inline'); selection.clear(); }}
-        >{t('details.inline')}</button>
-        <button
-          class:active={diffMode === 'side-by-side'}
-          aria-pressed={diffMode === 'side-by-side'}
-          onclick={() => { uiPrefs.setDiffMode('side-by-side'); selection.clear(); }}
-        >{t('details.sideBySide')}</button>
-      </div>
+      <!-- An image has ways of its own to be compared (ImageDiff). -->
+      {#if !diff.isBinary && diff.hunks.length > 0}
+        <div class="segmented pick-one diff-mode-toggle" use:slideMark={diffMode}>
+          <button
+            class:active={diffMode === 'inline'}
+            aria-pressed={diffMode === 'inline'}
+            onclick={() => { uiPrefs.setDiffMode('inline'); selection.clear(); }}
+          >{t('details.inline')}</button>
+          <button
+            class:active={diffMode === 'side-by-side'}
+            aria-pressed={diffMode === 'side-by-side'}
+            onclick={() => { uiPrefs.setDiffMode('side-by-side'); selection.clear(); }}
+          >{t('details.sideBySide')}</button>
+        </div>
+      {/if}
     </div>
   </div>
 
@@ -147,6 +151,9 @@
       <ImageDiff before={imageSides.before} after={imageSides.after} />
     {:else if diff.isBinary}
       <div class="diff-empty">{t('details.binaryFile')}</div>
+    {:else if diff.hunks.length === 0}
+      <!-- Renamed, given another mode, or empty. -->
+      <div class="diff-empty">{t('details.noContentChange')}</div>
     {:else if diffMode === 'inline'}
       <DiffInline {host} {inView} onReverseHunk={reverseHunk} />
     {:else}
@@ -183,9 +190,9 @@
   .diff-toolbar {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 4px 12px;
-    background: var(--bg-secondary);
+    gap: 0.3rem;
+    padding: 0.3rem var(--gutter);
+    background: var(--bg-primary);
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
     z-index: 5;
@@ -195,13 +202,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 0.8rem;
   }
 
-  .diff-mode-toggle { flex-shrink: 0; }
+  .diff-mode-toggle { flex-shrink: 0; font-family: var(--vscode-font-family, sans-serif); }
 
   .diff-file-name {
-    font-size: var(--vscode-font-size, 13px);
+    font-size: var(--text-base);
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -217,7 +224,7 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    opacity: 0.55;
+    color: var(--text-secondary);
     font-weight: normal;
   }
 
@@ -228,12 +235,8 @@
     font-weight: 600;
   }
 
-  .diff-mode-toggle button {
-    font-size: max(11px, 0.75em);
-  }
-
   .diff-empty {
-    padding: 20px;
+    padding: 2rem;
     text-align: center;
     color: var(--text-secondary);
   }
@@ -261,7 +264,7 @@
   .diff-commit-label {
     font-family: var(--vscode-editor-font-family, monospace);
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: var(--text-xs);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -325,15 +328,15 @@
      takes no width, so the text after it doesn't move. */
   .diff-panel :global(.line-content .word-empty) {
     display: inline-block;
-    width: 3px;
+    width: 0.3rem;
     height: var(--diff-line-height);
-    margin-right: -3px;
+    margin-right: -0.3rem;
     vertical-align: top;
   }
 
   .diff-panel :global(.line-content .word-delete.word-empty) {
     margin-left: -1px;
-    margin-right: -2px;
+    margin-right: -0.2rem;
   }
 
   .diff-panel :global(.diff-line.full-change) { --full-tint: var(--word-tint); }
@@ -350,7 +353,6 @@
   .diff-panel :global(.line-selected .sbs-gutter) { box-shadow: inset 3px 0 0 var(--vscode-focusBorder, #4a9eff); }
 
   .diff-panel :global(.line-selected .line-num) {
-    opacity: 1;
     color: var(--vscode-editorLineNumber-activeForeground, var(--vscode-foreground));
   }
 
@@ -367,18 +369,17 @@
   }
 
   .diff-panel :global(.line-num) {
-    width: 45px;
+    width: 4.5rem;
     flex-shrink: 0;
     text-align: right;
-    padding-right: 8px;
-    color: var(--text-secondary);
-    opacity: 0.5;
+    padding-right: 0.8rem;
+    color: var(--vscode-editorLineNumber-foreground, var(--text-secondary));
     font-size: 0.9em;
     user-select: none;
   }
 
   .diff-panel :global(.line-prefix) {
-    width: 14px;
+    width: 1.4rem;
     flex-shrink: 0;
     text-align: center;
     user-select: none;
@@ -390,13 +391,13 @@
 
   .diff-panel :global(.line-content) {
     white-space: pre;
-    padding-left: 4px;
-    padding-right: 24px;
+    padding-left: 0.4rem;
+    padding-right: 2.4rem;
   }
 
   /* A note about the line, not part of it: left out of copied text. */
   .diff-panel :global(.no-newline) {
-    margin-left: 12px;
+    margin-left: 1.2rem;
     font-style: italic;
     font-size: 0.9em;
     color: var(--text-secondary);

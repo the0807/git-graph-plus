@@ -6,7 +6,7 @@
   import CommitList from '../common/CommitList.svelte';
   import type { CommitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
@@ -35,7 +35,7 @@
     <!-- Same card as Cherry-pick: the count here, the SHA in the list below. -->
     <span class="modal-pill modal-pill--danger"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{t('common.commitCountOne')}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={branch} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
+    <span use:tooltip={ifCut(branch)} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
   </div>
   <CommitList commits={[commit]} label={t('revert.commits')} />
   <div class="modal-form-group">

@@ -15,6 +15,7 @@
   import LoadMoreButton from './LoadMoreButton.svelte';
   import ReflogFilterBar from './ReflogFilterBar.svelte';
   import ReflogRow from './ReflogRow.svelte';
+  import { scaled } from '../../lib/ui-scale.svelte';
 
   let { active = false, onShowInGraph = (_hash: string) => {} }: {
     active?: boolean;
@@ -36,7 +37,7 @@
   const dateColWidth = $derived(measureColumnWidth(
     dateMeasureEl,
     [t('reflog.elapsed').toUpperCase(), ...dateFormatStore.relativeWidthSamples('narrow')],
-    { min: 60, max: 200, fallback: 100 },
+    { min: scaled(60), max: scaled(200), fallback: scaled(100) },
   ));
 
   // Only react to `active` toggling. Without untrack(), reading the
@@ -92,7 +93,7 @@
 {/snippet}
 
 <!-- ── Wrapper ───────────────────────────────────────────── -->
-<div class="reflog-wrapper" style="--date-col-width: {dateColWidth}px;">
+<div class="reflog-wrapper" style="--date-col-width: {dateColWidth}px; --index-digits: {String(log.entries.length).length};">
 <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
 
 <!-- ── Search bar and filters ──────────────────────────────────── -->
@@ -118,7 +119,7 @@
     {@render moreRow()}
   {:else}
     <div class="reflog-list motion-content" bind:this={list} role="listbox" aria-label={t('toolbar.log')}>
-      <div class="reflog-header">
+      <div class="reflog-header list-header">
         <div class="col-idx">#</div>
         <div class="col-action">{t('reflog.action')}</div>
         <div class="col-subaction">{t('reflog.subAction')}</div>
@@ -157,9 +158,9 @@
 
 <style>
   .reflog-more-failed {
-    padding: 8px 0 0;
+    padding: 0.8rem 0 0;
     text-align: center;
-    color: var(--vscode-errorForeground);
+    color: var(--status-danger);
   }
 
   /* ── Wrapper ──────────────────────────────────────────── */
@@ -182,28 +183,11 @@
   /* The global .empty-state, sized to its text: the load-more row can follow. */
   .reflog-empty {
     height: auto;
-    padding: 32px;
+    padding: 3.2rem;
     text-align: center;
   }
 
   /* ── Header ───────────────────────────────────────────── */
-  .reflog-header {
-    display: flex;
-    align-items: center;
-    height: 32px;
-    border-bottom: 1px solid var(--border-color);
-    background: var(--bg-secondary);
-    flex-shrink: 0;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-    font-size: 0.9em;
-    font-weight: 600;
-    user-select: none;
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
-
   /* ── Row ─────────────────────────────────────────────── */
   .reflog-list {
     flex: 1;
@@ -218,9 +202,10 @@
 
   /* ── Columns ───────────────────────────────────────────── */
   .reflog-wrapper :global(.col-idx) {
-    width: 30px;
+    box-sizing: border-box;
+    width: max(3rem, calc(var(--index-digits) * 1ch + 1.6rem));
     flex-shrink: 0;
-    padding: 0 10px 0 6px;
+    padding: 0 1rem 0 0.6rem;
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: 1em;
     color: var(--text-secondary);
@@ -229,21 +214,21 @@
   }
 
   .reflog-wrapper :global(.col-action) {
-    width: 120px;
+    width: 12rem;
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 5px 0 10px;
+    gap: 0.6rem;
+    padding: 0 0.5rem 0 1rem;
     overflow: hidden;
   }
 
   .reflog-wrapper :global(.col-subaction) {
-    width: 100px;
+    width: 10rem;
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    padding: 0 10px 0 5px;
+    padding: 0 1rem 0 0.5rem;
     overflow: hidden;
   }
 
@@ -252,14 +237,14 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    padding: 0 10px;
+    padding: 0 1rem;
     overflow: hidden;
   }
 
   .reflog-wrapper :global(.col-hash) {
-    width: 75px;
+    width: 7.5rem;
     flex-shrink: 0;
-    padding: 0 10px;
+    padding: 0 1rem;
     font-family: var(--vscode-editor-font-family, monospace);
     color: var(--text-secondary);
     /* Large repos abbreviate hashes to 10-12 chars; clip so they never spill
@@ -276,7 +261,7 @@
   .reflog-wrapper :global(.col-date) {
     width: var(--date-col-width, 100px);
     flex-shrink: 0;
-    padding: 0 10px;
+    padding: 0 1rem;
     color: var(--text-secondary);
     white-space: nowrap;
     /* Right-aligned like the graph's date column so times line up. */
@@ -298,11 +283,11 @@
   }
 
   /* The description keeps some room: the columns it can do without go. */
-  @media (max-width: 560px) {
+  @container page (max-width: 56rem) {
     .reflog-wrapper :global(.col-subaction) { display: none; }
   }
 
-  @media (max-width: 420px) {
+  @container page (max-width: 42rem) {
     .reflog-wrapper :global(.col-hash) { display: none; }
   }
 </style>

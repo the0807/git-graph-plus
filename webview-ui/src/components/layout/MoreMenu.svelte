@@ -25,7 +25,7 @@
     <ToolbarButton icon="menu" label={t('toolbar.moreMenu')} operation="refresh" alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
   {/snippet}
   <button
-    class="flow-dropdown-item"
+    class="flow-dropdown-item menu-row"
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
@@ -34,7 +34,7 @@
     <i class="codicon codicon-refresh"></i>{t('toolbar.refresh')}
   </button>
   <button
-    class="flow-dropdown-item"
+    class="flow-dropdown-item menu-row"
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
@@ -43,7 +43,7 @@
     <i class="codicon codicon-discard"></i>{t('undo.title')}
   </button>
   <button
-    class="flow-dropdown-item"
+    class="flow-dropdown-item menu-row"
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
@@ -51,9 +51,9 @@
   >
     <i class="codicon codicon-clear-all"></i>{t('toolbar.cleanUpBranches')}
   </button>
-  <div class="flow-dropdown-separator"></div>
+  <div class="flow-dropdown-separator menu-line" role="separator"></div>
   <button
-    class="flow-dropdown-item"
+    class="flow-dropdown-item menu-row"
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
@@ -62,7 +62,7 @@
     <i class="codicon codicon-cloud"></i>{t('toolbar.manageRemotes')}
   </button>
   <button
-    class="flow-dropdown-item"
+    class="flow-dropdown-item menu-row"
     class:disabled={uiStore.operating !== null}
     disabled={uiStore.operating !== null}
     role="menuitem"
@@ -71,7 +71,7 @@
     <i class="codicon codicon-account"></i>{t('toolbar.userDetails')}
   </button>
   <button
-    class="flow-dropdown-item"
+    class="flow-dropdown-item menu-row"
     role="menuitem"
     onclick={() => { dropdown.close(); vscode.postMessage({ type: 'openExtensionSettings' }); }}
   >

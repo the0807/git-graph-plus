@@ -18,12 +18,14 @@
     role: ReturnType<typeof squashRoles>[number];
     selected: boolean;
     dragging: boolean;
+    /** Whether the menu of its actions is open. */
+    menuOpen: boolean;
     onSelect: () => void;
     onOpenMenu: (badge: HTMLElement) => void;
     onPointerDown: (e: PointerEvent) => void;
   }
 
-  let { todo, index, newMessage = $bindable(), role, selected, dragging, onSelect, onOpenMenu, onPointerDown }: Props = $props();
+  let { todo, index, newMessage = $bindable(), role, selected, dragging, menuOpen, onSelect, onOpenMenu, onPointerDown }: Props = $props();
 
   const info = $derived(rebaseActionInfo(todo.action));
 </script>
@@ -48,6 +50,8 @@
   <div class="action-wrapper">
     <button
       class="action-badge"
+      aria-haspopup="menu"
+      aria-expanded={menuOpen}
       style="background: {info.color}"
       onclick={(e) => {
         e.stopPropagation();
@@ -57,7 +61,7 @@
     >
       <i class="codicon codicon-{info.icon}"></i>
       {info.label}
-      <i class="codicon codicon-chevron-down action-chevron"></i>
+      <i class="codicon codicon-chevron-down action-chevron motion-turn"></i>
     </button>
   </div>
 
@@ -88,14 +92,14 @@
   .todo-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
+    gap: 0.8rem;
+    padding: 0.4rem 1rem;
     border-bottom: 1px solid var(--border-color);
     /* Every row reserves the squash group's 3px bar, so marking a group does
        not shift its rows' content sideways. */
     border-left: 3px solid transparent;
     font-size: inherit;
-    transition: opacity var(--motion-hover);
+    transition: opacity var(--motion-hover), background var(--motion-hover);
   }
 
   .todo-item:last-child {
@@ -117,7 +121,7 @@
 
   .todo-item.dragging {
     opacity: 0.7;
-    background: rgba(0, 127, 212, 0.08);
+    background: var(--accent-soft);
     box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, #007fd4);
     border-radius: var(--radius-control);
   }
@@ -142,11 +146,11 @@
   .action-badge {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 1px 8px;
-    line-height: 16px;
+    gap: 0.4rem;
+    padding: 1px 0.8rem;
+    line-height: 1.6rem;
     border-radius: var(--radius-control);
-    font-size: 10px;
+    font-size: var(--text-xs);
     font-weight: 600;
     /* The theme background on a chart colour: dark text on dark themes'
        light chart colours, light text on light themes' dark ones. */
@@ -155,13 +159,14 @@
     cursor: pointer;
     /* One fixed width (fits REWORD / SQUASH with icon and chevron) so the
        SHA and subject start at the same x on every row. */
-    width: 96px;
+    width: 9.6rem;
     justify-content: flex-start;
     text-transform: uppercase;
+    transition: filter var(--motion-hover);
   }
 
   .action-badge .codicon {
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .action-badge:hover {
@@ -169,14 +174,14 @@
   }
 
   .action-badge .action-chevron {
-    font-size: 10px;
+    font-size: 1.2rem;
     opacity: 0.7;
     margin-left: auto;
   }
 
   .todo-hash {
     font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     flex-shrink: 0;
   }
@@ -193,8 +198,8 @@
     align-items: baseline;
     /* Same 18px line box as the action badge (16px + 2px padding), so the
        centered badge and the text line up. */
-    line-height: 18px;
-    gap: 8px;
+    line-height: 1.8rem;
+    gap: 0.8rem;
     flex: 1;
     min-width: 0;
   }
@@ -205,9 +210,9 @@
     /* autoresize sets an inline height from scrollHeight; a tall min-height
        would override it and leave a single line top-aligned in the box.
        Keep min-height in step with the one-line content + vertical padding. */
-    min-height: 24px;
-    max-height: 160px;
-    padding: 4px 6px;
+    min-height: 2.4rem;
+    max-height: 16rem;
+    padding: 0.4rem 0.6rem;
     background: var(--vscode-input-background, var(--bg-secondary));
     border: 1px solid var(--vscode-input-border, var(--border-color));
     border-radius: var(--radius-small);
@@ -225,7 +230,7 @@
   }
 
   .action-inline-desc {
-    font-size: 10px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     white-space: nowrap;
     flex-shrink: 0;
@@ -243,7 +248,7 @@
 
   .todo-item.squash-member {
     border-left-color: var(--status-attention);
-    padding-left: 14px;
+    padding-left: 1.4rem;
     background: color-mix(in srgb, var(--status-attention) 4%, transparent);
   }
 
@@ -263,6 +268,6 @@
     opacity: 0.96;
     border-bottom: none;
     border-radius: var(--radius-control);
-    box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+    box-shadow: var(--shadow-popup);
   }
 </style>

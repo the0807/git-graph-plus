@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { slideMark } from '../../lib/actions/slide-mark';
   import { fullMessage } from '../../../../src/git/commit-message';
   import { t } from '../../lib/i18n/index.svelte';
@@ -33,7 +34,7 @@
 
 <div class="message-section">
   {#if messageHasMarkdown}
-    <div class="message-view-toggle pick-one" use:slideMark={messageMode}>
+    <div class="message-view-toggle segmented pick-one" use:slideMark={messageMode}>
       <button
         class:active={messageMode === 'markdown'}
         aria-pressed={messageMode === 'markdown'}
@@ -46,67 +47,52 @@
       >{t('details.viewPlain')}</button>
     </div>
   {/if}
-  {#if messageHasMarkdown && messageMode === 'markdown'}
-    <div class="message-markdown motion-content">
-      <Markdown text={messageText} />
-    </div>
-  {:else}
-    <div class="message-subject motion-content"><LinkifiedText text={commit.subject} /></div>
-    {#if commit.body}
-      <div class="message-body motion-content"><LinkifiedText text={commit.body} /></div>
+  <!-- Only for the switch above: another commit's message comes with its panel. -->
+  <div use:fadeOnChange={messageOverride && `${messageOverride.hash} ${messageOverride.mode}`}>
+    {#if messageHasMarkdown && messageMode === 'markdown'}
+      <div class="message-markdown">
+        <Markdown text={messageText} />
+      </div>
+    {:else}
+      <div class="message-subject"><LinkifiedText text={commit.subject} /></div>
+      {#if commit.body}
+        <div class="message-body"><LinkifiedText text={commit.body} /></div>
+      {/if}
     {/if}
-  {/if}
+  </div>
 </div>
 
 <style>
   /* ── Message ── */
   .message-section {
-    margin-top: 8px;
-    background: rgba(128, 128, 128, 0.05);
-    padding: 10px 12px;
-    border-radius: 6px;
-    border: 1px solid rgba(128, 128, 128, 0.1);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .message-section {
-    background: rgba(0, 0, 0, 0.03);
-    border-color: rgba(0, 0, 0, 0.08);
+    margin-top: 1.2rem;
+    padding: 1rem 1.2rem;
+    border-radius: var(--radius-box);
+    background: var(--fill-soft);
   }
 
   .message-subject {
-    font-weight: 700;
-    font-size: 1.05em;
+    font-weight: 600;
+    font-size: var(--text-lg);
     line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 
   .message-body {
     color: var(--text-primary);
     white-space: pre-wrap;
     line-height: 1.5;
-    margin-top: 6px;
+    margin-top: 0.8rem;
+    overflow-wrap: anywhere;
     font-family: var(--vscode-editor-font-family, monospace);
   }
 
   .message-view-toggle {
-    --mark-bg: var(--vscode-button-secondaryBackground, var(--vscode-toolbar-activeBackground));
-    --mark-fg: var(--vscode-foreground);
-    display: flex;
-    gap: 2px;
-    margin-bottom: 8px;
-  }
-
-  .message-view-toggle button {
-    padding: 2px 8px;
-    font-size: 11px;
-    border: 1px solid var(--vscode-panel-border);
-    background: transparent;
-    color: var(--vscode-descriptionForeground);
-    cursor: pointer;
-    border-radius: 3px;
+    margin-bottom: 0.8rem;
   }
 
   .message-markdown {
-    font-size: var(--vscode-font-size, 13px);
+    font-size: var(--text-base);
     line-height: 1.5;
   }
 </style>

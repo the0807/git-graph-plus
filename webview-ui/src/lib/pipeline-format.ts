@@ -17,6 +17,13 @@ export function elapsed({ startedAt, finishedAt }: { startedAt: string | null; f
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
+/** The same for a job or step. Empty also for a skipped one, which took no time. */
+export function jobTime(job: Pick<PipelineJob, 'state' | 'startedAt' | 'finishedAt'>, now: number): string {
+  if (job.state === 'pending') return '';
+  const time = elapsed(job, now);
+  return job.state === 'canceled' && time === '0:00' ? '' : time;
+}
+
 /** The same for a run. Empty while it waits, and when its end isn't known. */
 export function runTime(run: Pick<PipelineRun, 'state' | 'startedAt' | 'finishedAt'>, now: number): string {
   return run.state === 'running' || (run.state !== 'pending' && run.finishedAt) ? elapsed(run, now) : '';

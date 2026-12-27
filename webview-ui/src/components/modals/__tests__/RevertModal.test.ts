@@ -73,3 +73,21 @@ describe('RevertModal — defaults store', () => {
     expect(boxes[1]!.checked).toBe(true);
   });
 });
+
+describe('RevertModal - the conflicts it warns of', () => {
+  it('opens their list with Enter, which does not revert', async () => {
+    const onRevert = vi.fn();
+    const { container } = render(RevertModal, { ...baseProps, onRevert });
+    const requestId = (globalThis.__postedMessages.at(-1)!.data as { payload: { requestId: string } }).payload.requestId;
+    postFromHost('conflictPrediction', { hasConflict: true, files: ['a.ts'], requestId });
+    const trigger = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('.conflict-files-trigger[role]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(trigger.closest('[role="status"]')).not.toBeNull();
+    await fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(onRevert).not.toHaveBeenCalled();
+  });
+});

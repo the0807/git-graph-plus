@@ -4,7 +4,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import ModalWarning from '../common/ModalWarning.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { remoteOptions, withRemoteAddress } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
@@ -63,15 +63,15 @@
 <Modal title={t('setUpstream.title')} {onClose}>
   <p class="modal-desc">{t('setUpstream.desc', { branch: branchName })}</p>
   <div class="modal-context-card">
-    <span use:tooltip={branchName} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+    <span use:tooltip={ifCut(branchName)} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
     <i class="codicon codicon-arrow-both modal-arrow"></i>
     <span use:tooltip={withRemoteAddress(`${selectedRemote}/${activeBranch || branchName}`, selectedRemote)} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{selectedRemote}/{activeBranch || branchName}</span></span>
   </div>
 
   {#if remoteNames.length > 1}
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('setUpstream.remote')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="set-upstream-remote-label">{t('setUpstream.remote')}</div>
+      <ColorSelect labelledby="set-upstream-remote-label"
         options={remoteOptions(remoteNames)}
         value={selectedRemote}
         onChange={(v) => { selectedRemote = v; }}
@@ -81,8 +81,8 @@
   {/if}
 
   <div class="modal-form-group">
-    <div class="modal-field-label">{t('setUpstream.remoteBranch')}</div>
-    <ColorSelect
+    <div class="modal-field-label" id="set-upstream-remote-branch-label">{t('setUpstream.remoteBranch')}</div>
+    <ColorSelect labelledby="set-upstream-remote-branch-label"
       options={branchOptions}
       value={activeBranch}
       onChange={(v) => { chosenBranch = v; }}

@@ -41,9 +41,9 @@
   {#if loader.loading}
     <div class="empty-state motion-wait"><span class="spinner"></span> {t('stats.loading')}</div>
   {:else if loader.loadFailed}
-    <div class="empty-state">{t('common.loadFailed')}</div>
+    <div class="empty-state motion-content">{t('common.loadFailed')}</div>
   {:else if totalCommits === 0}
-    <div class="empty-state">{t('graph.noCommits')}</div>
+    <div class="empty-state motion-content">{statsStore.period === 'all' ? t('graph.noCommits') : t('stats.noCommits')}</div>
   {:else}
     <div class="stats-sections motion-content" use:fadeOnChange={statsStore.period}>
       <StatsContributors {byAuthor} {totalCommits} bind:showAll={showAllAuthors} />
@@ -56,15 +56,15 @@
   .stats-view {
     display: flex;
     flex-direction: column;
+    gap: 1.2rem;
     height: 100%;
     overflow-y: auto;
-    padding: 20px;
+    padding: 1.4rem;
   }
 
   .stats-period {
     align-self: flex-end;
     flex-shrink: 0;
-    font-size: 11px;
   }
 
   /* Side by side when each section gets at least 480px, stacked otherwise.
@@ -72,8 +72,7 @@
      wide one. */
   .stats-sections {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
-    gap: 28px 32px;
-    align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 48rem), 1fr));
+    gap: 1.4rem;
   }
 </style>

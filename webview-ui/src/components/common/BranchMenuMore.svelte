@@ -12,7 +12,7 @@
 
 <style>
   .dd-more {
-    padding: 3px 12px;
+    padding: 0.3rem 1rem;
     color: var(--text-secondary);
     font-style: italic;
   }

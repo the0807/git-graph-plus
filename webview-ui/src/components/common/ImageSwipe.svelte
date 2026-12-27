@@ -92,7 +92,7 @@
     position: relative;
     overflow: hidden;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     background: var(--checkerboard);
     cursor: ew-resize;
     user-select: none;
@@ -104,7 +104,7 @@
 
   .swipe-new {
     max-width: 100%;
-    max-height: 400px;
+    max-height: 40rem;
   }
 
   .swipe-old-clip {
@@ -124,11 +124,11 @@
   .swipe-labels {
     display: flex;
     justify-content: space-between;
-    margin-bottom: 4px;
+    margin-bottom: 0.4rem;
   }
 
   .swipe-label-text {
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-secondary);
   }
@@ -137,7 +137,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 3px;
+    width: 0.3rem;
     background: var(--vscode-focusBorder, #007fd4);
     cursor: ew-resize;
     z-index: 10;
@@ -149,8 +149,8 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 20px;
-    height: 20px;
+    width: 2rem;
+    height: 2rem;
     border-radius: 50%;
     background: var(--vscode-focusBorder, #007fd4);
     border: 2px solid white;

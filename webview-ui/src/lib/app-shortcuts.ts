@@ -13,7 +13,7 @@ export function handleAppShortcut(e: KeyboardEvent, refresh: () => void): void {
   if (ctrl && isShortcutKey(e, '3')) { e.preventDefault(); uiStore.viewMode = 'log'; }
   if (ctrl && isShortcutKey(e, '4')) { e.preventDefault(); uiStore.viewMode = 'stats'; }
 
-  if (ctrl && isShortcutKey(e, 'f') && (uiStore.viewMode === 'graph' || uiStore.viewMode === 'pipelines')) {
+  if (ctrl && isShortcutKey(e, 'f') && uiStore.viewMode !== 'stats') {
     e.preventDefault();
     const searchInput = document.querySelector<HTMLInputElement>('.search-input');
     searchInput?.focus();

@@ -1,5 +1,5 @@
 import {
-  readAnimations, readAutoLoadHistory, readAvatarMode, readBranchBadgeBarWidth, readCommitDetailsDefaultTab, readCommitDetailsLayout,
+  readAnimations, readAutoLoadHistory, readAvatarMode, readCommitDetailsDefaultTab, readCommitDetailsLayout,
   readDateFormat, readDoubleClickCheckout, readEditorTabSize, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode,
   readModalDefaults, readRenderMarkdownInGraph, readShowPipelineStatus, readShowReflogCommits, readShowSignatureStatus,
 } from '../utils/config';
@@ -29,7 +29,6 @@ export const HOST_FEATURES: WebviewSetting = {
  */
 export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   { keys: ['gitGraphPlus.defaults'], message: () => ({ type: 'setDefaults', payload: readModalDefaults() }) },
-  { keys: ['gitGraphPlus.branchBadgeBarThickness'], message: () => ({ type: 'setBadgeBarThickness', payload: { width: readBranchBadgeBarWidth() } }) },
   { keys: ['editor.tabSize'], message: () => ({ type: 'setTabSize', payload: { size: readEditorTabSize() } }) },
   { keys: ['gitGraphPlus.graphColorScheme', 'gitGraphPlus.graphColors'], message: () => ({ type: 'setGraphColors', payload: readGraphColorSettings() }) },
   { keys: ['gitGraphPlus.graphStyle'], message: () => ({ type: 'setGraphStyle', payload: { style: readGraphStyle() } }) },

@@ -32,8 +32,8 @@
   <p class="modal-desc">{t('rerunPipeline.desc')}</p>
   <PipelinePills {run} />
   <div class="modal-form-group">
-    <div class="modal-field-label">{t('rerunPipeline.scope')}</div>
-    <ColorSelect {options} value={scope} onChange={(v) => { scope = v; }} />
+    <div class="modal-field-label" id="rerun-pipeline-scope-label">{t('rerunPipeline.scope')}</div>
+    <ColorSelect labelledby="rerun-pipeline-scope-label" {options} value={scope} onChange={(v) => { scope = v; }} />
   </div>
   <div class="modal-footer">
     {#if scope === 'all' && run.refKind === 'tag'}

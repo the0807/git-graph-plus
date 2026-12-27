@@ -34,6 +34,12 @@ describe('leaveCopy', () => {
     expect(copy.querySelector('input')!.style.backgroundColor).toBe('rgb(1, 2, 3)');
   });
 
+  it('puts the copy where the element was seen, not moved twice', () => {
+    node.style.transform = 'translateX(-50%)';
+    leaveCopy(node);
+    expect(copies()[0].style.transform).toBe('none');
+  });
+
   it('takes the copy away at the end of its own animation', () => {
     leaveCopy(node);
     copies()[0].querySelector('p')!.dispatchEvent(new Event('animationend', { bubbles: true }));

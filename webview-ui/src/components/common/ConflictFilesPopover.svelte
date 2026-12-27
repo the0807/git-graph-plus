@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
   import { leaveCopy } from '../../lib/leave-copy';
 
   interface Props {
@@ -112,7 +111,7 @@
 {#if open && files.length > 0}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="conflict-files-popover motion-popup"
+    class="conflict-files-popover card-surface motion-popup"
     class:motion-up={above}
     out:leaveCopy
     bind:this={popoverEl}
@@ -125,7 +124,7 @@
     </div>
     <ul class="conflict-files-popover__list">
       {#each files as file (file)}
-        <li class="conflict-files-popover__item" use:tooltip={file}>{file}</li>
+        <li class="conflict-files-popover__item">{file}</li>
       {/each}
     </ul>
   </div>
@@ -135,36 +134,34 @@
   .conflict-files-trigger {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 0.5rem;
+  }
+
+  /* There is a list to open. */
+  .conflict-files-trigger[role] { cursor: pointer; }
+  /* Its text, not the icon before it. */
+  .conflict-files-trigger[role] > :global(span) {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.3rem;
   }
 
   .conflict-files-popover {
     position: fixed;
     z-index: 2100;
-    background: var(--vscode-editorWidget-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
-    border-radius: 6px;
-    padding: 8px 10px;
-    min-width: 220px;
-    max-width: 420px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-    font-size: calc(var(--vscode-font-size, 13px) - 1px);
+    padding: 0.8rem 1rem;
+    min-width: 22rem;
+    max-width: 42rem;
+    font-size: var(--text-sm);
     color: var(--text-primary);
     pointer-events: auto;
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .conflict-files-popover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   }
 
   .conflict-files-popover__header {
     font-size: 0.85em;
     font-weight: 600;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
     color: var(--text-secondary);
-    margin-bottom: 6px;
-    padding-bottom: 5px;
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--border-color);
   }
 
@@ -172,7 +169,7 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    max-height: 200px;
+    max-height: 20rem;
     overflow-y: auto;
   }
 

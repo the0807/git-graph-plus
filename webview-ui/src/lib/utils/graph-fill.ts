@@ -1,4 +1,4 @@
-import { ROW_HEIGHT } from '../graph-viewport';
+import { rowHeight } from '../graph-viewport';
 import { commitStore } from '../stores/commits.svelte';
 import { graphViewStore } from '../stores/graph-view';
 import type { CommitGraphData } from '../types';
@@ -61,7 +61,7 @@ export class GraphFill {
     // A jump goes to its row at once, and a log on its way may fill the view.
     if (!data.hasMore || data.slice || data.reveal) return null;
     if (data.viewOnly && (commitStore.loading || commitStore.loadingMore)) return null;
-    return nextFill(data.commits.length * ROW_HEIGHT, graphViewStore.heightToFill, data.currentLimit ?? 0);
+    return nextFill(data.commits.length * rowHeight(), graphViewStore.heightToFill, data.currentLimit ?? 0);
   }
 
   private showHeld(): void {

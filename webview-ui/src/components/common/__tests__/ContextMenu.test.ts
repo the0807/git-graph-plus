@@ -23,7 +23,7 @@ describe('ContextMenu', () => {
     expect(container.querySelectorAll('button.menu-item').length).toBe(3);
   });
 
-  it('renders separators as <div class="separator">, not buttons', () => {
+  it('renders separators as lines, not buttons', () => {
     const { container } = render(ContextMenu, {
       x: 0, y: 0,
       onClose: vi.fn(),
@@ -34,7 +34,7 @@ describe('ContextMenu', () => {
       ],
     });
     expect(container.querySelectorAll('button.menu-item').length).toBe(2);
-    expect(container.querySelectorAll('.separator').length).toBe(1);
+    expect(container.querySelectorAll('[role="separator"]').length).toBe(1);
   });
 
   it('applies .danger class to items flagged danger', () => {
@@ -436,5 +436,22 @@ describe('ContextMenu entries with a second line', () => {
     const items = [...container.querySelectorAll<HTMLElement>('.menu-item')];
     expect(items.map(i => i.querySelector('.menu-detail')?.textContent ?? null)).toEqual(['a long name', null]);
     expect(items.map(i => i.getAttribute('title'))).toEqual(['a long name', null]);
+  });
+
+  it('scrolls when it is taller than the window, with its submenu beside it', async () => {
+    Object.defineProperty(window, 'innerHeight', { value: 300, writable: true, configurable: true });
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 40, 200, 500));
+    try {
+      const { container } = render(ContextMenu, {
+        x: 0, y: 0, onClose: vi.fn(),
+        items: [{ label: 'main', action: vi.fn(), children: [{ label: 'Checkout', action: vi.fn() }] }],
+      });
+      await vi.waitFor(() => expect(container.querySelector('.context-menu.tall')).not.toBeNull());
+      await fireEvent.mouseEnter(container.querySelector('.has-children')!);
+      const submenu = container.querySelector<HTMLElement>('.submenu')!;
+      expect([submenu.style.position, submenu.style.top, submenu.style.left]).toEqual(['fixed', '35px', '210px']);
+    } finally {
+      box.mockRestore();
+    }
   });
 });

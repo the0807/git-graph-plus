@@ -6,7 +6,7 @@ import { LruCache } from './lru-cache';
 
 const HOVER_DELAY_MS = 400;
 
-/** The card shown while the pointer rests on a parent's hash. */
+/** The card shown while the pointer or the keyboard focus rests on a parent's hash. */
 export class CommitPreview {
   /** The commit to show and where, once both are known. */
   shown = $state.raw<{ commit: Commit; at: DOMRect } | null>(null);
@@ -16,7 +16,7 @@ export class CommitPreview {
   /** The commit asked for, whose card waits for its data. */
   private waiting: { hash: string; link: Element } | null = null;
 
-  enter = (e: MouseEvent, hash: string): void => {
+  enter = (e: Event, hash: string): void => {
     this.stopWaiting();
     const link = e.currentTarget as Element;
     this.timer = setTimeout(() => {

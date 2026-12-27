@@ -2,7 +2,7 @@
   import ModalWarning from '../common/ModalWarning.svelte';
   import Modal from '../common/Modal.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
@@ -21,7 +21,7 @@
 <Modal title={t('worktree.removeTitle')} {onClose}>
   <p class="modal-desc">{t('worktree.removeConfirm')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={path} class="modal-pill modal-pill--danger"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{path}</span></span>
+    <span use:tooltip={ifCut(path)} class="modal-pill modal-pill--danger"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{path}</span></span>
   </div>
   {#if branch}
     <div class="modal-form-group">

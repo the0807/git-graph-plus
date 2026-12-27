@@ -1,5 +1,5 @@
 import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
-import { ROW_HEIGHT } from '../graph-viewport';
+import { rowHeight } from '../graph-viewport';
 import { motionOff } from '../motion.svelte';
 import { clipPath, pathWith, rowMorph } from '../row-morph';
 import type { GraphScroll } from './graph-scroll.svelte';
@@ -16,7 +16,7 @@ const messageOf = (row: Element) => row.querySelector<HTMLElement>('.col-message
  *  where the message starts. */
 interface MessagePart { el: HTMLElement; left: number }
 
-const PART_KINDS = ['badge-cloud-only', 'commit-subject', 'fold-count', 'local-dot', 'remote-dot'];
+const PART_KINDS = ['commit-subject', 'fold-count', 'local-dot', 'remote-dot'];
 
 /** The parts of a row's message by what they stand for, so that those of two
  *  graphs can be matched. `el` is taken from `copy`, which has no layout. */
@@ -38,6 +38,7 @@ function messageParts(row: Element, copy: Element = row): Map<string, MessagePar
  * Moves the graph from what it was to what it is now (a commit, a rebase, a
  * fold, a filter): rows and lines close up or make room together. The new graph is there at once, and its parts start from their old places. A copy of the old
  * one on top shows the rows and lines that are going. Only what is rendered moves.
+ * With no commit in both, as in another repository, the new one fades in.
  */
 export class GraphMorph {
   private old: { content: HTMLElement; parts: Map<string, MessagePart>[]; top: number; left: number; opacity: string } | null = null;
@@ -73,7 +74,10 @@ export class GraphMorph {
     if (Math.abs(container.scrollTop - place) > container.clientHeight) return;
     const morph = rowMorph(before, after);
     // Another repository: nothing moves from the one to the other.
-    if (![...morph.kept].some(hash => hash !== UNCOMMITTED_HASH)) return;
+    if (![...morph.kept].some(hash => hash !== UNCOMMITTED_HASH)) {
+      this.animate(content, [{ opacity: 0 }, { opacity: 1 }]).onfinish = () => this.end();
+      return;
+    }
 
     // The old graph as it was on screen, in the new one's coordinates.
     const shift = container.scrollTop - old.top;
@@ -88,7 +92,7 @@ export class GraphMorph {
     const first = after.indexOf(newRows[0]?.dataset.hash ?? '');
     const metas = metaOf(content);
     newRows.forEach((row, i) => {
-      const y = (first + i) * ROW_HEIGHT;
+      const y = (first + i) * rowHeight();
       const hash = row.dataset.hash ?? '';
       for (const el of [row, metas[i]]) if (el) this.move(el, startOf(y) - y, 0, morph.kept.has(hash) ? undefined : 'in');
       const from = oldRows.get(hash);
@@ -98,7 +102,7 @@ export class GraphMorph {
       }
       if (from && morph.kept.has(hash)) this.moveParts(oldParts.get(hash), newParts.get(hash));
     });
-    const span = [first * ROW_HEIGHT, (first + newRows.length) * ROW_HEIGHT] as const;
+    const span = [first * rowHeight(), (first + newRows.length) * rowHeight()] as const;
     const lines = linesOf(content);
     const oldLines = linesOf(old.content);
     // As when only a badge changed.
@@ -114,7 +118,7 @@ export class GraphMorph {
     const oldMetas = metaOf(old.content);
     this.showGhost(old, container, header?.offsetHeight ?? 0);
     [...oldRows].forEach(([hash = '', row], i) => {
-      const y = (firstOld + i) * ROW_HEIGHT;
+      const y = (firstOld + i) * rowHeight();
       for (const el of [row, oldMetas[i]]) {
         if (!el) continue;
         const stays = drawn.has(hash) && morph.kept.has(hash);
@@ -127,7 +131,7 @@ export class GraphMorph {
     if (Number(old.opacity) < 1) this.animate(old.content, [{ opacity: old.opacity }, { opacity: 1, offset: 0.5 }, { opacity: 1 }]);
     if (oldLines && sameLines) oldLines.style.visibility = 'hidden';
     else if (oldLines) {
-      this.moveLines(oldLines, [firstOld * ROW_HEIGHT, (firstOld + oldRows.size) * ROW_HEIGHT], y => y + shift, morph.toNew);
+      this.moveLines(oldLines, [firstOld * rowHeight(), (firstOld + oldRows.size) * rowHeight()], y => y + shift, morph.toNew);
       this.animate(oldLines, [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }]);
     }
     // They all take the same time.

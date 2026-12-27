@@ -225,7 +225,7 @@ describe("App - a file's history", () => {
 
   it('is marked in the graph, and stepped through beyond the loaded commits', async () => {
     const container = await open();
-    expect(container.querySelector('.graph-banner')!.textContent).toContain('History of src/a.ts');
+    expect(container.querySelector('.graph-banner')!.textContent).toMatch(/File History\s*src\/a\.ts/);
     expect(container.querySelectorAll('.commit-row')).toHaveLength(3);
     expect(count(container)).toBe('1/3');
     expect(button(container, 'Newer commit of this file').disabled).toBe(true);
@@ -234,7 +234,7 @@ describe("App - a file's history", () => {
     expect(uiStore.selectedCommitHash).toBe('ccccccc3');
     // From another commit it goes on from the last one of the history.
     uiStore.selectCommit('aaaaaaa1');
-    await waitFor(() => expect(count(container)).toBe('-/3'));
+    await waitFor(() => expect(count(container)).toBe('3'));
     await fireEvent.click(older);
     expect(uiStore.selectedCommitHash).toBe('ccccccc3');
     await waitFor(() => expect(count(container)).toBe('2/3'));

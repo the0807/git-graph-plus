@@ -33,8 +33,7 @@ describe('the animations setting', () => {
       .map(file => file.replaceAll('\\', '/'))
       .filter(file => /\.(svelte|css)$/.test(file) && file !== 'styles/motion.css')
       .filter(file => /\btransition: [^;{}]*\d(s|ms)\b/.test(readFileSync(path.join(src, file), 'utf8')));
-    // The graph dims as it reloads, timed with its own delay.
-    expect(own).toEqual(['components/graph/CommitGraph.svelte']);
+    expect(own).toEqual([]);
   });
 
   it('covers every component that moves or resizes something with a transition', () => {

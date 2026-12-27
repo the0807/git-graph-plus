@@ -1,5 +1,5 @@
 import { computeScrollTop, isRowOffscreen, type ScrollAlign } from '../graph-navigation';
-import { ROW_HEIGHT, visibleRowRange, X_SCALE, type GraphColumns } from '../graph-viewport';
+import { rowHeight, visibleRowRange, messageX, type GraphColumns } from '../graph-viewport';
 import { rowShift } from '../row-shift';
 import { graphViewStore } from '../stores/graph-view';
 import { uiStore } from '../stores/ui.svelte';
@@ -12,7 +12,7 @@ const SCROLL_MARGIN_ROWS = 3;
 
 // A jump goes straight to within this distance of its row and glides the rest:
 // it shows which way the graph moved, without drawing the rows in between.
-const GLIDE_DISTANCE = 16 * ROW_HEIGHT;
+const GLIDE_ROWS = 16;
 const GLIDE_MS = 500;
 
 interface GraphScrollOptions {
@@ -40,7 +40,7 @@ export class GraphScroll {
   // is out of sight though it lies within clientHeight.
   readonly rowsHeight = $derived(Math.max(0, this.height - this.headerHeight));
   /** The rendered rows. */
-  readonly range = $derived.by(() => visibleRowRange(this.top, this.height, ROW_HEIGHT, this.options.rowCount()));
+  readonly range = $derived.by(() => visibleRowRange(this.top, this.height, rowHeight(), this.options.rowCount()));
 
   private raf: number | null = null;
   private glideRaf: number | null = null;
@@ -64,9 +64,9 @@ export class GraphScroll {
     // Keep a few rows of breathing room around the selection when stepping.
     // Fewer when little is left of the graph: the margin must not push the row
     // out at the other edge.
-    const roomRows = Math.max(0, Math.floor((this.rowsHeight / ROW_HEIGHT - 1) / 2));
+    const roomRows = Math.max(0, Math.floor((this.rowsHeight / rowHeight() - 1) / 2));
     const marginRows = align === 'edge' ? Math.min(SCROLL_MARGIN_ROWS, roomRows) : 0;
-    const next = computeScrollTop(idx, ROW_HEIGHT, container.scrollTop, this.rowsHeight, align, marginRows);
+    const next = computeScrollTop(idx, rowHeight(), container.scrollTop, this.rowsHeight, align, marginRows);
     if (next === null) return;
     this.stopGlide();
     if (align === 'center') this.glideTo(container, next);
@@ -81,7 +81,7 @@ export class GraphScroll {
     // Read back: the browser keeps it within the scrollable range.
     const end = container.scrollTop;
     if (motionOff() || end === from) return;
-    const distance = Math.max(-GLIDE_DISTANCE, Math.min(GLIDE_DISTANCE, end - from));
+    const distance = Math.max(-GLIDE_ROWS * rowHeight(), Math.min(GLIDE_ROWS * rowHeight(), end - from));
     container.scrollTop = end - distance;
     this.glide = { end, last: container.scrollTop };
     let started: number | null = null;
@@ -119,9 +119,9 @@ export class GraphScroll {
 
   // Kept while scrolling, as the element is gone by the time the graph unmounts.
   private saveAnchor(): void {
-    const row = Math.floor(this.top / ROW_HEIGHT);
+    const row = Math.floor(this.top / rowHeight());
     const hash = row > 0 ? this.options.hashAt(row) : undefined;
-    graphViewStore.anchor = hash === undefined ? null : { hash, offset: this.top - row * ROW_HEIGHT };
+    graphViewStore.anchor = hash === undefined ? null : { hash, offset: this.top - row * rowHeight() };
     rememberView();
   }
 
@@ -130,7 +130,7 @@ export class GraphScroll {
     const { anchor } = graphViewStore;
     const row = anchor ? this.options.position(anchor.hash) : undefined;
     if (!this.container || !anchor || row === undefined) return;
-    this.container.scrollTop = row * ROW_HEIGHT + anchor.offset;
+    this.container.scrollTop = row * rowHeight() + anchor.offset;
     this.top = this.container.scrollTop;
   }
 
@@ -147,9 +147,9 @@ export class GraphScroll {
     if (container.clientHeight === 0) { this.restoreWhenShown = true; return; }
     // The first ones: to where the page was before it was loaded again.
     if (before.length === 0) { this.restore(); return; }
-    if (topBefore < ROW_HEIGHT) return;
-    const shift = rowShift(before, Math.floor(topBefore / ROW_HEIGHT), this.options.position);
-    const target = shift === null ? 0 : topBefore + shift * ROW_HEIGHT;
+    if (topBefore < rowHeight()) return;
+    const shift = rowShift(before, Math.floor(topBefore / rowHeight()), this.options.position);
+    const target = shift === null ? 0 : topBefore + shift * rowHeight();
     if (target === container.scrollTop) return;
     container.scrollTop = target;
     this.top = container.scrollTop;
@@ -160,7 +160,7 @@ export class GraphScroll {
   }
 
   isOffscreen(row: number): boolean {
-    return isRowOffscreen(row, ROW_HEIGHT, this.top, this.rowsHeight);
+    return isRowOffscreen(row, rowHeight(), this.top, this.rowsHeight);
   }
 
   // Coalesce scroll events into one update per animation frame. High-refresh
@@ -195,7 +195,7 @@ export class GraphScroll {
     if (!container) return;
     const leftMargin = this.options.leftMargin();
     const centerY = this.top + this.rowsHeight / 2;
-    const f = centerY / ROW_HEIGHT - 0.5; // fractional row index (row i centred at i+0.5)
+    const f = centerY / rowHeight() - 0.5; // fractional row index (row i centred at i+0.5)
     const last = this.options.rowCount() - 1;
     if (last < 0) return;
     const i0 = Math.max(0, Math.min(last, Math.floor(f)));
@@ -203,7 +203,7 @@ export class GraphScroll {
     const t = Math.max(0, Math.min(1, f - i0));
     const m0 = leftMargin[i0] ?? 0;
     const m1 = leftMargin[i1] ?? 0;
-    const messageStartX = (m0 + (m1 - m0) * t) * X_SCALE + 4;
+    const messageStartX = messageX(m0 + (m1 - m0) * t);
     const maxLeft = Math.max(0, this.options.columns().contentWidth - this.width);
     const target = Math.max(0, Math.min(messageStartX - this.width / 4, maxLeft));
     if (Math.abs(container.scrollLeft - target) > 0.5) container.scrollLeft = target;
@@ -215,7 +215,7 @@ export class GraphScroll {
     const { container } = this;
     if (!container) return;
     const row = uiStore.selectedCommitHash ? this.options.position(uiStore.selectedCommitHash) : undefined;
-    const wasVisible = row !== undefined && !isRowOffscreen(row, ROW_HEIGHT, container.scrollTop, this.rowsHeight);
+    const wasVisible = row !== undefined && !isRowOffscreen(row, rowHeight(), container.scrollTop, this.rowsHeight);
     const before = this.rowsHeight;
     this.height = container.clientHeight;
     this.headerHeight = this.header?.offsetHeight ?? 0;
@@ -228,7 +228,7 @@ export class GraphScroll {
     if (this.glideRaf !== null) return;
     // Height 0: the webview is behind another tab.
     if (!wasVisible || this.height === 0 || this.rowsHeight >= before) return;
-    if ((row + 1) * ROW_HEIGHT > container.scrollTop + this.rowsHeight) this.scrollIntoView(uiStore.selectedCommitHash!, 'edge');
+    if ((row + 1) * rowHeight() > container.scrollTop + this.rowsHeight) this.scrollIntoView(uiStore.selectedCommitHash!, 'edge');
   };
 
   dispose(): void {

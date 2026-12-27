@@ -291,7 +291,7 @@
 
 <div class="commit-details">
   <!-- Top tabs -->
-  <div class="top-tabs" use:slideMark={activeTab}>
+  <div class="top-tabs underline-tabs" use:slideMark={activeTab}>
     {#if combined}
       <span class="top-title">{t('details.commit')}</span>
     {:else}
@@ -301,14 +301,14 @@
         </button>
       {/if}
       <button class="top-tab" class:active={activeTab === 'changes'} aria-pressed={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
-        {t('details.changes')} <span class="tab-count">{changes.files.length}</span>
+        {t('details.changes')} {#if changes.loaded}<span class="tab-count count-pill">{changes.files.length}</span>{/if}
       </button>
     {/if}
     <div class="tabs-actions">
-      <button class="tab-action-btn" aria-label={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} use:tooltip={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} onclick={() => { uiStore.commitDetailFullscreen = !uiStore.commitDetailFullscreen; uiStore.fullscreenForDiff = false; }}>
+      <button class="tab-action-btn icon-btn" aria-label={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} use:tooltip={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} onclick={() => { uiStore.commitDetailFullscreen = !uiStore.commitDetailFullscreen; uiStore.fullscreenForDiff = false; }}>
         <i class="codicon {uiStore.commitDetailFullscreen ? 'codicon-chevron-down' : 'codicon-chevron-up'}"></i>
       </button>
-      <button class="tab-action-btn" aria-label={t('common.close')} use:tooltip={t('common.close')} onclick={() => { if (!uiStore.multiSelectArmed) { uiStore.selectCommit(null); } uiStore.showBottomPanel = false; uiStore.commitDetailFullscreen = false; }}>
+      <button class="tab-action-btn icon-btn" aria-label={t('common.close')} use:tooltip={t('common.close')} onclick={() => { if (!uiStore.multiSelectArmed) { uiStore.selectCommit(null); } uiStore.showBottomPanel = false; uiStore.commitDetailFullscreen = false; }}>
         <i class="codicon codicon-close"></i>
       </button>
     </div>
@@ -320,7 +320,7 @@
       <div class="commit-tab-content combined-info">
         <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
       </div>
-      <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
+      <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column="right" label={t('details.resizeFiles')} />
       {@render filesPanel()}
     </div>
 
@@ -335,7 +335,7 @@
   {:else if activeTab === 'changes'}
     <div class="changes-tab-content motion-content">
       {@render filesPanel()}
-      <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column={combined ? 'right' : 'left'} label={t('details.resizeFiles')} />
+      <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column="left" label={t('details.resizeFiles')} />
 
       {#if selectedSections.length > 0}
         <div class="sections-pane">
@@ -400,97 +400,38 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    font-size: var(--vscode-font-size, 13px);
+    font-size: var(--text-base);
   }
 
   /* ── Top tabs ── */
   .top-tabs {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    padding: 0 8px;
+    flex-shrink: 0;
+    height: 3.4rem;
     background: var(--bg-secondary);
     border-bottom: 1px solid var(--border-color);
-    flex-shrink: 0;
   }
 
   .tabs-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
     margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  .tab-action-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.9em;
-    height: 1.9em;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    border-radius: 3px;
-    font-size: 1.25em;
-  }
-
-  .tab-action-btn:hover {
-    background: rgba(128, 128, 128, 0.2);
-    color: var(--text-primary);
-  }
-
-  .top-tab {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 8px 16px;
-    font-weight: normal;
-    background: transparent;
-    color: var(--text-secondary);
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    cursor: pointer;
-    position: relative;
-  }
-
-  .top-tab:hover {
-    color: var(--text-primary);
-  }
-
-  .top-tab.active {
-    color: var(--text-primary);
-  }
-
-  /* On the border, not in its place: it slides over from the other tab (slideMark). */
-  .top-tab.active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    bottom: -2px;
-    width: 100%;
-    height: 2px;
-    background: var(--vscode-focusBorder, #007fd4);
+    padding-right: 0.8rem;
   }
 
   /* The combined layout's one view: a title, not a tab to switch. */
   .top-title {
-    padding: 8px 16px;
-    color: var(--text-primary);
-  }
-
-  .tab-count {
-    opacity: 0.6;
-    font-weight: normal;
-    font-size: 0.75em;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--gutter);
+    font-weight: 600;
   }
 
   /* ── Commit tab ── */
   .commit-tab-content {
     flex: 1;
     overflow-y: auto;
-    padding: 10px 14px;
+    padding: 1.2rem 1.4rem;
   }
 
   .changes-tab-content {

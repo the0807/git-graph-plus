@@ -1,10 +1,11 @@
 import type { GraphLinkData, GraphPathData } from './types';
+import { scaled, scaledRow } from './ui-scale.svelte';
 
 // Which of a long history's graph paths and links are on screen, without
 // scanning all of them on every scroll frame. Rows are graph y units.
 
 /** Height of a commit row, in pixels. */
-export const ROW_HEIGHT = 30;
+export const rowHeight = (): number => scaledRow(30);
 
 /** Rows per chunk of the path index. */
 export const PATH_CHUNK_ROWS = 64;
@@ -100,13 +101,17 @@ export function visibleRowRange(scrollTop: number, viewportHeight: number, rowHe
 }
 
 /** Graph x units (lanes) to pixels. */
-export const X_SCALE = 1.05;
+export const xScale = (): number => scaled(1.05);
 
 /** The x pixel of a graph column, as the rails and dots are drawn. */
 export function laneX(col: number): number {
-  return col * X_SCALE;
+  return col * xScale();
 }
-/** Width always kept for the commit message column. */
+
+/** Where a row's message starts, right of its lanes. */
+export const messageX = (leftMargin: number): number => laneX(leftMargin) + scaled(4);
+
+/** Width always kept for the commit message column, as drawn. */
 export const MIN_MESSAGE_WIDTH = 120;
 
 export interface GraphColumns {
@@ -124,12 +129,13 @@ export interface GraphColumns {
 export function graphColumns(leftMargins: readonly number[], viewportWidth: number, rightColsWidth: number): GraphColumns {
   let maxMargin = 0;
   for (const m of leftMargins) if (m > maxMargin) maxMargin = m;
-  const graphWidth = leftMargins.length === 0 ? 30 : Math.ceil(maxMargin * X_SCALE) + 4;
-  const maxGraphWidth = Math.max(120, viewportWidth - rightColsWidth - MIN_MESSAGE_WIDTH);
+  const minMessageWidth = scaled(MIN_MESSAGE_WIDTH);
+  const graphWidth = leftMargins.length === 0 ? scaled(30) : Math.ceil(laneX(maxMargin) + scaled(4));
+  const maxGraphWidth = Math.max(scaled(120), viewportWidth - rightColsWidth - minMessageWidth);
   const horizontalScroll = graphWidth > maxGraphWidth;
   return {
     graphWidth,
     horizontalScroll,
-    contentWidth: horizontalScroll ? Math.max(graphWidth + MIN_MESSAGE_WIDTH + rightColsWidth, viewportWidth) : 0,
+    contentWidth: horizontalScroll ? Math.max(graphWidth + minMessageWidth + rightColsWidth, viewportWidth) : 0,
   };
 }

@@ -110,15 +110,6 @@ describe('App — message handling', () => {
     });
   });
 
-  it('setBadgeBarThickness updates uiStore.badgeBarWidth and the CSS var', async () => {
-    render(App);
-    postFromHost('setBadgeBarThickness', { width: 6 });
-    await waitFor(() => {
-      expect(uiStore.badgeBarWidth).toBe(6);
-      expect(document.documentElement.style.getPropertyValue('--badge-bar-width')).toBe('6px');
-    });
-  });
-
   it("setGraphColors puts the scheme's role colors and the first lane color in CSS vars", async () => {
     render(App);
     const roles = { source: '#228833', target: '#4477aa', tag: '#c28600', worktree: '#1d99e0' };
@@ -239,8 +230,8 @@ describe('App — message handling', () => {
     const { container } = render(App);
     postFromHost('conflictData', { operation: 'local-changes', files: [{ path: 'a.ts', resolved: false }] });
     await waitFor(() => expect(container.querySelector('.conflict-banner')?.textContent).toContain('Local Changes Conflict'));
-    expect(container.querySelector('.conflict-actions')).toBeNull();
-    expect(container.querySelector('.conflict-stage-hint')).not.toBeNull();
+    expect(container.querySelector('.conflict-banner .status-bar-actions')).toBeNull();
+    expect(container.querySelector('.conflict-mark-resolved')).not.toBeNull();
   });
 
   it('conflict keeps the search bar visible (issue #69)', async () => {
@@ -293,7 +284,7 @@ describe('App — message handling', () => {
     const { container } = render(App);
     postFromHost('operationPaused', { operation: 'cherry-pick' });
     await waitFor(() => expect(container.querySelector('.rebase-pause-banner')?.textContent)
-      .toContain(t('sequence.pause.message', { operation: t('conflict.op.cherryPick') })));
+      .toContain(t('sequence.pause.title', { operation: t('conflict.op.cherryPick') })));
   });
 
   it('a bisect state hides the search bar (replaced by banner)', async () => {
@@ -301,10 +292,9 @@ describe('App — message handling', () => {
     // SearchBar is visible by default
     await waitFor(() => expect(container.querySelector('.search-input')).not.toBeNull());
     postFromHost('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
-    // App renders SearchBar only when no bisect is in progress — once one is,
-    // the search bar is unmounted.
+    // While it slides away it is there, but inert.
     await waitFor(() => {
-      expect(container.querySelector('.search-input')).toBeNull();
+      expect(container.querySelector('.search-bar:not([inert])')).toBeNull();
     });
   });
 });

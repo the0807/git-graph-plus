@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import ContextMenu, { type MenuItem } from '../../webview-ui/src/components/common/ContextMenu.svelte';
-  import { tooltip } from '../../webview-ui/src/lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../webview-ui/src/lib/actions/tooltip';
   import { visibleRowRange } from '../../webview-ui/src/lib/graph-viewport';
   import { followMotionSetting } from '../../webview-ui/src/lib/motion.svelte';
   import { surfaceFailure } from '../../webview-ui/src/lib/utils/surface';
@@ -11,9 +11,10 @@
   import { inlineActions, menuItems, titleButtons, viewName } from './menu';
   import type { SidebarItem, SidebarModel } from './model.svelte';
   import ServerPicker from './ServerPicker.svelte';
+  import { rem, scaledRow } from '../../webview-ui/src/lib/ui-scale.svelte';
 
   /** As in VS Code's trees. */
-  const ROW_HEIGHT = 22;
+  const rowHeight = $derived(scaledRow(22));
 
   interface Props {
     model: SidebarModel;
@@ -43,7 +44,7 @@
   const items = $derived(model.items);
   /** The item the keys act on: the first when the last one is gone. */
   const activeIndex = $derived(Math.max(0, items.findIndex(i => i.key === activeKey)));
-  const range = $derived(visibleRowRange(scrollTop, viewportHeight, ROW_HEIGHT, items.length));
+  const range = $derived(visibleRowRange(scrollTop, viewportHeight, rowHeight, items.length));
 
   $effect(() => {
     if (!treeEl) return;
@@ -65,10 +66,10 @@
 
   function scrollTo(index: number) {
     if (!treeEl) return;
-    const top = index * ROW_HEIGHT;
+    const top = index * rowHeight;
     const { clientHeight } = treeEl;
     if (top < treeEl.scrollTop) treeEl.scrollTop = top;
-    else if (top + ROW_HEIGHT > treeEl.scrollTop + clientHeight) treeEl.scrollTop = top + ROW_HEIGHT - clientHeight;
+    else if (top + rowHeight > treeEl.scrollTop + clientHeight) treeEl.scrollTop = top + rowHeight - clientHeight;
     scrollTop = treeEl.scrollTop;
   }
 
@@ -122,8 +123,8 @@
       case 'ArrowUp': moveTo(activeIndex - 1); break;
       case 'Home': moveTo(0); break;
       case 'End': moveTo(items.length - 1); break;
-      case 'PageDown': moveTo(activeIndex + Math.max(1, Math.floor(viewportHeight / ROW_HEIGHT) - 1)); break;
-      case 'PageUp': moveTo(activeIndex - Math.max(1, Math.floor(viewportHeight / ROW_HEIGHT) - 1)); break;
+      case 'PageDown': moveTo(activeIndex + Math.max(1, Math.floor(viewportHeight / rowHeight) - 1)); break;
+      case 'PageUp': moveTo(activeIndex - Math.max(1, Math.floor(viewportHeight / rowHeight) - 1)); break;
       case 'ArrowRight':
         if (item.open === false) setOpen(item, true);
         else if (item.open && items[activeIndex + 1]?.level > item.level) moveTo(activeIndex + 1);
@@ -181,7 +182,7 @@
       onfocus={() => { focused = true; }} onblur={() => { focused = false; }}
       onkeydown={onKeydown} oncontextmenu={event => onContextMenu(event)}
     >
-      <div class="rows" role="presentation" style="height: {items.length * ROW_HEIGHT}px">
+      <div class="rows" role="presentation" style="height: {items.length * rowHeight}px">
         {#each items.slice(range.start, range.end) as item, i (item.key)}
           {@const index = range.start + i}
           {@const { view, row } = item}
@@ -191,13 +192,13 @@
             id={rowId(index)} class="row" class:section={!row} class:active={index === activeIndex}
             role="treeitem" aria-level={item.level} aria-expanded={item.open} aria-selected={index === activeIndex}
             aria-posinset={item.position} aria-setsize={item.siblings}
-            style="top: {index * ROW_HEIGHT}px; padding-left: {row ? 8 + row.depth * 8 : 2}px"
+            style="top: {index * rowHeight}px; padding-left: {rem(row ? 8 + row.depth * 8 : 2)}"
             onclick={() => activate(item)} oncontextmenu={event => onContextMenu(event, item)}
           >
-            <i class="twistie codicon" class:codicon-chevron-down={item.open === true} class:codicon-chevron-right={item.open === false}></i>
+            <i class="twistie codicon motion-chevron" class:codicon-chevron-right={item.open !== undefined} class:open={item.open}></i>
             {#if row}
               {#if row.icon}<i class="icon codicon codicon-{row.icon}"></i>{/if}
-              <span class="text" use:tooltip={row.tooltip}>
+              <span class="text" use:tooltip={row.tooltip === row.label ? ifCut(row.tooltip) : row.tooltip}>
                 <span class="label">{row.label}</span>{#if row.description}<span class="description">{row.description}</span>{/if}
               </span>
               {@const inline = inlineActions(menus, view, row, language)}
@@ -218,8 +219,10 @@
 {:else if model.problem !== null}
   <div class="empty">
     <p>{model.problem}</p>
-    <button type="button" onclick={() => actions.retry()}>{text('tryAgain', language)}</button>
+    <button type="button" class="primary" onclick={() => actions.retry()}>{text('tryAgain', language)}</button>
   </div>
+{:else}
+  <div class="empty-state motion-wait"><span class="spinner" role="status" aria-label={text('loading', language)}></span></div>
 {/if}
 
 {#if menu}
@@ -236,8 +239,8 @@
     display: flex;
     align-items: center;
     flex-shrink: 0;
-    padding: 4px 8px 4px 18px;
-    font-size: 12px;
+    padding: 0.4rem 0.8rem 0.4rem 1.8rem;
+    font-size: var(--text-sm);
     color: var(--vscode-descriptionForeground);
   }
 
@@ -246,7 +249,7 @@
     min-height: 0;
     overflow: hidden auto;
     outline: none;
-    font-size: 13px;
+    font-size: var(--text-base);
     user-select: none;
   }
 
@@ -256,10 +259,10 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 22px;
-    line-height: 22px;
+    height: 2.2rem;
+    line-height: 2.2rem;
     box-sizing: border-box;
-    padding-right: 8px;
+    padding-right: 0.8rem;
     display: flex;
     align-items: center;
     cursor: pointer;
@@ -268,14 +271,24 @@
   .row:hover { background: var(--vscode-list-hoverBackground); }
   .tree.focused .row.active { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
-  .section .label {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
+  /* A line parts the views, as VS Code does. */
+  .section:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--border-color);
   }
 
-  .twistie { width: 16px; flex-shrink: 0; text-align: center; }
-  .icon { margin-right: 6px; flex-shrink: 0; }
+  .section .label {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .twistie { width: 1.6rem; flex-shrink: 0; text-align: center; }
+  .icon { margin-right: 0.6rem; flex-shrink: 0; }
 
   .text {
     flex: 1;
@@ -286,8 +299,8 @@
   }
 
   .description {
-    margin-left: 6px;
-    font-size: 12px;
+    margin-left: 0.6rem;
+    font-size: var(--text-sm);
     color: var(--vscode-descriptionForeground);
   }
 
@@ -298,10 +311,10 @@
   .actions:focus-within { width: auto; overflow: visible; opacity: 1; }
 
   .action {
-    padding: 2px;
-    margin-left: 2px;
+    padding: 0.2rem;
+    margin-left: 0.2rem;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     background: none;
     color: inherit;
     cursor: pointer;
@@ -309,18 +322,8 @@
 
   .action:hover { background: var(--vscode-toolbar-hoverBackground); }
 
-  .action:focus-visible,
-  .empty button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  .action:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
-  .empty { padding: 12px 16px; font-size: 13px; }
-  .empty p { margin: 0 0 12px; overflow-wrap: anywhere; }
-
-  .empty button {
-    padding: 4px 12px;
-    border: 0;
-    border-radius: 4px;
-    background: var(--vscode-button-background);
-    color: var(--vscode-button-foreground);
-    cursor: pointer;
-  }
+  .empty { padding: 1.2rem 1.6rem; font-size: var(--text-base); }
+  .empty p { margin: 0 0 1.2rem; overflow-wrap: anywhere; }
 </style>

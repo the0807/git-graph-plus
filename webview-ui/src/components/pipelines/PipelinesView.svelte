@@ -13,6 +13,7 @@
   import { PipelineFilter } from '../../lib/utils/pipeline-filter.svelte';
   import { PipelineSearch } from '../../lib/utils/pipeline-search.svelte';
   import { slideWidth } from '../../lib/utils/panel-resize-motion.svelte';
+  import { afterTick } from '../../lib/utils/surface';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
@@ -21,6 +22,7 @@
   import PipelineDetail from './PipelineDetail.svelte';
   import PipelineFilterBar from './PipelineFilterBar.svelte';
   import PipelineList from './PipelineList.svelte';
+  import { rem, scaled } from '../../lib/ui-scale.svelte';
 
   /** Below this the list and a run don't fit side by side. */
   const NARROW = 700;
@@ -68,9 +70,9 @@
   const selected = $derived(runs.find(run => run.id === pipelineStore.selectedRunId) ?? search.get(pipelineStore.selectedRunId) ?? runs.find(run => run.id === newest) ?? null);
 
   let width = $state(0);
-  const narrow = $derived(width > 0 && width < NARROW);
-  const barWidth = $derived(narrow || runs.length === 0 ? width : Math.min(uiPrefs.pipelineListWidth, width - RUN_WIDTH));
-  const compact = $derived(width > 0 && barWidth < NAMED_FILTERS);
+  const narrow = $derived(width > 0 && width < scaled(NARROW));
+  const barWidth = $derived(narrow || runs.length === 0 ? width : Math.min(scaled(uiPrefs.pipelineListWidth), width - scaled(RUN_WIDTH)));
+  const compact = $derived(width > 0 && barWidth < scaled(NAMED_FILTERS));
   // In a narrow view: whether the run shows instead of the list.
   let runOpen = $state(pipelineStore.selectedRunId !== null);
 
@@ -136,6 +138,8 @@
   function select(runId: string) {
     pipelineStore.selectedRunId = runId;
     runOpen = true;
+    // The row pressed is gone with the list.
+    if (narrow) afterTick(() => view?.querySelector<HTMLElement>('.to-list .list-btn')?.focus());
   }
 
   let view: HTMLDivElement | undefined = $state();
@@ -143,6 +147,7 @@
   async function toggleList() {
     if (narrow) {
       runOpen = false;
+      afterTick(() => view?.querySelector<HTMLElement>('.list-side .run.selected')?.focus());
       return;
     }
     const column = () => view?.querySelector<HTMLElement>(listShown ? '.list-side' : '.list-rail');
@@ -193,9 +198,9 @@
   {#if !data}
     <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
   {:else if data.state === 'no-remote'}
-    <div class="empty-state">{t('pipelines.noRemote')}</div>
+    <div class="empty-state motion-content">{t('pipelines.noRemote')}</div>
   {:else if data.state === 'unsupported'}
-    <div class="empty-state column">
+    <div class="empty-state column motion-content">
       <div>{t('pipelines.unsupported', { host: data.host })}</div>
       <div>{t('pipelines.unsupportedHint')}</div>
     </div>
@@ -219,13 +224,13 @@
     {/if}
 
     {#if runs.length === 0}
-      <div class="empty-state column">
+      <div class="empty-state column motion-content">
         <div>{problem ? problemText(problem, data.host) : t('pipelines.none')}</div>
         {#if problem}{@render signIn(data.login)}{/if}
         {@render checkAgain()}
       </div>
     {:else}
-      <div class="split">
+      <div class="split motion-content">
         {#if selected && !narrow && !listShown}
           <div class="list-rail">
             <div class="rail-button"><ListButton action="show" onclick={() => void toggleList()} /></div>
@@ -235,7 +240,7 @@
           </div>
         {/if}
         <!-- Only hidden, to be scrolled as it was when it is back. -->
-        <div class="list-side" hidden={!listShown} class:alone={narrow} style={narrow ? '' : `width: ${uiPrefs.pipelineListWidth}px; max-width: calc(100% - ${RUN_WIDTH}px);`}>
+        <div class="list-side" hidden={!listShown} class:alone={narrow} style={narrow ? '' : `width: ${rem(uiPrefs.pipelineListWidth)}; max-width: calc(100% - ${rem(RUN_WIDTH)});`}>
           {@render filterBar(data, narrow ? null : () => void toggleList())}
           <div class="list-pane" onscroll={autoLoad}>
             {#if shownRuns.length === 0}
@@ -244,7 +249,7 @@
                 <div class="no-matches">{hasMore ? t('pipelines.noLoadedMatches', { count: loaded.length }) : t('pipelines.noMatches')}</div>
               {/if}
             {:else}
-              <PipelineList runs={shownRuns} selectedId={pipelineStore.opening || !listShown ? null : selected?.id ?? null} onSelect={select} onReveal={reveal} />
+              <PipelineList focusOnly={narrow} runs={shownRuns} selectedId={pipelineStore.opening || !listShown ? null : selected?.id ?? null} onSelect={select} onReveal={reveal} />
             {/if}
             <!-- Older runs may match the filter: they must stay reachable. -->
             {#if search.problem}
@@ -267,7 +272,7 @@
         {/if}
         {#if selected && (!narrow || runOpen)}
           {#if pipelineStore.opening}
-            <div class="empty-state"><span class="spinner"></span> {t('common.loading')}</div>
+            <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
           {:else}{#key `${data.webUrl} ${selected.id}`}
             <PipelineDetail {data} run={selected} onBack={narrow ? () => void toggleList() : null} />
           {/key}{/if}
@@ -286,15 +291,15 @@
 
   .column {
     flex-direction: column;
-    padding: 20px;
+    padding: 2rem;
     text-align: center;
   }
 
   .note {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
+    gap: 0.8rem;
+    padding: 0.5rem var(--gutter);
     color: var(--text-secondary);
     border-bottom: 1px solid var(--border-color);
   }
@@ -304,7 +309,7 @@
   .labelled {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 0.5rem;
     flex-shrink: 0;
   }
 
@@ -325,13 +330,13 @@
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    width: 60px;
+    width: 6rem;
     background: var(--bg-secondary);
     border-right: 1px solid var(--border-color);
   }
 
   /* In line with the icons below. */
-  .rail-button { display: flex; justify-content: center; padding: 7px 0; }
+  .rail-button { display: flex; justify-content: center; padding: 0.7rem 0; }
   /* A scrollbar would take a good part of it. */
   .list-rail .list-pane { scrollbar-width: none; }
 
@@ -344,7 +349,7 @@
   }
 
   .no-matches, .search-problem {
-    padding: 32px;
+    padding: 3.2rem;
     text-align: center;
     color: var(--text-secondary);
   }

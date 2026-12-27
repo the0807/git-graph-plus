@@ -3,7 +3,7 @@
   import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { t } from '../../lib/i18n/index.svelte';
-  import { graphRefBadges, isWorktreeRef, refBadgeColor, refLabel } from '../../lib/ref-badge';
+  import { graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../../lib/ref-badge';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { BranchInfo, Commit, Ref } from '../../lib/types';
@@ -27,11 +27,18 @@
 
   let { commit, nodeColor, localBranches, remoteFilter, tabStop, clicks, focus, drag }: Props = $props();
 
+  /** The whole name, once the badge runs out of the column. */
+  const ifOutOfColumn = (name: string) => (badge: HTMLElement): string | undefined => {
+    const column = badge.parentElement;
+    return column && badge.getBoundingClientRect().right > column.getBoundingClientRect().right ? name : undefined;
+  };
+
   /** What a click does, and where a remote branch is. */
-  function badgeTip(ref: Ref): string {
+  function badgeTip(ref: Ref) {
     const action = uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' && ref.type !== 'stash'
       ? t('graph.dblClickCheckout', { ref: refLabel(ref) }) : '';
-    return ref.type === 'remote-branch' && ref.remote ? withRemoteAddress(action || refLabel(ref), ref.remote) : action;
+    if (ref.type === 'remote-branch' && ref.remote) return withRemoteAddress(action || refLabel(ref), ref.remote);
+    return action || ifOutOfColumn(refLabel(ref));
   }
 
   const worktreeBranches = $derived(branchStore.worktreeBranches);
@@ -39,30 +46,10 @@
 
 {#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream) as { ref, cloudUpstream }}
     {@const isWtBranch = isWorktreeRef(ref, worktreeBranches)}
-    {@const badgeColor = refBadgeColor(ref, isWtBranch, nodeColor)}
-    {@const showCloudOnly = cloudUpstream !== null}
-    {#if showCloudOnly}
-      <span
-        class="ref-badge badge-cloud-only"
-        style="--badge-color: {badgeColor};"
-        class:badge-head={ref.type === 'head'}
-        class:badge-fixed={isWtBranch}
-        use:tooltip={cloudUpstream ? remoteBranchTip(cloudUpstream) : ''}
-        onclick={(e) => clicks.badge(e, ref)}
-        ondblclick={(e) => clicks.badgeDouble(e, commit, ref)}
-        role="button"
-        tabindex={tabStop ? 0 : -1}
-        onkeydown={(e) => clicks.badgeKey(e, ref)} onfocus={focus.badgeFocused} onblur={focus.badgeBlurred}
-      >
-        <i class="codicon codicon-cloud ref-icon"></i>
-      </span>
-    {/if}
     <span
       class="ref-badge"
-      style="--badge-color: {badgeColor};{ref.type === 'stash' ? ' --fixed-tint: 28%;' : ''}"
-      class:badge-fixed={ref.type === 'tag' || ref.type === 'stash' || isWtBranch}
+      style="--badge-color: {refBadgeColor(ref, isWtBranch, nodeColor)};"
       class:badge-head={ref.type === 'head'}
-      class:badge-no-bar={showCloudOnly}
       data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
       class:drag-over={drag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
       onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') drag.pointerDown(e, ref.name); }}
@@ -73,55 +60,29 @@
       tabindex={tabStop ? 0 : -1}
       onkeydown={(e) => clicks.badgeKey(e, ref)} onfocus={focus.badgeFocused} onblur={focus.badgeBlurred}
     >
-      {#if ref.type === 'head'}
-        <i class="codicon codicon-check ref-icon"></i>
-        {#if worktreeBranches.has(ref.name)}<i class="codicon codicon-worktree ref-icon"></i>{/if}
-        {ref.name}
-      {:else if ref.type === 'remote-branch'}
-        <i class="codicon codicon-cloud ref-icon"></i>
-        {ref.remote}/{ref.name}
-      {:else if ref.type === 'tag'}
-        <i class="codicon codicon-tag ref-icon"></i>
-        {ref.name}
-      {:else if ref.type === 'stash'}
-        <i class="codicon codicon-archive ref-icon"></i>
-        {ref.name}
-      {:else}
-        {#if (ref.type === 'branch') && worktreeBranches.has(ref.name)}<i class="codicon codicon-worktree ref-icon"></i>{/if}
-        {ref.name}
-      {/if}
+      <span class="badge-mark">
+        {#each refBadgeIcons(ref, isWtBranch) as name}<i class="codicon codicon-{name}"></i>{/each}
+        {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
+      </span>
+      {refLabel(ref)}
     </span>
   {/each}
 
 <style>
-  /* ---- Ref badges ----
-     Branches carry their color through a solid left accent bar (the same color
-     as the commit dot, drawn as a ::before so it follows the badge's rounded
-     corners cleanly instead of a mismatched thick border) over a neutral fill,
-     so a branch's badge color is legible regardless of color vision. Three
-     levels of emphasis share this one visual language: regular branch (no fill)
-     < tag/stash/worktree (light tint) < current branch (strong tint + bold).
-     The bar width is user-configurable via --badge-bar-width (see
-     gitGraphPlus.branchBadgeBarThickness). */
-
-  /* Drag-over target uses the same subtle fill as hover. */
-  .ref-badge.drag-over {
-    box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.12);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .ref-badge.drag-over {
-    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
-  }
-
   /* Graph size and behavior; the look is the shared .ref-badge (shared.css). */
   .ref-badge {
-    gap: 3px;
-    padding: 1px 7px 1px calc(var(--badge-bar-width, 4px) + 6px);
     font-size: 0.95em;
     flex-shrink: 0;
-    line-height: 17px;
+    line-height: 1.9rem;
     cursor: pointer;
-    transition: box-shadow var(--motion-hover);
+    transition: --badge-over var(--motion-hover);
+  }
+
+  /* As tall as the badge, so that its tooltip is easy to hit. */
+  .badge-mark .badge-cloud {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
   }
 
   /* No ring from :focus-visible, only from the keyboard (data-focus-ring).
@@ -129,55 +90,23 @@
      pressing Esc flips it into :focus-visible, drawing an unwanted outline. */
   .ref-badge:focus-visible { outline: none; }
 
-  .ref-badge:global([data-focus-ring]) {
-    outline: 1px solid var(--vscode-focusBorder, #007fd4);
-    outline-offset: -1px;
+  /* A drag over the badge looks as the mouse does. */
+  .ref-badge:is(:hover, .drag-over) {
+    --badge-over: rgba(255, 255, 255, 0.2);
   }
 
-  /* Only the current-branch check mark gets a heavier stroke for emphasis.
-     Other icons (cloud/worktree/tag/…) keep their normal weight — a text-stroke
-     on those glyphs reads as a rendering glitch rather than emphasis. */
-  .ref-badge.badge-head .ref-icon.codicon-check {
-    -webkit-text-stroke: 1px currentColor;
+  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .ref-badge:is(:hover, .drag-over) {
+    --badge-over: rgba(0, 0, 0, 0.12);
   }
 
-  /* Paired local badge whose colored bar lives on the cloud companion instead. */
-  .ref-badge.badge-no-bar {
-    padding-left: 7px;
+  :global(body.vscode-high-contrast) .ref-badge:is(:hover, .drag-over) {
+    outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+    outline-offset: 1px;
   }
 
-  .ref-badge.badge-no-bar::before {
-    content: none;
-  }
-
-  .badge-cloud-only {
-    padding: 1px 5px 1px calc(var(--badge-bar-width, 4px) + 4px);
-    height: calc(17px + 2px + 2px); /* line-height + padding top/bottom + border */
-    box-sizing: border-box;
-  }
-
-  /* Pull the local name badge closer to its cloud companion: tightens the
-     .col-message flex gap (5px) down to 2px for this pair only, so the two
-     read as a single unit. */
-  .badge-cloud-only + .ref-badge {
-    margin-left: -3px;
-  }
-
-  /* Hover highlight: a translucent inset overlay painted below the text and the
-     accent bar, so it stays visible even on the near-transparent regular-branch
-     fill while preserving each badge's tint. Cloud pairs highlight as a unit:
-     hovering either the cloud companion or the local name badge highlights both
-     (:hover covers the directly-hovered one; the other two selectors cover its
-     paired sibling in each direction). */
-  .ref-badge:hover,
-  .badge-cloud-only:hover + .ref-badge,
-  .badge-cloud-only:has(+ .ref-badge:hover) {
-    box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.12);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .ref-badge:hover,
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .badge-cloud-only:hover + .ref-badge,
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .badge-cloud-only:has(+ .ref-badge:hover) {
-    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.06);
+  /* Outside the badge: its own color can be the ring's. */
+  .ref-badge.ref-badge:global([data-focus-ring]) {
+    outline: 2px solid var(--vscode-focusBorder, #007fd4);
+    outline-offset: 1px;
   }
 </style>

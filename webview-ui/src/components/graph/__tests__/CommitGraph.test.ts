@@ -668,8 +668,8 @@ describe('CommitGraph ref badges', () => {
     branchStore.branches = [{ name: 'main', current: false, upstream: 'origin/main', ahead: 0, behind: 0, hash: 'h1' }];
     const { container } = renderCommitGraph();
     await tick();
-    const labels = Array.from(container.querySelectorAll('.ref-badge:not(.badge-cloud-only)')).map(b => b.textContent?.trim());
+    const labels = Array.from(container.querySelectorAll('.ref-badge')).map(b => b.textContent?.trim());
     expect(labels).toEqual(['main', 'v1']);
-    expect(container.querySelectorAll('.badge-cloud-only')).toHaveLength(1);
+    expect([...container.querySelectorAll('.ref-badge')].map(b => b.querySelectorAll('.codicon-git-branch + .codicon-cloud').length)).toEqual([1, 0]);
   });
 });

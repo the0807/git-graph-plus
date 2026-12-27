@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { normalizeInteractiveRebaseMode, type InteractiveRebaseMode } from '../git/classic-rebase';
 import type { GraphStyle, LogOptions } from '../git/types';
 import { DEFAULT_MODAL_DEFAULTS, resolveModalDefaults, type ModalDefaults } from './modal-defaults';
-import { resolveGraphColors, resolveRoleColors, type GraphColorSettings } from '../git/graph-colors';
+import { lightGraphColors, resolveGraphColors, resolveRoleColors, type GraphColorSettings } from '../git/graph-colors';
 
 /** The extension's settings; with `scope`, as they apply to that resource. */
 function cfg(scope?: vscode.ConfigurationScope): vscode.WorkspaceConfiguration {
@@ -207,12 +207,6 @@ export function readGraphSortOrder(): GraphSortOrder {
   return raw === 'author-date' || raw === 'date' ? raw : 'topological';
 }
 
-/** gitGraphPlus.branchBadgeBarThickness, as the badge bar width in px. */
-export function readBranchBadgeBarWidth(): number {
-  const level = cfg().get<string>('branchBadgeBarThickness', 'thin');
-  return level === 'thick' ? 8 : level === 'medium' ? 6 : 4;
-}
-
 /** VS Code's own `editor.tabSize`: how wide a tab is drawn in a diff. */
 export function readEditorTabSize(): number {
   const size = vscode.workspace.getConfiguration('editor').get<unknown>('tabSize', 4);
@@ -231,7 +225,8 @@ export function readBranchColorsSetting(): unknown {
 export function readGraphColorSettings(): GraphColorSettings {
   const c = cfg();
   const scheme = c.get('graphColorScheme');
-  return { colors: resolveGraphColors(c.get('graphColors'), scheme), roles: resolveRoleColors(scheme) };
+  const colors = resolveGraphColors(c.get('graphColors'), scheme);
+  return { colors, lightColors: lightGraphColors(colors), roles: resolveRoleColors(scheme) };
 }
 
 /** The raw settings commit-message link rules are built from. */

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { shortRefName } from '../../../../src/git/ref-names';
   import type { UndoPlan } from '../../../../src/git/types';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
@@ -74,7 +74,7 @@
           </span>
         {:else}
           {@const branch = plan.branch ?? 'HEAD'}
-          <span class="modal-pill modal-pill--source" use:tooltip={branch}><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
+          <span class="modal-pill modal-pill--source" use:tooltip={ifCut(branch)}><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branch}</span></span>
           <i class="codicon codicon-arrow-right modal-arrow"></i>
           <span class="modal-pill modal-pill--target" use:tooltip={plan.to}><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(plan.to)}</span></span>
         {/if}
@@ -113,11 +113,11 @@
   .undo-loading {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 0.5rem;
   }
   .undo-message {
-    margin: 0 0 14px;
-    padding: 6px 10px;
+    margin: 0 0 1.4rem;
+    padding: 0.6rem 1rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
     font-family: var(--vscode-editor-font-family, monospace);

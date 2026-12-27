@@ -62,6 +62,7 @@
     if (menuEl) {
       const size = menuEl.getBoundingClientRect();
       const pos = clampToViewport(alignRight ? Math.max(0, x - size.width) : x, y, size, { width: window.innerWidth, height: window.innerHeight });
+      nav.tall = size.height > window.innerHeight;
       adjustedX = pos.x;
       adjustedY = pos.y;
     }
@@ -69,23 +70,25 @@
 </script>
 
 <div
-  class="context-menu motion-popup"
+  class="context-menu menu-surface motion-popup"
   out:leaveCopy
   class:compact
+  class:tall={nav.tall}
   bind:this={menuEl}
   style="left: {adjustedX}px; top: {adjustedY}px;"
   role="menu"
   tabindex="-1"
   onkeydown={nav.onkeydown}
+  onscroll={() => { nav.activeSubmenu = null; }}
 >
   {#each items as item, idx}
     {#if item.separator}
-      <div class="separator" role="separator"></div>
+      <div class="menu-line" role="separator"></div>
     {:else if item.children}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="submenu-wrapper" onmouseleave={() => { nav.activeSubmenu = null; }}>
         <button
-          class="menu-item has-children"
+          class="menu-item menu-row has-children"
           class:submenu-active={nav.activeSubmenu === idx}
           aria-haspopup="menu"
           aria-expanded={nav.activeSubmenu === idx}
@@ -103,13 +106,13 @@
           <i class="codicon codicon-chevron-right submenu-arrow"></i>
         </button>
         {#if nav.activeSubmenu === idx}
-          <div class="submenu motion-popup {nav.submenuOnLeft ? 'on-left motion-to-left' : 'motion-to-right'}" out:leaveCopy style="top: calc(-5px + {nav.submenuOffsetY}px);" role="menu" tabindex="-1">
+          <div class="submenu menu-surface motion-popup {nav.submenuOnLeft ? 'on-left motion-to-left' : 'motion-to-right'}" out:leaveCopy style={nav.submenuStyle} role="menu" tabindex="-1">
             {#each item.children as child}
               {#if child.separator}
-                <div class="separator" role="separator"></div>
+                <div class="menu-line" role="separator"></div>
               {:else}
                 <button
-                  class="menu-item"
+                  class="menu-item menu-row"
                   class:danger={child.danger}
                   disabled={child.disabled}
                   onmouseenter={(e) => focusItem(e.currentTarget as HTMLElement)}
@@ -126,7 +129,7 @@
       </div>
     {:else}
       <button
-        class="menu-item"
+        class="menu-item menu-row"
         class:danger={item.danger}
         class:two-lines={item.detail}
         title={item.detail}
@@ -140,7 +143,7 @@
           <!-- Its full text is a title: tooltips are off while a menu is open. -->
           <span class="menu-lines"><span>{item.label}</span> <span class="menu-detail">{item.detail}</span></span>
         {:else}
-          {item.label}
+          <span class="menu-text">{item.label}</span>
         {/if}
         {#if item.flag}<span class="modal-flag-badge menu-flag">{item.flag}</span>{/if}
       </button>
@@ -153,51 +156,26 @@
     outline: none;
     position: fixed;
     z-index: 1000;
-    background: var(--vscode-menu-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-menu-border, var(--border-color));
-    border-radius: 4px;
-    padding: 4px 0;
-    min-width: 280px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    font-size: var(--vscode-font-size, 13px);
+    min-width: min(26rem, calc(100vw - 0.8rem));
+    /* With two branches in it an item can be wider than the window, where it
+       takes a second line. Not narrower for being near the right edge. */
+    width: max-content;
+    max-width: calc(100vw - 0.8rem);
+  }
+
+  .context-menu.tall {
+    max-height: 100vh;
+    overflow-y: auto;
   }
 
   .context-menu.compact {
-    min-width: 140px;
+    min-width: 14rem;
   }
 
-  .menu-item {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 3px 14px;
-    white-space: nowrap;
-    text-align: left;
-    font-size: inherit;
-    background: transparent;
-    color: var(--vscode-menu-foreground, var(--text-primary));
-    border: none;
-    cursor: pointer;
-    transition: background var(--motion-hover);
-  }
-
-  /* Keyboard focus looks like hover; mouse hover also moves focus (so ↑/↓
-     continue from the pointer), so the two never disagree. */
-  .menu-item:focus { outline: none; }
-
-  .menu-item:hover:not(:disabled),
-  .menu-item:focus-visible:not(:disabled) {
-    background: var(--vscode-menu-selectionBackground, var(--bg-selected));
-    color: var(--vscode-menu-selectionForeground, var(--text-selected));
-  }
-
-  .menu-item:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
+  /* Mouse hover also moves focus (so ↑/↓ continue from the pointer), so the
+     two, which look alike (.menu-row), never disagree. */
   .menu-item.danger {
-    color: var(--vscode-errorForeground, #f44336);
+    color: var(--status-danger);
   }
 
   .menu-item.danger:hover:not(:disabled),
@@ -209,10 +187,7 @@
   }
 
   .menu-icon {
-    font-size: 14px;
-    margin-right: 6px;
-    opacity: 0.7;
-    flex-shrink: 0;
+    opacity: 0.75;
   }
 
   /* The icon belongs to the label. */
@@ -224,8 +199,14 @@
     min-width: 0;
   }
 
+  .menu-text {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .menu-detail {
-    max-width: 220px;
+    max-width: 22rem;
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 0.9em;
@@ -239,20 +220,16 @@
   }
 
   /* Not touching the label where the menu is only as wide as its text. */
-  .menu-item:has(.menu-flag) { gap: 12px; }
+  .menu-item:has(.menu-flag) { gap: 1.2rem; }
 
   .menu-label {
     flex: 1;
   }
 
-  .has-children {
-    justify-content: space-between;
-  }
-
   .submenu-arrow {
     margin-left: auto;
-    font-size: 11px;
-    opacity: 0.5;
+    font-size: 1.2rem;
+    opacity: 0.6;
   }
 
   .submenu-active {
@@ -267,14 +244,9 @@
   .submenu {
     position: absolute;
     left: 100%;
-    top: -5px;
-    margin-left: 2px;
-    background: var(--vscode-menu-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-menu-border, var(--border-color));
-    border-radius: 4px;
-    padding: 4px 0;
-    min-width: 180px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    /* The menu's padding and border, then a little gap. */
+    margin-left: 0.7rem;
+    min-width: 18rem;
     z-index: 1001;
   }
 
@@ -282,11 +254,11 @@
     left: auto;
     right: 100%;
     margin-left: 0;
-    margin-right: 2px;
+    margin-right: 0.7rem;
   }
 
   /* Transparent bridge spanning the gap between the trigger and the flyout
-     (the 2px margin plus the menu's border). Without it, the cursor crossing
+     (its margin plus the menu's border). Without it, the cursor crossing
      the gap leaves .submenu-wrapper, whose mouseleave closes the submenu
      before the pointer reaches it (issue #132). Same fix as the Git Flow
      flyout in FlowMenu.svelte. */
@@ -295,27 +267,13 @@
     position: absolute;
     top: 0;
     right: 100%;
-    width: 8px;
+    width: 1.2rem;
     height: 100%;
   }
 
   .submenu.on-left::before {
     right: auto;
     left: 100%;
-  }
-
-  .separator {
-    height: 1px;
-    margin: 4px 8px;
-    background: var(--border-color);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .context-menu {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .submenu {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 
   :global(body:is(.vscode-light, .vscode-high-contrast-light)) .menu-item.danger:hover:not(:disabled),

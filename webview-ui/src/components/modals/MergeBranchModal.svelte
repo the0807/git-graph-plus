@@ -9,7 +9,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import ConflictStatus from './ConflictStatus.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { isCommitHash, shortenRef } from '../../lib/utils/git-ref';
 
@@ -79,9 +79,9 @@
 <Modal title={t('merge.title')} {onClose} wide>
   <p class="modal-desc">{t('merge.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={shortenRef(source)} class="modal-pill modal-pill--source"><i class="codicon {isCommitHash(source) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(source)}</span></span>
+    <span use:tooltip={ifCut(shortenRef(source))} class="modal-pill modal-pill--source"><i class="codicon {isCommitHash(source) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(source)}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={shortenRef(target)} class="modal-pill modal-pill--target"><i class="codicon {isCommitHash(target) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(target)}</span></span>
+    <span use:tooltip={ifCut(shortenRef(target))} class="modal-pill modal-pill--target"><i class="codicon {isCommitHash(target) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(target)}</span></span>
   </div>
   <CommitRangeList
     range={{ kind: 'between', from: 'HEAD', to: source }}
@@ -90,8 +90,8 @@
     onLoad={commits => { hasIncoming = commits === null ? null : commits.length > 0; }}
   />
   <div class="modal-form-group">
-    <span class="modal-field-label">{t('merge.mergeType')}</span>
-    <ColorSelect
+    <span class="modal-field-label" id="merge-merge-type-label">{t('merge.mergeType')}</span>
+    <ColorSelect labelledby="merge-merge-type-label"
       options={[
         { value: 'default', label: t('merge.default'), color: 'var(--action-green)' },
         { value: 'no-ff', label: t('merge.noFf'), color: 'var(--action-blue)', flag: '--no-ff' },

@@ -1,5 +1,5 @@
 <script lang="ts" generics="V extends string">
-  import { suppressTooltips } from '../../lib/actions/tooltip';
+  import { ifCut, suppressTooltips, tooltip } from '../../lib/actions/tooltip';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { leaveCopy } from '../../lib/leave-copy';
   import { afterTick } from '../../lib/utils/surface';
@@ -7,6 +7,7 @@
   import { BRANCH_MENU_LIMIT, filterBranchesByName } from '../../lib/branch-menu';
   import BranchMenuMore from './BranchMenuMore.svelte';
   import BranchMenuSearch from './BranchMenuSearch.svelte';
+  import { scaled } from '../../lib/ui-scale.svelte';
 
   interface Option {
     value: V;
@@ -25,9 +26,12 @@
     value: V;
     onChange: (value: V) => void;
     showDot?: boolean;
+    /** The id of the field's title. */
+    labelledby?: string;
   }
 
-  let { options, value, onChange, showDot = true }: Props = $props();
+  let { options, value, onChange, showDot = true, labelledby }: Props = $props();
+  const buttonId = $props.id();
 
   let open = $state(false);
   let btnEl: HTMLButtonElement | undefined = $state();
@@ -79,7 +83,7 @@
       // there is more above, so the list never runs off the window.
       const rect = btnEl.getBoundingClientRect();
       const below = window.innerHeight - rect.bottom;
-      above = below < DROPDOWN_MAX_HEIGHT && rect.top > below;
+      above = below < scaled(DROPDOWN_MAX_HEIGHT) && rect.top > below;
       const vertical = above
         ? `bottom: ${window.innerHeight - rect.top + 2}px`
         : `top: ${rect.bottom + 2}px`;
@@ -175,7 +179,7 @@
 
 <!-- Outside press, wheel or window blur closes it; a press on another
      ColorSelect is outside this one, so only one is open at a time. -->
-<div class="color-select" class:open bind:this={rootEl} use:dismissOutside={open ? close : null}>
+<div class="color-select" bind:this={rootEl} use:dismissOutside={open ? close : null}>
   <!-- Hidden sizer: renders the widest options to establish max width -->
   <div class="color-select-sizer" aria-hidden="true">
     {#each widestOptions as opt}
@@ -185,20 +189,20 @@
         <span>{opt.label}</span>
         {#if opt.flag}<span class="modal-flag-badge">{opt.flag}</span>{/if}
         {#if opt.hint}<span class="option-hint">{opt.hint}</span>{/if}
-        <i class="codicon codicon-chevron-down chevron motion-moves"></i>
+        <i class="codicon codicon-chevron-down chevron motion-turn"></i>
       </span>
     {/each}
   </div>
-  <button class="color-select-btn" bind:this={btnEl} aria-haspopup="listbox" aria-expanded={open} onclick={(e) => { e.stopPropagation(); toggle(); }} onkeydown={handleButtonKeydown}>
+  <button class="color-select-btn" id={buttonId} aria-labelledby={labelledby && `${labelledby} ${buttonId}`} bind:this={btnEl} use:tooltip={ifCut([current.label, current.hint].filter(Boolean).join(' - '))} aria-haspopup="listbox" aria-expanded={open} onclick={(e) => { e.stopPropagation(); toggle(); }} onkeydown={handleButtonKeydown}>
     {#if showDot}<span class="dot" style="background: {current.color}"></span>{/if}
     {#if current.icon}<i class="codicon {current.icon} option-icon"></i>{/if}
     <span class="label" class:hinted={current.hint}>{current.label}</span>
     {#if current.flag}<span class="modal-flag-badge">{current.flag}</span>{/if}
     {#if current.hint}<span class="option-hint">{current.hint}</span>{/if}
-    <i class="codicon codicon-chevron-down chevron motion-moves"></i>
+    <i class="codicon codicon-chevron-down chevron motion-turn"></i>
   </button>
   {#if open}
-    <div class="color-select-dropdown motion-popup" class:motion-up={above} out:leaveCopy style={dropdownStyle} role="listbox" tabindex="-1" onkeydown={handleListKeydown}>
+    <div class="color-select-dropdown card-surface motion-popup" class:motion-up={above} out:leaveCopy style={dropdownStyle} role="listbox" aria-labelledby={labelledby} tabindex="-1" onkeydown={handleListKeydown}>
       {#if searchable}<BranchMenuSearch bind:value={query} />{/if}
       {#each matches.slice(0, BRANCH_MENU_LIMIT) as opt}
         <button
@@ -210,7 +214,8 @@
         >
           {#if showDot}<span class="dot" style="background: {opt.color}"></span>{/if}
           {#if opt.icon}<i class="codicon {opt.icon} option-icon"></i>{/if}
-          <span class:hinted={opt.hint}>{opt.label}</span>
+          <!-- A title: tooltips are off while the list is open. -->
+          <span class="truncate" class:hinted={opt.hint} title={opt.label}>{opt.label}</span>
           {#if opt.flag}<span class="modal-flag-badge">{opt.flag}</span>{/if}
           {#if opt.hint}<span class="option-hint">{opt.hint}</span>{/if}
           {#if opt.warning}<i class="codicon codicon-warning warning-icon"></i>{/if}
@@ -242,8 +247,8 @@
   .sizer-item {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 8px;
+    gap: 0.6rem;
+    padding: 0.5rem 0.8rem;
     font-size: inherit;
     white-space: nowrap;
   }
@@ -251,13 +256,13 @@
   .color-select-btn {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
     width: 100%;
-    padding: 5px 8px;
+    padding: 0.5rem 0.8rem;
     background: var(--input-bg);
     color: var(--input-fg);
     border: 1px solid var(--input-border, var(--border-color));
-    border-radius: var(--radius-box);
+    border-radius: var(--radius-control);
     font-size: inherit;
     font-family: inherit;
     cursor: pointer;
@@ -277,19 +282,14 @@
   }
 
   .chevron {
-    font-size: 10px;
+    font-size: 1.2rem;
     opacity: 0.6;
     flex-shrink: 0;
-    transition: transform var(--motion-fold);
-  }
-
-  .open .chevron {
-    transform: rotate(180deg);
   }
 
   .dot {
-    width: 10px;
-    height: 10px;
+    width: 1rem;
+    height: 1rem;
     border-radius: 50%;
     flex-shrink: 0;
   }
@@ -300,12 +300,9 @@
   }
 
   .color-select-dropdown {
-    background: var(--vscode-editorWidget-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
-    border-radius: var(--radius-box);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     z-index: 2100;
-    max-height: 240px;
+    max-height: 24rem;
+    padding: 0.4rem;
     overflow-y: auto;
     overflow-x: hidden;
   }
@@ -313,13 +310,13 @@
   .color-select-option {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
     width: 100%;
-    padding: 6px 8px;
+    padding: 0.6rem 0.8rem;
     background: transparent;
     color: var(--text-primary);
     border: none;
-    border-radius: 0;
+    border-radius: var(--radius-small);
     font-size: inherit;
     font-family: inherit;
     cursor: pointer;
@@ -334,6 +331,19 @@
     font-weight: 600;
     background: var(--bg-selected);
     color: var(--text-selected);
+    /* High contrast themes have no selection background. */
+    outline: 1px solid var(--vscode-contrastActiveBorder, transparent);
+    outline-offset: -1px;
+  }
+
+  .color-select-option:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .color-select-option.selected .modal-flag-badge {
+    background: var(--fill-strong);
+    color: inherit;
   }
 
   .hinted {
@@ -365,14 +375,14 @@
   .warning-message {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-    padding: 5px 8px;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+    padding: 0.5rem 0.8rem;
     background: color-mix(in srgb, var(--status-warning) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--status-warning) 30%, transparent);
     border-radius: var(--radius-box);
     color: var(--status-warning);
-    font-size: 11px;
+    font-size: var(--text-xs);
     line-height: 1.3;
   }
 

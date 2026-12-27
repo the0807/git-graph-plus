@@ -23,18 +23,21 @@
 <style>
   .stats-section {
     min-width: 0;
+    padding: 1.4rem 1.6rem 1.6rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-box);
   }
 
   .section-header {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px 8px;
-    margin-bottom: 12px;
+    gap: 0.2rem 0.8rem;
+    margin-bottom: 1.2rem;
   }
 
   .stats-title {
-    font-size: 13px;
+    font-size: var(--text-base);
     font-weight: 600;
     color: var(--text-primary);
     margin: 0;
@@ -44,7 +47,7 @@
      wrapping beside it. */
   .stats-subtitle {
     white-space: nowrap;
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
   }
 </style>

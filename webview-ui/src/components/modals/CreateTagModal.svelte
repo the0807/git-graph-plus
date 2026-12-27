@@ -8,7 +8,7 @@
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { newTagNameError } from '../../lib/utils/new-branch-name';
   import TagRemoteSelect from '../common/TagRemoteSelect.svelte';
   import { TagRemoteChoice } from '../../lib/tag-remote-choice.svelte';
@@ -52,9 +52,9 @@
 <Modal title={t('createTag.title')} {onClose} wide={!!commitItem}>
   <p class="modal-desc">{t('createTag.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={isStartPointHash ? shortHash(startPoint) : startPoint} class="modal-pill modal-pill--source"><i class="codicon {isStartPointHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{isStartPointHash ? shortHash(startPoint) : startPoint}</span></span>
+    <span use:tooltip={isStartPointHash ? startPoint : ifCut(startPoint)} class="modal-pill modal-pill--source"><i class="codicon {isStartPointHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{isStartPointHash ? shortHash(startPoint) : startPoint}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={name.trim() || '...'} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
+    <span use:tooltip={ifCut(name.trim() || '...')} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createTag.commit')} />{/if}
   {#if push}<TagRemoteSelect {choice} />{/if}

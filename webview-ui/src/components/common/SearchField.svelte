@@ -39,18 +39,19 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 4px;
-    background: var(--input-bg);
-    border: 1px solid var(--input-border, var(--border-color));
-    border-radius: 6px;
-    padding: 0 8px;
-    height: 30px;
+    gap: 0.4rem;
+    /* As the buttons beside it: the theme's input color is a bright band here. */
+    background: var(--fill-soft);
+    border: 1px solid var(--vscode-contrastBorder, var(--fill));
+    border-radius: var(--radius-control);
+    padding: 0 0.4rem 0 0.8rem;
+    height: var(--control-height);
     transition: border-color var(--motion-hover);
     min-width: 0;
   }
 
   /* A line of its own: the filters beside it (.search-bar) go below. */
-  @media (max-width: 560px) {
+  @container page (max-width: 56rem) {
     .search-row { flex-basis: 100%; }
   }
 
@@ -63,7 +64,7 @@
   }
 
   .search-icon {
-    font-size: 14px;
+    font-size: 1.4rem;
     color: var(--text-secondary);
     flex-shrink: 0;
     opacity: 0.6;
@@ -76,9 +77,9 @@
 
   .search-input {
     flex: 1;
-    padding: 0 2px;
+    padding: 0 0.2rem;
     background: transparent;
-    color: var(--input-fg);
+    color: var(--text-primary);
     border: none;
     font-size: inherit;
     font-family: inherit;
@@ -87,33 +88,32 @@
   }
 
   .search-row :global(.search-count) {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
   .search-row :global(.search-count.empty) {
-    color: var(--vscode-inputValidation-warningForeground, #cca700);
+    color: var(--status-warning);
   }
 
   .search-row :global(.nav-btn) {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 2.2rem;
+    height: 2.2rem;
     padding: 0;
     background: transparent;
     color: var(--text-secondary);
-    border-radius: 4px;
-    font-size: 14px;
+    border-radius: var(--radius-small);
     flex-shrink: 0;
     transition: background var(--motion-hover);
   }
 
   .search-row :global(.nav-btn:hover:not(:disabled)) {
-    background: rgba(128, 128, 128, 0.2);
+    background: var(--fill-strong);
     color: var(--text-primary);
   }
 

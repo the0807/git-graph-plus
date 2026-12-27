@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { LoginOffer } from '../../../../src/pipelines/types';
+  import { tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
@@ -41,9 +42,9 @@
 </script>
 
 {#snippet command(text: string, how: 'install' | 'login')}
-  <div class="command">
+  <div class="command motion-content">
     <code>{text}</code>
-    <button class="small" aria-label={t('pipelines.copyCommand')} onclick={() => copy(text)}><i class="codicon codicon-copy"></i></button>
+    <button class="small" aria-label={t('pipelines.copyCommand')} use:tooltip={t('pipelines.copyCommand')} onclick={() => copy(text)}><i class="codicon codicon-copy"></i></button>
     {#if login.canRunInTerminal}
       <button class="small" onclick={() => connect(how)}><i class="codicon codicon-terminal"></i> {t('pipelines.runInTerminal')}</button>
     {/if}
@@ -107,28 +108,28 @@
 
   .connect-box {
     margin: auto;
-    padding: 24px;
-    width: 560px;
+    padding: 2.4rem;
+    width: 56rem;
     max-width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 1.2rem;
     text-align: center;
   }
 
-  .codicon.big { font-size: 34px; color: var(--text-secondary); }
-  h2 { font-size: 16px; font-weight: 600; }
+  .codicon.big { font-size: 3.4rem; color: var(--text-secondary); }
+  h2 { font-size: var(--text-lg); font-weight: 600; }
   p { color: var(--text-secondary); }
-  .or { margin-top: 10px; font-size: 12px; }
-  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+  .or { margin-top: 1rem; font-size: var(--text-sm); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin-top: 0.4rem; }
 
   ol {
     align-self: stretch;
-    padding-left: 20px;
+    padding-left: 2rem;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 1.2rem;
     text-align: left;
   }
 
@@ -136,20 +137,20 @@
     align-self: stretch;
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-top: 5px;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
   }
 
   code {
     flex: 1;
     min-width: 0;
     overflow-x: auto;
-    padding: 4px 9px;
+    padding: 0.4rem 0.9rem;
     border-radius: var(--radius-control);
     background: var(--input-bg);
     border: 1px solid var(--border-color);
     font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 12px;
+    font-size: var(--text-sm);
     white-space: nowrap;
     text-align: left;
   }
@@ -157,7 +158,7 @@
   .small {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 0.5rem;
     white-space: nowrap;
   }
 </style>

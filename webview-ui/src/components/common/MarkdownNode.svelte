@@ -96,7 +96,9 @@
 {/each}
 
 <style>
-  .md-heading { margin: 0.4em 0 0.2em; font-weight: 600; line-height: 1.3; }
+  /* The commit's own title stays the largest. */
+  .md-heading { margin: 0.4em 0 0.2em; font-size: 1em; font-weight: 600; line-height: 1.3; }
+  :is(h1, h2).md-heading { font-size: 1.12em; }
   .md-p { margin: 0.3em 0; }
   .md-quote {
     margin: 0.3em 0;
@@ -113,7 +115,7 @@
     padding: 0.5em 0.7em;
     overflow-x: auto;
     background: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: 0.92em;
   }

@@ -43,6 +43,8 @@
       <i
         class="codicon codicon-{sig === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{sig}"
         in:arrivalFade
+        role="img"
+        aria-label={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
         use:tooltip={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
       ></i>
     {/if}
@@ -62,7 +64,10 @@
 
   :global(.commit-row.unreachable) .col-author,
   :global(.commit-row.unreachable) .col-hash,
-  :global(.commit-row.unreachable) .col-date {
+  :global(.commit-row.unreachable) .col-date,
+  :global(.meta-row.unreachable) .col-author,
+  :global(.meta-row.unreachable) .col-hash,
+  :global(.meta-row.unreachable) .col-date {
     opacity: 0.45;
     font-style: italic;
   }
@@ -82,13 +87,13 @@
   .author-id {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.4rem;
     min-width: 0;
   }
 
   .avatar-sm {
-    width: 18px;
-    height: 18px;
+    width: 1.8rem;
+    height: 1.8rem;
     border-radius: 50%;
     flex-shrink: 0;
   }
@@ -105,6 +110,9 @@
     opacity: 0.8;
   }
 
+  /* The cells, not the pinned row, which hides the graph beneath it. */
+  :global(.meta-row.search-dim) :is(.col-status, .col-author, .col-hash, .col-date) { opacity: 0.3; }
+
   /* Signature status icon, shown when gitGraphPlus.showSignatureStatus is on,
      at the end of the column so the icons of all rows line up. Statuses load
      lazily per visible row via signatureStore (#73). */
@@ -116,10 +124,12 @@
   }
 
   .sig-icon-good {
-    color: var(--vscode-testing-iconPassed, #4caf50);
+    color: var(--status-success);
   }
 
   .sig-icon-unverified {
-    color: var(--vscode-editorWarning-foreground, #d7a000);
+    color: var(--status-warning);
   }
+
+  :global(:is(.commit-row, .meta-row).selected) .sig-icon { color: inherit; }
 </style>

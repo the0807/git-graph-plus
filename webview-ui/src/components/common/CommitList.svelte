@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import CommitMeta from './CommitMeta.svelte';
   import type { CommitListItem } from '../../lib/utils/commit-list-item';
 
@@ -26,7 +26,7 @@
   {#each commits as c (c.hash)}
     <li class="modal-list-row commit-list-row">
       <span class="commit-list-hash" use:tooltip={c.hash}>{c.abbreviatedHash}</span>
-      <span class="commit-list-subject" use:tooltip={c.subject}>{c.subject}</span>
+      <span class="commit-list-subject" use:tooltip={ifCut(c.subject)}>{c.subject}</span>
       <CommitMeta author={c.author} authorEmail={c.authorEmail} date={c.date} />
     </li>
   {/each}
@@ -44,7 +44,7 @@
 
   .commit-list-hash {
     font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     flex-shrink: 0;
   }

@@ -82,8 +82,8 @@
 
   {#if remote && remoteNames.length > 1}
     <div class="modal-form-group">
-      <div class="modal-field-label">{t('flow.init.remote')}</div>
-      <ColorSelect
+      <div class="modal-field-label" id="flow-init-remote-label">{t('flow.init.remote')}</div>
+      <ColorSelect labelledby="flow-init-remote-label"
         options={remoteOptions(remoteNames)}
         value={remote}
         onChange={(v) => { pickedRemote = v; }}
@@ -144,9 +144,9 @@
   /* Side by side while they fit: the defaults are mostly kept. */
   .flow-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 8px;
-    margin-bottom: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.8rem;
+    margin-bottom: 1.4rem;
   }
 
   .flow-fields-title {
@@ -156,8 +156,8 @@
 
   .flow-new {
     display: block;
-    margin-top: 3px;
-    font-size: 11px;
+    margin-top: 0.3rem;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     overflow-wrap: anywhere;
   }

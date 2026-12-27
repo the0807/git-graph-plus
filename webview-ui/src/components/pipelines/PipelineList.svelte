@@ -21,12 +21,14 @@
     selectedId: string | null;
     /** Only the state and age of each, for the column a folded list leaves. */
     compact?: boolean;
+    /** The arrow keys only move the focus: a picked run takes the list's place. */
+    focusOnly?: boolean;
     onSelect: (runId: string) => void;
     /** The selected row is to be in view. */
     onReveal: (row: Element) => void;
   }
 
-  let { runs, selectedId, compact = false, onSelect, onReveal }: Props = $props();
+  let { runs, selectedId, compact = false, focusOnly = false, onSelect, onReveal }: Props = $props();
 
   const tabStop = $derived(runs.some(run => run.id === selectedId) ? selectedId : runs[0]?.id ?? null);
 
@@ -40,12 +42,17 @@
   });
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
     const row = e.currentTarget as HTMLElement;
-    const next = e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+    const rows = row.parentElement!.children;
+    const next = e.key === 'ArrowDown' ? row.nextElementSibling
+      : e.key === 'ArrowUp' ? row.previousElementSibling
+      : e.key === 'Home' ? rows[0]
+      : e.key === 'End' ? rows[rows.length - 1]
+      : undefined;
+    if (next === undefined) return;
+    e.preventDefault();
     if (!(next instanceof HTMLElement) || next.dataset.run === undefined) return;
-    onSelect(next.dataset.run);
+    if (!focusOnly) onSelect(next.dataset.run);
     next.focus();
   }
 
@@ -105,12 +112,14 @@
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 7px 12px;
+    padding: 0.8rem var(--gutter);
     background: transparent;
     color: var(--text-primary);
     border-radius: 0;
     text-align: left;
   }
+
+  .run-list:not(.compact) .run + .run { border-top: 1px solid var(--border-color); }
 
   .run:hover { background: var(--bg-hover); }
   .run.selected { background: var(--bg-selected); color: var(--text-selected); }
@@ -121,7 +130,7 @@
   .compact .run {
     flex-direction: column;
     gap: 1px;
-    padding: 6px 4px;
+    padding: 0.6rem 0.4rem;
   }
 
   /* Unlike the shown job next to it, which has the full background. */
@@ -133,7 +142,7 @@
 
   .run-age {
     max-width: 100%;
-    font-size: 11px;
+    font-size: var(--text-xs);
     line-height: 1.35;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -144,29 +153,29 @@
   .run-text {
     flex: 1;
     min-width: 0;
-    padding-left: 26px;
+    padding-left: 2.6rem;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 0.3rem;
   }
 
   .run-title {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
     min-width: 0;
   }
 
   /* Before the name, with the lines below in line with it. */
-  .run-title > :global(.pipeline-icon) { margin: 0 2px 0 -26px; }
+  .run-title > :global(.pipeline-icon) { margin: 0 0.2rem 0 -2.6rem; }
 
-  .run-name { margin-right: auto; font-weight: 600; }
+  /* The badge gives way first, down to what a long name leaves it. */
+  .run-name { flex: 0 1 auto; max-width: 60%; margin-right: auto; font-weight: 600; }
 
-  /* A long one leaves room for the name. */
-  .run-title > :global(.pipeline-ref) { flex-shrink: 0; max-width: 60%; }
+  .run-title > :global(.pipeline-ref) { flex: 0 1000 auto; }
 
   .run-commit, .run-when {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--text-secondary);
   }
 
@@ -174,7 +183,7 @@
 
   .run-when {
     display: flex;
-    gap: 5px;
+    gap: 0.5rem;
     font-variant-numeric: tabular-nums;
   }
 </style>

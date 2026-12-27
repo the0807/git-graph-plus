@@ -1,10 +1,10 @@
 <script lang="ts">
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { hiddenCommits } from '../../lib/graph-fold';
   import type { rowStateClasses } from '../../lib/graph-row-state';
-  import { ROW_HEIGHT, X_SCALE } from '../../lib/graph-viewport';
+  import { messageX, rowHeight } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { uiStore } from '../../lib/stores/ui.svelte';
@@ -54,7 +54,7 @@
 <div
   class={['commit-row', classes]}
   data-hash={commit.hash}
-  style="height: {ROW_HEIGHT}px;"
+  style="height: {rowHeight()}px;"
   onclick={(e) => clicks.row(commit, e)}
   ondblclick={() => clicks.rowDouble(commit)}
   oncontextmenu={(e) => onContextMenu(e, commit)}
@@ -68,20 +68,20 @@
   onblur={() => focus.rowBlurred(commit.hash)}
   onkeydown={(e) => clicks.rowKey(e, commit)}
 >
-  <div class="col-message" role="gridcell" style="padding-left: {leftMargin * X_SCALE + 4}px;">
+  <div class="col-message" role="gridcell" style="padding-left: {messageX(leftMargin)}px;">
     {#if unpushed}
-      <span class="local-dot" use:tooltip={t('graph.notPushed')}></span>
+      <span class="local-dot" role="img" aria-label={t('graph.notPushed')} use:tooltip={t('graph.notPushed')}></span>
     {:else if unpulled}
-      <span class="remote-dot" use:tooltip={t('graph.remoteOnly')}></span>
+      <span class="remote-dot" role="img" aria-label={t('graph.remoteOnly')} use:tooltip={t('graph.remoteOnly')}></span>
     {/if}
     <CommitRefBadges {commit} {nodeColor} {localBranches} {remoteFilter} {tabStop} {clicks} {focus} {drag} />
     {#if commit.hash === UNCOMMITTED_HASH}
       {@const label = t('graph.uncommitted', { staged: commit.uncommitted?.staged ?? 0, unstaged: commit.uncommitted?.unstaged ?? 0 })}
-      <span class="commit-subject truncate" use:tooltip={t('graph.clickToOpenScm')}>{label}</span>
+      <span class="commit-subject truncate">{label}</span>
     {:else}
-      <span class="commit-subject truncate" use:tooltip={commit.subject}>{#if uiStore.renderMarkdownInGraph}<InlineMarkdown nodes={parseInlineMarkdown(commit.subject)} />{:else}<LinkifiedText text={commit.subject} />{/if}</span>
+      <span class="commit-subject truncate" use:tooltip={ifCut(commit.subject)}>{#if uiStore.renderMarkdownInGraph}<InlineMarkdown nodes={parseInlineMarkdown(commit.subject)} />{:else}<LinkifiedText text={commit.subject} />{/if}</span>
       {#if hidden.count > 0}
-        <span class="fold-count" aria-label={hidden.label} use:tooltip={hidden.label}>+{hidden.count}</span>
+        <span class="fold-count count-pill" aria-label={hidden.label} use:tooltip={hidden.label}>+{hidden.count}</span>
       {/if}
     {/if}
   </div>
@@ -98,11 +98,6 @@
      subject shrinks with an ellipsis, the badge never does, so long messages
      can't cover it. */
   .fold-count {
-    flex-shrink: 0;
-    padding: 0 5px;
-    border-radius: 8px;
-    font-size: 0.85em;
-    opacity: 0.8;
     background: var(--vscode-badge-background, #4d4d4d);
     color: var(--vscode-badge-foreground, #fff);
   }
@@ -125,23 +120,28 @@
     background: var(--bg-hover);
   }
 
-  .commit-row.compare-base {
-    background: rgba(99, 176, 244, 0.12);
-    box-shadow: inset 3px 0 0 #63b0f4;
-  }
-
+  .commit-row.compare-base,
   .commit-row.compare-active {
-    background: rgba(99, 176, 244, 0.10);
-    box-shadow: inset 3px 0 0 #63b0f4;
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .commit-row.compare-mode:hover {
-    background: rgba(99, 176, 244, 0.08);
+    background: var(--fill-soft);
   }
 
   .commit-row.selected {
     background: var(--bg-selected);
     color: var(--text-selected);
+    /* High contrast themes have no selection background. */
+    outline: 1px solid var(--vscode-contrastActiveBorder, transparent);
+    outline-offset: -1px;
+  }
+
+  /* These keep a tint of their own, too faint for the selection's text color;
+     the pinned columns read it from here too. */
+  :is(.commit-row, :global(.meta-row)).selected:is(.search-current, .bisect-bad, .bisect-start-bad, .bisect-start-good, .bisect-culprit) {
+    --text-selected: var(--text-primary);
   }
 
   /* Right-click (context menu) highlight. In normal mode this full outline encloses
@@ -202,16 +202,16 @@
   }
 
   .local-dot {
-    width: 5px;
-    height: 5px;
+    width: 0.5rem;
+    height: 0.5rem;
     border-radius: 50%;
     flex-shrink: 0;
     background: var(--status-info);
   }
 
   .remote-dot {
-    width: 5px;
-    height: 5px;
+    width: 0.5rem;
+    height: 0.5rem;
     border-radius: 50%;
     flex-shrink: 0;
     background: var(--text-secondary, #888);
@@ -239,12 +239,6 @@
   }
 
   .commit-row.bisect-mode:hover {
-    background: rgba(99, 176, 244, 0.08);
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-row.compare-base,
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .commit-row.compare-active {
-    background: rgba(40, 100, 180, 0.08);
-    box-shadow: inset 3px 0 0 #1a5fa0;
+    background: var(--fill-soft);
   }
 </style>

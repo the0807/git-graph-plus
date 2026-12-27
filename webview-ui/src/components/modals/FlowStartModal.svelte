@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import ModalWarning from '../common/ModalWarning.svelte';
 
@@ -35,9 +35,9 @@
   <p class="modal-desc">{flowStartDesc(flowType, baseBranch)}</p>
 
   <div class="modal-context-card">
-    <span use:tooltip={baseBranch} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{baseBranch}</span></span>
+    <span use:tooltip={ifCut(baseBranch)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{baseBranch}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={prefix + (name || '...')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{prefix}{name || '...'}</span></span>
+    <span use:tooltip={ifCut(prefix + (name || '...'))} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{prefix}{name || '...'}</span></span>
   </div>
 
   <div class="modal-form-group">
@@ -75,7 +75,8 @@
     align-items: center;
     background: var(--input-bg);
     border: 1px solid var(--input-border, var(--border-color));
-    border-radius: var(--radius-box);
+    border-radius: var(--radius-control);
+    transition: border-color var(--motion-hover);
   }
 
   .flow-name-input:focus-within {
@@ -83,7 +84,7 @@
   }
 
   .flow-prefix {
-    padding: 6px 0 6px 10px;
+    padding: 0.6rem 0 0.6rem 1rem;
     font-size: inherit;
     color: var(--text-secondary);
     white-space: nowrap;
@@ -95,10 +96,9 @@
     background: none;
     border: none;
     outline: none;
-    padding: 6px 10px 6px 2px;
+    padding: 0.6rem 1rem 0.6rem 0.2rem;
     font-size: inherit;
     font-family: inherit;
     color: var(--input-fg);
   }
-
 </style>

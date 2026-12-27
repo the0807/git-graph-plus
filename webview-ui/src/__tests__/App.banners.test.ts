@@ -23,7 +23,7 @@ describe('App — conflict banner', () => {
       files: [{ path: 'a.ts', resolved: false }, { path: 'b.ts', resolved: true }],
     });
     await waitUntil(() => container.querySelector('.conflict-banner'));
-    const resolveBtn = container.querySelector<HTMLButtonElement>('.conflict-actions .success')!;
+    const resolveBtn = container.querySelector<HTMLButtonElement>('.conflict-banner .primary')!;
     expect(resolveBtn.disabled).toBe(true);
   });
 
@@ -34,7 +34,7 @@ describe('App — conflict banner', () => {
       files: [{ path: 'a.ts', resolved: true }],
     });
     await waitUntil(() => container.querySelector('.conflict-banner'));
-    const resolveBtn = container.querySelector<HTMLButtonElement>('.conflict-actions .success')!;
+    const resolveBtn = container.querySelector<HTMLButtonElement>('.conflict-banner .primary')!;
     expect(resolveBtn.disabled).toBe(false);
     globalThis.__postedMessages = [];
     await fireEvent.click(resolveBtn);
@@ -47,12 +47,12 @@ describe('App — conflict banner', () => {
     postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
     globalThis.__postedMessages = [];
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-banner .primary')!);
     const types = () => globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
     // No optimistic dismissal or success toast on click.
     expect(types()).toEqual(['continueOperation']);
     expect(container.querySelector('.conflict-banner')).not.toBeNull();
-    const btn = container.querySelector<HTMLButtonElement>('.conflict-actions .success')!;
+    const btn = container.querySelector<HTMLButtonElement>('.conflict-banner .primary')!;
     expect(btn.disabled).toBe(true);
     expect(btn.getAttribute('aria-busy')).toBe('true');
     // A double click while waiting must not continue twice.
@@ -67,10 +67,10 @@ describe('App — conflict banner', () => {
     const { container } = render(App);
     postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-banner .primary')!);
     globalThis.__postedMessages = [];
     postFromHost('error', { message: 'hook failed', source: 'continueOperation' });
-    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-actions .success')!.disabled).toBe(false));
+    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-banner .primary')!.disabled).toBe(false));
     expect(container.querySelector('.conflict-banner')).not.toBeNull();
     expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'showNotification')).toBe(false);
   });
@@ -79,7 +79,7 @@ describe('App — conflict banner', () => {
     const { container } = render(App);
     postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-banner .danger')!);
     const confirm = await waitFor(() => {
       const btn = document.querySelector<HTMLButtonElement>('.form-actions .danger-btn');
       expect(btn).toBeTruthy();
@@ -89,12 +89,12 @@ describe('App — conflict banner', () => {
     await fireEvent.click(confirm);
     expect(globalThis.__postedMessages.map(m => (m.data as { type?: string }).type)).toEqual(['abortOperation']);
     expect(container.querySelector('.conflict-banner')).not.toBeNull();
-    const abortBtn = container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!;
+    const abortBtn = container.querySelector<HTMLButtonElement>('.conflict-banner .danger')!;
     expect(abortBtn.disabled).toBe(true);
     expect(abortBtn.getAttribute('aria-busy')).toBe('true');
 
     postFromHost('error', { message: 'could not abort', source: 'abortOperation' });
-    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-actions .danger')!.disabled).toBe(false));
+    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('.conflict-banner .danger')!.disabled).toBe(false));
   });
 
   it('clicking a conflict file opens it via openConflictFile', async () => {
@@ -118,9 +118,9 @@ describe('App — conflict banner', () => {
       operation: 'merge',
       files: [{ path: 'a.ts', resolved: false }],
     });
-    await waitUntil(() => container.querySelector('.conflict-stage-hint'));
+    await waitUntil(() => container.querySelector('.conflict-mark-resolved'));
     globalThis.__postedMessages = [];
-    await fireEvent.click(container.querySelector('.conflict-stage-hint')!);
+    await fireEvent.click(container.querySelector('.conflict-mark-resolved')!);
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'stageFile'
     );
@@ -130,8 +130,8 @@ describe('App — conflict banner', () => {
   it('the resolved hint is its own button, not nested in the open-file button', async () => {
     const { container } = render(App);
     postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
-    await waitUntil(() => container.querySelector('.conflict-stage-hint'));
-    const hint = container.querySelector<HTMLElement>('.conflict-stage-hint')!;
+    await waitUntil(() => container.querySelector('.conflict-mark-resolved'));
+    const hint = container.querySelector<HTMLElement>('.conflict-mark-resolved')!;
     expect(hint.tagName).toBe('BUTTON');
     expect(hint.closest('.conflict-file')).toBeNull();
     expect(container.querySelector('.conflict-file button, .conflict-file [role="button"]')).toBeNull();
@@ -139,6 +139,24 @@ describe('App — conflict banner', () => {
     await fireEvent.click(hint);
     const types = globalThis.__postedMessages.map(m => (m.data as { type?: string }).type);
     expect(types).toEqual(['stageFile']);
+  });
+
+  it('lists what is left first, and folds the list once nothing is', async () => {
+    const { container } = render(App);
+    const names = () => [...container.querySelectorAll('.conflict-file')].map(el => el.textContent?.trim());
+    const toggle = () => container.querySelector<HTMLButtonElement>('.conflict-toggle')!;
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }, { path: 'src/b.ts', resolved: false }] });
+    await waitUntil(() => container.querySelector('.conflict-file'));
+    expect(names()).toEqual(['src/b.ts', 'a.ts']);
+    expect(container.querySelectorAll('.conflict-mark-resolved')).toHaveLength(1);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+
+    postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: true }, { path: 'src/b.ts', resolved: true }] });
+    await waitFor(() => expect(toggle().getAttribute('aria-expanded')).toBe('false'));
+    expect(container.querySelector('.conflict-banner')!.textContent).toContain(t('conflict.banner.allResolved'));
+    expect(container.querySelector('.conflict-banner .primary')!.textContent).toContain('Continue Merge');
+    await fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
   });
 
   it('an operationComplete that ends the conflict clears the banner', async () => {
@@ -167,10 +185,10 @@ describe('App — rebase pause banner', () => {
     postFromHost('operationPaused', { operation: 'rebase' });
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     const btns = () => container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
-    await fireEvent.click(btns()[0]); // continue
+    await fireEvent.click(btns()[1]); // continue
     postFromHost('operationComplete', { operation: 'copied' });
     await tick();
-    expect(btns()[0].disabled).toBe(true);
+    expect(btns()[1].disabled).toBe(true);
     globalThis.__postedMessages = [];
     postFromHost('operationComplete', { operation: 'continue' });
     await tick();
@@ -186,7 +204,7 @@ describe('App — rebase pause banner', () => {
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     globalThis.__postedMessages = [];
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
-    await fireEvent.click(btns[0]); // continue
+    await fireEvent.click(btns[1]); // continue
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'continueOperation'
     )).toBe(true);
@@ -197,11 +215,11 @@ describe('App — rebase pause banner', () => {
     postFromHost('operationPaused', { operation: 'rebase' });
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
-    await fireEvent.click(btns[1]); // abort
+    await fireEvent.click(btns[0]); // abort
     await fireEvent.click(await waitUntil(() => container.querySelector<HTMLButtonElement>('.form-actions .danger-btn')));
     expect(container.querySelector('.rebase-pause-banner')).not.toBeNull();
-    expect(btns[0].disabled).toBe(true);
-    expect(btns[1].getAttribute('aria-busy')).toBe('true');
+    expect(btns[1].disabled).toBe(true);
+    expect(btns[0].getAttribute('aria-busy')).toBe('true');
   });
 
   it('abort asks first, then posts abortOperation', async () => {
@@ -210,7 +228,7 @@ describe('App — rebase pause banner', () => {
     await waitUntil(() => container.querySelector('.rebase-pause-banner'));
     globalThis.__postedMessages = [];
     const btns = container.querySelectorAll<HTMLButtonElement>('.rebase-pause-banner button');
-    await fireEvent.click(btns[1]); // abort
+    await fireEvent.click(btns[0]); // abort
     const aborts = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'abortOperation').length;
     const confirm = await waitUntil(() => container.querySelector<HTMLButtonElement>('.form-actions .danger-btn'));
     expect(aborts()).toBe(0);

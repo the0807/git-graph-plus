@@ -24,12 +24,12 @@ describe('App — operationComplete branches', () => {
     const { container } = render(App);
     postFromHost('bisectState', { state: { phase: 'found', culprit: 'abcdef1', subject: 'x' } });
     await waitFor(() => {
-      expect(container.querySelector('.search-input')).toBeNull();
+      expect(container.querySelector('.search-bar:not([inert])')).toBeNull();
     });
     postFromHost('operationComplete', { operation: 'bisectReset' });
     await waitFor(() => {
       // SearchBar re-appears once the bisect is gone
-      expect(container.querySelector('.search-input')).not.toBeNull();
+      expect(container.querySelector('.search-bar:not([inert])')).not.toBeNull();
     });
   });
 
@@ -429,7 +429,7 @@ describe('App — modal cancel/close callbacks', () => {
     const { container } = render(App);
     postFromHost('conflictData', { operation: 'merge', files: [{ path: 'a.ts', resolved: false }] });
     await waitUntil(() => container.querySelector('.conflict-banner'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-actions .banner-btn.danger')!);
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.conflict-banner .banner-btn.danger')!);
     await waitUntil(() => document.querySelector('.modal'));
     globalThis.__postedMessages = [];
     await clickHeaderClose();

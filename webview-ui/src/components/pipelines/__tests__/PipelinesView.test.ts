@@ -52,7 +52,6 @@ describe('PipelinesView', () => {
     const { rows } = await show(ready([run(3, { ref: 'v1', refKind: 'tag' }), run(2), run(1, { ref: '!12', refKind: 'request' })]));
     const badges = rows().map(r => r.querySelector('.ref-badge')!);
     expect(badges.map(b => b.textContent!.trim())).toEqual(['v1', 'main', '!12']);
-    expect(badges.map(b => b.classList.contains('badge-fixed'))).toEqual([true, false, false]);
     expect(badges.map(b => b.querySelector('.codicon')?.className.match(/codicon-([\w-]+)/)![1] ?? null)).toEqual(['tag', 'cloud', 'git-pull-request']);
   });
 

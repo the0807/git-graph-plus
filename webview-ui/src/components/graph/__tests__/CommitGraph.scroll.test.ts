@@ -285,15 +285,18 @@ describe('CommitGraph while its rows change', () => {
     expect(container.querySelector('.graph-ghost')).toBe(ghost);
   });
 
-  it('does not move from one repository to another', async () => {
+  it('fades in another repository, with nothing moving from the one before', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     applyLog(rows('UNCOMMITTED', ...old));
     const { container } = renderCommitGraph();
     await tick();
+    const animate = vi.spyOn(Element.prototype, 'animate');
     applyLog(rows('UNCOMMITTED', 'x1', 'x2'));
     await tick();
     await tick();
     expect(container.querySelector('.graph-ghost')).toBeNull();
+    expect(animate.mock.calls.map(([frames]) => frames)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
+    expect(animate.mock.contexts[0]).toBe(container.querySelector('.scroll-content'));
   });
 
   it('fades the badges a source filter takes away, once its log is there', async () => {

@@ -29,7 +29,7 @@
   const maxHeatCount = $derived(Math.max(1, ...byWeekdayHour.map(s => s.count)));
 
   function getHeatColor(count: number): string {
-    if (count === 0) return 'rgba(128,128,128,0.08)';
+    if (count === 0) return 'var(--fill-soft)';
     return heatFill(Math.min(count / maxHeatCount, 1));
   }
 
@@ -74,7 +74,7 @@
     <div class="heatmap-legend">
       <span class="heatmap-legend-label">{t('stats.less')}</span>
       {#each [0, 0.25, 0.5, 0.75, 1] as intensity}
-        <div class="heatmap-legend-cell" style="background: {intensity === 0 ? 'rgba(128,128,128,0.08)' : heatFill(intensity)}"></div>
+        <div class="heatmap-legend-cell" style="background: {intensity === 0 ? 'var(--fill-soft)' : heatFill(intensity)}"></div>
       {/each}
       <span class="heatmap-legend-label">{t('stats.more')}</span>
     </div>
@@ -90,30 +90,30 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
     container-type: inline-size;
   }
 
   .heatmap {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0.2rem;
     width: 100%;
   }
 
   .heatmap-header, .heatmap-row {
     display: flex;
-    gap: 2px;
+    gap: 0.2rem;
     align-items: center;
   }
 
   .heatmap-label {
-    width: 36px;
-    font-size: 10px;
+    width: 3.6rem;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
     text-align: right;
     flex-shrink: 0;
-    padding-right: 4px;
+    padding-right: 0.4rem;
   }
 
   .heatmap-hour {
@@ -121,14 +121,13 @@
     min-width: 0;
     overflow: visible;
     white-space: nowrap;
-    font-size: 9px;
+    font-size: 1rem;
     color: var(--text-secondary);
     text-align: center;
-    opacity: 0.6;
   }
 
   /* Too narrow for every hour label: keep 00, 03, 06, ... */
-  @container (max-width: 480px) {
+  @container (max-width: 48rem) {
     .heatmap-hour.minor { visibility: hidden; }
   }
 
@@ -136,13 +135,11 @@
     flex: 1 1 0;
     min-width: 0;
     aspect-ratio: 1;
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     cursor: default;
-    transition: transform var(--motion-hover);
   }
 
   .heatmap-cell:hover {
-    transform: scale(1.2);
     outline: 1px solid var(--text-secondary);
     z-index: 1;
   }
@@ -150,19 +147,19 @@
   .heatmap-legend {
     display: flex;
     align-items: center;
-    gap: 3px;
-    padding-left: 40px;
+    gap: 0.3rem;
+    padding-left: 4rem;
   }
 
   .heatmap-legend-label {
-    font-size: 10px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
-    padding: 0 4px;
+    padding: 0 0.4rem;
   }
 
   .heatmap-legend-cell {
-    width: 14px;
-    height: 14px;
-    border-radius: 2px;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: var(--radius-small);
   }
 </style>

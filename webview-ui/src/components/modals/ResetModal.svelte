@@ -10,7 +10,7 @@
   import { commitListItem } from '../../lib/utils/commit-list-item';
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   /** How long to wait for the lost-commits count before showing no warning. */
@@ -53,7 +53,7 @@
   <p class="modal-desc">{t('reset.desc')}</p>
   <div class="modal-context-card">
     {#if branchName}
-      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+      <span use:tooltip={ifCut(branchName)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
       <i class="codicon codicon-arrow-right modal-arrow"></i>
     {/if}
     <span use:tooltip={hash} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{shortHash(hash)}</span></span>
@@ -63,8 +63,8 @@
        (and, when the target is outside its history, survive only in the reflog). -->
   <CommitRangeList range={{ kind: 'between', from: hash, to: 'HEAD' }} label={t('reset.commits')} />
   <div class="modal-form-group">
-    <div class="modal-field-label">{t('reset.resetType')}</div>
-    <ColorSelect
+    <div class="modal-field-label" id="reset-reset-type-label">{t('reset.resetType')}</div>
+    <ColorSelect labelledby="reset-reset-type-label"
       options={[
         { value: 'soft',  label: t('reset.softOption'),  color: 'var(--action-green)', flag: '--soft' },
         { value: 'mixed', label: t('reset.mixedOption'), color: 'var(--action-orange)', flag: '--mixed' },

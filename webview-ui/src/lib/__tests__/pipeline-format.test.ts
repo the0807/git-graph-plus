@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { elapsed, runTime } from '../pipeline-format';
+import { elapsed, jobTime, runTime } from '../pipeline-format';
 
 const AT = '2026-01-01T00:00:00Z';
 const now = Date.parse(AT) + 65_000;
@@ -24,5 +24,17 @@ describe('runTime', () => {
     expect(runTime({ ...run, state: 'pending' }, now)).toBe('');
     expect(runTime({ ...run, state: 'passed' }, now)).toBe('');
     expect(runTime({ startedAt: AT, finishedAt: '2026-01-01T00:00:07Z', state: 'passed' }, now)).toBe('0:07');
+  });
+});
+
+describe('jobTime', () => {
+  const at = '2026-01-01T00:00:00Z';
+  const now = Date.parse('2026-01-01T00:00:05Z');
+
+  it('is empty for a skipped job and one that waits, not for a quick or a canceled one', () => {
+    expect(jobTime({ state: 'canceled', startedAt: at, finishedAt: at }, now)).toBe('');
+    expect(jobTime({ state: 'pending', startedAt: at, finishedAt: null }, now)).toBe('');
+    expect(jobTime({ state: 'passed', startedAt: at, finishedAt: at }, now)).toBe('0:00');
+    expect(jobTime({ state: 'canceled', startedAt: at, finishedAt: '2026-01-01T00:00:03Z' }, now)).toBe('0:03');
   });
 });

@@ -54,12 +54,6 @@
   let headJumpNonce = $state(0);
   let resizing = $state(false);
 
-  // Expose the branch-badge bar thickness globally so every badge surface
-  // (graph, commit details, modal pills) scales with the setting consistently.
-  $effect(() => {
-    document.documentElement.style.setProperty('--badge-bar-width', `${uiStore.badgeBarWidth}px`);
-  });
-
   // Role colors of the graph color scheme, for modal pills and ref badges (#85).
   $effect(() => {
     for (const [name, value] of Object.entries(graphColorsStore.cssVars)) {
@@ -175,7 +169,7 @@
   <div class="content-area" use:fadeOnChange={uiStore.viewMode}>
     {#if uiStore.viewMode === 'graph'}
       {#if uiStore.slice}
-        <GraphBanner icon="pin" text={t('graph.pinnedBanner', { hash: shortHash(uiStore.slice.hash) })} onClear={leaveSlice} />
+        <GraphBanner icon="pin" title={t('graph.pinnedBanner')} text={shortHash(uiStore.slice.hash)} onClear={leaveSlice} />
       {/if}
       {#if fileHistoryStore.path !== null}
         <FileHistoryBanner />
@@ -282,20 +276,5 @@
   .bottom-area.fullscreen {
     flex: 1;
     border-top: none;
-  }
-
-  :global(.vsg-tooltip) {
-    position: fixed;
-    z-index: 9999;
-    background: var(--vscode-editorHoverWidget-background, #252526);
-    color: var(--vscode-editorHoverWidget-foreground, #cccccc);
-    border: 1px solid var(--vscode-editorHoverWidget-border, #454545);
-    border-radius: 3px;
-    padding: 3px 8px;
-    font-size: calc(var(--vscode-font-size, 13px) - 2px);
-    line-height: 1.5;
-    white-space: pre;
-    pointer-events: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   }
 </style>

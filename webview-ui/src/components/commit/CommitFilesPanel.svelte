@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { statusColor, statusLabel } from '../../lib/file-status';
   import { foldSlide } from '../../lib/fold-slide';
   import { t } from '../../lib/i18n/index.svelte';
@@ -13,6 +13,7 @@
   import { afterTick } from '../../lib/utils/surface';
   import { isTypingInField } from '../../lib/utils/typing-target';
   import FileIcon from '../common/FileIcon.svelte';
+  import { rem } from '../../lib/ui-scale.svelte';
 
   // The changed files in the details panel, as a tree or a flat list.
 
@@ -55,6 +56,12 @@
     if ((e.ctrlKey || e.metaKey) && canSelectFolders) selection.toggleFolder(node);
     else toggleFolder(node.path);
   }
+
+  /** What a click does, below the whole path of a file whose name is cut. */
+  const rowTip = (path: string) => (row: HTMLElement): string => {
+    const action = combined ? t('details.clickToOpen') : t('details.dblClickToOpen');
+    return ifCut(path)(row) ? `${path}\n${action}` : action;
+  };
 
   // Keyboard navigation while a file is selected (CommitGraph leaves plain arrows
   // alone while uiStore.commitFileSelected is set):
@@ -106,12 +113,12 @@
 
 <svelte:window onkeydown={handleFileNavKey} />
 
-<div class="files-panel" style="width: {width}px">
+<div class="files-panel" style="width: {rem(width)}">
   <div class="files-header">
-    <span class="files-header-label">{t('details.files')}{#if combined}<span class="tab-count">{changes.files.length}</span>{/if}</span>
+    <span class="files-header-label">{t('details.files')}{#if combined && changes.loaded}<span class="tab-count count-pill">{changes.files.length}</span>{/if}</span>
     {#if tree.isList}
       <button
-        class="files-header-btn files-sort-btn"
+        class="files-header-btn files-sort-btn icon-btn"
         aria-label={t('details.sortBy')}
         use:tooltip={t('details.sortBy')}
         onclick={onSortMenu}
@@ -120,7 +127,7 @@
       </button>
     {/if}
     <button
-      class="files-header-btn"
+      class="files-header-btn icon-btn"
       aria-label={tree.isList ? t('details.viewAsTree') : t('details.viewAsList')}
       use:tooltip={tree.isList ? t('details.viewAsTree') : t('details.viewAsList')}
       onclick={() => uiPrefs.setFileViewMode(tree.isList ? 'tree' : 'list')}
@@ -141,7 +148,7 @@
     {#snippet indentGuides(ancestors: string[])}
       {#if !tree.isList && uiStore.treeIndentGuides !== 'none'}
         {#each ancestors as dir, i (dir)}
-          <span class="indent-guide" class:active={dir === activeGuideDir} style="left: {16 + i * uiStore.treeIndent}px;" aria-hidden="true"></span>
+          <span class="indent-guide" class:active={dir === activeGuideDir} style="left: {rem(16 + i * uiStore.treeIndent)};" aria-hidden="true"></span>
         {/each}
       {/if}
     {/snippet}
@@ -151,10 +158,10 @@
         data-file-key={node.path}
         class:selected={selection.paths.has(node.path)}
         class:context-active={menuRow === node.path}
-        style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
+        style="padding-left: {rem(8 + ancestors.length * uiStore.treeIndent)};"
         onclick={(e) => selection.clickFile(e, node.path)}
         ondblclick={() => { if (combined) return; selection.cancelCollapse(); onOpenDiff(node.path); }}
-        use:tooltip={combined ? t('details.clickToOpen') : t('details.dblClickToOpen')}
+        use:tooltip={rowTip(node.path)}
         oncontextmenu={(e) => onFileMenu(e, node.path)}
       >
         {@render indentGuides(ancestors)}
@@ -162,16 +169,16 @@
           <FileIcon path={node.path} />
         <span class="file-name truncate">{node.name}</span>
         {#if dir}
-          <span class="file-dir truncate" title={node.path}>{dir}</span>
+          <span class="file-dir truncate">{dir}</span>
         {/if}
         {#if changes.lfsFileSet.has(node.path)}
-          <span class="lfs-badge" class:locked={changes.lfsLockMap.has(node.path)} use:tooltip={changes.lfsLockMap.has(node.path) ? t('lfs.locked', { owner: changes.lfsLockMap.get(node.path) ?? '' }) : 'LFS'}>
+          <span class="lfs-badge" class:locked={changes.lfsLockMap.has(node.path)} use:tooltip={changes.lfsLockMap.has(node.path) ? t('lfs.locked', { owner: changes.lfsLockMap.get(node.path) ?? '' }) : undefined}>
             {#if changes.lfsLockMap.has(node.path)}<i class="codicon codicon-lock"></i>{/if}
             LFS
           </span>
         {/if}
         {#if node.status}
-          <span class="file-status" style="color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
+          <span class="file-status" style="--status-color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
         {/if}
       </button>
     {/snippet}
@@ -185,7 +192,7 @@
             data-dir-key={node.path}
             class:selected={tree.isFolderSelected(node, selection.paths)}
             class:context-active={menuRow === node.path}
-            style="padding-left: {8 + ancestors.length * uiStore.treeIndent}px;"
+            style="padding-left: {rem(8 + ancestors.length * uiStore.treeIndent)};"
             onclick={(e) => clickFolder(e, node)}
             oncontextmenu={(e) => onFolderMenu(e, node)}
           >
@@ -202,7 +209,11 @@
         {/if}
       {/each}
     {/snippet}
-    {#if tree.isList}
+    {#if !changes.loaded}
+      <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
+    {:else if changes.files.length === 0}
+      <div class="empty-state">{t('details.noFiles')}</div>
+    {:else if tree.isList}
       {#each tree.list as f (f.path)}
         {@render commitFileRow(f, [], f.dir)}
       {/each}
@@ -225,37 +236,17 @@
   .files-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-shrink: 0;
-    height: 24px;
-    padding: 0 4px 0 12px;
+    height: var(--list-header-height);
+    padding: 0 0.4rem 0 1.2rem;
     border-bottom: 1px solid var(--border-color);
   }
 
   .files-header-label {
     flex: 1;
-    font-size: 0.85em;
+    font-size: var(--text-xs);
     font-weight: 600;
-    text-transform: uppercase;
     color: var(--text-secondary);
-  }
-
-  .files-header-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    background: transparent;
-    border: none;
-    border-radius: 3px;
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-
-  .files-header-btn:hover {
-    background: rgba(128, 128, 128, 0.2);
-    color: var(--text-primary);
   }
 
   .files-list {
@@ -268,9 +259,9 @@
     display: flex;
     align-items: center;
     /* VS Code tree geometry: 16px twistie + 6px, 16px icon + 6px. */
-    gap: 6px;
+    gap: 0.6rem;
     width: 100%;
-    padding: 3px 12px;
+    padding: 0.3rem 1.2rem;
     text-align: left;
     background: transparent;
     color: var(--text-primary);
@@ -281,9 +272,20 @@
 
   .file-item:hover, .dir-item:hover { background: var(--bg-hover); }
 
-  .file-item.selected { background: var(--bg-selected); color: var(--text-selected); }
+  .file-item.selected,
+  .dir-item.selected {
+    background: var(--bg-selected);
+    color: var(--text-selected);
+    /* High contrast themes have no selection background. */
+    outline: 1px solid var(--vscode-contrastActiveBorder, transparent);
+    outline-offset: -1px;
+  }
 
-  .dir-item.selected { background: var(--bg-selected); color: var(--text-selected); }
+  /* Inside the row, as the list cuts what is around it; after the selection's. */
+  :is(.file-item, .dir-item):focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
 
   /* Right-clicked row stays outlined while its context menu is open (mirrors the
      commit graph's right-click highlight) so it's clear which row the menu acts on. */
@@ -301,7 +303,7 @@
   .file-name { font-weight: normal; min-width: 0; }
 
   .twistie {
-    width: 16px;
+    width: 1.6rem;
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -334,6 +336,8 @@
   }
 
   .file-dir {
+    /* Gives way before the name does. */
+    flex-shrink: 1000;
     min-width: 0;
     font-size: 0.9em;
     color: var(--vscode-descriptionForeground, var(--text-secondary));
@@ -350,6 +354,7 @@
   }
 
   .file-status {
+    color: var(--status-color);
     margin-left: auto;
     font-size: 0.85em;
     font-weight: 600;
@@ -360,11 +365,11 @@
   .lfs-badge {
     display: flex;
     align-items: center;
-    gap: 2px;
-    padding: 0 4px;
-    font-size: 0.7em;
+    gap: 0.2rem;
+    padding: 0 0.4rem;
+    font-size: var(--text-xs);
     font-weight: 600;
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     background: color-mix(in srgb, var(--status-purple) 15%, transparent);
     color: var(--status-purple);
     margin-left: auto;
@@ -372,7 +377,7 @@
   }
 
   .lfs-badge + .file-status {
-    margin-left: 6px;
+    margin-left: 0.6rem;
   }
 
   .lfs-badge.locked {
@@ -384,13 +389,10 @@
     font-size: 1em;
   }
 
-  .tab-count {
-    opacity: 0.6;
-    font-weight: normal;
-    font-size: 0.75em;
+  .files-header-label .tab-count {
+    margin-left: 0.5rem;
   }
 
-  .files-header-label .tab-count {
-    margin-left: 5px;
-  }
+  /* The selection's color may be their own. */
+  .file-item.selected :is(.file-status, .lfs-badge) { color: inherit; }
 </style>

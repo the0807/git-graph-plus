@@ -43,6 +43,12 @@ describe('gitlabApi', () => {
     expect((await gl.listRuns({})).runs.map(r => [r.state, r.onHold ?? false])).toEqual([['pending', true], ['pending', false]]);
   });
 
+  it('keeps a job that ran again in its stage, though its id is past the later ones', async () => {
+    const job = (id: number, name: string, stage: string) => ({ id, name, stage, status: 'success', web_url: '' });
+    const { api: gl } = api(() => [job(9, 'lint', 'test'), job(3, 'deploy', 'deploy'), job(2, 'unit', 'test')]);
+    expect((await gl.jobs('7')).map(j => [j.stage, j.name])).toEqual([['test', 'unit'], ['test', 'lint'], ['deploy', 'deploy']]);
+  });
+
   it('lists jobs in the order they run', async () => {
     const { api: gl } = api(() => [
       { id: 3, name: 'deploy', stage: 'deploy', status: 'manual', web_url: 'u' },

@@ -33,21 +33,21 @@
     display: inline-flex;
     justify-content: center;
     align-items: center;
-    width: 16px;
+    width: 1.6rem;
     flex-shrink: 0;
   }
 
-  .codicon { font-size: 14px; }
+  .codicon { font-size: 1.4rem; }
 
   .passed, .failed {
-    font-size: 16px;
+    font-size: 1.6rem;
     -webkit-text-stroke: 0.4px currentColor;
   }
 
-  .pending { font-size: 9px; }
+  .pending { font-size: 0.9rem; }
 
   .passed { color: var(--status-success); }
   .failed { color: var(--status-danger); }
-  .running, .pending { color: var(--status-warning); }
+  .running, .pending { color: var(--status-running); }
   .canceled { color: var(--text-secondary); }
 </style>

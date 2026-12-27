@@ -46,6 +46,18 @@ export function refBadgeColor(ref: Ref, worktree: boolean, laneColor: string = R
   return laneColor;
 }
 
+/** The codicons on a badge's colored block: what the ref is, and for the
+ *  current branch the check mark first. */
+export function refBadgeIcons(ref: Ref, worktree: boolean): string[] {
+  switch (ref.type) {
+    case 'head': return worktree ? ['check', 'worktree'] : ['check'];
+    case 'branch': return [worktree ? 'worktree' : 'git-branch'];
+    case 'remote-branch': return ['cloud'];
+    case 'tag': return ['tag'];
+    case 'stash': return ['archive'];
+  }
+}
+
 /**
  * The refs the details panel and the hover card list: no stash or
  * `<remote>/HEAD`, ordered HEAD, branches, remote branches, tags, then by name.
@@ -57,7 +69,7 @@ export function detailRefs(refs: readonly Ref[]): Ref[] {
 }
 
 /** One badge on a graph row. `cloudUpstream` is set when the local branch's
- *  upstream sits on the same commit and is shown as a cloud mark beside it,
+ *  upstream sits on the same commit and is shown as a cloud mark on it,
  *  instead of a remote badge of its own. */
 export interface GraphRefBadge {
   ref: Ref;

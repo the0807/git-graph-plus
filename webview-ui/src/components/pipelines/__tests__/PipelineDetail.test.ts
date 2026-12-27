@@ -53,9 +53,9 @@ describe('PipelineDetail', () => {
   it('makes the job list wider, and keeps that', async () => {
     const { container, getByRole } = await show(run(1), [job('1')]);
     const width = () => container.querySelector<HTMLElement>('.detail-body')!.style.getPropertyValue('--jobs-width');
-    expect(width()).toBe('280px');
+    expect(width()).toBe('28rem');
     await fireEvent.keyDown(getByRole('separator', { name: 'Resize the job list' }), { key: 'ArrowRight' });
-    expect(width()).toBe('300px');
+    expect(width()).toBe('30rem');
     expect(of('setUiPref')).toEqual([{ pipelineJobsWidth: 300 }]);
   });
 
@@ -220,6 +220,12 @@ describe('PipelineDetail', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('says no time for a skipped job, nor that it waits', async () => {
+    const at = '2026-01-01T00:00:00Z';
+    const { container } = await show(run(1), [job('1', { state: 'canceled', queuedAt: at, startedAt: at, finishedAt: at })]);
+    expect(container.querySelector('.job .time')).toBeNull();
   });
 
   it('says that a log has expired, which asking again won\'t change', async () => {

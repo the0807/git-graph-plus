@@ -2,9 +2,11 @@
   import { samePath } from '../../../../src/utils/path';
   import { repoEntry } from '../../../../src/utils/repo-list';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { leaveCopy } from '../../lib/leave-copy';
+  import { menuItemForKey } from '../../lib/menu-keys';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { Dropdown } from '../../lib/utils/dropdown.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
@@ -64,6 +66,18 @@
     }
   }
 
+  // A short list has no filter, whose field would take the arrows. Stopped here
+  // so that the graph's own don't also fire.
+  function onMenuKeydown(e: KeyboardEvent) {
+    if (!dropdown.open || showRepoFilter) return;
+    const items = [...(repoListEl?.querySelectorAll<HTMLElement>('.repo-dropdown-item') ?? [])];
+    const next = menuItemForKey(e.key, items, document.activeElement as HTMLElement | null);
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    next.focus();
+  }
+
   function focusOnMount(node: HTMLInputElement) {
     node.focus();
   }
@@ -73,12 +87,18 @@
 
 <!-- Not before the first list: another text in its place would then change its width. -->
 {#if activeRepoInfo}
-  <div class="repo-pill-wrapper motion-content" use:dismissOutside={dropdown.open ? dropdown.close : null}>
-    <button
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="repo-pill-wrapper motion-content" onkeydown={onMenuKeydown} use:dismissOutside={dropdown.open ? dropdown.close : null}>
+    <!-- With no other one to switch to, it is only a name. -->
+    <svelte:element
+      this={uiStore.repos.length > 1 ? 'button' : 'span'}
       class="repo-pill"
       class:clickable={uiStore.repos.length > 1}
+      aria-haspopup={uiStore.repos.length > 1 ? 'true' : undefined}
+      aria-expanded={uiStore.repos.length > 1 ? dropdown.open : undefined}
       onclick={toggleRepoDropdown}
-      use:tooltip={activeRepoInfo.name}
+      use:tooltip={ifCut(activeRepoInfo.name)}
+      use:fadeOnChange={activeRepoInfo.path}
     >
       <i class="codicon {
         activeRepoInfo.type === 'submodule' ? 'codicon-archive' : 
@@ -89,11 +109,11 @@
         {activeRepoInfo.name}
       </span>
       {#if uiStore.repos.length > 1}
-        <i class="codicon codicon-chevron-down repo-chevron"></i>
+        <i class="codicon codicon-chevron-down repo-chevron motion-turn"></i>
       {/if}
-    </button>
+    </svelte:element>
     {#if dropdown.open}
-      <div class="repo-dropdown motion-popup" out:leaveCopy>
+      <div class="repo-dropdown menu-surface motion-popup" out:leaveCopy>
         {#if showRepoFilter}
           <div class="repo-filter-wrap">
             <input
@@ -112,10 +132,11 @@
         <div class="repo-dropdown-list" bind:this={repoListEl}>
           {#each filteredRepos as repo, i (repo.path)}
             <button
-              class="repo-dropdown-item"
+              class="repo-dropdown-item menu-row"
               class:active={samePath(repo.path, uiStore.activeRepo)}
               class:highlighted={showRepoFilter && i === repoHighlight}
               onclick={() => pickRepo(repo.path)}
+              use:tooltip={repo.path}
               onmouseenter={() => { repoHighlight = i; }}
             >
               <i class="codicon {
@@ -144,16 +165,13 @@
   .repo-pill {
     display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 0 10px;
-    height: 26px;
-    max-width: min(180px, 100%);
-    background: rgba(128, 128, 128, 0.12);
-    border: 1px solid rgba(128, 128, 128, 0.15);
+    gap: 0.6rem;
+    height: var(--control-height);
+    max-width: min(20rem, 100%);
+    padding: 0 0.7rem;
+    background: transparent;
     color: var(--text-primary);
-    border-radius: 6px;
-    font-size: inherit;
-    font-weight: normal;
+    border-radius: var(--radius-control);
     cursor: default;
   }
 
@@ -162,11 +180,10 @@
   }
 
   .repo-pill.clickable:hover {
-    background: rgba(128, 128, 128, 0.2);
+    background: var(--fill);
   }
 
   .repo-icon {
-    font-size: 14px;
     opacity: 0.7;
   }
 
@@ -179,9 +196,9 @@
   }
 
   .repo-chevron {
-    font-size: 10px;
+    font-size: 1.2rem;
     opacity: 0.6;
-    margin-left: -2px;
+    margin-left: -0.2rem;
     /* The glyph is box-centred, but next to lowercase text the eye centres on
        the x-height, which sits lower, so the chevron reads as floating high.
        Nudge it down to line up with the name. */
@@ -190,25 +207,16 @@
 
   .repo-dropdown {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 0.4rem);
     left: 0;
-    min-width: 160px;
-    max-width: calc(100vw - 32px);
-    background: var(--vscode-menu-background, var(--bg-secondary));
-    border: 1px solid var(--vscode-menu-border, var(--border-color));
-    border-radius: 6px;
-    padding: 4px;
+    min-width: 18rem;
+    max-width: calc(100vw - 3.2rem);
     z-index: 100;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
     /* Cap the height so long repo lists scroll instead of running off the
        webview (issue #121); only the list scrolls, the filter stays pinned. */
     display: flex;
     flex-direction: column;
-    max-height: min(400px, calc(100vh - 60px));
-  }
-
-  :global(body:is(.vscode-light, .vscode-high-contrast-light)) .repo-dropdown {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    max-height: min(40rem, calc(100vh - 6rem));
   }
 
   .repo-dropdown-list {
@@ -217,43 +225,16 @@
   }
 
   .repo-filter-wrap {
-    padding: 2px 2px 6px;
-    margin-bottom: 4px;
+    padding: 0.2rem 0.2rem 0.6rem;
+    margin-bottom: 0.4rem;
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
   }
 
   .repo-dropdown-empty {
-    padding: 5px 10px;
+    padding: 0.5rem 1rem;
     color: var(--text-secondary);
     white-space: nowrap;
-  }
-
-  .repo-dropdown-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 5px 10px;
-    font-size: inherit;
-    color: var(--vscode-menu-foreground, var(--text-primary));
-    background: transparent;
-    border-radius: 4px;
-    text-align: left;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .repo-dropdown-item:hover,
-  .repo-dropdown-item.highlighted {
-    background: var(--vscode-menu-selectionBackground, rgba(128, 128, 128, 0.2));
-    color: var(--vscode-menu-selectionForeground, var(--text-primary));
-  }
-
-  .repo-dropdown-item .codicon {
-    font-size: 14px;
-    width: 14px;
-    flex-shrink: 0;
   }
 
   .repo-dropdown-item-name {
@@ -261,11 +242,11 @@
     text-overflow: ellipsis;
   }
 
-  @media (max-width: 420px) {
-    .repo-pill { padding: 0 6px; }
+  @container page (max-width: 42rem) {
+    .repo-pill { padding: 0 0.6rem; }
   }
 
-  @media (max-width: 340px) {
+  @container page (max-width: 34rem) {
     .repo-chevron { display: none; }
   }
 </style>

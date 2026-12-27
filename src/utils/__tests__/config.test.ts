@@ -15,7 +15,7 @@ vi.mock('vscode', () => ({
   },
 }));
 
-import { readTimeoutMs, readInitialCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readBranchBadgeBarWidth, readEditorTabSize, readModalDefaults } from '../config';
+import { readTimeoutMs, readInitialCommitCount, readAutoLoadHistory, readCommitDetailsDefaultTab, readCommitDetailsLayout, readGraphStyle, readAvatarMode, readDateFormat, readAutoRefresh, readGraphSortOrder, readEditorTabSize, readModalDefaults } from '../config';
 
 beforeEach(() => { h.values = {}; });
 
@@ -57,10 +57,6 @@ describe('choice and on/off settings', () => {
     expect(readEach('autoLoadHistory', readAutoLoadHistory, [undefined, true, false, 'no']))
       .toEqual([true, true, false, true]);
     expect(readEach('autoRefresh', readAutoRefresh, [undefined, false])).toEqual([true, false]);
-  });
-
-  it('readBranchBadgeBarWidth maps the thickness to a width in px', () => {
-    expect(readEach('branchBadgeBarThickness', readBranchBadgeBarWidth, [undefined, 'medium', 'thick'])).toEqual([4, 6, 8]);
   });
 });
 

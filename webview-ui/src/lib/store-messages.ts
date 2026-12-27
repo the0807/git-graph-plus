@@ -11,6 +11,7 @@ import { uiPrefs } from './stores/uiPrefs.svelte';
 import { fileIconStore } from './stores/fileIcons.svelte';
 import { syntaxStore } from './stores/syntax.svelte';
 import { statsStore } from './stores/stats.svelte';
+import { branchStore } from './stores/branches.svelte';
 import { commitStore } from './stores/commits.svelte';
 import { pipelineStore } from './stores/pipelines.svelte';
 
@@ -28,9 +29,6 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       return true;
     case 'setDefaults':
       defaultsStore.set(msg.payload);
-      return true;
-    case 'setBadgeBarThickness':
-      uiStore.badgeBarWidth = msg.payload.width;
       return true;
     case 'setTabSize':
       uiStore.tabSize = msg.payload.size;
@@ -95,7 +93,7 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       uiStore.showFileDiff(msg.payload.file);
       return true;
     case 'setGraphColors':
-      graphColorsStore.set(msg.payload.colors, msg.payload.roles);
+      graphColorsStore.set(msg.payload.colors, msg.payload.roles, msg.payload.lightColors);
       return true;
     case 'setCommitLinkRules':
       commitLinkRulesStore.set(msg.payload.rules);
@@ -130,6 +128,7 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       if (msg.payload.what === 'repo') {
         statsStore.clear();
         pipelineStore.clear();
+        branchStore.outdated = true;
       }
       // The open view reloads itself on this message too.
       return false;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { REBASE_COMMITS_TIMEOUT_MS } from '../../lib/interactive-rebase';
   import { canFold, type TodoEntry } from '../../lib/rebase-todos';
@@ -154,14 +154,14 @@
   {:else}
     <p class="modal-desc motion-content">{t('rebase.desc')}</p>
     <div class="modal-context-card motion-content">
-      <span use:tooltip={branchName} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
+      <span use:tooltip={ifCut(branchName)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
       <i class="codicon codicon-arrow-right modal-arrow"></i>
       <span use:tooltip={base ?? t('rebase.rootBaseTooltip')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-commit"></i><span class="modal-pill-text">{base ? shortHash(base) : t('rebase.rootBase')}</span></span>
     </div>
     <div class="rebase-header motion-content">
-      <span class="rebase-count">{plan.todos.length === 1 ? t('common.commitCountOne') : t('common.commitCount', { count: String(plan.todos.length) })}</span>
+      <span class="rebase-count count-pill">{plan.todos.length === 1 ? t('common.commitCountOne') : t('common.commitCount', { count: String(plan.todos.length) })}</span>
       <span class="rebase-hint">{t('rebase.instructions')}</span>
-      <span class="rebase-kbd-hint" use:tooltip={t('rebase.keyboardHint')}>
+      <span class="rebase-kbd-hint" role="img" aria-label={t('rebase.keyboardHint')} use:tooltip={t('rebase.keyboardHint')}>
         <i class="codicon codicon-keyboard"></i>
       </span>
     </div>
@@ -179,6 +179,7 @@
           role={plan.squashGroups[index]}
           selected={plan.selectedIndex === index}
           dragging={plan.dragIndex === index}
+          menuOpen={menu?.index === index}
           onSelect={() => { plan.selectedIndex = index; }}
           onOpenMenu={(opener) => { menu = menu?.index === index ? null : { index, opener }; }}
           onPointerDown={(e) => rowDrag.pointerDown(e, index)}
@@ -201,7 +202,7 @@
 
     <div class="modal-footer motion-content">
       {#if plan.dropCount > 0}
-        <ModalWarning text={t('rebase.dropWarning', { count: String(plan.dropCount) })} tone="danger" class="rebase-drop-warning" />
+        <ModalWarning text={t('rebase.dropWarning', { count: String(plan.dropCount) })} tone="danger" />
       {/if}
 
       {#if dirty}
@@ -230,7 +231,7 @@
 
 <style>
   .rebase-loading, .rebase-empty {
-    padding: 24px;
+    padding: 2.4rem;
     text-align: center;
     color: var(--text-secondary);
     font-size: inherit;
@@ -239,21 +240,12 @@
   .rebase-header {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-
-  .rebase-count {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-primary);
-    background: rgba(128, 128, 128, 0.15);
-    padding: 2px 8px;
-    border-radius: 10px;
+    gap: 0.8rem;
+    margin-bottom: 1rem;
   }
 
   .rebase-hint {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-secondary);
   }
 
@@ -266,12 +258,12 @@
   }
 
   .rebase-kbd-hint .codicon {
-    font-size: 14px;
+    font-size: 1.4rem;
   }
 
   /* Same gap below the todo list as the context card leaves in other modals. */
   .rebase-autostash {
-    margin-top: 14px;
+    margin-top: 1.4rem;
   }
 
   /* Takes whatever height the modal (max 80vh) has left, so only the list
@@ -280,18 +272,14 @@
     /* Its rows' offsets are read from it (rebase-row-drag.ts). */
     position: relative;
     flex-shrink: 1;
-    min-height: 120px;
+    min-height: 12rem;
     overflow-y: auto;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
   }
 
-  :global(.rebase-drop-warning) {
-    margin-top: 10px;
-  }
-
   /* The shared .form-actions, a little closer to the list above. */
   .form-actions {
-    margin-top: 12px;
+    margin-top: 1.2rem;
   }
 </style>

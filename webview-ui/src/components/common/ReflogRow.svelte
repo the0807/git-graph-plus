@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { reflogAction, reflogDisplayMessage } from '../../lib/reflog-action';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -69,15 +69,13 @@
       <span class="sub-action-tag {action.subType}">
         {action.subType === 'amend' ? t('reflog.amend') : action.subType}
       </span>
-    {:else}
-      <span class="sub-action-none">-</span>
     {/if}
   </div>
   <div class="col-description">
     {#if entry.dangling}
-      <i class="codicon codicon-warning dangling-icon" use:tooltip={t('reflog.danglingTooltip')}></i>
+      <i class="codicon codicon-warning dangling-icon" role="img" aria-label={t('reflog.danglingTooltip')} use:tooltip={t('reflog.danglingTooltip')}></i>
     {/if}
-    <span class="reflog-msg truncate" use:tooltip={entry.message}><LinkifiedText text={displayMsg} /></span>
+    <span class="reflog-msg truncate" use:tooltip={ifCut(entry.message)}><LinkifiedText text={displayMsg} /></span>
   </div>
   <div class="col-hash" use:tooltip={entry.hash}>{entry.shortHash}</div>
   <div class="col-date" use:tooltip={dateFormatStore.long(entry.date)}>{dateFormatStore.relative(entry.date, 'narrow')}</div>
@@ -87,8 +85,7 @@
   .reflog-row {
     display: flex;
     align-items: center;
-    height: 28px;
-    border-bottom: 1px solid var(--border-color);
+    height: 2.8rem;
     position: relative;
     cursor: pointer;
     user-select: none;
@@ -96,7 +93,7 @@
     /* Load more keeps every entry in the DOM: rows off screen skip layout and
        paint, sized by their fixed height meanwhile. */
     content-visibility: auto;
-    contain-intrinsic-size: auto 28px;
+    contain-intrinsic-size: auto 2.8rem;
   }
 
   .reflog-row:hover { background: var(--bg-hover); }
@@ -107,7 +104,7 @@
   }
 
   .reflog-row.dangling {
-    background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #ff9800) 8%, transparent);
+    background: color-mix(in srgb, var(--status-warning) 5%, transparent);
   }
 
   .reflog-row.dangling::before {
@@ -116,32 +113,35 @@
     left: 0;
     top: 0;
     bottom: 0;
-    width: 2px;
-    background: var(--vscode-editorWarning-foreground, #ff9800);
+    width: 0.2rem;
+    background: var(--status-warning);
   }
 
   .reflog-row.dangling:hover {
-    background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #ff9800) 14%, transparent);
+    background: color-mix(in srgb, var(--status-warning) 11%, transparent);
   }
 
   .reflog-row.selected,
   .reflog-row.selected:hover {
     background: var(--bg-selected);
     color: var(--text-selected);
+    /* High contrast themes have no selection background. */
+    outline: 1px solid var(--vscode-contrastActiveBorder, transparent);
+    outline-offset: -1px;
   }
 
   .dangling-icon {
-    color: var(--vscode-editorWarning-foreground, #ff9800);
+    color: var(--status-warning);
     font-size: 1em;
     line-height: 1;
     flex-shrink: 0;
-    margin-right: 4px;
+    margin-right: 0.4rem;
     transform: translateY(1px);
   }
 
   .action-dot {
-    width: 7px;
-    height: 7px;
+    width: 0.7rem;
+    height: 0.7rem;
     border-radius: 50%;
     flex-shrink: 0;
   }
@@ -155,9 +155,9 @@
   }
 
   .sub-action-tag {
-    font-size: 0.95em;
-    padding: 1px 5px;
-    border-radius: 4px;
+    font-size: var(--text-sm);
+    padding: 1px 0.6rem;
+    border-radius: var(--radius-small);
     background: var(--vscode-badge-background);
     color: var(--vscode-badge-foreground);
     text-transform: lowercase;
@@ -213,15 +213,9 @@
   /* 5. Abort/Danger (Muted Red) */
   .sub-action-tag.abort {
     background: color-mix(in srgb, var(--status-danger) 10%, transparent);
-    color: var(--vscode-errorForeground, #f44336);
+    color: var(--status-danger);
     border-color: color-mix(in srgb, var(--status-danger) 20%, transparent);
     opacity: 1;
-  }
-
-  .sub-action-none {
-    opacity: 0.4;
-    padding-left: 6px;
-    font-size: inherit;
   }
 
   .reflog-msg {

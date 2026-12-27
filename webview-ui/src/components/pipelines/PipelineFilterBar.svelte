@@ -103,55 +103,62 @@
     </SearchField>
   </div>
 
-  {#if remote !== null}
-    <FilterDropdown fromLeft bind:open={filter.remoteOpen} icon="codicon-cloud" label={remote} active={false} {compact} tooltip={withRemoteAddress(`${t('createBranch.remote')}: ${remote}`, remote)}>
-      {#each remotes as name (name)}
-        <FilterOption checked={name === remote} onclick={() => pickRemote(name)} tooltip={remoteAddress(name)} {name} />
+  <div class="filter-line">
+    {#if remote !== null}
+      <FilterDropdown fromLeft bind:open={filter.remoteOpen} icon="codicon-cloud" label={remote} active={false} {compact} tooltip={withRemoteAddress(`${t('createBranch.remote')}: ${remote}`, remote)}>
+        {#each remotes as name (name)}
+          <FilterOption checked={name === remote} onclick={() => pickRemote(name)} tooltip={remoteAddress(name)} {name} />
+        {/each}
+      </FilterDropdown>
+    {/if}
+
+    <FilterDropdown fromLeft bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={filter.refCount > 0} count={filter.refCount} {compact} tooltip={t('pipelines.refFilterTooltip')} tall>
+      <BranchMenuSearch bind:value={filter.refQuery} />
+      <FilterOption checked={filter.refCount === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
+      <div class="dd-sep"></div>
+      {#each branchMatches.slice(0, BRANCH_MENU_LIMIT) as ref (ref.key)}
+        <FilterOption checked={filter.hasRef(ref.key)} onclick={() => filter.toggleRef(ref.key)} name={ref.name}>
+          <i class="codicon codicon-{REF_ICONS[ref.kind]}"></i>
+        </FilterOption>
+      {/each}
+      <BranchMenuMore total={branchMatches.length} />
+    </FilterDropdown>
+
+    {#if forge !== null}
+      <FilterDropdown fromLeft bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={(!compact && requestLabel) || requestName} active={filter.requests !== null} {compact} tooltip={(compact && requestLabel) || t('pipelines.requestFilterTooltip', { name: requestName })}>
+        {#each requestChoices as choice (choice.value)}
+          <FilterOption checked={filter.requests === choice.value} onclick={() => { filter.closeMenus(); filter.requests = choice.value; }}>{choice.label}</FilterOption>
+        {/each}
+      </FilterDropdown>
+    {/if}
+
+    <FilterDropdown fromLeft bind:open={filter.stateOpen} icon="codicon-list-filter" label={t('pipelines.stateFilter')} active={filter.states.size > 0} count={filter.states.size} {compact} tooltip={t('pipelines.stateFilter')}>
+      <FilterOption checked={filter.states.size === 0} onclick={() => { filter.states = new Set(); }}>{t('reflog.filterAll')}</FilterOption>
+      <div class="dd-sep"></div>
+      {#each STATES as state (state)}
+        <FilterOption checked={filter.states.has(state)} onclick={() => filter.toggleState(state)}>
+          <PipelineIcon {state} decorative />{t(`pipelines.state.${state}`)}
+        </FilterOption>
       {/each}
     </FilterDropdown>
-  {/if}
-
-  <FilterDropdown fromLeft bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={filter.refCount > 0} count={filter.refCount} {compact} tooltip={t('pipelines.refFilterTooltip')} tall>
-    <BranchMenuSearch bind:value={filter.refQuery} />
-    <FilterOption checked={filter.refCount === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
-    <div class="dd-sep"></div>
-    {#each branchMatches.slice(0, BRANCH_MENU_LIMIT) as ref (ref.key)}
-      <FilterOption checked={filter.hasRef(ref.key)} onclick={() => filter.toggleRef(ref.key)} name={ref.name}>
-        <i class="codicon codicon-{REF_ICONS[ref.kind]}"></i>
-      </FilterOption>
-    {/each}
-    <BranchMenuMore total={branchMatches.length} />
-  </FilterDropdown>
-
-  {#if forge !== null}
-    <FilterDropdown fromLeft bind:open={filter.requestOpen} icon="codicon-git-pull-request" label={requestLabel ?? requestName} active={filter.requests !== null} {compact} tooltip={(compact && requestLabel) || t('pipelines.requestFilterTooltip', { name: requestName })}>
-      {#each requestChoices as choice (choice.value)}
-        <FilterOption checked={filter.requests === choice.value} onclick={() => { filter.closeMenus(); filter.requests = choice.value; }}>{choice.label}</FilterOption>
-      {/each}
-    </FilterDropdown>
-  {/if}
-
-  <FilterDropdown fromLeft bind:open={filter.stateOpen} icon="codicon-list-filter" label={t('pipelines.stateFilter')} active={filter.states.size > 0} count={filter.states.size} {compact} tooltip={t('pipelines.stateFilter')}>
-    <FilterOption checked={filter.states.size === 0} onclick={() => { filter.states = new Set(); }}>{t('reflog.filterAll')}</FilterOption>
-    <div class="dd-sep"></div>
-    {#each STATES as state (state)}
-      <FilterOption checked={filter.states.has(state)} onclick={() => filter.toggleState(state)}>
-        <PipelineIcon {state} decorative />{t(`pipelines.state.${state}`)}
-      </FilterOption>
-    {/each}
-  </FilterDropdown>
+  </div>
 </div>
 
 <style>
+  /* The four filters fit on one line at the list's default width. */
   .search-bar { flex-wrap: wrap; }
 
-  .search-line {
+  .search-line, .filter-line {
     flex: 0 0 100%;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.4rem;
   }
+
+  /* A long name is cut rather than on a second line. */
+  .filter-line :global(.filter-wrap) { flex-shrink: 1; min-width: 0; }
+  .filter-line :global(.filter-wrap:first-child) { flex-shrink: 0; }
 
   .search-line :global(.search-row) { min-width: 0; }
 </style>

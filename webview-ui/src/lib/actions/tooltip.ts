@@ -42,7 +42,10 @@ function bindGlobals() {
   // Hide when the webview loses focus (Alt+Tab, clicking the VS Code sidebar, etc.)
   window.addEventListener('blur', hideAll);
   // Escape should always dismiss any visible tooltip, even when focus is trapped.
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideAll(); });
+  // Before a menu that keeps the key to itself.
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideAll(); }, true);
+  // What it tells about moves away from under the mouse.
+  window.addEventListener('scroll', hideAll, { capture: true, passive: true });
   // A native HTML5 drag (e.g. dragging a branch badge) does not fire mouseleave on
   // the dragged element in Chromium/Electron, so its tooltip would otherwise stay
   // stuck on screen. dragstart bubbles to window — dismiss everything when one begins.
@@ -52,11 +55,12 @@ function bindGlobals() {
 /** A function is asked as the mouse comes in, for what only the layout tells. */
 type TooltipText = string | ((node: HTMLElement) => string | undefined) | undefined;
 
-/** `text` while the element, or the `.truncate` in it, has no room to show it. */
-export const ifCut = (text: string) => (node: HTMLElement): string | undefined => {
-  const el = node.matches('.truncate') ? node : node.querySelector('.truncate');
-  return el && el.scrollWidth > el.clientWidth ? text : undefined;
-};
+const isCut = (el: Element): boolean =>
+  el.scrollWidth > el.clientWidth && (el.matches('.truncate') || getComputedStyle(el).textOverflow === 'ellipsis');
+
+/** `text` while the element, or one in it, ends in an ellipsis for want of room. */
+export const ifCut = (text: string) => (node: HTMLElement): string | undefined =>
+  isCut(node) || [...node.querySelectorAll('*')].some(isCut) ? text : undefined;
 
 export function tooltip(node: HTMLElement, text: TooltipText) {
   bindGlobals();
@@ -65,7 +69,9 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let mouseX = 0;
   let mouseY = 0;
-  const current = () => (typeof text === 'function' ? text(node) : text);
+  let pressedAt: [number, number] | null = null;
+  // A button whose menu is open has nothing to tell, and would cover the menu.
+  const current = () => (node.getAttribute('aria-expanded') === 'true' ? undefined : typeof text === 'function' ? text(node) : text);
 
   function position() {
     if (!el) return;
@@ -94,6 +100,10 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
 
   function show(e: MouseEvent) {
     if (!current() || suppressDepth > 0) return;
+    // The browser says so too when what the press opened closes over a mouse
+    // that didn't move. A press has fractions of a pixel, and this doesn't.
+    if (pressedAt && Math.hypot(pressedAt[0] - e.clientX, pressedAt[1] - e.clientY) < 1.5) return;
+    pressedAt = null;
     hide();
     // Entering a nested tooltip element (e.g. a link inside the commit subject
     // span, which also has a tooltip) does not fire mouseleave on the ancestor,
@@ -108,14 +118,20 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
     // Register while still pending so a nested hover (or suppression) can cancel us.
     activeTips.add(hide);
     timer = setTimeout(() => {
+      const shown = current();
       // A suppression (e.g. context menu) may have opened while we waited.
-      if (suppressDepth > 0) { hide(); return; }
+      if (suppressDepth > 0 || !shown) { hide(); return; }
       el = document.createElement('div');
-      el.className = 'vsg-tooltip';
-      el.textContent = current() ?? null;
+      el.className = 'vsg-tooltip motion-tip';
+      el.textContent = shown;
       document.body.appendChild(el);
       position();
     }, 500);
+  }
+
+  function onPress(e: PointerEvent) {
+    pressedAt = [e.clientX, e.clientY];
+    hide();
   }
 
   function hide() {
@@ -139,6 +155,8 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
 
   node.addEventListener('mouseenter', show);
   node.addEventListener('mouseleave', hide);
+  // Pressed, it has done its part: not until the mouse comes in again.
+  node.addEventListener('pointerdown', onPress);
 
   return {
     update(next: TooltipText) {
@@ -153,6 +171,7 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
       observer?.disconnect();
       node.removeEventListener('mouseenter', show);
       node.removeEventListener('mouseleave', hide);
+      node.removeEventListener('pointerdown', onPress);
     }
   };
 }

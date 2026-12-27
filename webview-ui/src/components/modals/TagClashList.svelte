@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SvelteMap } from 'svelte/reactivity';
   import type { TagClash, TagCommit } from '../../../../src/git/types';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { remoteAddress } from '../../lib/remote-address';
   import { t } from '../../lib/i18n/index.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -46,7 +46,7 @@
   {/if}
 {/snippet}
 
-<div class="tag-clash-list">
+<div class="tag-clash-list motion-content">
   <label class="modal-checkbox tag-clash-header">
     <input type="checkbox" checked={allPicked} indeterminate={!allPicked && picked.size > 0} onchange={e => pickAll(e.currentTarget.checked)} />
     <span>{t('tagClash.pick')}</span>
@@ -58,7 +58,7 @@
         <label class="modal-checkbox tag-clash-row">
           <input type="checkbox" checked={on} onchange={e => pick(name, remote, e.currentTarget.checked)} />
           <span class="tag-clash-tag">
-            <span use:tooltip={name} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>
+            <span use:tooltip={ifCut(name)} class="modal-pill modal-pill--tag"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{name}</span></span>
             <span class="tag-clash-sides">
               {#if sameCommit}
                 <span class="tag-clash-where" use:tooltip={remoteAddress(remote)}>{remote}</span>
@@ -77,39 +77,39 @@
 
 <style>
   .tag-clash-list {
-    margin-bottom: 12px;
+    margin-bottom: 1.2rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
-    max-height: min(40vh, 340px);
+    max-height: min(40vh, 34rem);
     overflow-x: hidden;
     overflow-y: auto;
   }
   ul {
     list-style: none;
     margin: 0;
-    padding: 4px 0;
+    padding: 0.4rem 0;
   }
   .tag-clash-header {
     position: sticky;
     top: 0;
     z-index: 1;
-    gap: 8px;
-    padding: 7px 12px;
+    gap: 0.8rem;
+    padding: 0.7rem 1.2rem;
     /* The tint lies over the modal's own color, as rows scroll beneath. */
-    background: linear-gradient(rgba(128, 128, 128, 0.12), rgba(128, 128, 128, 0.12)), var(--vscode-editorWidget-background, var(--bg-secondary));
+    background: linear-gradient(var(--fill), var(--fill)), var(--vscode-editorWidget-background, var(--bg-secondary));
     border-bottom: 1px solid var(--border-color);
-    color: var(--text-primary);
   }
   /* The whole row is the checkbox's label, so a click anywhere picks it. */
   .tag-clash-row {
     align-items: flex-start;
-    gap: 8px;
-    padding: 6px 12px;
-    line-height: 18px;
+    gap: 0.8rem;
+    padding: 0.6rem 1.2rem;
+    line-height: 1.8rem;
+    transition: background var(--motion-hover);
   }
   .tag-clash-row:hover { background: var(--bg-hover); }
   /* On the line of the tag's name. */
-  .tag-clash-row input { margin: 2px 0; }
+  .tag-clash-row input { margin: 0.2rem 0; }
   .tag-clash-tag {
     flex: 1;
     min-width: 0;
@@ -124,27 +124,24 @@
   }
   .tag-clash-sides {
     display: grid;
-    grid-template-columns: fit-content(90px) minmax(0, 1fr) auto;
-    column-gap: 10px;
-    margin-top: 4px;
-    font-size: 12px;
+    grid-template-columns: fit-content(9rem) minmax(0, 1fr) auto;
+    column-gap: 1rem;
+    margin-top: 0.4rem;
+    font-size: var(--text-sm);
   }
   /* What the tag is on after the fetch stands out from the other side. */
   .tag-clash-where, .tag-clash-subject { opacity: 0.7; }
-  .is-used {
-    opacity: 1;
-    color: var(--text-primary);
-  }
+  .is-used { opacity: 1; }
   .tag-clash-rest { grid-column: 2 / -1; }
   .tag-clash-date {
     text-align: right;
     white-space: nowrap;
   }
   .tag-clash-newer {
-    margin-right: 4px;
-    padding: 0 6px;
-    border-radius: 8px;
-    background: rgba(128, 128, 128, 0.25);
-    font-size: 11px;
+    margin-right: 0.4rem;
+    padding: 0 0.6rem;
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
+    font-size: var(--text-xs);
   }
 </style>

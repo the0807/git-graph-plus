@@ -1,5 +1,5 @@
 // The palette store's initial values and the fallback for an empty palette.
-export { DEFAULT_GRAPH_COLORS, SCHEME_ROLE_COLORS, type RoleColors } from '../../../../src/git/graph-colors';
+export { DEFAULT_GRAPH_COLORS, DEFAULT_LIGHT_GRAPH_COLORS, SCHEME_ROLE_COLORS, type RoleColors } from '../../../../src/git/graph-colors';
 
 /**
  * Resolve a graph element's display color: a pattern-matched override wins,
