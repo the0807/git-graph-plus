@@ -106,7 +106,8 @@ export type WebviewMessage =
   // `branch` is a full ref or a hash: a tag can have a branch's name.
   | { type: 'merge'; payload: { branch: string; noFf?: boolean; squash?: boolean; message?: string; pushAfter?: boolean; deleteSource?: boolean } }
   | { type: 'getCommitRange'; payload: { range: CommitRange; requestId: string } }
-  | { type: 'getSquashMergeMessage'; payload: { source: string; requestId: string } }
+  /** The message git would give the commit of such a merge. */
+  | { type: 'getMergeMessage'; payload: { source: string; mode: 'no-ff' | 'squash'; requestId: string } }
   | { type: 'fastForward'; payload: { local: string; remote: string; localChanges?: LocalChangesChoice; noCheckout?: boolean } }
   | { type: 'rebase'; payload: { onto: string; autostash?: boolean; pushAfter?: boolean } }
   /** `base: null` = rebase from the root commit (`git rebase -i --root`). */
@@ -260,7 +261,7 @@ export type ExtensionMessage =
   | { type: 'tagClashes'; payload: { requestId: string; clashes: TagClash[] | null } }
   | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }
   | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
-  | { type: 'squashMergeMessageData'; payload: { requestId: string; message: string } }
+  | { type: 'mergeMessageData'; payload: { requestId: string; message: string } }
   | { type: 'conflictPrediction'; payload: ConflictPrediction & { requestId?: string } }
   /** The repository's bisect state (null = none in progress), sent with every branch refresh. */
   | { type: 'bisectState'; payload: { state: BisectState | null } }

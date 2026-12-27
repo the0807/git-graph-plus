@@ -380,6 +380,7 @@ export class GitService {
   deleteBranch(...args: Parameters<GitBranches['deleteBranch']>): ReturnType<GitBranches['deleteBranch']> { return this.branchOps.deleteBranch(...args); }
   renameBranch(...args: Parameters<GitBranches['renameBranch']>): ReturnType<GitBranches['renameBranch']> { return this.branchOps.renameBranch(...args); }
   squashMergeMessage(...args: Parameters<GitBranches['squashMergeMessage']>): ReturnType<GitBranches['squashMergeMessage']> { return this.branchOps.squashMergeMessage(...args); }
+  noFfMergeMessage(...args: Parameters<GitBranches['noFfMergeMessage']>): ReturnType<GitBranches['noFfMergeMessage']> { return this.branchOps.noFfMergeMessage(...args); }
   merge(...args: Parameters<GitBranches['merge']>): ReturnType<GitBranches['merge']> { return this.branchOps.merge(...args); }
   fastForwardRef(...args: Parameters<GitBranches['fastForwardRef']>): ReturnType<GitBranches['fastForwardRef']> { return this.branchOps.fastForwardRef(...args); }
   rebase(...args: Parameters<GitBranches['rebase']>): ReturnType<GitBranches['rebase']> { return this.branchOps.rebase(...args); }

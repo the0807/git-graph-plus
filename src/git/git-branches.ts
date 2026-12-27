@@ -1,10 +1,10 @@
 import { GitError, RefusedError } from './git-error';
 import { autostashArgs } from './autostash';
-import { headRef, REMOTES_PREFIX } from './ref-names';
+import { headRef, HEADS_PREFIX, REMOTES_PREFIX, TAGS_PREFIX } from './ref-names';
 
 /** The git access GitBranches needs, provided by GitService. */
 export interface BranchesGitHost {
-  exec(args: string[]): Promise<string>;
+  exec(args: string[], options?: { stdin?: string }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   getRemoteNames(): Promise<string[]>;
 }
@@ -18,6 +18,13 @@ function checkoutArgs(options: CheckoutOptions | undefined): string[] {
   if (options?.force) args.push('--force');
   if (options?.merge) args.push('--merge');
   return args;
+}
+
+/** How git merge describes what it merges to `git fmt-merge-msg`. */
+function mergeSource(ref: string, name: string): string {
+  if (ref.startsWith(HEADS_PREFIX)) return `branch '${name}' of .`;
+  if (ref.startsWith(REMOTES_PREFIX)) return `remote-tracking branch '${name}' of .`;
+  return ref.startsWith(TAGS_PREFIX) ? `tag '${name}'` : `commit '${name}'`;
 }
 
 /**
@@ -94,6 +101,21 @@ export class GitBranches {
     return `Squashed commit of the following:\n\n${log}`;
   }
 
+  /**
+   * The message `git merge --no-ff <source>` gives its commit (without the
+   * final newline), from the command git itself makes it with: it follows
+   * merge.log and merge.suppressDest. Empty when HEAD already has the source.
+   */
+  async noFfMergeMessage(source: string): Promise<string> {
+    this.git.assertSafeRef(source, 'merge');
+    // Not peeled: an annotated tag's own message goes into the merge's.
+    const hash = (await this.git.exec(['rev-parse', '--verify', source])).trim();
+    const message = await this.git.exec(['-c', 'core.commentChar=#', 'fmt-merge-msg'], { stdin: `${hash}\t\t${mergeSource(source, await this.unambiguousName(source))}\n` });
+    // With merge.log it also names the authors in comments, which git merge
+    // adds only for an editor.
+    return message.replace(/^(?:# By .*\n(?:# Via .*\n)?|# Via .*\n)(?=\* )/m, '').trimEnd();
+  }
+
   /** A squash is refused over staged changes: its commit would take them in.
    *  'up-to-date' when a squash had nothing to bring in (the branch was
    *  already merged): git stages nothing, and `git commit` would fail with
@@ -104,6 +126,13 @@ export class GitBranches {
     const args = ['merge', await this.unambiguousName(branch)];
     if (options?.noFf) {
       args.push('--no-ff');
+      if (options.message?.trim()) {
+        // --cleanup=scissors keeps lines starting with `#`, whatever
+        // commit.cleanup says. On a conflict it also marks where git's own
+        // comments start, for GitOperation.continue(). --no-log: merge.log
+        // would add the list of commits the edited message already has.
+        args.push('--no-log', '--cleanup=scissors', '-m', options.message);
+      }
     }
     if (options?.ffOnly) {
       args.push('--ff-only');

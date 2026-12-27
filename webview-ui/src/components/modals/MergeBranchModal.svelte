@@ -22,7 +22,7 @@
   }
 
   let { source, target, canDeleteSource = false, onClose, onMerge }: Props = $props();
-  const SQUASH_MESSAGE_TIMEOUT_MS = 30_000;
+  const MERGE_MESSAGE_TIMEOUT_MS = 30_000;
   let mergeMode = $state<'default' | 'no-ff' | 'squash'>(defaultsStore.current.merge.mode);
   let pushAfter = $state(defaultsStore.current.merge.pushAfter);
   let deleteSource = $state(defaultsStore.current.merge.deleteSource);
@@ -32,27 +32,27 @@
 
   // Whether the merge brings in any commit (HEAD..source); null while loading.
   let hasIncoming = $state<boolean | null>(null);
-  // The squash commit's message, seeded with git's own SQUASH_MSG; the user's
-  // edits stay. Null until it arrives (or when it couldn't be read: the
-  // squash then commits with git's own message).
-  let squashMessage = $state<string | null>(null);
-  const squash = $derived(mergeMode === 'squash');
-  const showSquashMessage = $derived(squash && hasIncoming === true && squashMessage !== null);
-  const canMerge = $derived(!showSquashMessage || (squashMessage ?? '').trim().length > 0);
+  type MessageMode = 'no-ff' | 'squash';
+  // The commit message of each type that always makes a commit, seeded with
+  // git's own; the user's edits stay. Missing until it arrives (or when it
+  // couldn't be read: the merge then commits with git's own message).
+  let messages = $state<Partial<Record<MessageMode, { git: string; text: string }>>>({});
+  const messageMode = $derived(mergeMode === 'default' ? null : mergeMode);
+  const message = $derived(messageMode && hasIncoming === true ? messages[messageMode] : undefined);
+  const canMerge = $derived(!message || message.text.trim().length > 0);
 
-  // Asked for once squash is first chosen: git builds it from every incoming
-  // commit's log, which on a long-diverged branch is megabytes nobody needs
-  // for a plain or no-ff merge.
-  let squashMessageRequested = false;
-  let cancelSquashMessage = () => {};
+  // Asked for once its type is first chosen: git builds the squash one from
+  // every incoming commit's log, which on a long-diverged branch is megabytes
+  // nobody needs for another merge.
+  const messageRequests = new Map<MessageMode, () => void>();
   $effect(() => {
-    if (!squash || squashMessageRequested) return;
-    squashMessageRequested = true;
-    const req = requestFromHost('squashMergeMessageData', requestId => ({ type: 'getSquashMergeMessage', payload: { source, requestId } }), SQUASH_MESSAGE_TIMEOUT_MS);
-    req.promise.then(({ message }) => { if (message) squashMessage = message; }, () => {
-      // Timed out: a squash commits with git's own message.
+    const mode = messageMode;
+    if (!mode || messageRequests.has(mode)) return;
+    const req = requestFromHost('mergeMessageData', requestId => ({ type: 'getMergeMessage', payload: { source, mode, requestId } }), MERGE_MESSAGE_TIMEOUT_MS);
+    req.promise.then(({ message: git }) => { if (git) messages[mode] = { git, text: git }; }, () => {
+      // Timed out: the merge commits with git's own message.
     });
-    cancelSquashMessage = req.cancel;
+    messageRequests.set(mode, req.cancel);
   });
 
   onMount(() => {
@@ -60,14 +60,16 @@
     // A merge always lands on HEAD; `target` is only its label, which reads
     // "current branch" on a detached HEAD and isn't a ref.
     const stopPrediction = predictConflicts(requestId => ({ type: 'predictConflicts', payload: { ours: 'HEAD', theirs: source, requestId } }), p => { conflictPrediction = p; });
-    return () => { cancelSquashMessage(); stopPrediction(); };
+    return () => { messageRequests.forEach(cancel => cancel()); stopPrediction(); };
   });
 
   function merge() {
     if (!canMerge) return;
+    // An untouched no-ff message is left to git, which writes the same one.
+    const untouched = mergeMode === 'no-ff' && message?.text === message?.git;
     onMerge({
-      noFf: mergeMode === 'no-ff', squash,
-      message: showSquashMessage ? squashMessage ?? undefined : undefined,
+      noFf: mergeMode === 'no-ff', squash: mergeMode === 'squash',
+      message: untouched ? undefined : message?.text,
       pushAfter, deleteSource: canDeleteSource && deleteSource,
     });
   }
@@ -98,10 +100,10 @@
       onChange={(v) => { mergeMode = v; }}
     />
   </div>
-  {#if showSquashMessage}
+  {#if message}
     <div class="modal-form-group">
-      <label class="modal-field-label" for="merge-squash-message">{t('squash.message')}</label>
-      <textarea id="merge-squash-message" class="modal-input modal-message" rows="8" bind:value={() => squashMessage ?? '', v => { squashMessage = v; }}></textarea>
+      <label class="modal-field-label" for="merge-message">{t('squash.message')}</label>
+      <textarea id="merge-message" class="modal-input modal-message" rows="8" bind:value={message.text}></textarea>
     </div>
   {/if}
   <div class="modal-form-group">

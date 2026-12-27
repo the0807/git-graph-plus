@@ -81,13 +81,16 @@ describe('branches handlers', () => {
     ]);
   });
 
-  it('getSquashMergeMessage answers with git\'s message, or empty when git fails', async () => {
-    gitReturns('squashMergeMessage', 'Squashed commit of the following:\n');
-    await send({ type: 'getSquashMergeMessage', payload: { source: 'topic', requestId: 'r1' } });
-    (h.gitProxy as Record<string, Mock>).squashMergeMessage.mockRejectedValueOnce(new GitError('bad', 128, ['log']));
-    await send({ type: 'getSquashMergeMessage', payload: { source: 'gone', requestId: 'r2' } });
-    expect(h.posted.filter(m => m.type === 'squashMergeMessageData').map(m => m.payload)).toEqual([
-      { requestId: 'r1', message: 'Squashed commit of the following:\n' },
+  it.each([
+    ['squash', 'squashMergeMessage'],
+    ['no-ff', 'noFfMergeMessage'],
+  ] as const)('getMergeMessage answers with git\'s message for %s, or empty when git fails', async (mode, method) => {
+    gitReturns(method, 'the message');
+    await send({ type: 'getMergeMessage', payload: { source: 'topic', mode, requestId: 'r1' } });
+    (h.gitProxy as Record<string, Mock>)[method].mockRejectedValueOnce(new GitError('bad', 128, ['log']));
+    await send({ type: 'getMergeMessage', payload: { source: 'gone', mode, requestId: 'r2' } });
+    expect(h.posted.filter(m => m.type === 'mergeMessageData').map(m => m.payload)).toEqual([
+      { requestId: 'r1', message: 'the message' },
       { requestId: 'r2', message: '' },
     ]);
   });

@@ -17,6 +17,10 @@ const OPERATION_HEADS = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'] as con
  */
 export const OPERATION_MARKERS: readonly string[] = [...OPERATION_HEADS, 'SQUASH_MSG', 'rebase-merge', 'rebase-apply', 'sequencer'];
 
+/** The line below which git ignores the rest of a commit message that is
+ *  cleaned up with `scissors`, after its comment character. */
+const SCISSORS = '------------------------ >8 ------------------------';
+
 /** The git access GitOperation needs, provided by GitService. */
 export interface OperationGitHost {
   readonly repoHost: RepoHost;
@@ -106,7 +110,9 @@ export class GitOperation {
     }
     const state = await this.state();
     switch (state.type) {
-      case 'merge': await this.git.exec(['merge', '--continue']); break;
+      // `merge --continue` takes no --cleanup and would drop the user's own
+      // `#` lines; it is this commit otherwise.
+      case 'merge': await this.git.exec(await this.hasScissors() ? ['commit', '--cleanup=scissors'] : ['merge', '--continue']); break;
       // Not --no-edit: that skips the comment cleanup, and git's `# Conflicts:`
       // list would stay in the message. The editor is a no-op (gitEnv).
       case 'squash': await this.git.exec(['commit']); break;
@@ -114,6 +120,18 @@ export class GitOperation {
       case 'am': await this.git.exec(['am', '--continue']); break;
       case 'cherry-pick': await this.continueSequence('cherry-pick', 'CHERRY_PICK_HEAD'); break;
       case 'revert': await this.continueSequence('revert', 'REVERT_HEAD'); break;
+    }
+  }
+
+  /** Whether the message of the merge in progress marks where git's comments
+   *  start, as one the user wrote does (GitBranches.merge). */
+  private async hasScissors(): Promise<boolean> {
+    const { repoHost } = this.git;
+    try {
+      const message = await repoHost.readFile(repoHost.path.join(await this.git.gitDir(), 'MERGE_MSG'));
+      return message.toString('utf8').includes(SCISSORS);
+    } catch {
+      return false; // no message left: git decides what to do
     }
   }
 

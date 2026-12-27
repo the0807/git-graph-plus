@@ -43,13 +43,13 @@ describe('MergeBranchModal', () => {
     expect(onMerge).toHaveBeenCalledWith({ noFf: true, squash: false, pushAfter: false, deleteSource: false });
   });
 
-  it('asks for the squash message only once squash is chosen', async () => {
+  it('asks for a merge message only once a type that has one is chosen', async () => {
     globalThis.__postedMessages = [];
     const { container } = render(MergeBranchModal, {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge: vi.fn() },
     });
     await tick();
-    const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'getSquashMergeMessage').length;
+    const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'getMergeMessage').length;
     expect(asked()).toBe(0);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
     await fireEvent.click(Array.from(container.querySelectorAll<HTMLButtonElement>('.color-select-option'))
@@ -155,7 +155,7 @@ describe('MergeBranchModal commit list and squash message', () => {
       props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
     });
     const gitMessage = 'Squashed commit of the following:\n\ncommit aaaaaaaa\n\n    first\n';
-    await reply('getSquashMergeMessage', 'squashMergeMessageData', { message: gitMessage });
+    await reply('getMergeMessage', 'mergeMessageData', { message: gitMessage });
     expect(container.querySelector('textarea')).toBeNull(); // the list hasn't said there is anything to squash yet
     await reply('getCommitRange', 'commitRangeData', { commits: [commitOf('aaaaaaaa', 'first')], total: 1 });
     const textarea = container.querySelector<HTMLTextAreaElement>('textarea')!;
@@ -166,6 +166,61 @@ describe('MergeBranchModal commit list and squash message', () => {
     await fireEvent.input(textarea, { target: { value: 'Add feature x' } });
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onMerge).toHaveBeenCalledWith(expect.objectContaining({ squash: true, message: 'Add feature x' }));
+  });
+
+  describe('with no-ff', () => {
+    const gitMessage = "Merge branch 'feature/x'";
+    async function open(incoming = 1) {
+      defaultsStore.current.merge = { mode: 'no-ff', pushAfter: false, deleteSource: false };
+      const onMerge = vi.fn();
+      const { container } = render(MergeBranchModal, {
+        props: { source: 'feature/x', target: 'main', onClose: vi.fn(), onMerge },
+      });
+      await reply('getMergeMessage', 'mergeMessageData', { message: gitMessage });
+      await reply('getCommitRange', 'commitRangeData', { commits: incoming ? [commitOf('aaaaaaaa', 'first')] : [], total: incoming });
+      return {
+        container, onMerge,
+        textarea: () => container.querySelector<HTMLTextAreaElement>('textarea'),
+        submit: container.querySelector<HTMLButtonElement>('button.primary')!,
+      };
+    }
+
+    it('sends the message once edited', async () => {
+      const { onMerge, textarea, submit } = await open();
+      expect(textarea()!.value).toBe(gitMessage);
+      await fireEvent.input(textarea()!, { target: { value: '' } });
+      expect(submit.disabled).toBe(true);
+      await fireEvent.input(textarea()!, { target: { value: 'Release\n\n# Added' } });
+      await fireEvent.click(submit);
+      expect(onMerge).toHaveBeenCalledWith({ noFf: true, squash: false, message: 'Release\n\n# Added', pushAfter: false, deleteSource: false });
+    });
+
+    it('leaves an untouched message to git', async () => {
+      const { onMerge, submit } = await open();
+      await fireEvent.click(submit);
+      expect(onMerge.mock.calls[0][0].message).toBeUndefined();
+    });
+
+    it('has no message when there is nothing to merge', async () => {
+      expect((await open(0)).textarea()).toBeNull();
+    });
+
+    it('keeps the edits of each type while switching', async () => {
+      const { container, textarea } = await open();
+      const choose = async (text: string) => {
+        await fireEvent.click(container.querySelector<HTMLButtonElement>('.color-select-btn')!);
+        await fireEvent.click(Array.from(container.querySelectorAll<HTMLButtonElement>('.color-select-option'))
+          .find(o => o.textContent?.toLowerCase().includes(text))!);
+        await tick();
+      };
+      await fireEvent.input(textarea()!, { target: { value: 'mine' } });
+      await choose('squash');
+      expect(textarea()).toBeNull();
+      await reply('getMergeMessage', 'mergeMessageData', { message: 'Squashed' });
+      expect(textarea()!.value).toBe('Squashed');
+      await choose('no fast');
+      expect(textarea()!.value).toBe('mine');
+    });
   });
 
   it('says there is nothing to merge, and a plain merge sends no message', async () => {

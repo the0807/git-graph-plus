@@ -67,6 +67,63 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
     expect(merged).toEqual(["Merge branch 'topic'", "Merge remote-tracking branch 'origin/up'", "Merge tag 'v1'"]);
   });
 
+  describe('the message of a --no-ff merge', () => {
+    const body = () => runGit(repo.path, ['log', '-1', '--format=%B']).trimEnd();
+    /** `topic` and main, diverged; both change a.txt when they are to conflict. */
+    function diverge(conflicting = false) {
+      commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['checkout', '-q', '-b', 'topic']);
+      commit(repo.path, 'on topic', { [conflicting ? 'a.txt' : 'b.txt']: 'topic\n' });
+      runGit(repo.path, ['checkout', '-q', 'main']);
+      commit(repo.path, 'on main', { [conflicting ? 'a.txt' : 'c.txt']: 'main\n' });
+    }
+    const MESSAGE = 'Release 1.0\n\n# Added\n- a thing\n\n# Changed\n- another';
+
+    it.each([
+      ['a branch', 'refs/heads/topic', 'main', 'false'],
+      ['a branch, into one other than main', 'refs/heads/topic', 'dev', 'false'],
+      ['a branch, with merge.log', 'refs/heads/topic', 'main', 'true'],
+      ['a branch a tag shares its name with', 'refs/heads/both', 'main', 'true'],
+      ['a remote branch', 'refs/remotes/origin/up', 'main', 'true'],
+      ['a tag', 'refs/tags/light', 'main', 'true'],
+      ['an annotated tag', 'refs/tags/noted', 'main', 'true'],
+      ['a commit', 'hash', 'main', 'true'],
+    ])('noFfMergeMessage is what git writes for %s', async (_what, ref, into, log) => {
+      diverge();
+      for (const name of ['refs/heads/both', 'refs/tags/both', 'refs/tags/light', 'refs/remotes/origin/up']) {
+        runGit(repo.path, ['update-ref', name, 'topic']);
+      }
+      runGit(repo.path, ['tag', '-a', 'noted', '-m', 'Notes of the tag', 'topic']);
+      if (into !== 'main') runGit(repo.path, ['checkout', '-q', '-b', into]);
+      runGit(repo.path, ['config', 'merge.log', log]);
+      const source = ref === 'hash' ? runGit(repo.path, ['rev-parse', 'topic']).trim() : ref;
+
+      const ours = await svc.noFfMergeMessage(source);
+      await svc.merge(source, { noFf: true });
+      expect(ours).not.toBe('');
+      expect(ours).toBe(body());
+    });
+
+    it('is the one given, with its # lines, whatever commit.cleanup and merge.log say', async () => {
+      diverge();
+      runGit(repo.path, ['config', 'commit.cleanup', 'strip']);
+      runGit(repo.path, ['config', 'merge.log', 'true']);
+      await svc.merge('refs/heads/topic', { noFf: true, message: MESSAGE });
+      expect(body()).toBe(MESSAGE);
+      expect(runGit(repo.path, ['log', '-1', '--format=%P']).trim().split(' ')).toHaveLength(2);
+    });
+
+    it('keeps its # lines, without git\'s conflict list, when a conflict is resolved first', async () => {
+      diverge(true);
+      await expect(svc.merge('refs/heads/topic', { noFf: true, message: MESSAGE })).rejects.toThrow();
+      writeFile(repo.path, 'a.txt', 'both\n');
+      await svc.continueOperation();
+      expect(body()).toBe(MESSAGE);
+      expect(runGit(repo.path, ['log', '-1', '--format=%P']).trim().split(' ')).toHaveLength(2);
+      expect((await svc.getOperationState()).type).toBeNull();
+    });
+  });
+
   describe('merge', () => {
     it('fast-forwards when target is ahead of HEAD', async () => {
       const { mainTip } = seedBranches(repo.path);

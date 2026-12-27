@@ -32,13 +32,15 @@ export const branchesHandlers = {
     ctx.post({ type: 'commitRangeData', payload: { requestId: message.payload.requestId, ...result } });
   },
 
-  getSquashMergeMessage: async (ctx, message) => {
-    // Best effort: on failure the squash commits with git's own message.
-    const msg = await ctx.gitService.squashMergeMessage(message.payload.source).catch((err: unknown) => {
-      logWarning('reading the squash message failed', err);
+  getMergeMessage: async (ctx, message) => {
+    const { source, mode, requestId } = message.payload;
+    // Best effort: on failure the merge commits with git's own message.
+    const reading = mode === 'squash' ? ctx.gitService.squashMergeMessage(source) : ctx.gitService.noFfMergeMessage(source);
+    const msg = await reading.catch((err: unknown) => {
+      logWarning('reading the merge message failed', err);
       return '';
     });
-    ctx.post({ type: 'squashMergeMessageData', payload: { requestId: message.payload.requestId, message: msg } });
+    ctx.post({ type: 'mergeMessageData', payload: { requestId, message: msg } });
   },
 
   checkDirty: async (ctx, message) => {
