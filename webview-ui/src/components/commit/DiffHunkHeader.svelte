@@ -46,7 +46,8 @@
     padding: 2px 8px;
     background: var(--bg-secondary);
     color: var(--text-secondary);
-    font-size: 0.85em;
+    /* Smaller than the code, but readable with a small editor font too. */
+    font-size: max(12px, 0.85em);
     border-bottom: 1px solid var(--border-color);
   }
 
@@ -92,7 +93,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    font-size: 0.95em;
+    font-size: inherit;
     color: var(--vscode-errorForeground, #f44336);
     transition: opacity 0.1s, background 0.1s;
   }

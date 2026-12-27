@@ -229,7 +229,7 @@
   }
 
   .diff-mode-toggle button {
-    font-size: 0.75em;
+    font-size: max(11px, 0.75em);
   }
 
   .diff-empty {
