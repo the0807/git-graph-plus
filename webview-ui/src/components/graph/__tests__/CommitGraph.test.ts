@@ -335,6 +335,29 @@ describe('CommitGraph graph line style', () => {
 
 });
 
+describe('CommitGraph avatar', () => {
+  it('fades in a picture that comes later, but not one known as its row is drawn', async () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    try {
+      const known = makeCommit('h1', 'known');
+      const later = makeCommit('h2', 'later', ['h1']);
+      known.author = { ...known.author, email: 'known@x.com' };
+      later.author = { ...later.author, email: 'later@x.com' };
+      avatarStore.receive('known@x.com', 'data:image/png;base64,AAAA');
+      commitStore.setData(makeGraphData([known, later]));
+      const { container } = renderCommitGraph();
+      await tick();
+      const faded = () => animate.mock.contexts.filter(el => (el as Element).matches('.avatar-sm'));
+      expect(faded()).toHaveLength(0);
+      avatarStore.receive('later@x.com', 'data:image/png;base64,BBBB');
+      await tick();
+      expect(faded()).toEqual([container.querySelectorAll('.avatar-sm')[1]]);
+    } finally {
+      animate.mockRestore();
+    }
+  });
+});
+
 describe('CommitGraph signature icon', () => {
   beforeEach(() => {
     uiStore.showSignatureStatus = true;
@@ -350,6 +373,25 @@ describe('CommitGraph signature icon', () => {
     await tick();
     expect(container.querySelector('.sig-icon.sig-icon-good')).toBeTruthy();
     expect(container.querySelector('.sig-icon.sig-icon-unverified')).toBeTruthy();
+  });
+
+  it('fades in an icon that comes later, but not one known as its row is drawn', async () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    try {
+      signatureStore.receive({ h1: 'good' });
+      commitStore.setData(makeGraphData([makeCommit('h1', 'known'), makeCommit('h2', 'later', ['h1'])]));
+      const { container } = renderCommitGraph();
+      await tick();
+      const faded = () => animate.mock.contexts.filter(el => (el as Element).matches('.sig-icon'));
+      expect(container.querySelectorAll('.sig-icon')).toHaveLength(1);
+      expect(faded()).toHaveLength(0);
+      signatureStore.receive({ h2: 'unverified' });
+      await tick();
+      await Promise.resolve();
+      expect(new Set(faded())).toEqual(new Set([container.querySelector('.sig-icon-unverified')]));
+    } finally {
+      animate.mockRestore();
+    }
   });
 
   it('omits the icon for "none" and unknown hashes', async () => {

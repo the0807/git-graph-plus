@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
@@ -125,7 +126,7 @@
   {:else}
     <div class="ud-identity" class:unset={!hasAny(effective)}>
       {#if avatarStore.enabled && effective.email}
-        <img class="ud-avatar" src={avatarStore.url(effective.email)} alt="" />
+        <img class="ud-avatar" src={avatarStore.url(effective.email)} alt="" use:fadeOnChange={avatarStore.has(effective.email)} />
       {:else}
         <span class="ud-avatar ud-avatar--icon"><i class="codicon codicon-account"></i></span>
       {/if}

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { arrivalFade } from '../../lib/arrival-fade';
   import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -32,7 +34,7 @@
   {#if commit.hash !== UNCOMMITTED_HASH}
     <span class="author-id" use:tooltip={personTooltip(commit.author.name, commit.author.email)}>
       {#if avatarStore.enabled}
-        <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" />
+        <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" use:fadeOnChange={avatarStore.has(commit.author.email)} />
       {/if}
       <span class="author-name truncate">{displayName(commit.author.name, commit.author.email)}</span>
     </span>
@@ -40,6 +42,7 @@
     {#if sig && sig !== 'none'}
       <i
         class="codicon codicon-{sig === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{sig}"
+        in:arrivalFade
         use:tooltip={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
       ></i>
     {/if}

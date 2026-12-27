@@ -67,6 +67,13 @@ class AvatarStore {
     return hit || TRANSPARENT_PIXEL;
   }
 
+  /** Whether `url(email)` is a picture and not the transparent pixel. Given to
+   *  `fadeOnChange`, it fades in one that comes later, but none that was known
+   *  when its element was drawn or came to show another person. */
+  has(email: string): boolean {
+    return this.enabled && !!this.cache.get(this.key(email));
+  }
+
   private flush(): void {
     const emails = this.queue;
     this.queue = [];

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { arrivalFade } from '../../lib/arrival-fade';
   import { t } from '../../lib/i18n/index.svelte';
   import { PIPELINE_CARD_ID, pipelineHover } from '../../lib/stores/pipeline-hover.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
@@ -47,6 +48,7 @@
 {#if state}
   <button
     class="pipeline-status"
+    in:arrivalFade
     aria-label={t('pipelines.iconLabel', { state: t(`pipelines.state.${state}`) })}
     aria-describedby={pipelineHover.at?.hash === hash ? PIPELINE_CARD_ID : undefined}
     tabindex={tabStop ? 0 : -1}

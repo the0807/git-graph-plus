@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { AuthorStat } from '../../../../src/git/git-stats';
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { statsStore } from '../../lib/stores/stats.svelte';
@@ -38,7 +39,7 @@
         <span class="author-rank">#{i + 1}</span>
         {#if avatarStore.enabled}
           {#if i < AVATAR_AUTHORS}
-            <img class="author-avatar" src={avatarStore.url(author.email)} alt="" />
+            <img class="author-avatar" src={avatarStore.url(author.email)} alt="" use:fadeOnChange={avatarStore.has(author.email)} />
           {:else}
             <span class="author-avatar"></span>
           {/if}

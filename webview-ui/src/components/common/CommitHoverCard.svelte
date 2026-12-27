@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { leaveCopy } from '../../lib/leave-copy';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -57,7 +58,7 @@
   <div class="card-header">
     <div class="author-row">
       {#if avatarStore.enabled}
-        <img class="avatar" src={avatarStore.url(commit.author.email)} alt="" />
+        <img class="avatar" src={avatarStore.url(commit.author.email)} alt="" use:fadeOnChange={avatarStore.has(commit.author.email)} />
       {/if}
       <div class="author-meta">
         <div class="name-line">

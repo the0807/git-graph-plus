@@ -39,6 +39,30 @@ describe('pipeline status in the graph', () => {
     ]);
   });
 
+  it('fades in when the runs come, but not in a new row nor with motion off', async () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    try {
+      const faded = () => new Set(animate.mock.contexts.filter(el => (el as Element).matches('.pipeline-status')));
+      pipelineStore.data = ready([run(1, { hash: 'h1' })]);
+      const container = await graph('h1', 'h2', 'h3');
+      expect(icons(container)).toHaveLength(1);
+      expect(faded().size).toBe(0);
+      pipelineStore.data = ready([run(1, { hash: 'h1' }), run(2, { hash: 'h2' })]);
+      await tick();
+      await Promise.resolve();
+      expect(faded()).toEqual(new Set([icons(container)[1]]));
+      animate.mockClear();
+      uiStore.animations = false;
+      pipelineStore.data = ready([run(1, { hash: 'h1' }), run(2, { hash: 'h2' }), run(3, { hash: 'h3' })]);
+      await tick();
+      await Promise.resolve();
+      expect(icons(container)).toHaveLength(3);
+      expect(faded().size).toBe(0);
+    } finally {
+      animate.mockRestore();
+    }
+  });
+
   it('draws nothing with the setting off, or once the repository is switched', async () => {
     pipelineStore.data = ready([run(1, { hash: 'h1' })]);
     const container = await graph('h1');

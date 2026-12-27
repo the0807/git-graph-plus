@@ -1,5 +1,7 @@
 <script lang="ts">
   // The author or committer of the commit in the details panel.
+  import { fadeOnChange } from '../../lib/actions/fade-on-change';
+  import { arrivalFade } from '../../lib/arrival-fade';
   import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -21,7 +23,7 @@
   <div class="info-label">{label}</div>
   <div class="person-info">
     {#if avatarStore.enabled}
-      <img class="avatar-lg" src={avatarStore.url(person.email)} alt="" />
+      <img class="avatar-lg" src={avatarStore.url(person.email)} alt="" use:fadeOnChange={avatarStore.has(person.email)} />
     {/if}
     <div class="person-details">
       <div class="person-name">
@@ -30,6 +32,7 @@
         {#if signature && signature.status !== 'none'}
           <i
             class="codicon codicon-{signature.status === 'good' ? 'pass' : 'question'} sig-glyph sig-glyph-{signature.status}"
+            in:arrivalFade
             use:tooltip={signature.status === 'good' ? t('signature.verified') : t('signature.unverified')}
           ></i>
         {/if}

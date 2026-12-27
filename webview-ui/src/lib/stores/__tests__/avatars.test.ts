@@ -54,6 +54,17 @@ describe('avatarStore', () => {
     expect(avatarStore.url('third@example.com')).toBe(dataUri);
   });
 
+  it('has a picture only once one came, and none with avatars off', () => {
+    expect(avatarStore.has('has@example.com')).toBe(false);
+    avatarStore.receive('has@example.com', null);
+    expect(avatarStore.has('has@example.com')).toBe(false);
+    avatarStore.receive('has@example.com', 'data:image/png;base64,AAAA');
+    expect(avatarStore.has('Has@example.com')).toBe(true);
+    avatarStore.setMode('off');
+    expect(avatarStore.has('has@example.com')).toBe(false);
+    avatarStore.setMode('online');
+  });
+
   it('treats a null receive() as resolved-but-unavailable (transparent pixel, no re-request)', async () => {
     avatarStore.receive('fourth@example.com', null);
     const countBefore = globalThis.__postedMessages.length;
