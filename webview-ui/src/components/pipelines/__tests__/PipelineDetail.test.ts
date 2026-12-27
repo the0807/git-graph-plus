@@ -72,6 +72,25 @@ describe('PipelineDetail', () => {
     expect(lines(container)).toEqual(['hello', '<script>alert(1)</script>']);
   });
 
+  it('stays with the job it opened on when that ends or another fails', async () => {
+    const { container } = await show(run(1, RUNNING), [job('1'), job('2', RUNNING), job('3', RUNNING)]);
+    const shown = () => container.querySelector('.job[aria-pressed="true"] .name')?.textContent;
+    expect(shown()).toBe('job 2');
+    await poll();
+    await answerJobs([job('1'), job('2'), job('3', { state: 'failed' })]);
+    expect(shown()).toBe('job 2');
+  });
+
+  it('goes to the first job that starts while none has', async () => {
+    const waiting = { state: 'pending', startedAt: null, finishedAt: null } as const;
+    const { container } = await show(run(1, RUNNING), [job('1', waiting), job('2', waiting)]);
+    const shown = () => container.querySelector('.job[aria-pressed="true"] .name')?.textContent;
+    expect(shown()).toBe('job 1');
+    await poll();
+    await answerJobs([job('1', waiting), job('2', RUNNING)]);
+    expect(shown()).toBe('job 2');
+  });
+
   it('drops the log of a job the user has left', async () => {
     const { container } = await show(run(1), [job('1'), job('2')]);
     const first = of('getJobLog')[0].requestId;

@@ -18,7 +18,7 @@ export class RunDetail {
   private picked = $state.raw<{ id: string; name?: string } | null>(null);
 
   /** The job shown: the picked one, also under the new id it gets when it runs
-   *  again, else the one that needs a look. */
+   *  again, else the one that needs a look, which is then stayed with. */
   readonly job = $derived.by(() => {
     const jobs = this.jobs ?? [];
     const { picked } = this;
@@ -39,6 +39,13 @@ export class RunDetail {
     this.picked = { id: jobId, name: this.jobs?.find(job => job.id === jobId)?.name };
   }
 
+  /** Stay with the job shown once it has started, however it and the others end:
+   *  its log may be being read. */
+  private stay(): void {
+    const { job } = this;
+    if (job && job.state !== 'pending' && job.id !== this.picked?.id) this.pick(job.id);
+  }
+
   get loadingJobs(): boolean {
     return this.jobsRequest !== null;
   }
@@ -50,7 +57,9 @@ export class RunDetail {
     request.promise.then(({ jobs, failed }) => {
       this.jobsRequest = null;
       this.jobsFailed = failed ?? null;
-      if (!failed) this.jobs = jobs;
+      if (failed) return;
+      this.jobs = jobs;
+      this.stay();
     }, () => {
       // No answer in time, as from a host out of reach.
       this.jobsRequest = null;
