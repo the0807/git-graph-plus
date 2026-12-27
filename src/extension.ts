@@ -220,8 +220,12 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.window.registerWebviewPanelSerializer(MainPanel.panelViewType, {
       async deserializeWebviewPanel(panel: vscode.WebviewPanel) {
         await repoDiscovered;
-        await gitPathResolved;
-        if (!(await isGitAvailable())) { panel.dispose(); return; }
+        // Only without git on hand: after a reload the built-in extension takes
+        // seconds to start. Its env reaches the panel once it has.
+        if (!(await isGitAvailable())) {
+          await gitPathResolved;
+          if (!(await isGitAvailable())) { panel.dispose(); return; }
+        }
         MainPanel.revive(panel, context.extensionUri, activeRepoPath);
       },
     }),

@@ -245,6 +245,36 @@ describe('graph tab restore (webview panel serializer)', () => {
     expect(panel.dispose).not.toHaveBeenCalled();
   });
 
+  it('does not wait for the built-in git extension, which starts late, when git is there', async () => {
+    H.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+    const { extensions } = await import('vscode');
+    let start = () => {};
+    const starting = new Promise<never>((_, reject) => { start = () => reject(new Error('off')); });
+    const get = vi.spyOn(extensions, 'getExtension').mockReturnValue({ isActive: false, activate: () => starting } as never);
+    try {
+      activate(makeContext());
+      const { MainPanel } = await import('../panels/MainPanel');
+      vi.mocked(MainPanel.revive).mockClear();
+      const restore = () => H.serializer!.deserializeWebviewPanel({ dispose: vi.fn() }, undefined);
+      await restore();
+      expect(MainPanel.revive).toHaveBeenCalledTimes(1);
+
+      // Without one it may know where git is.
+      H.gitAvailable = false;
+      const waiting = restore();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      H.gitAvailable = true;
+      expect(MainPanel.revive).toHaveBeenCalledTimes(1);
+      start();
+      await waiting;
+      expect(MainPanel.revive).toHaveBeenCalledTimes(2);
+    } finally {
+      H.gitAvailable = true;
+      start();
+      get.mockRestore();
+    }
+  });
+
   it('searches every workspace folder and restores on the repo found', async () => {
     H.workspaceFolders = [{ uri: { fsPath: '/notes' } }, { uri: { fsPath: '/code' } }];
     const { RepoDiscoveryService } = await import('../services/repo-discovery');
