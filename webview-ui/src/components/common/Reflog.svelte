@@ -6,6 +6,7 @@
   import { touchesReflog } from '../../lib/touches-reflog';
   import type { ReflogEntry } from '../../lib/types';
   import { onHostMessage } from '../../lib/utils/host-request';
+  import { followArrivals } from '../../lib/utils/list-motion.svelte';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
   import { ReflogEntries } from '../../lib/utils/reflog-entries.svelte';
   import { ReflogFilter } from '../../lib/utils/reflog-filter.svelte';
@@ -23,6 +24,9 @@
   const log = new ReflogEntries();
   const filter = new ReflogFilter();
   const filteredEntries = $derived(filter.apply(log.entries));
+  let list: HTMLDivElement | undefined = $state();
+  // A new entry gives every other one another selector.
+  followArrivals({ pane: () => list, ids: () => filteredEntries.map(e => `${e.date} ${e.hash} ${e.message}`), source: () => log.entries });
   let contextMenu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
   // ── Elapsed column ────────────────────────────────────
@@ -113,7 +117,7 @@
     <!-- Older log.entries may match the filter: they must stay reachable. -->
     {@render moreRow()}
   {:else}
-    <div class="reflog-list motion-content" role="listbox" aria-label={t('toolbar.log')}>
+    <div class="reflog-list motion-content" bind:this={list} role="listbox" aria-label={t('toolbar.log')}>
       <div class="reflog-header">
         <div class="col-idx">#</div>
         <div class="col-action">{t('reflog.action')}</div>

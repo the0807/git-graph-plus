@@ -6,7 +6,9 @@
   import { runTime } from '../../lib/pipeline-format';
   import { runTitle } from '../../lib/pipeline-title';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
+  import { pipelineStore } from '../../lib/stores/pipelines.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
+  import { followArrivals } from '../../lib/utils/list-motion.svelte';
   import { secondClock } from '../../lib/utils/second-clock.svelte';
   import PipelineIcon from './PipelineIcon.svelte';
   import PipelineRef from './PipelineRef.svelte';
@@ -30,6 +32,7 @@
 
   // One opened from the graph can be far down.
   let list: HTMLDivElement | undefined = $state();
+  followArrivals({ pane: () => list?.parentElement, ids: () => runs.map(run => run.id), source: () => pipelineStore.data });
   $effect(() => {
     if (selectedId === null) return;
     const row = list?.querySelector('.selected');

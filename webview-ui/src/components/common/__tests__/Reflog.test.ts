@@ -543,3 +543,24 @@ describe('Reflog — Show in Graph', () => {
     expect(onShowInGraph).toHaveBeenCalledWith('cafebabe1234');
   });
 });
+
+it('moves the entries that a new one pushes down, though each gets another selector', async () => {
+  const animate = vi.spyOn(Element.prototype, 'animate');
+  const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return [...this.parentElement!.children].indexOf(this) * 30; });
+  const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+  try {
+    const old = entry({ date: '2026-01-01T00:00:00Z' });
+    render(Reflog, { active: true });
+    await deliverReflog([old]);
+    animate.mockClear();
+    postFromHost('repoChanged', { what: 'refs' });
+    await settle();
+    await deliverReflog([entry({ hash: 'b2', message: 'commit: new' }), { ...old, selector: 'HEAD@{1}' }]);
+    const moved = animate.mock.calls.map(([frames], i) => [(animate.mock.contexts[i] as Element).querySelector('.reflog-msg')?.textContent, (frames as Keyframe[])[0].translate]);
+    expect(moved).toEqual([['new', undefined], ['do thing', '0 -30px']]);
+  } finally {
+    animate.mockRestore();
+    top.mockRestore();
+    height.mockRestore();
+  }
+});

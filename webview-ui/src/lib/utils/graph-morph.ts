@@ -4,7 +4,8 @@ import { motionOff } from '../motion.svelte';
 import { clipPath, pathWith, rowMorph } from '../row-morph';
 import type { GraphScroll } from './graph-scroll.svelte';
 
-const TIMING: KeyframeAnimationOptions = { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+/** Also of what moves in a list (list-motion.svelte.ts). */
+export const MORPH_TIMING: KeyframeAnimationOptions = { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
 
 const rowsOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.commit-row')];
 const metaOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.meta-row')];
@@ -168,7 +169,7 @@ export class GraphMorph {
   }
 
   private animate(el: Element, frames: Keyframe[]): Animation {
-    const animation = el.animate(frames, { ...TIMING, fill: 'forwards' });
+    const animation = el.animate(frames, { ...MORPH_TIMING, fill: 'forwards' });
     this.animations.push(animation);
     return animation;
   }
