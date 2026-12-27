@@ -64,7 +64,7 @@
         {#each refBadgeIcons(ref, isWtBranch) as name}<i class="codicon codicon-{name}"></i>{/each}
         {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
       </span>
-      {refLabel(ref)}
+      <span class="ref-name">{refLabel(ref)}</span>
     </span>
   {/each}
 
@@ -73,7 +73,7 @@
   .ref-badge {
     font-size: 0.95em;
     flex-shrink: 0;
-    line-height: 1.9rem;
+    --badge-line: 1.9rem;
     cursor: pointer;
     transition: --badge-over var(--motion-hover);
   }

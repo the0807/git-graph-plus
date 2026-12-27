@@ -152,7 +152,7 @@
   border: 1px solid var(--badge-border, var(--fill-strong));
   border-radius: var(--radius-control);
   font-weight: 500;
-  line-height: 1.6;
+  line-height: var(--badge-line, 1.6em);
   white-space: nowrap;
   overflow: hidden;
   background: linear-gradient(var(--badge-over), var(--badge-over)), linear-gradient(var(--fill), var(--fill)), var(--badge-under, var(--bg-primary));
@@ -187,6 +187,33 @@
 .modal-pill > .codicon[class*='codicon-'] {
   font-size: 1em;
   line-height: 1;
+}
+
+/* The middle of the badge, which rounding to whole pixels would miss: the badge
+   is whole pixels high, and the icon takes the size next to 1em that leaves the
+   same whole number of them above and below. VS Code 1.86 can't round. */
+@supports (height: round(down, 1em, 1px)) {
+  .ref-badge,
+  .modal-pill {
+    --badge-inner: round(var(--badge-line, 1.6em), 1px);
+    box-sizing: border-box;
+    height: calc(var(--badge-inner) + 2px);
+  }
+
+  .badge-mark .codicon[class*='codicon-'],
+  .modal-pill > .codicon[class*='codicon-'] {
+    font-size: calc(var(--badge-inner) - 2 * round(down, (var(--badge-inner) - 1em) / 2, 1px));
+  }
+}
+
+/* Centered by its capitals, not by the font's line, in which Segoe UI (Windows)
+   sits lower than other fonts. The padding is for what `truncate` would cut off. */
+@supports (text-box: trim-both cap alphabetic) {
+  .ref-badge > .ref-name,
+  .modal-pill :is(.modal-pill-text, .pill-affix) {
+    padding-block: 0.4em;
+    text-box: trim-both cap alphabetic;
+  }
 }
 
 /* Only the check mark gets a heavier stroke: on the other icons it looks like a
