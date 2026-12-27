@@ -49,13 +49,23 @@ function bindGlobals() {
   window.addEventListener('dragstart', hideAll);
 }
 
-export function tooltip(node: HTMLElement, text: string | undefined) {
+/** A function is asked as the mouse comes in, for what only the layout tells. */
+type TooltipText = string | ((node: HTMLElement) => string | undefined) | undefined;
+
+/** `text` while the element, or the `.truncate` in it, has no room to show it. */
+export const ifCut = (text: string) => (node: HTMLElement): string | undefined => {
+  const el = node.matches('.truncate') ? node : node.querySelector('.truncate');
+  return el && el.scrollWidth > el.clientWidth ? text : undefined;
+};
+
+export function tooltip(node: HTMLElement, text: TooltipText) {
   bindGlobals();
 
   let el: HTMLDivElement | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let mouseX = 0;
   let mouseY = 0;
+  const current = () => (typeof text === 'function' ? text(node) : text);
 
   function position() {
     if (!el) return;
@@ -83,7 +93,7 @@ export function tooltip(node: HTMLElement, text: string | undefined) {
   }
 
   function show(e: MouseEvent) {
-    if (!text || suppressDepth > 0) return;
+    if (!current() || suppressDepth > 0) return;
     hide();
     // Entering a nested tooltip element (e.g. a link inside the commit subject
     // span, which also has a tooltip) does not fire mouseleave on the ancestor,
@@ -102,7 +112,7 @@ export function tooltip(node: HTMLElement, text: string | undefined) {
       if (suppressDepth > 0) { hide(); return; }
       el = document.createElement('div');
       el.className = 'vsg-tooltip';
-      el.textContent = text ?? null;
+      el.textContent = current() ?? null;
       document.body.appendChild(el);
       position();
     }, 500);
@@ -131,8 +141,9 @@ export function tooltip(node: HTMLElement, text: string | undefined) {
   node.addEventListener('mouseleave', hide);
 
   return {
-    update(t: string | undefined) {
-      text = t;
+    update(next: TooltipText) {
+      text = next;
+      const t = current();
       // An emptied text hides the tooltip rather than leave an empty box.
       if (!t) hide();
       else if (el) { el.textContent = t; position(); }

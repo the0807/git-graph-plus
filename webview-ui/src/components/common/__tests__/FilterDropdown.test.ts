@@ -16,17 +16,37 @@ describe('FilterDropdown', () => {
     expect(container.querySelector('.dropdown .dd-item')!.textContent).toBe('One');
   });
 
-  it('keeps a menu wider than the room left of its button on screen', async () => {
+  it('opens its menu below the button, on the side with room for it', async () => {
     const at = vi.spyOn(Element.prototype, 'getBoundingClientRect');
-    const right = async (left: number) => {
-      at.mockReturnValue({ left } as DOMRect);
-      const { container, unmount } = render(FilterDropdown, props());
-      await fireEvent.click(container.querySelector('.filter-btn')!);
-      const { right: value } = container.querySelector<HTMLElement>('.dropdown')!.style;
-      unmount();
-      return value;
-    };
-    expect([await right(-60), await right(30)]).toEqual(['-68px', '0px']);
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.stubGlobal('innerWidth', 320);
+    try {
+      const open = async (left: number, over = {}) => {
+        at.mockReturnValue({ left, right: left + 50 } as DOMRect);
+        const view = render(FilterDropdown, props(over));
+        await fireEvent.click(view.container.querySelector('.filter-btn')!);
+        const { style } = view.container.querySelector<HTMLElement>('.dropdown')!;
+        return { view, place: () => [style.left, style.right] };
+      };
+      // Room to the left; only to the right; not enough on either side.
+      for (const [left, place] of [[250, ['', '0px']], [60, ['0px', '']], [130, ['-18px', '']]] as const) {
+        const { view, place: actual } = await open(left);
+        expect(actual()).toEqual(place);
+        view.unmount();
+      }
+      const fromLeft = await open(100, { fromLeft: true });
+      expect(fromLeft.place()).toEqual(['0px', '']);
+      fromLeft.view.unmount();
+      // A choice makes the button wider to the left: the menu stays.
+      const { view, place } = await open(250);
+      at.mockReturnValue({ left: 230, right: 310 } as DOMRect);
+      await view.rerender({ open: true, active: true, count: 1 });
+      expect(place()).toEqual(['', '10px']);
+    } finally {
+      at.mockRestore();
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('tells assistive tech that the button opens a menu, and whether it is open', async () => {

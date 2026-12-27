@@ -81,9 +81,7 @@
       {/if}
     </div>
     {#each section.branches.slice(0, BRANCH_MENU_LIMIT) as b (b.name)}
-      <FilterOption checked={branchFilterSet.has(b.name)} onclick={() => toggleBranch(b.name)}>
-        {b.name}
-      </FilterOption>
+      <FilterOption checked={branchFilterSet.has(b.name)} onclick={() => toggleBranch(b.name)} name={b.name} />
     {/each}
     <BranchMenuMore total={section.branches.length} />
   {/each}

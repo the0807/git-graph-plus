@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import FilterOption from '../FilterOption.svelte';
@@ -24,5 +24,24 @@ describe('FilterOption', () => {
     expect(btn.querySelector('.dd-check.checked')).toBeNull();
     await fireEvent.click(btn);
     expect(onclick).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the whole name in a tooltip only when it is cut', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => { vi.useRealTimers(); });
+    const { container } = render(FilterOption, { checked: false, onclick: () => {}, name: 'feature/long' });
+    const name = container.querySelector('.truncate')!;
+    const widths = (scrollWidth: number) => Object.defineProperties(name, { scrollWidth: { value: scrollWidth, configurable: true }, clientWidth: { value: 100, configurable: true } });
+    widths(100);
+    const hover = async () => {
+      await fireEvent.mouseEnter(container.querySelector('.dd-item')!);
+      vi.advanceTimersByTime(600);
+      const text = document.querySelector('.vsg-tooltip')?.textContent;
+      await fireEvent.mouseLeave(container.querySelector('.dd-item')!);
+      return text;
+    };
+    expect(await hover()).toBeUndefined();
+    widths(300);
+    expect(await hover()).toBe('feature/long');
   });
 });

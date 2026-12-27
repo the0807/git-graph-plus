@@ -2,7 +2,7 @@
   // A filter button over a menu, as in the search bar and the reflog. The
   // owner keeps `open` (to close it on Escape or a repo switch) and fills the
   // menu with FilterOption entries, other `.dd-item` buttons and `.dd-sep` lines.
-  import { untrack, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { tooltip } from '../../lib/actions/tooltip';
   import { leaveCopy } from '../../lib/leave-copy';
@@ -20,24 +20,33 @@
     compact?: boolean;
     /** A long, scrolling list (branches). */
     tall?: boolean;
+    /** The button is at the left of the screen: the menu begins where it does. */
+    fromLeft?: boolean;
     children: Snippet;
   }
 
-  let { open = $bindable(), icon, label, active, count, tooltip: tip, compact = false, tall = false, children }: Props = $props();
+  let { open = $bindable(), icon, label, active, count, tooltip: tip, compact = false, tall = false, fromLeft = false, children }: Props = $props();
 
   const MARGIN = 8;
   let menu: HTMLDivElement | undefined = $state();
   let wrap: HTMLDivElement | undefined = $state();
-  /** How far the menu, which ends where the button does, is moved right: to begin
-   *  on screen, and to stay in place while a choice in it resizes the button. */
-  let shift = $state(0);
-  let opened: { shift: number; right: number } | null = null;
+  /** Where the open menu is on screen: it ends where the button does or, without
+   *  the room for that, begins where the button does. It stays there while a
+   *  choice in it resizes the button. */
+  let opened: { side: 'left' | 'right'; at: number } | null = null;
+  let place = $state('');
   $effect(() => {
     void [label, active, count, compact];
-    const right = wrap?.getBoundingClientRect().right ?? 0;
-    if (menu) opened ??= { shift: Math.max(0, MARGIN - untrack(() => menu!.getBoundingClientRect().left)), right };
-    else opened = null;
-    shift = opened ? opened.shift + opened.right - right : 0;
+    if (!menu || !wrap) {
+      opened = null;
+      return;
+    }
+    const { left, right } = wrap.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    opened ??= !fromLeft && right - width >= MARGIN ? { side: 'right', at: right }
+      : { side: 'left', at: Math.max(MARGIN, Math.min(left, window.innerWidth - MARGIN - width)) };
+    place = opened.side === 'right' ? `right: ${right - opened.at}px;`
+      : `left: ${opened.at - left}px; max-width: min(420px, ${window.innerWidth - MARGIN - opened.at}px);`;
   });
 </script>
 
@@ -55,7 +64,7 @@
   </button>
 
   {#if open}
-    <div class="dropdown motion-popup" out:leaveCopy class:tall bind:this={menu} style="right: {-shift}px;">
+    <div class="dropdown motion-popup" out:leaveCopy class:tall bind:this={menu} style={place}>
       {@render children()}
     </div>
   {/if}

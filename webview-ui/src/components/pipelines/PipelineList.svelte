@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { PipelineRun } from '../../../../src/pipelines/types';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { runTime } from '../../lib/pipeline-format';
   import { runTitle } from '../../lib/pipeline-title';
@@ -82,10 +82,10 @@
         <span class="run-text">
           <span class="run-title">
             <PipelineIcon state={run.state} />
-            <span class="run-name truncate">{nameOf(run)}</span>
+            <span class="run-name truncate" use:tooltip={ifCut(nameOf(run))}>{nameOf(run)}</span>
             <PipelineRef {run} />
           </span>
-          <span class="run-commit truncate">{runTitle(run) || shortHash(run.hash)}</span>
+          <span class="run-commit truncate" use:tooltip={ifCut(runTitle(run))}>{runTitle(run) || shortHash(run.hash)}</span>
           <span class="run-when">
             <span>{timeOf(run) || t(`pipelines.state.${run.state}`)}</span>
             <span aria-hidden="true">·</span>
@@ -158,6 +158,9 @@
   .run-title > :global(.pipeline-icon) { margin: 0 2px 0 -26px; }
 
   .run-name { margin-right: auto; font-weight: 600; }
+
+  /* A long one leaves room for the name. */
+  .run-title > :global(.pipeline-ref) { flex-shrink: 0; max-width: 60%; }
 
   .run-commit, .run-when {
     font-size: 12px;

@@ -3,7 +3,7 @@
   import { failedJobs, goesOn, isActive } from '../../../../src/pipelines/status';
   import type { JobAction, PipelineJob, PipelineRun, PipelinesData } from '../../../../src/pipelines/types';
   import { DEFAULT_UI_PREFS, PIPELINE_JOBS_WIDTH } from '../../../../src/utils/ui-prefs';
-  import { tooltip } from '../../lib/actions/tooltip';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { elapsed, runTime } from '../../lib/pipeline-format';
   import { stepLines } from '../../lib/log-steps';
@@ -155,7 +155,7 @@
     <div class="heading">
       <div class="title">
         <PipelineIcon state={run.state} />
-        {#if run.name}<span class="run-name truncate">{run.name}</span>{/if}
+        {#if run.name}<span class="run-name truncate" use:tooltip={ifCut(run.name)}>{run.name}</span>{/if}
         <span class:secondary={!!run.name}>#{run.number}</span>
         <PipelineRef {run} />
       </div>
