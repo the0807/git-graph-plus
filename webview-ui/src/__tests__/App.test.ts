@@ -398,6 +398,23 @@ describe('App — keyboard shortcuts', () => {
 });
 
 describe('App — view mode rendering', () => {
+  it('lets the details rise as they are opened, not when their tab is shown again', async () => {
+    commitStore.commits = [makeCommit('h1')];
+    const { container } = render(App);
+    const rises = () => container.querySelector('.bottom-panel')?.classList.contains('motion-enter');
+    await tick();
+    uiStore.selectCommit('h1');
+    await waitFor(() => expect(rises()).toBe(true));
+    uiStore.viewMode = 'stats';
+    await waitFor(() => expect(rises()).toBeUndefined());
+    uiStore.viewMode = 'graph';
+    await waitFor(() => expect(rises()).toBe(false));
+    uiStore.selectCommit(null);
+    await waitFor(() => expect(rises()).toBeUndefined());
+    uiStore.selectCommit('h1');
+    await waitFor(() => expect(rises()).toBe(true));
+  });
+
   it('viewMode=log renders Reflog instead of graph/search', async () => {
     const { container } = render(App);
     uiStore.viewMode = 'log';

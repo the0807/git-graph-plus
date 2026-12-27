@@ -80,8 +80,9 @@
 .motion-popup.motion-to-left { --popup-from: 6px 0; }
 
 /* The details panel's content rises from the bottom edge. Not the panel's height:
-   the graph above would be laid out again on every frame. */
-.motion-panel { animation: panel-in var(--motion-panel) cubic-bezier(0.33, 1, 0.68, 1); }
+   the graph above would be laid out again on every frame. Only as it is opened
+   (.motion-enter), not when its tab is shown again. */
+.motion-panel.motion-enter { animation: panel-in var(--motion-panel) cubic-bezier(0.33, 1, 0.68, 1); }
 
 /* A modal: the overlay fades in, and the dialog in it rises and grows a little,
    slowing down gently to its place. */
@@ -113,13 +114,13 @@
 .motion-bar { animation: bar-in var(--motion-bar) ease-out; }
 
 /* HEAD's row after a jump to it, which leaves the selection where it is. The
-   tint lies over the row, so it shows on a selected or marked one too, and is
-   faint enough not to be taken for a selection. */
+   tint lies over the row, so it shows on a selected or marked one too, and lets
+   the row's text through. */
 .row-flash::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 20%, transparent);
+  background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 35%, transparent);
   pointer-events: none;
   opacity: 0;
   animation: row-flash var(--motion-row-flash) ease-out;

@@ -11,10 +11,16 @@
       ? commitStore.getCommit(uiStore.selectedCommitHash)
       : undefined
   );
+
+  /** For `in:`, which knows an opened panel from one that comes back with its tab. */
+  function riseIn(node: HTMLElement): { duration: number } {
+    node.classList.add('motion-enter');
+    return { duration: 0 };
+  }
 </script>
 
-<!-- Not |global: on another tab it goes with the graph, at once. -->
-<div class="bottom-panel motion-panel" out:leaveCopy>
+<!-- Not |global: it goes to another tab and comes back with the graph, at once. -->
+<div class="bottom-panel motion-panel" in:riseIn out:leaveCopy>
   {#if uiStore.comparing}
     <CommitDetails />
   {:else if commit}
