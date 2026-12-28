@@ -2,7 +2,6 @@
   import ModalWarning from '../common/ModalWarning.svelte';
   import type { PushForceChoice } from '../../lib/defaults-shape';
   import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
-  import { REMOTES_PREFIX } from '../../../../src/git/ref-names';
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
   import CommitRangeList from '../common/CommitRangeList.svelte';
@@ -93,11 +92,6 @@
       ? { kind: 'between', from: target.path, to }
       : { kind: 'notOnRemote', remote: selectedRemote, to };
   });
-
-  // What a forced push drops from the target branch, as of the last fetch.
-  const overwrittenRange = $derived<CommitRange | null>(forceMode !== 'none' && remoteBranches.includes(target.path)
-    ? { kind: 'between', from: commit?.hash ?? source, to: REMOTES_PREFIX + target.path }
-    : null);
 </script>
 
 <Modal title={t('push.title')} {onClose} wide>
@@ -160,7 +154,6 @@
       <span class="modal-flag-badge">--force</span>
     </label>
   </div>
-  <CommitRangeList range={overwrittenRange} label={t('push.overwritten')} />
   <div class="modal-footer">
     {#if forceMode === 'with-lease'}
       <ModalWarning html={tHtml('push.forceWithLeaseWarning')} />

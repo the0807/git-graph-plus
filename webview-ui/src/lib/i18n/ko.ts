@@ -402,7 +402,6 @@ export const ko: Record<I18nKey, string> = {
   'push.desc': '로컬 commit을 리모트 레포지토리에 push합니다.',
   'push.descUpToCommit': '{commit}까지의 commit만 리모트에 push합니다. 이후 commit은 로컬에 남습니다.',
   'push.commits': 'Push될 commit',
-  'push.overwritten': '리모트 브랜치에서 빠지는 commit',
   'push.noCommits': 'Push할 commit이 없습니다. 대상에 이미 모두 있습니다.',
 
   // Pull modal

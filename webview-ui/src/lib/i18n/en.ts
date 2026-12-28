@@ -400,7 +400,6 @@ export const en = {
   'push.desc': 'Push local commits to the remote repository.',
   'push.descUpToCommit': 'Push commits up to {commit} to the remote. Later commits stay local.',
   'push.commits': 'Commits to push',
-  'push.overwritten': 'Commits that leave the remote branch',
   'push.noCommits': 'Nothing to push: the target already has every commit.',
 
   // Pull modal

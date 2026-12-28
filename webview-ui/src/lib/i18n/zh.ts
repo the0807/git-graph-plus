@@ -402,7 +402,6 @@ export const zh: Record<I18nKey, string> = {
   'push.desc': '将本地 commit push 到远程仓库。',
   'push.descUpToCommit': '仅将截至 {commit} 的 commit push 到远程仓库，之后的 commit 保留在本地。',
   'push.commits': '将 push 的 commit',
-  'push.overwritten': '将离开远程分支的 commit',
   'push.noCommits': '没有需要 push 的 commit：目标已包含所有 commit。',
 
   // Pull modal

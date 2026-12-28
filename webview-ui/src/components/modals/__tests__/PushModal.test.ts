@@ -305,23 +305,6 @@ describe('PushModal — commits to push', () => {
   });
 });
 
-describe('PushModal — commits a forced push drops', () => {
-  const force = (c: HTMLElement) => fireEvent.click([...c.querySelectorAll('label.modal-checkbox')].find(l => l.textContent!.includes('--force-with-lease'))!.querySelector('input')!);
-
-  it('lists them once a force is chosen, for a branch the remote has', async () => {
-    const { container } = render(PushModal, { ...baseProps, remoteBranches: ['origin/main'] });
-    expect(rangeRequests()).toHaveLength(1);
-    await force(container);
-    expect(rangeRequests().slice(1)).toEqual([{ kind: 'between', from: 'HEAD', to: 'refs/remotes/origin/main' }]);
-  });
-
-  it('has none for a new remote branch', async () => {
-    const { container } = render(PushModal, { ...baseProps, remoteBranches: [] });
-    await force(container);
-    expect(rangeRequests().map(r => r.kind)).toEqual(['notOnRemote']);
-  });
-});
-
 describe('PushModal — upstream tag', () => {
   const targetText = (c: HTMLElement) => c.querySelector('.modal-pill--target')!.textContent!.trim();
 
