@@ -21,13 +21,16 @@
   const choice = new TagRemoteChoice();
   const hasRemote = $derived(choice.names.length > 0);
   const deleteRemote = $derived(hasRemote && deleteRemoteChecked);
+  /** Whether there are commits to lose: a list takes the wide size. */
+  let listed = $state(false);
 </script>
 
-<Modal title={t('deleteTag.title')} {onClose} wide>
+<Modal title={t('deleteTag.title')} {onClose} wide={listed}>
   <p class="modal-desc">{t('deleteTag.confirm')}</p>
   <div class="modal-context-card">
     <span use:tooltip={ifCut(tagName)} class="modal-pill modal-pill--danger"><i class="codicon codicon-tag"></i><span class="modal-pill-text">{tagName}</span></span>
   </div>
+  <CommitRangeList range={{ kind: 'onlyOn', refs: [tagRef(tagName)] }} label={t('deleteTag.onlyHere')} onLoad={commits => { listed = !!commits?.length; }} />
   {#if deleteRemote}<TagRemoteSelect {choice} />{/if}
   {#if hasRemote}
     <div class="modal-form-group">
@@ -37,7 +40,6 @@
       </label>
     </div>
   {/if}
-  <CommitRangeList range={{ kind: 'onlyOn', refs: [tagRef(tagName)] }} label={t('deleteTag.onlyHere')} />
   <div class="modal-footer">
     {#if deleteRemote}
       <ModalWarning html={choice.remote === undefined ? tHtml('deleteTag.deleteFromAllWarning') : tHtml('deleteTag.deleteFromWarning', { remote: choice.remote })} />

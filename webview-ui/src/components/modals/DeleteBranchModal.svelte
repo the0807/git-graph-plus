@@ -28,13 +28,16 @@
     headRef(branchName),
     ...(remoteTarget && deleteRemote ? [remoteBranchRef(remoteTarget.remote, remoteTarget.branch)] : []),
   ]);
+  /** Whether there are commits to lose: a list takes the wide size. */
+  let listed = $state(false);
 </script>
 
-<Modal title={t('deleteBranch.title')} {onClose} wide>
+<Modal title={t('deleteBranch.title')} {onClose} wide={listed}>
   <p class="modal-desc">{t('deleteBranch.confirm')}</p>
   <div class="modal-context-card">
     <span use:tooltip={ifCut(branchName)} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
   </div>
+  <CommitRangeList range={{ kind: 'onlyOn', refs: deletedRefs }} label={t('deleteBranch.onlyHere')} onLoad={commits => { listed = !!commits?.length; }} />
   <div class="modal-form-group">
     <label class="modal-checkbox modal-checkbox--danger">
       <input type="checkbox" bind:checked={force} />
@@ -48,7 +51,6 @@
       </label>
     {/if}
   </div>
-  <CommitRangeList range={{ kind: 'onlyOn', refs: deletedRefs }} label={t('deleteBranch.onlyHere')} />
   <div class="modal-footer">
     {#if force}
       <ModalWarning html={tHtml('deleteBranch.forceWarning')} />

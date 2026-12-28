@@ -18,13 +18,16 @@
   let deleteBranch = $state(defaultsStore.current.removeWorktree.deleteBranch);
   let force = $state(false);
   const removesBranch = $derived(!!branch && deleteBranch);
+  /** Whether there are commits to lose: a list takes the wide size. */
+  let listed = $state(false);
 </script>
 
-<Modal title={t('worktree.removeTitle')} {onClose} wide>
+<Modal title={t('worktree.removeTitle')} {onClose} wide={removesBranch && listed}>
   <p class="modal-desc">{t('worktree.removeConfirm')}</p>
   <div class="modal-context-card">
     <span use:tooltip={ifCut(path)} class="modal-pill modal-pill--danger"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{path}</span></span>
   </div>
+  <CommitRangeList range={removesBranch ? { kind: 'onlyOn', refs: [headRef(branch)] } : null} label={t('deleteBranch.onlyHere')} onLoad={commits => { listed = !!commits?.length; }} />
   {#if branch}
     <div class="modal-form-group">
       <label class="modal-checkbox modal-checkbox--danger">
@@ -41,7 +44,6 @@
       {/if}
     </div>
   {/if}
-  <CommitRangeList range={removesBranch ? { kind: 'onlyOn', refs: [headRef(branch)] } : null} label={t('deleteBranch.onlyHere')} />
   <div class="modal-footer">
     {#if removesBranch}
       <ModalWarning html={tHtml('removeWorktree.deleteBranchWarning')} />

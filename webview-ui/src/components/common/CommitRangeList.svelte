@@ -12,7 +12,7 @@
     /** What the commits are to the operation ("Commits to push"). */
     label: string;
     /** Shown when the range is empty; without it an empty range shows nothing,
-     *  and loading takes no room unless it lasts. */
+     *  and loading takes no room in an open modal unless it lasts. */
     emptyText?: string;
     /** Called with the loaded commits (newest first), or null when they
      *  couldn't be read (git failed or the host didn't answer in time). */
@@ -29,6 +29,8 @@
   // count; null while loading, 'failed' when they couldn't be read.
   let loaded = $state<{ commits: Commit[]; total: number } | 'failed' | null>(null);
   let slow = $state(false);
+  // The modal waits for this one, to open in its full size (modal-motion.ts).
+  let opening = $state(untrack(() => range !== null));
   // Re-request only when the range really changes, not on every new object.
   const rangeKey = $derived(range ? JSON.stringify(range) : '');
 
@@ -42,10 +44,12 @@
     const req = requestFromHost('commitRangeData', requestId => ({ type: 'getCommitRange', payload: { range: r, requestId } }), COMMIT_RANGE_TIMEOUT_MS);
     req.promise.then(({ commits, total, failed }) => {
       loaded = failed ? 'failed' : { commits, total };
+      opening = false;
       onLoad?.(failed ? null : commits);
     }, () => {
       // Timed out: stop the spinner rather than spin forever.
       loaded = 'failed';
+      opening = false;
       onLoad?.(null);
     });
     return () => { clearTimeout(slowTimer); req.cancel(); };
@@ -54,8 +58,8 @@
 
 {#if range}
   {#if loaded === null}
-    {#if emptyText || slow}
-      <p class="modal-desc commit-range-loading {emptyText ? 'motion-wait' : 'motion-content'}"><span class="spinner"></span>{t('common.loadingCommits')}</p>
+    {#if emptyText || opening || slow}
+      <p class="modal-desc commit-range-loading {emptyText || opening ? 'motion-wait' : 'motion-content'}"><span class="spinner"></span>{t('common.loadingCommits')}</p>
     {/if}
   {:else if loaded === 'failed'}
     <!-- Unknown, not empty: say so rather than "nothing to push". -->

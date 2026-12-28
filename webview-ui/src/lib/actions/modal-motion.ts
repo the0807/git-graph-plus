@@ -14,7 +14,7 @@ const HOLD_MS = 200;
  * Opens every modal the same way, on its dialog. One that has to load something
  * stays unseen until that is here, and opens with it in its full size; when it
  * takes longer, it opens with the loading sign. From then on it grows or shrinks
- * to a new height instead of jumping there.
+ * to a new size instead of jumping there.
  */
 export function modalMotion(dialog: HTMLElement): { destroy(): void } {
   const overlay = dialog.parentElement;
@@ -50,7 +50,7 @@ export function modalMotion(dialog: HTMLElement): { destroy(): void } {
     timer = setTimeout(open, HOLD_MS);
   }
 
-  const stopResizing = smoothHeight(dialog, body, () => held || fresh);
+  const stopResizing = smoothSize(dialog, body, () => held || fresh);
   return {
     destroy() {
       clearTimeout(timer);
@@ -60,17 +60,27 @@ export function modalMotion(dialog: HTMLElement): { destroy(): void } {
   };
 }
 
-function smoothHeight(dialog: HTMLElement, body: HTMLElement | null, unseen: () => boolean): () => void {
+interface Size { height: number; width: number }
+
+/** Not `offsetHeight`, which is rounded: a move would end with a small jump. */
+function sizeOf(dialog: HTMLElement): Size {
+  const { height, width } = getComputedStyle(dialog);
+  return { height: parseFloat(height), width: parseFloat(width) || 0 };
+}
+
+const sameSize = (a: Size, b: Size): boolean => a.height === b.height && a.width === b.width;
+
+function smoothSize(dialog: HTMLElement, body: HTMLElement | null, unseen: () => boolean): () => void {
   if (typeof ResizeObserver === 'undefined') return () => {};
-  let shown: number | null = null;
+  let shown: Size | null = null;
   let windowHeight = window.innerHeight;
   let pressed = false;
   let running: Animation | null = null;
+  let widening = false;
   let footerShown = 0;
 
   const resize = new ResizeObserver(() => {
-    // Not `offsetHeight`, which is rounded: it would end with a small jump.
-    const [from, to] = [shown, parseFloat(getComputedStyle(dialog).height)];
+    const [from, to] = [shown, sizeOf(dialog)];
     shown = to;
     const footer = dialog.querySelector<HTMLElement>('.modal-footer');
     const footerHeight = footer?.offsetHeight ?? 0;
@@ -79,20 +89,47 @@ function smoothHeight(dialog: HTMLElement, body: HTMLElement | null, unseen: () 
     // It follows the window, and a message box that the user drags larger, at once.
     const follows = pressed || window.innerHeight !== windowHeight;
     windowHeight = window.innerHeight;
-    if (from === null || from === to || follows || unseen() || motionOff() || dialog.getElementsByTagName('*').length > MAX_ELEMENTS) return;
+    if (from === null || sameSize(from, to) || follows || unseen() || motionOff() || dialog.getElementsByTagName('*').length > MAX_ELEMENTS) return;
 
     // No scrollbar on the way when there is none at the end.
     if (body && body.scrollHeight <= body.clientHeight) body.animate([{ overflowY: 'hidden' }, { overflowY: 'hidden' }], TIMING);
     // A new warning comes out from under the options, which it would lie over
     // until the dialog has the room for it.
-    if (footer && footerGrowth > 0 && to > from) revealFrom(footer, Math.min(footerGrowth, to - from));
+    if (footer && footerGrowth > 0 && to.height > from.height) revealFrom(footer, Math.min(footerGrowth, to.height - from.height));
     // Observed again at the end, which reports the height it has by then: its
     // own steps are not to be followed.
     resize.unobserve(dialog);
-    running = dialog.animate([{ height: `${from}px` }, { height: `${to}px` }], TIMING);
-    running.onfinish = () => { running = null; resize.observe(dialog); };
+    move(from, to);
   });
   resize.observe(dialog);
+
+  function move(from: Size, to: Size) {
+    widening = from.width !== to.width;
+    const frame = ({ height, width }: Size) => ({ height: `${height}px`, ...(widening && { width: `${width}px` }) });
+    running = dialog.animate([frame(from), frame(to)], TIMING);
+    running.onfinish = () => { running = null; resize.observe(dialog); };
+  }
+
+  // What comes or goes on the way (a list that was still loading) changes where
+  // it is to end: it goes on from where it is.
+  const redirect = new MutationObserver(() => {
+    if (!running || !shown) return;
+    const [animation, at, from] = [running, running.currentTime, sizeOf(dialog)];
+    // One that the move doesn't hold has changed already.
+    if (!widening) from.width = shown.width;
+    animation.cancel();
+    const to = sizeOf(dialog);
+    if (sameSize(to, shown)) {
+      animation.play();
+      animation.currentTime = at;
+      return;
+    }
+    animation.onfinish = null;
+    shown = to;
+    footerShown = dialog.querySelector<HTMLElement>('.modal-footer')?.offsetHeight ?? 0;
+    move(from, to);
+  });
+  redirect.observe(dialog, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
   const press = () => { pressed = true; };
   const release = () => { pressed = false; };
@@ -102,6 +139,7 @@ function smoothHeight(dialog: HTMLElement, body: HTMLElement | null, unseen: () 
   return () => {
     if (running) running.onfinish = null;
     resize.disconnect();
+    redirect.disconnect();
     window.removeEventListener('pointerup', release);
     window.removeEventListener('pointercancel', release);
   };

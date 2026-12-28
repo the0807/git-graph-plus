@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { makeCommit } from '../../../__tests__/commit-fixture';
+import { replyToLatest } from '../../../__tests__/host-reply';
 import DeleteBranchModal from '../DeleteBranchModal.svelte';
 import { rangeRequests } from './commit-range.helpers';
 import { t } from '../../../lib/i18n/index.svelte';
@@ -123,6 +126,18 @@ describe('DeleteBranchModal — remote-delete option', () => {
 });
 
 describe('DeleteBranchModal — commits only the branch has', () => {
+  it('is wide only with a list of them', async () => {
+    const wide = (el: Element) => el.querySelector('.modal')!.classList.contains('modal--wide');
+    const { container } = render(DeleteBranchModal, baseProps);
+    expect(wide(container)).toBe(false);
+    replyToLatest('getCommitRange', 'commitRangeData', { commits: [], total: 0 });
+    await tick();
+    expect(wide(container)).toBe(false);
+    const other = render(DeleteBranchModal, baseProps).container;
+    replyToLatest('getCommitRange', 'commitRangeData', { commits: [makeCommit('c1')], total: 1 });
+    await waitFor(() => expect(wide(other)).toBe(true));
+  });
+
   it('leaves out the remote branch only when it is deleted too', async () => {
     branchStore.branches = [
       { name: 'feature/x', current: false, hash: 'h1', upstream: 'fork/other', ahead: 0, behind: 0 },

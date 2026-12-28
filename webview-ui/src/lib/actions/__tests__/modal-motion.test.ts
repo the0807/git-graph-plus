@@ -7,7 +7,7 @@ describe('modalMotion', () => {
   const observe = vi.fn();
   const unobserve = vi.fn();
   const disconnect = vi.fn();
-  let animations: Array<{ onfinish: (() => void) | null; cancel: () => void }>;
+  let animations: Array<{ onfinish: (() => void) | null; currentTime: number; cancel: () => void; play: () => void }>;
   let animate: MockInstance<Element['animate']>;
   let overlay: HTMLElement;
   let dialog: HTMLElement;
@@ -43,7 +43,7 @@ describe('modalMotion', () => {
     });
     animations = [];
     animate = vi.spyOn(Element.prototype, 'animate').mockImplementation(() => {
-      const animation = { onfinish: null, cancel: vi.fn() };
+      const animation = { onfinish: null, currentTime: 80, cancel: vi.fn(), play: vi.fn() };
       animations.push(animation);
       return animation as unknown as Animation;
     });
@@ -128,6 +128,52 @@ describe('modalMotion', () => {
     expect(animations[0].cancel).not.toHaveBeenCalled();
     footer.append(document.createElement('p'));
     await vi.waitFor(() => expect(animations[0].cancel).toHaveBeenCalledOnce());
+  });
+
+  it('moves to a new width with the height', () => {
+    open();
+    dialog.style.width = '480px';
+    size(200);
+    dialog.style.width = '760px';
+    size(300);
+    expect(animate.mock.calls.at(-1)![0]).toEqual([{ height: '200px', width: '480px' }, { height: '300px', width: '760px' }]);
+  });
+
+  describe('when its content changes on the way', () => {
+    /** Growing from 200 to 300, it is at 250 now, and without that move at `end`. */
+    async function changeOnTheWay(end: number) {
+      open();
+      size(200);
+      size(300);
+      dialog.style.height = '250px';
+      vi.mocked(animations.at(-1)!.cancel).mockImplementation(() => { dialog.style.height = `${end}px`; });
+      dialog.append(document.createElement('p'));
+      await Promise.resolve();
+    }
+    const moves = () => animate.mock.calls.filter(call => (call[0] as Keyframe[])[0].height).map(call => (call[0] as Keyframe[]).map(frame => frame.height));
+
+    it('goes on from there to the new size', async () => {
+      await changeOnTheWay(400);
+      expect(moves()).toEqual([['200px', '300px'], ['250px', '400px']]);
+    });
+
+    it('starts from the width it had, which the change has replaced already', async () => {
+      open();
+      dialog.style.width = '480px';
+      size(200);
+      size(300);
+      dialog.style.width = '760px';
+      dialog.append(document.createElement('p'));
+      await Promise.resolve();
+      expect(animate.mock.calls.at(-1)![0]).toEqual([{ height: '300px', width: '480px' }, { height: '300px', width: '760px' }]);
+    });
+
+    it('goes on as it was when the size stays the same', async () => {
+      await changeOnTheWay(300);
+      expect(moves()).toEqual([['200px', '300px']]);
+      expect(animations.at(-1)!.play).toHaveBeenCalledOnce();
+      expect(animations.at(-1)!.currentTime).toBe(80);
+    });
   });
 
   it('stops when the modal closes on the way', () => {

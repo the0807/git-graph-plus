@@ -77,16 +77,24 @@ describe('CommitRangeList', () => {
     expect(onLoad).toHaveBeenCalledWith(null);
   });
 
-  it('leaves no room for loading when it may end up with nothing to show, unless it takes long', async () => {
+  it('keeps the modal waiting for the first list, and later takes no room for loading unless it takes long', async () => {
     vi.useFakeTimers();
-    const spinner = (c: HTMLElement) => c.querySelector('.spinner');
-    expect(spinner(render(CommitRangeList, { range: between, label: 'L', emptyText: 'None' }).container)).not.toBeNull();
-    const { container } = render(CommitRangeList, { range: between, label: 'L' });
-    expect(spinner(container)).toBeNull();
+    const wait = () => container.querySelector('.motion-wait .spinner');
+    const { container, rerender } = render(CommitRangeList, { range: between, label: 'L' });
+    expect(wait()).not.toBeNull();
+    await reply(requests().at(-1)!.payload.requestId, []);
+    await rerender({ range: { ...between, to: 'other' } });
+    expect(container.querySelector('.spinner')).toBeNull();
     vi.advanceTimersByTime(200);
     await tick();
-    expect(spinner(container)).not.toBeNull();
+    expect(container.querySelector('.spinner')).not.toBeNull();
     vi.useRealTimers();
+  });
+
+  it('takes no room at first either when the range comes later', async () => {
+    const { container, rerender } = render(CommitRangeList, { range: null as CommitRange | null, label: 'L' });
+    await rerender({ range: between });
+    expect(container.querySelector('.spinner')).toBeNull();
   });
 
   it('lists nothing and asks nothing without a range', () => {
