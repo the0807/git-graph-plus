@@ -16,5 +16,5 @@
 <style>
   .md-root { white-space: normal; word-break: break-word; }
   .md-root :global(.md-p:first-child) { margin-top: 0; }
-  .md-root :global(.md-heading:first-child) { margin-top: 0; }
+  .md-root > :global(:first-child) { margin-top: 0; }
 </style>

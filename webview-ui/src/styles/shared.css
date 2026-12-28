@@ -386,7 +386,7 @@ body .ref-badge.badge-head {
 /* The theme's line color is made for the editor's background, and can hardly be
    seen on what lies over it, which is lighter. High contrast themes have one
    that shows everywhere. */
-body:not(.vscode-high-contrast, .vscode-high-contrast-light) :is(.modal, .menu-surface, .card-surface) {
+body:not(.vscode-high-contrast, .vscode-high-contrast-light) :is(.modal, .menu-surface, .card-surface, .message-section) {
   --border-color: var(--fill-strong);
 }
 

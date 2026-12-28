@@ -23,7 +23,7 @@ The look is settled: extend it, don't restyle. The values are in `styles/tokens.
 | `--radius-small` (4) | what is inside a control or a menu: its rows, checkboxes, inline code |
 | `--radius-pill` | counts |
 
-- **Lines.** `--border-color` for boxes, headers and between rows. Inside a modal, menu or card it is already a stronger gray, as the theme's own can hardly be seen there. Rows have a line between them where an entry takes several lines, and in a modal always. A list of single lines, read by its columns, has none.
+- **Lines.** `--border-color` for boxes, headers and between rows. Inside a modal, menu, card or the message of a commit it is already a stronger gray, as the theme's own can hardly be seen there. Rows have a line between them where an entry takes several lines, and in a modal always. A list of single lines, read by its columns, has none.
 - **Grays.** `--fill-soft` for a box set off from its surroundings (also a search field), `--fill` for a track or a hovered button, `--fill-strong` for a raised key or a border on a badge. No fixed gray of your own.
 
 ## Badges

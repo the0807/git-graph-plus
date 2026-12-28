@@ -81,11 +81,17 @@
     overflow-wrap: anywhere;
   }
 
+  /* The line sets the title apart from the headings of a Markdown body. */
+  .message-body, .message-markdown {
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border-color);
+  }
+
   .message-body {
     color: var(--text-primary);
     white-space: pre-wrap;
     line-height: 1.5;
-    margin-top: 0.8rem;
     overflow-wrap: anywhere;
     font-family: var(--vscode-editor-font-family, monospace);
   }
@@ -95,7 +101,6 @@
   }
 
   .message-markdown {
-    margin-top: 0.8rem;
     font-size: var(--text-base);
     line-height: 1.5;
   }
