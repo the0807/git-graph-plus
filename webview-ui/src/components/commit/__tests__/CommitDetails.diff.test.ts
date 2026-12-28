@@ -187,6 +187,19 @@ describe('CommitDetails — markdown toggle', () => {
       .toBe('getEnumByCode("250")');
   });
 
+  it('shows the subject as the title, apart from the body, in Markdown and in plain text', async () => {
+    const { container } = render(CommitDetails, {
+      commit: commit({ subject: '## Add `retry` option', body: '- one', parents: [] }),
+    });
+    const title = () => container.querySelector('.message-subject')!;
+    expect(title().textContent).toBe('Add retry option');
+    expect(title().querySelector('.md-codespan')?.textContent).toBe('retry');
+    expect(container.querySelector('.message-markdown')?.textContent?.trim()).toBe('one');
+    await fireEvent.click(container.querySelector('.message-view-toggle button:last-child')!);
+    expect(title().textContent).toBe('## Add `retry` option');
+    expect(container.querySelector('.message-body')?.textContent).toBe('- one');
+  });
+
   it('hides the toggle and shows plain text when the message has no markdown', async () => {
     const { container, queryByText } = render(CommitDetails, {
       commit: commit({ subject: 'Fix crash on startup', body: 'No markdown here.', parents: [] }),

@@ -8,8 +8,10 @@
   import { slideMark } from '../../lib/actions/slide-mark';
   import { fullMessage } from '../../../../src/git/commit-message';
   import { t } from '../../lib/i18n/index.svelte';
+  import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { hasMarkdown } from '../../lib/markdown-detect';
   import type { Commit } from '../../lib/types';
+  import InlineMarkdown from '../common/InlineMarkdown.svelte';
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import Markdown from '../common/Markdown.svelte';
 
@@ -30,6 +32,9 @@
   const messageMode = $derived<'markdown' | 'plain'>(
     messageOverride && messageOverride.hash === commit.hash ? messageOverride.mode : 'markdown',
   );
+  const asMarkdown = $derived(messageHasMarkdown && messageMode === 'markdown');
+  // The title either way, so one written as a heading needs no marks for it.
+  const title = $derived(commit.subject.replace(/^#{1,6}\s+(?=\S)/, ''));
 </script>
 
 <div class="message-section">
@@ -49,13 +54,11 @@
   {/if}
   <!-- Only for the switch above: another commit's message fades in with the whole tab. -->
   <div use:fadeOnChange={messageOverride && `${messageOverride.hash} ${messageOverride.mode}`}>
-    {#if messageHasMarkdown && messageMode === 'markdown'}
-      <div class="message-markdown">
-        <Markdown text={messageText} />
-      </div>
-    {:else}
-      <div class="message-subject"><LinkifiedText text={commit.subject} /></div>
-      {#if commit.body}
+    <div class="message-subject">{#if asMarkdown}<InlineMarkdown nodes={parseInlineMarkdown(title)} />{:else}<LinkifiedText text={commit.subject} />{/if}</div>
+    {#if commit.body}
+      {#if asMarkdown}
+        <div class="message-markdown"><Markdown text={commit.body} /></div>
+      {:else}
         <div class="message-body"><LinkifiedText text={commit.body} /></div>
       {/if}
     {/if}
@@ -92,6 +95,7 @@
   }
 
   .message-markdown {
+    margin-top: 0.8rem;
     font-size: var(--text-base);
     line-height: 1.5;
   }
