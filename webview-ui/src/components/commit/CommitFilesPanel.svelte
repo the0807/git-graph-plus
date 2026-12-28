@@ -346,8 +346,8 @@
   }
 
   .file-dir {
-    /* Gives way before the name does. */
-    flex-shrink: 1000;
+    /* Only the room the name leaves: a shrinking one would cut the name too. */
+    flex: 1 1 0;
     min-width: 0;
     font-size: 0.9em;
     color: var(--vscode-descriptionForeground, var(--text-secondary));
@@ -365,10 +365,12 @@
 
   .file-status {
     color: var(--status-color);
+    /* The letters are not equally wide: centered, they line up. */
+    width: 1.6rem;
     margin-left: auto;
-    font-size: 0.85em;
+    text-align: center;
+    font-size: 0.9em;
     font-weight: 600;
-    font-family: var(--vscode-editor-font-family, monospace);
     flex-shrink: 0;
   }
 

@@ -32,6 +32,7 @@ The look is settled: extend it, don't restyle. The values are in `styles/tokens.
 - **In a modal** the color tells the part: `--source` green, `--target` blue, `--danger` red. The row of them has no background of its own.
 - **A modal's width** is one of two: narrow, or `wide` while it lists commits or other long rows. Bind `wide` to the list (`wide={listed}`, set from `CommitRangeList`'s `onLoad`), so that without one it stays narrow; the move between them is `modal-motion.ts`'s. A new one that loads its list gets a case in `components/modals/__tests__/modal-width.test.ts`.
 - **A modal's order**: what it acts on (the pills), the commits it is about, the options, then the warnings and buttons.
+- **Fonts.** The editor's font is for code, commands, logs, hashes (not in a pill) and the text of a commit message. All else has the page's own: names of files and branches, paths, addresses, letters such as `M`, and numbers, with `tabular-nums` in a column.
 - **Flags** (`.modal-flag-badge`): the git option a choice stands for, in the editor's font, right after its label.
 - **Counts** (`.count-pill`): a number beside a name. Leave it out while the number isn't known: 0 is an answer.
 

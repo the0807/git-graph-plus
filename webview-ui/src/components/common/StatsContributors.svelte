@@ -131,12 +131,13 @@
     font-size: var(--text-sm);
     flex-shrink: 0;
     font-weight: 600;
-    font-family: var(--vscode-editor-font-family, monospace);
+    font-variant-numeric: tabular-nums;
   }
 
   .author-percent {
     width: 3.8rem;
     text-align: right;
+    font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
     font-size: var(--text-xs);
     flex-shrink: 0;

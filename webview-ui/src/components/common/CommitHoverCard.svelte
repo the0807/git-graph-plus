@@ -172,7 +172,7 @@
   }
 
   .commit-subject {
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.5;
     word-break: break-word;
     color: var(--text-primary);

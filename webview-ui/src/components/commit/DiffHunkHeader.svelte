@@ -80,7 +80,6 @@
   /* No flex-grow: the label takes only its own width so it can't push the
      buttons right. It may still shrink/ellipsize if the panel is very narrow. */
   .diff-hunk-range {
-    font-family: var(--vscode-editor-font-family, monospace);
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;

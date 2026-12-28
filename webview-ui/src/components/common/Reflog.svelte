@@ -206,8 +206,7 @@
     width: max(3rem, calc(var(--index-digits) * 1ch + 1.6rem));
     flex-shrink: 0;
     padding: 0 1rem 0 0.6rem;
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 1em;
+    font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
     text-align: right;
     opacity: 0.7;

@@ -26,7 +26,7 @@
     compare?: { ref1: string; ref2: string | null };
     stacked?: boolean;
     // Optional commit label shown in the toolbar (used by stacked per-commit sections).
-    heading?: string;
+    heading?: { hash: string; subject: string };
     // When provided (committed view only), right-clicking a diff line offers to
     // reverse that whole hunk against the working tree.
     onReverse?: (target: ReverseTarget) => void;
@@ -120,7 +120,9 @@
 
 <div class="diff-wrapper motion-content" class:stacked style:tab-size={uiStore.tabSize}>
   <div class="diff-toolbar">
-    {#if heading}<div class="diff-commit-label" use:tooltip={ifCut(heading)}>{heading}</div>{/if}
+    {#if heading}
+      <div class="diff-commit-label" use:tooltip={ifCut(`${heading.hash} ${heading.subject}`)}><span class="diff-commit-hash">{heading.hash}</span>{heading.subject}</div>
+    {/if}
     <div class="diff-toolbar-row">
       <span class="diff-file-name" use:tooltip={ifCut(diff.file)}>
         {#if diff.file.includes('/')}
@@ -176,7 +178,6 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    font-family: var(--vscode-editor-font-family, monospace);
     font-size: var(--vscode-editor-font-size, 12px);
   }
 
@@ -205,7 +206,7 @@
     gap: 0.8rem;
   }
 
-  .diff-mode-toggle { flex-shrink: 0; font-family: var(--vscode-font-family, sans-serif); }
+  .diff-mode-toggle { flex-shrink: 0; }
 
   .diff-file-name {
     font-size: var(--text-base);
@@ -236,6 +237,7 @@
   }
 
   .diff-empty {
+    font-size: var(--text-base);
     padding: 2rem;
     text-align: center;
     color: var(--text-secondary);
@@ -261,8 +263,12 @@
     top: 0;
   }
 
-  .diff-commit-label {
+  .diff-commit-hash {
+    margin-right: 0.8rem;
     font-family: var(--vscode-editor-font-family, monospace);
+  }
+
+  .diff-commit-label {
     color: var(--text-secondary);
     font-size: var(--text-xs);
     white-space: nowrap;
@@ -292,6 +298,12 @@
   .diff-panel :global(.sbs-left .sbs-hunk.hunk-hover::after) { border-right: none; }
 
   .diff-panel :global(.sbs-right .sbs-hunk.hunk-hover::after) { border-left: none; }
+
+  /* The code, and the lines that measure its width (DiffWidth). What is around
+     it has the page's font. */
+  .diff-panel :global(:is(.diff-line, .diff-width)) {
+    font-family: var(--vscode-editor-font-family, monospace);
+  }
 
   /* --line-tint is the row's add/delete/selection colour, --gutter-tint its
      line number's. As in VS Code, a changed line's gutter has a colour only if
@@ -398,6 +410,7 @@
   /* A note about the line, not part of it: left out of copied text. */
   .diff-panel :global(.no-newline) {
     margin-left: 1.2rem;
+    font-family: var(--vscode-font-family, sans-serif);
     font-style: italic;
     font-size: 0.9em;
     color: var(--text-secondary);

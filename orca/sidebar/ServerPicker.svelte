@@ -100,6 +100,8 @@
   .buttons { display: flex; flex-wrap: wrap; gap: 0.8rem; }
   [role=alert] { margin-top: 1.2rem; }
 
+  code, pre { font-family: var(--vscode-editor-font-family, monospace); }
+
   pre {
     margin: 0 0 1.2rem;
     font-size: var(--text-sm);

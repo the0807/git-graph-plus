@@ -115,7 +115,7 @@
         onclick={() => pickRef(ref)}
       >
         <span class="dd-radio" class:checked={selectedRef === ref}></span>
-        <span class="dd-ref-name truncate">{ref}</span>
+        <span class="truncate">{ref}</span>
       </button>
     {/each}
     <BranchMenuMore total={refMatches.length} />
@@ -136,11 +136,6 @@
   }
 
   /* ── Dropdowns ───────────────────────────────────────── */
-
-  .dd-ref-name {
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: var(--text-sm);
-  }
 
   .dd-radio {
     width: 1.4rem;

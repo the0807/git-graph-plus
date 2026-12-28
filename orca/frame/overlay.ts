@@ -146,7 +146,7 @@ export const OVERLAY_CSS = `
 .gg-action:focus-visible,.gg-close:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}
 .gg-backdrop{position:fixed;inset:0;z-index:10002;display:flex;align-items:center;justify-content:center;padding:1.6rem;background:rgba(0,0,0,.45)}
 .gg-dialog{box-sizing:border-box;width:min(44rem,100%);max-height:100%;overflow:auto;padding:1.6rem;border:1px solid var(--vscode-editorWidget-border);border-radius:1.2rem;background:var(--vscode-editorWidget-background);color:var(--vscode-foreground)}
-.gg-dialog h2{margin:0;font-size:1.4rem;font-weight:600;overflow-wrap:anywhere}
+.gg-dialog h2{margin:0;font-size:1.5rem;font-weight:600;overflow-wrap:anywhere}
 .gg-dialog p{margin:0.8rem 0 0;overflow-wrap:anywhere;white-space:pre-line}
 .gg-cover{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;background:var(--vscode-editor-background);color:var(--vscode-foreground)}
 .gg-cover-action{padding:0.6rem 1.4rem;border:0;border-radius:0.6rem;background:var(--vscode-button-background);color:var(--vscode-button-foreground);cursor:pointer}

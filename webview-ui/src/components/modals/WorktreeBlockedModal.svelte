@@ -33,7 +33,6 @@
     color: var(--text-secondary);
   }
   .worktree-path {
-    font-family: var(--vscode-editor-font-family, monospace);
     font-size: var(--text-sm);
     color: var(--text-secondary);
     word-break: break-all;

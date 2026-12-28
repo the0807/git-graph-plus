@@ -346,7 +346,7 @@
               diff={sec.diff}
               commitHash={sec.commit}
               stacked
-              heading={sec.subject ? `${sec.shortHash}  ${sec.subject}` : sec.shortHash}
+              heading={{ hash: sec.shortHash, subject: sec.subject }}
               onReverse={canReverse ? openLineMenu : undefined}
               onReverseHunk={canReverse ? postReverse : undefined}
               onReverseLines={canReverse ? postReverse : undefined}

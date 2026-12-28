@@ -200,7 +200,6 @@
   .location-input {
     flex: 1;
     min-width: 0;
-    font-family: var(--vscode-editor-font-family, monospace);
   }
 
   .location-row button {

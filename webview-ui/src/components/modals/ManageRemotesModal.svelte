@@ -214,7 +214,6 @@
     flex: 1;
     min-width: 0;
     color: var(--text-secondary);
-    font-family: var(--vscode-editor-font-family, monospace);
     font-size: var(--text-sm);
     overflow: hidden;
     text-overflow: ellipsis;

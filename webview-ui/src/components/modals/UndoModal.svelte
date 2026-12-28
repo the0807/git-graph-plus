@@ -125,7 +125,6 @@
     padding: 0.6rem 1rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-box);
-    font-family: var(--vscode-editor-font-family, monospace);
     overflow-wrap: anywhere;
   }
 </style>

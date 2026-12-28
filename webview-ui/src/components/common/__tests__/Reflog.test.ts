@@ -258,7 +258,7 @@ describe('Reflog — search and filter', () => {
 });
 
 describe('Reflog — ref menu search', () => {
-  const refs = (container: HTMLElement) => [...container.querySelectorAll('.dd-ref-name')].map(e => e.textContent);
+  const refs = (container: HTMLElement) => [...container.querySelectorAll('.dd-item > .truncate')].map(e => e.textContent);
 
   it('narrows the branches, keeps HEAD, and starts over after a pick', async () => {
     branchStore.branches = ['main', 'feature/login', 'feature/logout']
