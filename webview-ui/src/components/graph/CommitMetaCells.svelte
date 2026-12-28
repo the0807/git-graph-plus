@@ -119,7 +119,7 @@
   .sig-icon {
     flex-shrink: 0;
     margin-left: auto;
-    font-size: 0.95em;
+    font-size: 1.3rem;
     vertical-align: middle;
   }
 

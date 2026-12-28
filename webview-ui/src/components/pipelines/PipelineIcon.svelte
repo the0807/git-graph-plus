@@ -39,15 +39,16 @@
 
   .codicon { font-size: 1.4rem; }
 
-  .passed, .failed {
-    font-size: 1.6rem;
-    -webkit-text-stroke: 0.4px currentColor;
-  }
+  .passed, .failed { -webkit-text-stroke: 0.4px currentColor; }
+
+  /* A whole circle fills more of its box. As large as the signature icon,
+     which can stand in the same row. */
+  .canceled { font-size: 1.3rem; }
 
   .pending { font-size: 0.9rem; }
 
   .passed { color: var(--status-success); }
   .failed { color: var(--status-danger); }
-  .running, .pending { color: var(--status-running); }
-  .canceled { color: var(--text-secondary); }
+  .running { color: var(--status-warning); }
+  .pending, .canceled { color: var(--text-secondary); }
 </style>

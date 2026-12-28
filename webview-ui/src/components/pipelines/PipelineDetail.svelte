@@ -317,7 +317,7 @@
   .state { font-weight: 600; }
   .state.failed { color: var(--status-danger); }
   .state.passed { color: var(--status-success); }
-  .state:is(.running, .pending) { color: var(--status-running); }
+  .state.running { color: var(--status-warning); }
 
   .commit {
     padding: 0;

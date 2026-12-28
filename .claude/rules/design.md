@@ -10,7 +10,7 @@ paths:
 The look is settled: extend it, don't restyle. The values are in `styles/tokens.css`, and what components share in `styles/shared.css` and `styles/modal.css`. Look for a class there before writing a rule.
 
 - **Theme first.** Colors come from the tokens, which take the theme's `--vscode-*`. Check dark, light and both high contrast themes. Text needs 4.5:1 on what is behind it, and an icon 3:1, on a selected row too. So secondary text has `--text-secondary` and never an `opacity` on top. A color that is fine on dark is seldom so on light: where a theme's own is too faint, the token has a value for each.
-- **One meaning per color.** `--status-success` went well, `--status-danger` failed or destroys, `--status-warning` needs a look, `--status-running` is under way. The same state has the same color in every view. Never color alone: an icon or a word says it too.
+- **One meaning per color.** `--status-success` went well, `--status-danger` failed or destroys, `--status-warning` needs a look or is under way; what has not started is `--text-secondary`. The same state has the same color in every view. Never color alone: an icon or a word says it too.
 - **Size.** The page takes on a small part of a change in `editor.fontSize` (`SHARE` in `lib/ui-scale.svelte.ts`). Text, icons, badges and rows grow by the same ratio. Sizes are in `rem` (see `webview.md`), lines stay 1px, and diff code has the editor's own font size.
 - **Text** has four steps: `--text-lg` for the title of a view or a modal, `--text-base` for what is read, `--text-sm` for what goes with it, `--text-xs` for captions and counts.
 - **Corners** go by role, not by taste (a test allows only the tokens):

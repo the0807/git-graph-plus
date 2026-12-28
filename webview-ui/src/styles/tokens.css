@@ -84,8 +84,6 @@
   --status-danger: var(--vscode-errorForeground, #f48771);
   --status-danger-bg: var(--vscode-statusBarItem-errorBackground, #c72e0f);
   --status-info: var(--vscode-editorInfo-foreground, #3794ff);
-  /* Under way, as it should be: not the colour of a warning. */
-  --status-running: var(--vscode-charts-blue, #3794ff);
   --status-purple: var(--vscode-charts-purple, #b180d7);
 
   /* Category colours for git actions: Reflog dots, Interactive Rebase
@@ -108,7 +106,6 @@
 body:is(.vscode-light, .vscode-high-contrast-light) {
   --status-success: #226e2c;
   --status-warning: #7a5200;
-  --status-running: #0b5cad;
   --status-danger: #b42318;
 }
 
@@ -124,7 +121,6 @@ body.vscode-dark:not(.vscode-high-contrast) {
   --status-danger: #ff7067;
   --status-danger-bg: #f44336;
   --status-info: #2196f3;
-  --status-running: #6cb6ff;
   --status-purple: #b180d7;
 
   --action-green: #4caf50;
