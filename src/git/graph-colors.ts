@@ -12,11 +12,13 @@ export const GRAPH_COLOR_SCHEMES = {
     '#597ef7', '#9254de', '#6a9456', '#f3b6d6',
   ],
   // Spaced well apart (#85), the last two muted, as there is no other hue
-  // left between the rest. This palette and the next keep at least 3:1 contrast on both dark (#1e1e1e) and light
-  // (#ffffff) editor backgrounds, since the graph draws on either.
+  // left between the rest. In the order of the default palette: the first color
+  // is mostly the main branch's, which red would make look like an error. This
+  // palette and the next keep at least 3:1 contrast on both dark (#1e1e1e) and
+  // light (#ffffff) editor backgrounds, since the graph draws on either.
   highContrast: [
-    '#e6194b', '#38a745', '#4363d8', '#ef6a0c',
-    '#0b9fc0', '#f032e6', '#a89200', '#9a6324',
+    '#4363d8', '#38a745', '#ef6a0c', '#f032e6',
+    '#0b9fc0', '#a89200', '#e6194b', '#9a6324',
     '#9d679b', '#007e6a',
   ],
   // Paul Tol's "bright" scheme, kept apart under the common forms of color
