@@ -15,6 +15,8 @@
   --motion-content: 200ms;
   --motion-wait-delay: 200ms;
   --motion-fold: 150ms;
+  /* As MORPH_TIMING (lib/utils/graph-morph.ts). */
+  --motion-morph: 200ms;
   --motion-bar: 300ms;
   /* The time in lib/stores/row-effects.svelte.ts outlasts this. */
   --motion-row-flash: 1600ms;
@@ -139,30 +141,41 @@
 .motion-bar { animation: bar-in var(--motion-bar) ease-out; }
 
 /* A ref badge as its branch is checked out, and as another one is
-   (lib/actions/fill-as-head.ts): the color spreads from the icon's block, or
-   goes back to it. */
+   (lib/actions/fill-as-head.ts): the color spreads from the icon's block to the
+   right, or goes back to it. In step with the graph, in which the badge may
+   change its place. */
 @property --badge-fill {
-  syntax: '<length-percentage>';
-  inherits: false;
+  syntax: '<length>';
+  inherits: true;
   initial-value: 0px;
 }
 @keyframes badge-fill {
-  from { --badge-fill: var(--badge-mark-width, 0px); color: var(--vscode-strongForeground, var(--vscode-foreground, #fff)); border-color: var(--fill-strong); }
-  to { --badge-fill: 100%; }
+  from { --badge-fill: var(--badge-mark-width); }
+  to { --badge-fill: var(--badge-width); }
 }
 @keyframes badge-drain {
-  from { --badge-fill: 100%; color: var(--badge-ink); border-color: var(--badge-color); }
-  to { --badge-fill: var(--badge-mark-width, 0px); }
+  from { --badge-fill: var(--badge-width); }
+  to { --badge-fill: var(--badge-mark-width); }
 }
-/* Over the look of .badge-head, which has the color all over. */
+.motion-fill, .motion-drain { animation: badge-fill var(--motion-morph) cubic-bezier(0.4, 0, 0.2, 1); }
+.motion-drain { animation-name: badge-drain; }
+/* Over the badges it passes on its way to the front of the row. */
+.motion-fill { z-index: 1; }
+/* Over the look of .badge-head, which has the color all over. The color lies
+   under the border too, or the right one would have it before the edge is there. */
 body .ref-badge.ref-badge:is(.motion-fill, .motion-drain) {
   background:
     linear-gradient(var(--badge-over), var(--badge-over)),
-    linear-gradient(to right, var(--badge-color) var(--badge-fill), transparent 0),
+    linear-gradient(to right, var(--badge-color) var(--badge-fill), transparent 0) border-box no-repeat,
     linear-gradient(var(--fill), var(--fill)), var(--bg-primary);
+  border-color: var(--fill-strong);
 }
-.motion-fill { animation: badge-fill var(--motion-panel) ease-out; }
-.motion-drain { animation: badge-drain var(--motion-panel) ease-out; }
+/* The name changes its color where the edge is, to be read all the way. */
+:is(.motion-fill, .motion-drain) > .ref-name {
+  --edge: calc(var(--badge-fill) - var(--badge-name-left));
+  background: linear-gradient(to right, var(--badge-ink) var(--edge), var(--vscode-strongForeground, var(--vscode-foreground, #fff)) 0) text;
+  color: transparent;
+}
 
 /* HEAD's row after a jump to it or a new commit there, which leave the selection
    where it is. The tint lies over the row, so it shows on a selected or marked one too, and lets

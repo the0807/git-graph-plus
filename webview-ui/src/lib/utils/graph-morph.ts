@@ -4,8 +4,9 @@ import { motionOff } from '../motion.svelte';
 import { clipPath, pathWith, rowMorph } from '../row-morph';
 import type { GraphScroll } from './graph-scroll.svelte';
 
-/** Also of what moves in a list (list-motion.svelte.ts). */
-export const MORPH_TIMING: KeyframeAnimationOptions = { duration: 150, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+/** Also of what moves in a list (list-motion.svelte.ts). The duration is
+ *  --motion-morph in styles/motion.css too, for the badges. */
+export const MORPH_TIMING: KeyframeAnimationOptions = { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
 
 const rowsOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.commit-row')];
 const metaOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.meta-row')];
