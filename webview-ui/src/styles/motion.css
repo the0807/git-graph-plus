@@ -16,7 +16,7 @@
   --motion-wait-delay: 200ms;
   --motion-fold: 150ms;
   /* As MORPH_TIMING (lib/utils/graph-morph.ts). */
-  --motion-morph: 200ms;
+  --motion-morph: 150ms;
   --motion-bar: 300ms;
   /* The time in lib/stores/row-effects.svelte.ts outlasts this. */
   --motion-row-flash: 1600ms;
