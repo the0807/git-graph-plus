@@ -65,8 +65,8 @@
       + (showReflogCommits && (filterActive || branchFilterActive) ? ` (${t('search.reflogFiltered')})` : ''),
   );
 
-  // A HEAD folded away (#95) still counts: the jump unhides it first.
-  const hasHead = $derived(commitStore.headHash !== null || commitStore.hiddenHashes.has(branchStore.head.hash));
+  // One folded away (#95) or not loaded yet still counts: the jump brings it in.
+  const hasHead = $derived(commitStore.headHash !== null || (!branchStore.outdated && branchStore.head.hash !== ''));
 
   function handleKeydown(e: KeyboardEvent) {
     // Enter searches only from the search box: in a filter dropdown (its own
@@ -127,7 +127,7 @@
 
   <button
     class="square-btn head-btn"
-    class:active={headOffscreen}
+    class:active={headOffscreen || (hasHead && commitStore.headHash === null)}
     onclick={() => onJumpToHead()}
     disabled={!hasHead}
     aria-label={t('search.jumpToHead')}

@@ -88,19 +88,29 @@ export const logHandlers = {
     // the stash attached right above that base.
     const pinnedStash = stashes.find(s => s.hash === found.hash);
     const pinnedStart = pinnedStash?.parentHash ?? found.hash;
-    const window = await ctx.graph.windowWith(pinnedStart);
+    let filters = ctx.graph.filters(ctx.graph.remoteFilter, ctx.graph.branchFilter);
+    let window = await ctx.graph.windowWith(pinnedStart, filters);
+    if (window === null && message.payload.clearFilters && (filters.remote?.length || filters.branches?.length)) {
+      filters = { remote: undefined, branches: undefined };
+      window = await ctx.graph.windowWith(pinnedStart, filters);
+    }
     if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
     if (window !== null) {
-      const { remote, branches } = ctx.graph.filters(ctx.graph.remoteFilter, ctx.graph.branchFilter);
+      const { remote, branches } = filters;
       const read = await ctx.graph.readLog(window, remote, branches, () => ctx.gitService.branches());
       if (!read.current) return;
       // The history may have changed since it was looked for.
       if (read.fetched.some(c => c.hash === found.hash)) {
         ctx.graph.limit = window;
+        ctx.graph.remoteFilter = remote;
+        ctx.graph.branchFilter = read.filter;
         ctx.post({
           type: 'logData',
           payload: {
             ...ctx.graph.windowedPayload(read.fetched, read.alongside, remote, read.filter, window),
+            // Said even when there are none, so that the search bar drops those it had.
+            remoteFilter: remote ?? [],
+            branches: read.filter ?? [],
             reveal: { hash: found.hash, scrollOnly: message.payload.scrollOnly },
           },
         });

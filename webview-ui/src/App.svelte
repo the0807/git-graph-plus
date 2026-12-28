@@ -145,9 +145,10 @@
   }
 
   function handleJumpToHead() {
-    const head = commitStore.headHash ?? branchStore.head.hash;
-    if (head) commitStore.ensureVisible(head, () => headJumpNonce++);
-    else headJumpNonce++;
+    const hash = commitStore.headHash ?? branchStore.head.hash;
+    if (commitStore.headHash !== null || commitStore.hiddenHashes.has(hash)) commitStore.ensureVisible(hash, () => headJumpNonce++);
+    // Further down than the loaded commits, or left out by the filters.
+    else if (hash) vscode.postMessage({ type: 'revealCommitInGraph', payload: { hash, scrollOnly: true, clearFilters: true } });
   }
 </script>
 

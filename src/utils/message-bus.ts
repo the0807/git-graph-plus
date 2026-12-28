@@ -155,7 +155,9 @@ export type WebviewMessage =
   | { type: 'createTag'; payload: { name: string; ref?: string; message?: string; /** Then push the new tag. */ push?: TagPush } }
   | { type: 'deleteTag'; payload: { name: string; /** Then delete it there too. */ deleteRemote?: TagRemotes } }
   | { type: 'getReflog'; payload: { ref?: string; limit?: number; requestId: string } }
-  | { type: 'revealCommitInGraph'; payload: { hash: string; scrollOnly?: boolean } }
+  /** `clearFilters`: rather than show a commit the filters leave out by its own
+   *  history, drop the filters. */
+  | { type: 'revealCommitInGraph'; payload: { hash: string; scrollOnly?: boolean; clearFilters?: boolean } }
   /** Search all history, not just the loaded commits. */
   | { type: 'searchHistory'; payload: { requestId: string; query: string } }
   /** The commits that changed a file, `from` a commit that has it. */

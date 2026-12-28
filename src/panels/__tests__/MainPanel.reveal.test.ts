@@ -47,6 +47,30 @@ describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', (
     expect(payload!.currentLimit).toBe(751);
   });
 
+  it('drops the filters that leave HEAD out for a jump to it, and only those', async () => {
+    H.git.existingRefs.mockResolvedValue(['old']);
+    H.git.searchByHash.mockResolvedValue(commit('headhash') as never);
+    H.git.log.mockResolvedValue([commit('headhash')]);
+    H.git.logPosition.mockImplementation(((_hash: string, options: { branches?: string[] }) => Promise.resolve(options.branches ? null : 3)) as never);
+    const jump = () => dispatch({ type: 'revealCommitInGraph', payload: { hash: 'headhash', scrollOnly: true, clearFilters: true } });
+    await dispatch({ type: 'getLog', payload: { limit: 200, branches: ['old'] } });
+
+    await jump();
+
+    expect(H.git.logPinnedCommit).not.toHaveBeenCalled();
+    expect(H.git.log).toHaveBeenLastCalledWith(expect.objectContaining({ branches: undefined }));
+    expect(postedOfType('logData').at(-1)!.payload).toMatchObject({ branches: [], remoteFilter: [], reveal: { hash: 'headhash', scrollOnly: true } });
+    // Nor does the panel remember them.
+    await jump();
+    expect(H.git.logPosition.mock.calls.at(-1)![1]).toMatchObject({ branches: undefined });
+
+    // Filters that list HEAD stay.
+    H.git.logPosition.mockResolvedValue(700);
+    await dispatch({ type: 'getLog', payload: { limit: 200, branches: ['old'] } });
+    await jump();
+    expect(postedOfType('logData').at(-1)!.payload!.branches).toEqual(['old']);
+  });
+
   it('fetches a pinned slice and posts logData with that slice and those commits', async () => {
     H.git.searchByHash.mockResolvedValue(commit('fullhash1') as never);
     H.git.logPinnedCommit.mockResolvedValue([commit('fullhash1'), commit('parent111')]);

@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { graphViewStore } from '../stores/graph-view';
 import { rowFlashStore } from '../stores/row-effects.svelte';
+import { uiStore } from '../stores/ui.svelte';
 import type { GraphKeyboard } from './graph-keyboard.svelte';
 import type { GraphScroll } from './graph-scroll.svelte';
 
@@ -46,6 +47,10 @@ export function followGraphJumps(options: GraphJumpOptions): void {
     if (options.position(req.hash) === undefined || !scroll.center(req.hash)) return;
     graphViewStore.revealNonce = req.nonce;
     keyboard.endJumps();
+    // A jump to a HEAD that had to be loaded first ends here, and selects nothing.
+    untrack(() => {
+      if (req.hash === commitStore.headHash && !uiStore.selectedCommitHashes.includes(req.hash)) rowFlashStore.show([req.hash]);
+    });
   });
 
   // HEAD's row index, recomputed only when the commit set or HEAD changes - not

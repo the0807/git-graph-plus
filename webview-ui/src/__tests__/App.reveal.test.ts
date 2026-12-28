@@ -141,6 +141,25 @@ describe('App — reflog Show in Graph', () => {
     expect(revealHiddenMessages()).toEqual([{ type: 'revealHidden', payload: { hash: 'bbbbbbb2' } }]);
   });
 
+  it('jump to a HEAD that is not loaded asks for it, then goes to it without selecting it', async () => {
+    const { container } = render(App);
+    branchStore.head = { detached: false, hash: 'bbbbbbb2' };
+    postFromHost('logData', { commits: [commitRow('aaaaaaa1')], hasMore: true, currentLimit: 100 });
+    const btn = await waitFor(() => {
+      const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
+      expect(b!.disabled).toBe(false);
+      return b!;
+    });
+    globalThis.__postedMessages = [];
+    await fireEvent.click(btn);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual(
+      { type: 'revealCommitInGraph', payload: { hash: 'bbbbbbb2', scrollOnly: true, clearFilters: true } });
+    const head = { ...commitRow('bbbbbbb2'), refs: [{ type: 'head' as const, name: 'main' }] };
+    postFromHost('logData', { commits: [commitRow('aaaaaaa1'), head], hasMore: false, currentLimit: 200, reveal: { hash: 'bbbbbbb2', scrollOnly: true } });
+    await waitFor(() => expect(uiStore.revealRequest?.hash).toBe('bbbbbbb2'));
+    expect(uiStore.selectedCommitHash).toBeNull();
+  });
+
   it('jump to a visible HEAD does not ask to unhide anything', async () => {
     const { container } = render(App);
     const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head' as const, name: 'main' }] };

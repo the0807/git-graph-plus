@@ -133,8 +133,7 @@ export class GraphLog {
 
   /** The window that has `hash` in it, or null when the graph doesn't list it:
    *  the filters leave it out, no ref leads to it, or it is too far down. */
-  async windowWith(hash: string): Promise<number | null> {
-    const { remote, branches } = this.filters(this.remoteFilter, this.branchFilter);
+  async windowWith(hash: string, { remote, branches }: ReturnType<GraphLog['filters']>): Promise<number | null> {
     const position = await this.host.gitService.logPosition(hash, graphLogOptions(REVEAL_LIMIT, remote, branches)).catch((err: unknown) => {
       logWarning('finding a commit in the graph failed', err);
       return null;

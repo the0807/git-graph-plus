@@ -395,6 +395,22 @@ describe('CommitGraph revealRequest', () => {
     expect(container.querySelector('.commit-row.row-flash')?.getAttribute('data-hash')).toBe('h1');
   });
 
+  it('flashes a HEAD that had to be loaded for the jump, but not one that is selected', async () => {
+    const head = makeCommit('h1', 'head');
+    head.refs = [{ type: 'head', name: 'main' }];
+    commitStore.setData(makeGraphData([head]));
+    const { container, rerender } = renderCommitGraph();
+    Object.defineProperty(container.querySelector('.commit-graph')!, 'clientHeight', { configurable: true, get: () => 400 });
+    uiStore.selectCommit('h1');
+    await rerender({ revealRequest: { hash: 'h1', nonce: 1 } });
+    await tick();
+    expect(container.querySelector('.row-flash')).toBeNull();
+    uiStore.selectCommit(null);
+    await rerender({ revealRequest: { hash: 'h1', nonce: 2 } });
+    await tick();
+    expect(container.querySelector('.row-flash')?.getAttribute('data-hash')).toBe('h1');
+  });
+
   function setHeight(el: HTMLElement, h: number) {
     Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => h });
   }
