@@ -245,8 +245,12 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
   }
 
   // ── Pipelines ── what the row's icon opens, also when the icons are off.
-  if (pipelineStore.stateOf(commit.hash)) {
-    groups.push([{ label: t('pipelines.view'), action: () => pipelineStore.open(commit.hash) }]);
+  const run = pipelineStore.runBehind(commit.hash);
+  if (run) {
+    groups.push([
+      { label: t('pipelines.view'), action: () => pipelineStore.open(commit.hash) },
+      { label: t('pipelines.viewInBrowser'), action: () => vscode.postMessage({ type: 'openExternalUrl', payload: { url: run.url } }) },
+    ]);
   }
 
   // ── Export / Copy ──

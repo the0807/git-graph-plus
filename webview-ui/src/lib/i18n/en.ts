@@ -797,6 +797,7 @@ export const en = {
   'pipelines.iconLabel': 'Pipelines: {state}',
   'pipelines.summary': '{state}: {count} of {total}',
   'pipelines.view': 'View Pipeline',
+  'pipelines.viewInBrowser': 'Open Pipeline in Browser',
   'pipelines.openHint': 'Click to open in Pipelines',
   'pipelines.moreRuns': '...and {count} more',
   'pipelines.search': 'Search pipelines',

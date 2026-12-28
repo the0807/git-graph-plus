@@ -188,13 +188,23 @@ describe('View Pipeline on a commit', () => {
     const x = ctx({ fold: 'expanded' });
     const groups = buildCommitMenuGroups(commit(), x).map(g => g.map(i => i.label));
     const at = groups.findIndex(g => g.includes('View Pipeline'));
-    expect(groups[at]).toEqual(['View Pipeline']);
+    expect(groups[at]).toEqual(['View Pipeline', 'Open Pipeline in Browser']);
     expect(groups[at - 1]).toContain('Collapse Merge');
     expect(groups[at + 1]).toContain('Save as Patch');
 
     item(commit(), x, 'View Pipeline').action();
     expect(pipelineStore.selectedRunId).toBe(shown.id);
     expect(uiStore.viewMode).toBe('pipelines');
+  });
+
+  it('opens in the browser the run the icon stands for', () => {
+    pipelineStore.receive(ready([
+      run(2, { hash: 'c1', state: 'passed', url: 'https://ci.test/2' }),
+      run(1, { hash: 'c1', state: 'failed', workflow: '2', url: 'https://ci.test/1' }),
+    ]));
+    item(commit(), ctx(), 'Open Pipeline in Browser').action();
+    expect(globalThis.__postedMessages.at(-1)!.data).toEqual({ type: 'openExternalUrl', payload: { url: 'https://ci.test/1' } });
+    expect(uiStore.viewMode).toBe('graph');
   });
 
   it('is offered with the icons turned off too', () => {

@@ -79,10 +79,15 @@ class PipelineStore {
     if (this.data?.remote === remote) this.commits.receive(hashes, runs);
   }
 
+  /** The run a commit's icon stands for: the first in the state it shows. */
+  runBehind(hash: string): PipelineRun | undefined {
+    const state = this.stateOf(hash);
+    return this.runsOf(hash).find(run => run.state === state);
+  }
+
   /** Show the commit's run that its icon stands for. */
   open(hash: string): void {
-    const state = this.stateOf(hash);
-    const run = this.runsOf(hash).find(other => other.state === state);
+    const run = this.runBehind(hash);
     this.selectedRunId = run?.id ?? null;
     if (run && !this.byHash.get(hash)?.includes(run)) {
       this.opening = true;

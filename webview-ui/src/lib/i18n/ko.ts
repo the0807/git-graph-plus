@@ -797,6 +797,7 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.iconLabel': 'Pipeline {state}',
   'pipelines.summary': '{total}개 중 {count}개 {state}',
   'pipelines.view': 'Pipeline 보기',
+  'pipelines.viewInBrowser': '브라우저에서 Pipeline 열기',
   'pipelines.openHint': '클릭하면 Pipelines 탭에서 엽니다',
   'pipelines.moreRuns': '...외 {count}개',
   'pipelines.search': 'Pipeline 검색',

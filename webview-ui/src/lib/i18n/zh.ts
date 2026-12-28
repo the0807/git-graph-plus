@@ -797,6 +797,7 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.iconLabel': 'Pipeline {state}',
   'pipelines.summary': '{total} 个中 {count} 个{state}',
   'pipelines.view': '查看 Pipeline',
+  'pipelines.viewInBrowser': '在浏览器中打开 Pipeline',
   'pipelines.openHint': '点击在 Pipelines 中打开',
   'pipelines.moreRuns': '...另有 {count} 个',
   'pipelines.search': '搜索 pipeline',
