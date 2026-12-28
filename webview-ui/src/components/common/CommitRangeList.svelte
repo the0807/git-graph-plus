@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import CommitList from './CommitList.svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { heldValue } from '../../lib/utils/held-value.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
   import type { Commit, CommitRange } from '../../lib/types';
 
@@ -28,6 +29,9 @@
   // The listed commits (newest first, capped by the host) and their full
   // count; null while loading, 'failed' when they couldn't be read.
   let loaded = $state<{ commits: Commit[]; total: number } | 'failed' | null>(null);
+  // An option can change the range: the modal would close up and grow again if
+  // the list went while the next one is read.
+  const shown = heldValue(() => loaded);
   let slow = $state(false);
   // The modal waits for this one, to open in its full size (modal-motion.ts).
   let opening = $state(untrack(() => range !== null));
@@ -57,17 +61,18 @@
 </script>
 
 {#if range}
-  {#if loaded === null}
+  {@const list = shown.current}
+  {#if list === null}
     {#if emptyText || opening || slow}
       <p class="modal-desc commit-range-loading {emptyText || opening ? 'motion-wait' : 'motion-content'}"><span class="spinner"></span>{t('common.loadingCommits')}</p>
     {/if}
-  {:else if loaded === 'failed'}
+  {:else if list === 'failed'}
     <!-- Unknown, not empty: say so rather than "nothing to push". -->
     <p class="modal-desc motion-content">{t('common.commitsUnavailable')}</p>
-  {:else if loaded.commits.length > 0}
-    <CommitList commits={loaded.commits.map(toCommitListItem)} {label} arriving />
-    {#if loaded.total > loaded.commits.length}
-      <p class="modal-desc motion-content">{t('common.moreCommits', { count: String(loaded.total - loaded.commits.length) })}</p>
+  {:else if list.commits.length > 0}
+    <CommitList commits={list.commits.map(toCommitListItem)} {label} arriving />
+    {#if list.total > list.commits.length}
+      <p class="modal-desc motion-content">{t('common.moreCommits', { count: String(list.total - list.commits.length) })}</p>
     {/if}
   {:else if emptyText}
     <p class="modal-desc motion-content">{emptyText}</p>

@@ -115,19 +115,55 @@ describe('modalMotion', () => {
     expect(heights()).toEqual([['200px', '210px']]);
   });
 
-  it('uncovers a new warning as it grows, but not one that changes on the way', async () => {
-    open('<div class="modal-footer"><div class="form-actions"></div></div>');
-    const footer = dialog.querySelector<HTMLElement>('.modal-footer')!;
-    const footerSize = (value: number) => Object.defineProperty(footer, 'offsetHeight', { value, configurable: true });
-    footerSize(50);
-    size(200);
-    footerSize(90);
-    size(240);
-    expect(animate.mock.calls.map(call => (call[0] as Keyframe[])[0])).toEqual([{ clipPath: 'inset(40px 0 0)' }, { height: '200px' }]);
-    expect(animate.mock.contexts[0]).toBe(footer);
-    expect(animations[0].cancel).not.toHaveBeenCalled();
-    footer.append(document.createElement('p'));
-    await vi.waitFor(() => expect(animations[0].cancel).toHaveBeenCalledOnce());
+  describe('with a new warning above the buttons', () => {
+    let footer: HTMLElement;
+    const footerSize = (value: number) => {
+      Object.defineProperty(footer, 'offsetHeight', { value, configurable: true });
+      dialog.querySelector<HTMLElement>('.modal-body')!.style.marginBottom = `${value}px`;
+    };
+    /** The first and last frame of each animation from the `from`th on. */
+    const frames = (from = 0) => animate.mock.calls.slice(from).map(call => call[0]);
+
+    beforeEach(() => {
+      open('<div class="modal-footer"><div class="form-actions"></div></div>');
+      footer = dialog.querySelector<HTMLElement>('.modal-footer')!;
+      footerSize(50);
+      size(200);
+      footerSize(90);
+      size(240);
+    });
+
+    it('uncovers it as it grows, and takes the room for it from the options no sooner', () => {
+      expect(frames()).toEqual([
+        [{ clipPath: 'inset(40px 0 0)' }, { clipPath: 'inset(0)' }],
+        [{ marginBottom: '50px' }, { marginBottom: '90px' }],
+        [{ height: '200px' }, { height: '240px' }],
+      ]);
+      expect(animate.mock.contexts).toEqual([footer, dialog.querySelector('.modal-body'), dialog]);
+    });
+
+    it('goes on from what is uncovered when another one comes on the way', async () => {
+      dialog.style.height = '230px';
+      vi.mocked(animations[2].cancel).mockImplementation(() => { dialog.style.height = '280px'; });
+      footerSize(130);
+      footer.append(document.createElement('p'));
+      await Promise.resolve();
+      for (const animation of animations.slice(0, 3)) expect(animation.cancel).toHaveBeenCalledOnce();
+      expect(frames(3)).toEqual([
+        [{ clipPath: 'inset(50px 0 0)' }, { clipPath: 'inset(0)' }],
+        [{ marginBottom: '80px' }, { marginBottom: '130px' }],
+        [{ height: '230px' }, { height: '280px' }],
+      ]);
+    });
+
+    it('covers nothing when it goes again on the way', async () => {
+      dialog.style.height = '230px';
+      vi.mocked(animations[2].cancel).mockImplementation(() => { dialog.style.height = '200px'; });
+      footerSize(50);
+      footer.append(document.createElement('p'));
+      await Promise.resolve();
+      expect(frames(3)).toEqual([[{ height: '230px' }, { height: '200px' }]]);
+    });
   });
 
   it('moves to a new width with the height', () => {
@@ -166,6 +202,15 @@ describe('modalMotion', () => {
       dialog.append(document.createElement('p'));
       await Promise.resolve();
       expect(animate.mock.calls.at(-1)![0]).toEqual([{ height: '300px', width: '480px' }, { height: '300px', width: '760px' }]);
+    });
+
+    it('shows no scrollbar on the rest of the way either', async () => {
+      const fits = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1);
+      await changeOnTheWay(400);
+      const hidden = animate.mock.calls.filter(call => (call[0] as Keyframe[])[0].overflowY === 'hidden');
+      expect(hidden).toHaveLength(2);
+      expect(animations[0].cancel).toHaveBeenCalledOnce();
+      fits.mockRestore();
     });
 
     it('goes on as it was when the size stays the same', async () => {

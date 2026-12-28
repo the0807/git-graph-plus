@@ -78,6 +78,10 @@ function smoothSize(dialog: HTMLElement, body: HTMLElement | null, unseen: () =>
   let running: Animation | null = null;
   let widening = false;
   let footerShown = 0;
+  /** How much of the footer had no room yet when `running` started. */
+  let covered = 0;
+  /** What runs beside `running`, and stops with it. */
+  let beside: Animation[] = [];
 
   const resize = new ResizeObserver(() => {
     const [from, to] = [shown, sizeOf(dialog)];
@@ -91,19 +95,23 @@ function smoothSize(dialog: HTMLElement, body: HTMLElement | null, unseen: () =>
     windowHeight = window.innerHeight;
     if (from === null || sameSize(from, to) || follows || unseen() || motionOff() || dialog.getElementsByTagName('*').length > MAX_ELEMENTS) return;
 
-    // No scrollbar on the way when there is none at the end.
-    if (body && body.scrollHeight <= body.clientHeight) body.animate([{ overflowY: 'hidden' }, { overflowY: 'hidden' }], TIMING);
-    // A new warning comes out from under the options, which it would lie over
-    // until the dialog has the room for it.
-    if (footer && footerGrowth > 0 && to.height > from.height) revealFrom(footer, Math.min(footerGrowth, to.height - from.height));
     // Observed again at the end, which reports the height it has by then: its
     // own steps are not to be followed.
     resize.unobserve(dialog);
-    move(from, to);
+    move(from, to, footerGrowth);
   });
   resize.observe(dialog);
 
-  function move(from: Size, to: Size) {
+  /** Called with the dialog in its new size, `to`.
+   *  `footerGrowth`: how much of the footer (a new warning) isn't shown yet. */
+  function move(from: Size, to: Size, footerGrowth: number) {
+    covered = Math.max(0, Math.min(footerGrowth, to.height - from.height));
+    // No scrollbar on the way when there is none at the end.
+    const fits = body && body.scrollHeight <= body.clientHeight;
+    beside = [
+      ...(fits ? [body.animate([{ overflowY: 'hidden' }, { overflowY: 'hidden' }], TIMING)] : []),
+      ...(covered ? uncoverFooter(dialog, body, covered) : []),
+    ];
     widening = from.width !== to.width;
     const frame = ({ height, width }: Size) => ({ height: `${height}px`, ...(widening && { width: `${width}px` }) });
     running = dialog.animate([frame(from), frame(to)], TIMING);
@@ -117,17 +125,23 @@ function smoothSize(dialog: HTMLElement, body: HTMLElement | null, unseen: () =>
     const [animation, at, from] = [running, running.currentTime, sizeOf(dialog)];
     // One that the move doesn't hold has changed already.
     if (!widening) from.width = shown.width;
-    animation.cancel();
+    const moving = [animation, ...beside];
+    for (const each of moving) each.cancel();
     const to = sizeOf(dialog);
     if (sameSize(to, shown)) {
-      animation.play();
-      animation.currentTime = at;
+      for (const each of moving) {
+        each.play();
+        each.currentTime = at;
+      }
       return;
     }
     animation.onfinish = null;
+    const stillCovered = Math.min(covered, Math.max(0, shown.height - from.height));
+    const footerHeight = dialog.querySelector<HTMLElement>('.modal-footer')?.offsetHeight ?? 0;
+    const footerGrowth = stillCovered + footerHeight - footerShown;
     shown = to;
-    footerShown = dialog.querySelector<HTMLElement>('.modal-footer')?.offsetHeight ?? 0;
-    move(from, to);
+    footerShown = footerHeight;
+    move(from, to, footerGrowth);
   });
   redirect.observe(dialog, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
@@ -145,13 +159,18 @@ function smoothSize(dialog: HTMLElement, body: HTMLElement | null, unseen: () =>
   };
 }
 
-/** Uncovers the top `height` of a modal's footer as the dialog grows. */
-function revealFrom(footer: HTMLElement, height: number): void {
-  const reveal = footer.animate([{ clipPath: `inset(${height}px 0 0)` }, { clipPath: 'inset(0)' }], TIMING);
-  // Once it changes again, the part that is hidden could be the buttons.
-  const changed = new MutationObserver(() => { reveal.cancel(); });
-  changed.observe(footer, { childList: true, subtree: true });
-  const stop = () => { changed.disconnect(); };
-  reveal.onfinish = stop;
-  reveal.oncancel = stop;
+/**
+ * Uncovers the top `height` of a modal's footer as the dialog grows: a new
+ * warning comes out from under the options. The body gives up its room at the
+ * same pace, or the options would be cut off until the dialog has grown.
+ */
+function uncoverFooter(dialog: HTMLElement, body: HTMLElement | null, height: number): Animation[] {
+  const footer = dialog.querySelector<HTMLElement>('.modal-footer');
+  if (!footer) return [];
+  const uncovering = [footer.animate([{ clipPath: `inset(${height}px 0 0)` }, { clipPath: 'inset(0)' }], TIMING)];
+  if (body) {
+    const room = parseFloat(getComputedStyle(body).marginBottom) || 0;
+    uncovering.push(body.animate([{ marginBottom: `${room - height}px` }, { marginBottom: `${room}px` }], TIMING));
+  }
+  return uncovering;
 }

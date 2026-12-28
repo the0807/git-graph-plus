@@ -48,6 +48,24 @@ describe('footerHeight', () => {
     action.destroy();
   });
 
+  it('scrolls along when a warning takes room from the body, and back', () => {
+    const el = body('<div class="modal-footer"></div>');
+    const footer = el.firstElementChild;
+    // As in a modal at its full height: 500px for both.
+    Object.defineProperty(el, 'clientHeight', { get: () => 500 - parseFloat(height(el) || '0') });
+    size(footer, 50);
+    const action = footerHeight(el);
+    expect(el.scrollTop).toBe(0);
+    el.scrollTop = 100;
+    size(footer, 92);
+    resized();
+    expect(el.scrollTop).toBe(142);
+    size(footer, 50);
+    resized();
+    expect(el.scrollTop).toBe(100);
+    action.destroy();
+  });
+
   it('finds buttons that come later, and is nothing without any', async () => {
     const el = body('<p></p>');
     const action = footerHeight(el);

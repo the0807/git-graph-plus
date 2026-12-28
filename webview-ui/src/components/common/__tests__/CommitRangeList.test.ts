@@ -91,6 +91,24 @@ describe('CommitRangeList', () => {
     vi.useRealTimers();
   });
 
+  it('keeps the list while the next one is read, for a moment', async () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(CommitRangeList, { range: between, label: 'L' });
+    await reply(requests().at(-1)!.payload.requestId, ['old']);
+    await rerender({ range: { ...between, to: 'other' } });
+    expect(container.textContent).toContain('old');
+    await reply(requests().at(-1)!.payload.requestId, ['new']);
+    expect(container.textContent).toContain('new');
+    expect(container.textContent).not.toContain('old');
+
+    await rerender({ range: { ...between, to: 'third' } });
+    vi.advanceTimersByTime(200);
+    await tick();
+    expect(container.textContent).not.toContain('new');
+    expect(container.querySelector('.spinner')).not.toBeNull();
+    vi.useRealTimers();
+  });
+
   it('takes no room at first either when the range comes later', async () => {
     const { container, rerender } = render(CommitRangeList, { range: null as CommitRange | null, label: 'L' });
     await rerender({ range: between });
