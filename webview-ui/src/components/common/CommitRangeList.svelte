@@ -11,7 +11,8 @@
     range: CommitRange | null;
     /** What the commits are to the operation ("Commits to push"). */
     label: string;
-    /** Shown when the range is empty; without it an empty range shows nothing. */
+    /** Shown when the range is empty; without it an empty range shows nothing,
+     *  and loading takes no room unless it lasts. */
     emptyText?: string;
     /** Called with the loaded commits (newest first), or null when they
      *  couldn't be read (git failed or the host didn't answer in time). */
@@ -21,10 +22,13 @@
   let { range, label, emptyText, onLoad }: Props = $props();
 
   const COMMIT_RANGE_TIMEOUT_MS = 30_000;
+  /** As long as `.motion-wait` hides a loading sign. */
+  const SLOW_MS = 200;
 
   // The listed commits (newest first, capped by the host) and their full
   // count; null while loading, 'failed' when they couldn't be read.
   let loaded = $state<{ commits: Commit[]; total: number } | 'failed' | null>(null);
+  let slow = $state(false);
   // Re-request only when the range really changes, not on every new object.
   const rangeKey = $derived(range ? JSON.stringify(range) : '');
 
@@ -33,6 +37,8 @@
     if (!key) { loaded = null; return; }
     const r = untrack(() => range)!;
     loaded = null;
+    slow = false;
+    const slowTimer = setTimeout(() => { slow = true; }, SLOW_MS);
     const req = requestFromHost('commitRangeData', requestId => ({ type: 'getCommitRange', payload: { range: r, requestId } }), COMMIT_RANGE_TIMEOUT_MS);
     req.promise.then(({ commits, total, failed }) => {
       loaded = failed ? 'failed' : { commits, total };
@@ -42,13 +48,15 @@
       loaded = 'failed';
       onLoad?.(null);
     });
-    return req.cancel;
+    return () => { clearTimeout(slowTimer); req.cancel(); };
   });
 </script>
 
 {#if range}
   {#if loaded === null}
-    <p class="modal-desc commit-range-loading motion-wait"><span class="spinner"></span>{t('common.loadingCommits')}</p>
+    {#if emptyText || slow}
+      <p class="modal-desc commit-range-loading {emptyText ? 'motion-wait' : 'motion-content'}"><span class="spinner"></span>{t('common.loadingCommits')}</p>
+    {/if}
   {:else if loaded === 'failed'}
     <!-- Unknown, not empty: say so rather than "nothing to push". -->
     <p class="modal-desc motion-content">{t('common.commitsUnavailable')}</p>

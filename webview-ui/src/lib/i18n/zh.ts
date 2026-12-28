@@ -375,6 +375,7 @@ export const zh: Record<I18nKey, string> = {
   'fastForward.title': 'Checkout 并 fast-forward',
   'fastForward.titleNoCheckout': 'Fast-forward',
   'fastForward.desc': 'Checkout 本地分支并将其 fast-forward 到远程分支。',
+  'fastForward.commits': '将引入的 commit',
   'fastForward.descNoCheckout': '不 checkout 本地分支，直接将其 fast-forward 到与远程一致。',
   'fastForward.noCheckout': '不 checkout，直接 fast-forward',
 
@@ -401,6 +402,7 @@ export const zh: Record<I18nKey, string> = {
   'push.desc': '将本地 commit push 到远程仓库。',
   'push.descUpToCommit': '仅将截至 {commit} 的 commit push 到远程仓库，之后的 commit 保留在本地。',
   'push.commits': '将 push 的 commit',
+  'push.overwritten': '将离开远程分支的 commit',
   'push.noCommits': '没有需要 push 的 commit：目标已包含所有 commit。',
 
   // Pull modal
@@ -522,6 +524,7 @@ export const zh: Record<I18nKey, string> = {
   'undo.pushedWarning': "'{upstream}' 已包含此内容。这里只会移回本地分支；如果其他人也在使用该分支，请改用 revert。",
   'deleteBranch.title': '删除分支',
   'deleteBranch.confirm': '确定要删除此分支吗？',
+  'deleteBranch.onlyHere': '仅此分支拥有的 commit',
   'deleteBranch.force': '即使未完全 merge 也强制删除',
   'deleteBranch.deleteRemote': '同时删除远程分支',
   'deleteBranch.worktreeWarning': '关联的 worktree“{name}”也将被移除，其中未 commit 的更改也会丢失。',
@@ -529,6 +532,7 @@ export const zh: Record<I18nKey, string> = {
   // Delete tag confirmation
   'deleteTag.title': '删除标签',
   'deleteTag.confirm': '确定要删除此标签吗？',
+  'deleteTag.onlyHere': '仅此标签拥有的 commit',
   'deleteTag.deleteFrom': '同时从 \'{remote}\' 删除',
   'deleteTag.deleteFromAll': '同时从所有远程仓库删除',
 

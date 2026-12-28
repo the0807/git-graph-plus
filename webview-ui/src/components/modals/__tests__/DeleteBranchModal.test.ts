@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import DeleteBranchModal from '../DeleteBranchModal.svelte';
+import { rangeRequests } from './commit-range.helpers';
 import { t } from '../../../lib/i18n/index.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
@@ -118,5 +119,22 @@ describe('DeleteBranchModal — remote-delete option', () => {
     expect(container.textContent).toContain(warning);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onDelete.mock.calls[0][2]).toBe(true);
+  });
+});
+
+describe('DeleteBranchModal — commits only the branch has', () => {
+  it('leaves out the remote branch only when it is deleted too', async () => {
+    branchStore.branches = [
+      { name: 'feature/x', current: false, hash: 'h1', upstream: 'fork/other', ahead: 0, behind: 0 },
+      { name: 'fork/other', current: false, remote: 'fork', hash: 'h1', ahead: 0, behind: 0 },
+    ];
+    branchStore.remotes = [{ name: 'fork', fetchUrl: 'u', pushUrl: 'u' }];
+    defaultsStore.current.deleteBranch = { force: false, deleteRemote: false };
+    const { container } = render(DeleteBranchModal, baseProps);
+    await fireEvent.click(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1]);
+    expect(rangeRequests()).toEqual([
+      { kind: 'onlyOn', refs: ['refs/heads/feature/x'] },
+      { kind: 'onlyOn', refs: ['refs/heads/feature/x', 'refs/remotes/fork/other'] },
+    ]);
   });
 });

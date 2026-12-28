@@ -1,9 +1,11 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitRangeList from '../common/CommitRangeList.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
+  import { headRef } from '../../../../src/git/ref-names';
 
   interface Props {
     path: string;
@@ -18,7 +20,7 @@
   const removesBranch = $derived(!!branch && deleteBranch);
 </script>
 
-<Modal title={t('worktree.removeTitle')} {onClose}>
+<Modal title={t('worktree.removeTitle')} {onClose} wide>
   <p class="modal-desc">{t('worktree.removeConfirm')}</p>
   <div class="modal-context-card">
     <span use:tooltip={ifCut(path)} class="modal-pill modal-pill--danger"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{path}</span></span>
@@ -39,6 +41,7 @@
       {/if}
     </div>
   {/if}
+  <CommitRangeList range={removesBranch ? { kind: 'onlyOn', refs: [headRef(branch)] } : null} label={t('deleteBranch.onlyHere')} />
   <div class="modal-footer">
     {#if removesBranch}
       <ModalWarning html={tHtml('removeWorktree.deleteBranchWarning')} />

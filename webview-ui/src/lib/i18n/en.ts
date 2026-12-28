@@ -373,6 +373,7 @@ export const en = {
   'fastForward.title': 'Checkout and Fast-forward',
   'fastForward.titleNoCheckout': 'Fast-forward',
   'fastForward.desc': 'Checkout local branch and fast-forward it to remote branch.',
+  'fastForward.commits': 'Commits to bring in',
   'fastForward.descNoCheckout': 'Update the local branch to match the remote without checking it out.',
   'fastForward.noCheckout': 'Fast-forward without checking out',
 
@@ -399,6 +400,7 @@ export const en = {
   'push.desc': 'Push local commits to the remote repository.',
   'push.descUpToCommit': 'Push commits up to {commit} to the remote. Later commits stay local.',
   'push.commits': 'Commits to push',
+  'push.overwritten': 'Commits that leave the remote branch',
   'push.noCommits': 'Nothing to push: the target already has every commit.',
 
   // Pull modal
@@ -520,6 +522,7 @@ export const en = {
   'undo.pushedWarning': "'{upstream}' already has this. Only your local branch is moved back: revert the commit instead if others use it.",
   'deleteBranch.title': 'Delete Branch',
   'deleteBranch.confirm': 'Are you sure you want to delete this branch?',
+  'deleteBranch.onlyHere': 'Commits only this branch has',
   'deleteBranch.force': 'Force delete even if not fully merged',
   'deleteBranch.deleteRemote': 'Also delete remote branch',
   'deleteBranch.worktreeWarning': 'Linked worktree "{name}" will also be removed, and any uncommitted changes in it will be lost.',
@@ -527,6 +530,7 @@ export const en = {
   // Delete tag confirmation
   'deleteTag.title': 'Delete Tag',
   'deleteTag.confirm': 'Are you sure you want to delete this tag?',
+  'deleteTag.onlyHere': 'Commits only this tag has',
   'deleteTag.deleteFrom': 'Also delete from \'{remote}\'',
   'deleteTag.deleteFromAll': 'Also delete from all remotes',
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import DeleteTagModal from '../DeleteTagModal.svelte';
+import { rangeRequests } from './commit-range.helpers';
 import { setRemotes, pickRemote } from './tag-remotes.helpers';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
@@ -74,4 +75,9 @@ describe('DeleteTagModal', () => {
     await submit();
     expect(onDelete.mock.calls).toEqual([[{ remote: 'fork' }], [{}]]);
   });
+});
+
+it('lists the commits only the tag has', () => {
+  render(DeleteTagModal, baseProps);
+  expect(rangeRequests()).toEqual([{ kind: 'onlyOn', refs: ['refs/tags/v1.0'] }]);
 });

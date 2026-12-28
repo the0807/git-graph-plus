@@ -75,7 +75,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 | Feature                  | Description                                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| **Branch Operations**    | Create, rename, delete, and checkout branches; checkout a commit in detached HEAD; fast-forward a branch to its remote, with or without checking it out |
+| **Branch Operations**    | Create, rename, delete, and checkout branches; checkout a commit in detached HEAD; fast-forward a branch to its remote, with or without checking it out. Before a delete, lists the commits only that branch has |
 | **Branch Cleanup**       | Delete the local branches merged into the default branch, or whose remote branch is gone, together: from the toolbar's menu or the sidebar's Branches view |
 | **Branch Toolbar**       | One button's menu: create a branch or worktree from the current branch, or a tag on the current commit, with **Lean Sync** (rebase the current branch onto the default branch), **Lean Finish** (merge it into the default branch) in repositories without a Git Flow setup, and a nested menu for Git Flow, GitHub Flow, or GitLab Flow |
 | **Amend**                | Amend the last commit from its context menu: fold in the staged changes, edit the message, or reset the date or author |
@@ -102,7 +102,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Fetch / Pull / Push** | Push any local branch, not only the checked-out one. With remote selection dialog and progress notification - fetch skips the dialog when only one remote exists. Fetch gets every tag, and when some differ from the remote's, lets you pick those to replace |
 | **Push up to Here**     | Push a branch, checked out or not, only up to a selected commit, keeping later commits local       |
 | **Remote Management**   | Add, edit URL, remove, and open remotes in the browser from the toolbar's menu |
-| **Force Push**          | `--force-with-lease` (safe) or `--force` (override) modes, with visual warning |
+| **Force Push**          | `--force-with-lease` (safe) or `--force` (override) modes, with visual warning and the commits it drops from the remote branch |
 | **Create Pull Request** | Open the page that creates a pull or merge request from a pushed branch, from its menu in the graph or the sidebar - on GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee |
 | **Remote Checkout**     | Checkout remote branches with local tracking branch creation dialog            |
 | **Pull Prompt**         | Automatic pull suggestion when checking out a branch that is behind its remote |

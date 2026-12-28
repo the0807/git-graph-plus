@@ -24,7 +24,7 @@ const between: CommitRange = { kind: 'between', from: 'HEAD', to: 'topic' };
 describe('CommitRangeList', () => {
   it('asks for the range, then lists it under its label with a count of the rest', async () => {
     const onLoad = vi.fn();
-    const { container } = render(CommitRangeList, { range: between, label: 'Commits to merge', onLoad });
+    const { container } = render(CommitRangeList, { range: between, label: 'Commits to merge', emptyText: 'None', onLoad });
     expect(container.querySelector('.spinner')).not.toBeNull();
     const [req] = requests();
     expect(req.payload.range).toEqual(between);
@@ -37,7 +37,7 @@ describe('CommitRangeList', () => {
   });
 
   it('shows the spinner only after a moment, and fades the list in', async () => {
-    const { container } = render(CommitRangeList, { range: between, label: 'L' });
+    const { container } = render(CommitRangeList, { range: between, label: 'L', emptyText: 'None' });
     expect(container.querySelector('.spinner')!.closest('.motion-wait')).not.toBeNull();
     await reply(requests().at(-1)!.payload.requestId, ['one']);
     expect(container.querySelector('.modal-list.motion-content')).not.toBeNull();
@@ -75,6 +75,18 @@ describe('CommitRangeList', () => {
     expect(container.textContent).toContain("Couldn't read the commit list");
     expect(container.querySelector('.spinner')).toBeNull();
     expect(onLoad).toHaveBeenCalledWith(null);
+  });
+
+  it('leaves no room for loading when it may end up with nothing to show, unless it takes long', async () => {
+    vi.useFakeTimers();
+    const spinner = (c: HTMLElement) => c.querySelector('.spinner');
+    expect(spinner(render(CommitRangeList, { range: between, label: 'L', emptyText: 'None' }).container)).not.toBeNull();
+    const { container } = render(CommitRangeList, { range: between, label: 'L' });
+    expect(spinner(container)).toBeNull();
+    vi.advanceTimersByTime(200);
+    await tick();
+    expect(spinner(container)).not.toBeNull();
+    vi.useRealTimers();
   });
 
   it('lists nothing and asks nothing without a range', () => {

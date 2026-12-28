@@ -510,11 +510,14 @@ export interface MultiCommitFileCommit {
  *    what a push sends to an existing remote branch, what a reset drops);
  *  - `notOnRemote`: commits of `to` no ref of `remote` has (a push that
  *    creates the remote branch);
+ *  - `onlyOn`: what no branch, tag or HEAD has once `refs` (full names) are
+ *    deleted;
  *  - `rebase`: what `git rebase onto` replays of `branch` (no merges, and no
  *    commit whose change `onto` already has). */
 export type CommitRange =
   | { kind: 'between'; from: string; to: string }
   | { kind: 'notOnRemote'; remote: string; to: string }
+  | { kind: 'onlyOn'; refs: string[] }
   | { kind: 'rebase'; onto: string; branch: string };
 
 /** Where a tag is pushed to or deleted from: one remote, or all without a name. */

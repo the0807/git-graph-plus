@@ -375,6 +375,7 @@ export const ko: Record<I18nKey, string> = {
   'fastForward.title': 'Checkout 후 Fast-forward',
   'fastForward.titleNoCheckout': 'Fast-forward',
   'fastForward.desc': '로컬 브랜치로 전환하고 리모트 브랜치로 fast-forward합니다.',
+  'fastForward.commits': '가져올 commit',
   'fastForward.descNoCheckout': 'Checkout하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward합니다.',
   'fastForward.noCheckout': 'Checkout 없이 fast-forward',
 
@@ -401,6 +402,7 @@ export const ko: Record<I18nKey, string> = {
   'push.desc': '로컬 commit을 리모트 레포지토리에 push합니다.',
   'push.descUpToCommit': '{commit}까지의 commit만 리모트에 push합니다. 이후 commit은 로컬에 남습니다.',
   'push.commits': 'Push될 commit',
+  'push.overwritten': '리모트 브랜치에서 빠지는 commit',
   'push.noCommits': 'Push할 commit이 없습니다. 대상에 이미 모두 있습니다.',
 
   // Pull modal
@@ -522,6 +524,7 @@ export const ko: Record<I18nKey, string> = {
   'undo.pushedWarning': "'{upstream}'에 이미 있는 내용입니다. 로컬 브랜치만 되돌아가므로, 다른 사람도 쓰는 브랜치라면 대신 revert하세요.",
   'deleteBranch.title': '브랜치 삭제',
   'deleteBranch.confirm': '이 브랜치를 삭제하시겠습니까?',
+  'deleteBranch.onlyHere': '이 브랜치에만 있는 commit',
   'deleteBranch.force': 'Merge되지 않은 브랜치도 강제 삭제',
   'deleteBranch.deleteRemote': '리모트 브랜치도 함께 삭제',
   'deleteBranch.worktreeWarning': '연결된 worktree "{name}"도 함께 삭제되며, 그 안의 commit하지 않은 변경도 사라집니다.',
@@ -529,6 +532,7 @@ export const ko: Record<I18nKey, string> = {
   // Delete tag confirmation
   'deleteTag.title': '태그 삭제',
   'deleteTag.confirm': '이 태그를 삭제하시겠습니까?',
+  'deleteTag.onlyHere': '이 태그에만 있는 commit',
   'deleteTag.deleteFrom': '\'{remote}\'에서도 삭제',
   'deleteTag.deleteFromAll': '모든 리모트에서도 삭제',
 

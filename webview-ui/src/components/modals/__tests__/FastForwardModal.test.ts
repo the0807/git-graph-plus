@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import FastForwardModal from '../FastForwardModal.svelte';
+import { rangeRequests } from './commit-range.helpers';
 
 const baseProps = {
   localBranch: 'main',
@@ -50,4 +51,9 @@ describe('FastForwardModal', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onConfirm).toHaveBeenCalledWith(false);
   });
+});
+
+it('lists the commits the branch gets', () => {
+  render(FastForwardModal, baseProps);
+  expect(rangeRequests()).toEqual([{ kind: 'between', from: 'refs/heads/main', to: 'refs/remotes/origin/main' }]);
 });

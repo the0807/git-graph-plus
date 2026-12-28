@@ -6,7 +6,7 @@ import { UNCOMMITTED_HASH } from './uncommitted';
 import { isFullHash, isHashLike } from './commit-hash';
 import type { Commit, CommitRange, LogOptions, StashEntry } from './types';
 import { logWarning } from '../utils/log';
-import { REMOTES_PREFIX, stashRef } from './ref-names';
+import { HEADS_PREFIX, REMOTES_PREFIX, stashRef, TAGS_PREFIX } from './ref-names';
 
 /** Base `git log` pretty format shared by every log read, so each slice
  *  parses identically. Signature status (`%G?`) is deliberately absent: it
@@ -32,6 +32,20 @@ export interface LogGitHost {
   warn(what: string, err?: unknown): void;
   getRemoteNames(): Promise<string[]>;
   stashList(): Promise<StashEntry[]>;
+}
+
+/** The arguments for every branch and tag but `refs`, and for HEAD, which can be
+ *  detached. Other refs (a stash, a prefetch) aren't where a user finds a commit. */
+function otherRefs(refs: readonly string[]): string[] {
+  const but = (prefix: string) => refs.filter(ref => ref.startsWith(prefix)).map(ref => `--exclude=${ref.slice(prefix.length)}`);
+  return [
+    ...but(HEADS_PREFIX), '--branches',
+    ...but(TAGS_PREFIX), '--tags',
+    // A remote's HEAD only points to one of its branches, maybe to a deleted one.
+    ...but(REMOTES_PREFIX), '--exclude=*/HEAD', '--remotes',
+    // Just HEAD, and no error where it has no commit yet.
+    '--exclude=refs/*', '--all',
+  ];
 }
 
 /**
@@ -352,6 +366,10 @@ export class GitLog {
         this.git.assertSafeRef(range.remote, 'log');
         this.git.assertSafeRef(range.to, 'log');
         revs = [range.to, '--not', `--remotes=${range.remote}`];
+        break;
+      case 'onlyOn':
+        for (const ref of range.refs) this.git.assertSafeRef(ref, 'log');
+        revs = [...range.refs, '--not', ...otherRefs(range.refs)];
         break;
       case 'rebase':
         this.git.assertSafeRef(range.onto, 'log');

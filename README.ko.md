@@ -75,7 +75,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 | 기능                     | 설명                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------- |
-| **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout; checkout하거나 하지 않고 브랜치를 리모트로 fast-forward |
+| **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout; checkout하거나 하지 않고 브랜치를 리모트로 fast-forward. 삭제하기 전에 그 브랜치에만 있는 커밋을 표시 |
 | **브랜치 정리**          | 기본 브랜치에 merge되었거나 리모트 브랜치가 사라진 로컬 브랜치를 한꺼번에 삭제: 툴바 메뉴나 사이드바의 브랜치 뷰에서 실행 |
 | **브랜치 툴바**          | 버튼 하나로 여는 메뉴: 현재 브랜치를 기준으로 브랜치나 worktree 생성, 현재 commit에 태그 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), Git Flow, GitHub Flow, GitLab Flow용 하위 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
 | **Amend**                | 컨텍스트 메뉴에서 마지막 커밋 수정(amend): 스테이징된 변경 포함, 메시지 편집, 날짜나 작성자 재설정 |
@@ -102,7 +102,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **Fetch / Pull / Push** | Checkout하지 않은 로컬 브랜치도 push 가능, 리모트 선택 다이얼로그 및 진행 상태 알림 - 리모트가 하나뿐이면 fetch는 다이얼로그 생략. Fetch는 모든 태그를 가져오고, 리모트와 다른 태그가 있으면 리모트의 것으로 바꿀 태그를 선택 가능 |
 | **여기까지 Push**       | 브랜치(checkout하지 않은 것도 가능)를 선택한 커밋까지만 push하고 이후 커밋은 로컬에 유지 |
 | **리모트 관리**         | 툴바 메뉴에서 리모트 추가, URL 수정, 제거, 브라우저에서 열기         |
-| **강제 Push**           | `--force-with-lease` (안전) 또는 `--force` (강제) 모드, 시각적 경고 표시 |
+| **강제 Push**           | `--force-with-lease` (안전) 또는 `--force` (강제) 모드, 시각적 경고와 리모트 브랜치에서 빠지는 커밋 표시 |
 | **Pull Request 생성** | 그래프나 사이드바의 브랜치 메뉴에서 pull request(merge request) 생성 페이지를 브라우저로 열기 - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 지원 |
 | **리모트 Checkout**     | 로컬 트래킹 브랜치 생성 다이얼로그와 함께 리모트 브랜치 checkout         |
 | **Pull 제안**           | 리모트보다 뒤처진 브랜치 checkout 시 자동 pull 제안                      |

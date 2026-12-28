@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import RemoveWorktreeModal from '../RemoveWorktreeModal.svelte';
+import { rangeRequests } from './commit-range.helpers';
 import { t } from '../../../lib/i18n/index.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
@@ -60,4 +61,12 @@ describe('RemoveWorktreeModal', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.danger-btn')!);
     expect(onRemove).toHaveBeenCalledWith(false, false);
   });
+});
+
+it('lists the commits only the branch has, once it is deleted too', async () => {
+  defaultsStore.current.removeWorktree = { deleteBranch: false };
+  const { container } = render(RemoveWorktreeModal, baseProps);
+  expect(rangeRequests()).toEqual([]);
+  await fireEvent.click(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
+  expect(rangeRequests()).toEqual([{ kind: 'onlyOn', refs: ['refs/heads/feat/x'] }]);
 });

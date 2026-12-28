@@ -307,6 +307,29 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
         expect(total).toBe(2);
       });
 
+      it('onlyOn: what is on no other branch or tag, nor on HEAD', async () => {
+        const only = async (...refs: string[]) => (await svc.commitRange({ kind: 'onlyOn', refs })).commits.map(c => c.subject);
+        const [local, pushed] = ['refs/heads/topic', 'refs/remotes/origin/topic'];
+        expect(await only(local)).toEqual(['topic 3', 'topic 2', 'topic 1']);
+        runGit(repo.path, ['tag', 'v1', 'topic~2']);
+        expect(await only(local)).toEqual(['topic 3', 'topic 2']);
+        // Pushed: lost only when the remote branch goes too, whatever the remote's HEAD says.
+        runGit(repo.path, ['update-ref', pushed, 'topic']);
+        runGit(repo.path, ['symbolic-ref', 'refs/remotes/origin/HEAD', pushed]);
+        expect(await only(local)).toEqual([]);
+        expect(await only(local, pushed)).toEqual(['topic 3', 'topic 2']);
+        // A stash or a prefetch doesn't keep them where the user sees them.
+        runGit(repo.path, ['update-ref', 'refs/prefetch/remotes/origin/topic', 'topic']);
+        runGit(repo.path, ['update-ref', 'refs/stash', 'topic']);
+        expect(await only(local, pushed)).toEqual(['topic 3', 'topic 2']);
+        runGit(repo.path, ['checkout', '--detach', 'topic~1']);
+        expect(await only(local, pushed)).toEqual(['topic 3']);
+        // A HEAD without a commit is no error.
+        runGit(repo.path, ['checkout', '--orphan', 'fresh']);
+        expect(await only(local, pushed)).toEqual(['topic 3', 'topic 2']);
+        await expect(only('--all')).rejects.toThrow();
+      });
+
       it('rebase: what git rebase replays, without merges or changes onto already has', async () => {
         runGit(repo.path, ['cherry-pick', runGit(repo.path, ['rev-parse', 'topic~1']).trim()]);
         runGit(repo.path, ['checkout', '-b', 'side', 'topic']);

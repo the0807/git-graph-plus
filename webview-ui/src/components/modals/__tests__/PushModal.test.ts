@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import PushModal from '../PushModal.svelte';
+import { rangeRequests } from './commit-range.helpers';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
 const baseProps = {
@@ -283,11 +284,6 @@ describe('PushModal — renamed branch (#97)', () => {
   });
 });
 
-function rangeRequests() {
-  return globalThis.__postedMessages.map(m => m.data as { type: string; payload: { range: unknown } })
-    .filter(m => m.type === 'getCommitRange').map(m => m.payload.range);
-}
-
 describe('PushModal — commits to push', () => {
   it('lists what the upstream lacks, up to the pushed commit', async () => {
     render(PushModal, { ...baseProps, remoteBranches: ['origin/main'] });
@@ -306,6 +302,23 @@ describe('PushModal — commits to push', () => {
       .find(o => (o.textContent ?? '').trim().startsWith('gitlab'));
     await fireEvent.click(option!);
     expect(rangeRequests().at(-1)).toEqual({ kind: 'notOnRemote', remote: 'gitlab', to: 'HEAD' });
+  });
+});
+
+describe('PushModal — commits a forced push drops', () => {
+  const force = (c: HTMLElement) => fireEvent.click([...c.querySelectorAll('label.modal-checkbox')].find(l => l.textContent!.includes('--force-with-lease'))!.querySelector('input')!);
+
+  it('lists them once a force is chosen, for a branch the remote has', async () => {
+    const { container } = render(PushModal, { ...baseProps, remoteBranches: ['origin/main'] });
+    expect(rangeRequests()).toHaveLength(1);
+    await force(container);
+    expect(rangeRequests().slice(1)).toEqual([{ kind: 'between', from: 'HEAD', to: 'refs/remotes/origin/main' }]);
+  });
+
+  it('has none for a new remote branch', async () => {
+    const { container } = render(PushModal, { ...baseProps, remoteBranches: [] });
+    await force(container);
+    expect(rangeRequests().map(r => r.kind)).toEqual(['notOnRemote']);
   });
 });
 

@@ -1,11 +1,13 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
   import Modal from '../common/Modal.svelte';
+  import CommitRangeList from '../common/CommitRangeList.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { deleteRemoteBranchTarget } from '../../../../src/git/upstream-ref';
+  import { headRef, remoteBranchRef } from '../../../../src/git/ref-names';
 
   interface Props {
     branchName: string;
@@ -20,11 +22,15 @@
   const linkedWorktree = $derived(branchStore.worktrees.find(w => !w.isMain && w.branch === branchName));
   // The same lookup the host deletes with, so the option is offered exactly
   // when there is a remote branch it will remove.
-  const hasRemote = $derived(deleteRemoteBranchTarget(branchName, branchStore.branches, branchStore.remotes.map(r => r.name)) !== null);
-
+  const remoteTarget = $derived(deleteRemoteBranchTarget(branchName, branchStore.branches, branchStore.remotes.map(r => r.name)));
+  const hasRemote = $derived(remoteTarget !== null);
+  const deletedRefs = $derived([
+    headRef(branchName),
+    ...(remoteTarget && deleteRemote ? [remoteBranchRef(remoteTarget.remote, remoteTarget.branch)] : []),
+  ]);
 </script>
 
-<Modal title={t('deleteBranch.title')} {onClose}>
+<Modal title={t('deleteBranch.title')} {onClose} wide>
   <p class="modal-desc">{t('deleteBranch.confirm')}</p>
   <div class="modal-context-card">
     <span use:tooltip={ifCut(branchName)} class="modal-pill modal-pill--danger"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
@@ -42,6 +48,7 @@
       </label>
     {/if}
   </div>
+  <CommitRangeList range={{ kind: 'onlyOn', refs: deletedRefs }} label={t('deleteBranch.onlyHere')} />
   <div class="modal-footer">
     {#if force}
       <ModalWarning html={tHtml('deleteBranch.forceWarning')} />
