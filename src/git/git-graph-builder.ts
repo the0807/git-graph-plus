@@ -97,6 +97,15 @@ class PathHelper {
     return true;
   }
 
+  /**
+   * Make up for the rows above `y` that the rail passed straight down: the
+   * layout doesn't call pass() for those. A rail that was moved in the row
+   * right above is already there, or half a row further.
+   */
+  catchUp(y: number): void {
+    this.lastY = Math.max(this.lastY, y - 1);
+  }
+
   /** Path passes through this row without a commit */
   pass(x: number, y: number, halfH: number) {
     if (this.reserved) {
@@ -182,22 +191,65 @@ class PathHelper {
   }
 }
 
-function pickColor(unsolved: PathHelper[], overflow: { n: number }): number {
-  // Track used colors in a bitmask (palette is < 32 colors) instead of allocating an
-  // array + Set on every call. O(lanes), allocation-free. This runs once per new
-  // branch head and per merge parent, so it adds up on graphs with many lanes.
-  let mask = 0;
-  for (let j = 0; j < unsolved.length; j++) {
-    const c = unsolved[j].path.color;
-    if (c >= 0 && c < 32) mask |= 1 << c;
+/**
+ * The rails that go on below the current row, from left to right. What the
+ * layout reads of every rail in every row (the commit it leads to, its X) is
+ * also kept in plain number arrays: a large history has over a thousand rails
+ * side by side, and nearly all of them just go straight down.
+ */
+class Lanes {
+  readonly rails: PathHelper[] = [];
+  /** Each rail's next commit, as its row; -1 for one that isn't loaded. */
+  readonly nextRow: number[] = [];
+  /** Each rail's `lastX`. */
+  readonly x: number[] = [];
+  /** How many rails have each color. */
+  private readonly colorUse = new Array<number>(PALETTE_SIZE).fill(0);
+  /** Advances each time all colors are taken, see pickColor(). */
+  private overflow = 0;
+
+  constructor(private readonly rowOf: ReadonlyMap<string, number>) {}
+
+  push(rail: PathHelper): void {
+    this.rails.push(rail);
+    this.nextRow.push(this.rowOf.get(rail.next) ?? -1);
+    this.x.push(rail.lastX);
+    this.colorUse[rail.path.color]++;
   }
-  for (let i = 0; i < PALETTE_SIZE; i++) {
-    if ((mask & (1 << i)) === 0) return i;
+
+  /** The rail at `i` was moved or leads to another commit now. */
+  update(i: number): void {
+    this.nextRow[i] = this.rowOf.get(this.rails[i].next) ?? -1;
+    this.x[i] = this.rails[i].lastX;
   }
-  // All palette colors are in use by simultaneously-active lanes (more lanes
-  // than colors). Keep cycling through the palette instead of always returning
-  // 0, so overflow lanes stay visually distinct rather than all turning blue.
-  return overflow.n++ % PALETTE_SIZE;
+
+  /** Remove the rails at these indexes, given in ascending order. */
+  remove(indexes: readonly number[]): void {
+    const { rails, nextRow, x } = this;
+    let to = indexes[0];
+    let skip = 0;
+    for (let from = to; from < rails.length; from++) {
+      if (from === indexes[skip]) {
+        skip++;
+        this.colorUse[rails[from].path.color]--;
+        continue;
+      }
+      rails[to] = rails[from];
+      nextRow[to] = nextRow[from];
+      x[to] = x[from];
+      to++;
+    }
+    rails.length = nextRow.length = x.length = to;
+  }
+
+  /** The first color no rail has. */
+  pickColor(): number {
+    const free = this.colorUse.indexOf(0);
+    // All palette colors are in use by simultaneously-active lanes (more lanes
+    // than colors). Keep cycling through the palette instead of always returning
+    // 0, so overflow lanes stay visually distinct rather than all turning blue.
+    return free >= 0 ? free : this.overflow++ % PALETTE_SIZE;
+  }
 }
 
 // ── Main parse function (SourceGit CommitGraph.Parse port) ──
@@ -219,11 +271,13 @@ export function buildFullGraph(
     commitLeftMargin: [],
   };
 
-  const unsolved: PathHelper[] = [];
-  const ended: PathHelper[] = [];
-  // Rotating fallback index for pickColor: advances each time the palette is
-  // fully in use so overflow lanes cycle through colors instead of all reusing 0.
-  const colorOverflow = { n: 0 };
+  const rowOf = new Map<string, number>();
+  // A commit can be listed twice (a branch on a stash's commit, which also has
+  // its stash row): it goes by its first row.
+  commits.forEach(({ hash }, row) => { if (!rowOf.has(hash)) rowOf.set(hash, row); });
+  const unsolved = new Lanes(rowOf);
+  /** Indexes of the rails that end at the current row. */
+  const ended: number[] = [];
   // Track the rail (PathHelper) each dot sits on so we can backfill the dot's
   // pattern color after the loop. A rail's override may be set by a tip that
   // appears lower on the rail than commits already processed top-to-bottom;
@@ -246,7 +300,7 @@ export function buildFullGraph(
   const reserved = new Map<string, PathHelper>();
   const pinned = pinnedLanes(commits, options.pinnedBranches ?? []);
   for (const start of pinned.starts) {
-    const lane = PathHelper.reserve(start, pickColor(unsolved, colorOverflow), 4 - HALF_W + UNIT_W * (unsolved.length + 1));
+    const lane = PathHelper.reserve(start, unsolved.pickColor(), 4 - HALF_W + UNIT_W * (unsolved.rails.length + 1));
     unsolved.push(lane);
     reserved.set(start, lane);
   }
@@ -274,8 +328,8 @@ export function buildFullGraph(
   // slides left at most one lane per row instead of jumping the whole gap in a
   // single row: a multi-lane jump squeezes the curve almost flat, and every
   // rail jumping in the same row piles into one horizontal band (#84).
-  const nextLaneX = (offsetX: number, l: PathHelper) =>
-    Math.max(offsetX + UNIT_W, l.lastX - UNIT_W);
+  const nextLaneX = (offsetX: number, lastX: number) =>
+    Math.max(offsetX + UNIT_W, lastX - UNIT_W);
   // Lane slot for the rail that carries this row's commit. While the rails to
   // its left are still sliding it holds its column, so its commits stay in a
   // straight line instead of stepping left one lane per row with a wiggle at
@@ -285,18 +339,22 @@ export function buildFullGraph(
     offsetX + UNIT_W === compactX ? compactX : Math.max(offsetX + UNIT_W, l.lastX);
 
   for (const commit of commits) {
+    const row = rowOf.get(commit.hash);
     let major: PathHelper | null = null;
     offsetY += UNIT_H;
 
     let offsetX = 4 - HALF_W;
-    // Where offsetX would be if every rail so far sat in its compact slot.
-    let compactX = offsetX;
-    const maxOffsetOld = unsolved.length > 0 ? unsolved[unsolved.length - 1].lastX : offsetX + UNIT_W;
+    const { rails, nextRow, x: laneX } = unsolved;
+    const maxOffsetOld = rails.length > 0 ? laneX[rails.length - 1] : offsetX + UNIT_W;
 
-    for (const l of unsolved) {
-      if (l.next === commit.hash) {
+    for (let i = 0; i < rails.length; i++) {
+      if (nextRow[i] === row) {
+        const l = rails[i];
+        l.catchUp(offsetY);
         if (major === null) {
-          compactX += UNIT_W;
+          // Where the rail would be if every rail up to it sat in its compact
+          // slot. The rails that end here come after it, so all count.
+          const compactX = 4 - HALF_W + UNIT_W * (i + 1);
           offsetX = commitLaneX(offsetX, compactX, l);
           major = l;
           if (takeReserved(commit.hash)) {
@@ -314,28 +372,29 @@ export function buildFullGraph(
             if (major.path.unreachable && !commit.unreachable) result.paths.push(major.restart());
           } else {
             major.end(offsetX, offsetY, HALF_H);
-            ended.push(l);
+            ended.push(i);
           }
+          unsolved.update(i);
         } else {
           l.end(major.lastX, offsetY, HALF_H);
-          ended.push(l);
+          ended.push(i);
         }
       } else {
-        compactX += UNIT_W;
-        offsetX = nextLaneX(offsetX, l);
-        l.pass(offsetX, offsetY, HALF_H);
+        const lastX = laneX[i];
+        offsetX = nextLaneX(offsetX, lastX);
+        // Most rails go straight down, which leaves nothing to draw.
+        if (offsetX !== lastX) {
+          const l = rails[i];
+          l.catchUp(offsetY);
+          l.pass(offsetX, offsetY, HALF_H);
+          laneX[i] = offsetX;
+        }
       }
     }
 
-    // Remove ended paths in a single O(n) pass
     if (ended.length > 0) {
-      const toRemove = new Set(ended);
-      let w = 0;
-      for (let r = 0; r < unsolved.length; r++) {
-        if (!toRemove.has(unsolved[r])) unsolved[w++] = unsolved[r];
-      }
-      unsolved.length = w;
-      for (const e of ended) untrackNext(e);
+      for (const i of ended) untrackNext(rails[i]);
+      unsolved.remove(ended);
       ended.length = 0;
     }
 
@@ -343,7 +402,7 @@ export function buildFullGraph(
     if (major === null) {
       offsetX += UNIT_W;
       if (commit.parents.length > 0) {
-        major = new PathHelper(commit.parents[0], pickColor(unsolved, colorOverflow), { x: offsetX, y: offsetY });
+        major = new PathHelper(commit.parents[0], unsolved.pickColor(), { x: offsetX, y: offsetY });
         if (commit.unreachable) major.path.unreachable = true;
         unsolved.push(major);
         trackNext(major);
@@ -400,7 +459,7 @@ export function buildFullGraph(
       } else {
         // New path for merge parent
         offsetX += UNIT_W;
-        const l = new PathHelper(parentHash, pickColor(unsolved, colorOverflow), position, { x: offsetX, y: position.y + HALF_H });
+        const l = new PathHelper(parentHash, unsolved.pickColor(), position, { x: offsetX, y: position.y + HALF_H });
         if (commit.unreachable) l.path.unreachable = true;
         unsolved.push(l);
         trackNext(l);
@@ -429,8 +488,7 @@ export function buildFullGraph(
   // (path.lastX) rather than on their position in the `unsolved` array — the two
   // only coincidentally line up, so the array-index form bent the trailing line
   // sideways when they didn't.
-  for (let i = 0; i < unsolved.length; i++) {
-    const path = unsolved[i];
+  for (const path of unsolved.rails) {
     const endY = (commits.length - 0.5) * UNIT_H;
     if (path.path.points.length === 1 && Math.abs(path.path.points[0].y - endY) < 0.0001) continue;
     path.end(path.lastX, endY + HALF_H, HALF_H);

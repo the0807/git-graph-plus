@@ -332,6 +332,43 @@ describe('buildFullGraph lane sliding (#84)', () => {
   });
 });
 
+describe('buildFullGraph rails that go straight down', () => {
+  it('bends a rail in the row it moves in, however long it went straight before', () => {
+    // b's rail stands beside a's for rows, then slides over once a's has ended.
+    const commits = [
+      makeCommit('a1', ['a2']),
+      makeCommit('b1', ['b2']),
+      makeCommit('a2', ['a3']),
+      makeCommit('a3', ['a4']),
+      makeCommit('a4', []),
+      makeCommit('c1', []),
+      makeCommit('b2', []),
+    ];
+
+    const rail = buildFullGraph(commits).paths[1];
+
+    expect(rail.points).toEqual([
+      { x: 22, y: 1.5 },
+      { x: 22, y: 5 },
+      { x: 10, y: 6 },
+      { x: 10, y: 6.5 },
+    ]);
+  });
+
+  it('ends a rail at the first row of a commit listed twice', () => {
+    const commits = [
+      makeCommit('top', ['twice']),
+      makeCommit('twice', ['base']),
+      makeCommit('twice', ['base']),
+      makeCommit('base', []),
+    ];
+
+    const { dots } = buildFullGraph(commits);
+
+    expect(dots.map(d => d.center.x)).toEqual([10, 10, 22, 10]);
+  });
+});
+
 describe('buildFullGraph fold flags', () => {
   it('sets dot.fold from foldState', () => {
     const commits = [makeCommit('M', ['m1']), makeCommit('m1')];
