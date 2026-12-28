@@ -575,19 +575,19 @@ describe('SearchBar — reflog commits toggle (#64)', () => {
       .querySelector<HTMLButtonElement>('.reflog-btn')!;
     expect(off.classList.contains('active')).toBe(false);
     expect(off.getAttribute('aria-pressed')).toBe('false');
-    expect(off.getAttribute('aria-label')).toBe('Show reflog commits (dangling history) in the graph');
+    expect(off.getAttribute('aria-label')).toBe('Show Reflog Commits');
 
     const on = render(SearchBar, { ...baseProps, showReflogCommits: true }).container
       .querySelector<HTMLButtonElement>('.reflog-btn')!;
     expect(on.classList.contains('active')).toBe(true);
     expect(on.getAttribute('aria-pressed')).toBe('true');
-    expect(on.getAttribute('aria-label')).toBe('Hide reflog commits');
+    expect(on.getAttribute('aria-label')).toBe('Hide Reflog Commits');
   });
 
   it('explains that a filter hides reflog commits while it is on', () => {
     const btn = render(SearchBar, { ...baseProps, showReflogCommits: true, branchFilter: ['main'] }).container
       .querySelector<HTMLButtonElement>('.reflog-btn')!;
-    expect(btn.getAttribute('aria-label')).toBe('Hide reflog commits (not shown while a filter is active)');
+    expect(btn.getAttribute('aria-label')).toBe('Hide Reflog Commits (not shown while a filter is active)');
   });
 });
 
@@ -598,7 +598,7 @@ describe('SearchBar — simplify graph toggle (#95)', () => {
     expect(btn).not.toBeNull();
     expect(btn.previousElementSibling?.classList.contains('reflog-btn')).toBe(true);
     expect(btn.getAttribute('aria-pressed')).toBe('false');
-    expect(btn.getAttribute('aria-label')).toBe('Simplify graph (hide linear commits)');
+    expect(btn.getAttribute('aria-label')).toBe('Simplify Graph');
     expect(btn.textContent?.trim()).toBe('');
     expect(btn.querySelector('.codicon-fold')).not.toBeNull();
   });
@@ -608,7 +608,7 @@ describe('SearchBar — simplify graph toggle (#95)', () => {
       .querySelector<HTMLButtonElement>('.simplify-btn')!;
     expect(btn.classList.contains('active')).toBe(true);
     expect(btn.getAttribute('aria-pressed')).toBe('true');
-    expect(btn.getAttribute('aria-label')).toBe('Show full graph');
+    expect(btn.getAttribute('aria-label')).toBe('Show Full Graph');
     // On, the button unfolds the graph again, so the icon says so.
     expect(btn.querySelector('.codicon-unfold')).not.toBeNull();
     expect(btn.querySelector('.codicon-fold')).toBeNull();

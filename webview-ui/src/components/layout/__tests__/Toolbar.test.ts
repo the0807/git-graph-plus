@@ -268,9 +268,9 @@ describe('Toolbar — branch badges', () => {
     const { container } = render(Toolbar);
     const labels = [...container.querySelectorAll<HTMLButtonElement>('.toolbar-right > .toolbar-btn')]
       .map(b => b.getAttribute('aria-label'));
-    expect(labels).toContain('Fetch All (download remote changes)');
-    expect(labels).toContain('Pull (Fetch + Merge), 3 commits to pull');
-    expect(labels).toContain('Push (upload local commits), 2 commits to push');
+    expect(labels).toContain('Fetch');
+    expect(labels).toContain('Pull, 3 commits to pull');
+    expect(labels).toContain('Push, 2 commits to push');
   });
 
   it('marks a branch without an upstream, or whose upstream is gone, as unpublished', () => {

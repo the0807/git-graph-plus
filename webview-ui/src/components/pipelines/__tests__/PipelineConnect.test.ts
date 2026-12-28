@@ -24,10 +24,10 @@ function show(login: LoginOffer) {
 
 describe('PipelineConnect', () => {
   it('offers what this machine can do', () => {
-    expect(show(offer({ canSignIn: true, installed: true }))).toMatchObject({ codes: [LOGIN], buttons: ['Sign in to GitHub', 'Open in Browser', 'Copy command', 'Run in Terminal', 'Check again'] });
-    expect(show(offer())).toMatchObject({ codes: ['brew install glab', LOGIN], buttons: ['Copy command', 'Run in Terminal', 'Copy command', 'Run in Terminal', 'Check again', 'Open in Browser'] });
+    expect(show(offer({ canSignIn: true, installed: true }))).toMatchObject({ codes: [LOGIN], buttons: ['Sign in to GitHub', 'Open in Browser', 'Copy Command', 'Run in Terminal', 'Check Again'] });
+    expect(show(offer())).toMatchObject({ codes: ['brew install glab', LOGIN], buttons: ['Copy Command', 'Run in Terminal', 'Copy Command', 'Run in Terminal', 'Check Again', 'Open in Browser'] });
     expect(show(offer({ installed: true }))).toMatchObject({ codes: [LOGIN] });
-    expect(show(offer({ installed: true, canRunInTerminal: false })).buttons).toEqual(['Copy command', 'Check again', 'Open in Browser']);
+    expect(show(offer({ installed: true, canRunInTerminal: false })).buttons).toEqual(['Copy Command', 'Check Again', 'Open in Browser']);
     expect(show(offer({ install: null })).buttons[0]).toBe('Open the download page');
   });
 
@@ -36,7 +36,7 @@ describe('PipelineConnect', () => {
     const run = [...container.querySelectorAll('button')].filter(b => b.textContent!.includes('Terminal'));
     await fireEvent.click(run[0]);
     await fireEvent.click(run[1]);
-    await click('Copy command');
+    await click('Copy Command');
     expect(posted()).toEqual([
       { type: 'connectPipelines', payload: { how: 'install' } }, { type: 'connectPipelines', payload: { how: 'login' } },
       { type: 'copyToClipboard', payload: { text: 'brew install glab' } },
@@ -45,8 +45,8 @@ describe('PipelineConnect', () => {
 
   it('can\'t be asked to check twice at once', async () => {
     const { container, click } = show(offer());
-    await click('Check again');
-    const check = [...container.querySelectorAll('button')].find(b => b.textContent!.includes('Check again'))!;
+    await click('Check Again');
+    const check = [...container.querySelectorAll('button')].find(b => b.textContent!.includes('Check Again'))!;
     expect([posted(), check.disabled]).toEqual([[{ type: 'connectPipelines', payload: { how: 'retry' } }], true]);
     postFromHost('error', { message: 'x', source: 'connectPipelines' });
     await tick();

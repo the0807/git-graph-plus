@@ -228,8 +228,8 @@ describe("App - a file's history", () => {
     expect(container.querySelector('.graph-banner')!.textContent).toMatch(/File History\s*src\/a\.ts/);
     expect(container.querySelectorAll('.commit-row')).toHaveLength(3);
     expect(count(container)).toBe('1/3');
-    expect(button(container, 'Newer commit of this file').disabled).toBe(true);
-    const older = button(container, 'Older commit of this file');
+    expect(button(container, 'Newer Commit').disabled).toBe(true);
+    const older = button(container, 'Older Commit');
     await fireEvent.click(older);
     expect(uiStore.selectedCommitHash).toBe('ccccccc3');
     // From another commit it goes on from the last one of the history.

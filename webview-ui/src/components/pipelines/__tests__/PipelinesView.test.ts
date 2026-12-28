@@ -98,7 +98,7 @@ describe('PipelinesView', () => {
     expect(view.text()).toContain('takes no more requests');
     pipelineStore.data = ready([run(1)], { problem: { kind: 'offline' } });
     await tick();
-    await fireEvent.click(view.button('Check again')!);
+    await fireEvent.click(view.button('Check Again')!);
     expect(of('getPipelines')).toEqual([{}]);
   });
 
@@ -108,7 +108,7 @@ describe('PipelinesView', () => {
       const view = await show(ready(runs, { problem, login: LOGIN }));
       await fireEvent.click(view.button('Sign in to GitHub')!);
       expect(of('connectPipelines').at(-1)).toEqual({ how: 'sign-in' });
-      expect(view.button('Check again')).toBeDefined();
+      expect(view.button('Check Again')).toBeDefined();
       pipelineStore.data = ready(runs, { problem });
       await tick();
       expect(view.button('Sign in to GitHub')).toBeUndefined();

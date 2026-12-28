@@ -52,7 +52,7 @@ describe('i18n key parity', () => {
   // labels that read better untranslated.
   const sameAsEnAllowed: Record<'ko' | 'zh', readonly I18nKey[]> = {
     ko: [
-      'toolbar.history', 'toolbar.pipelines', 'toolbar.log', 'toolbar.pullDesc', 'toolbar.detachedHead',
+      'toolbar.history', 'toolbar.pipelines', 'toolbar.log', 'toolbar.detachedHead',
       'push.title', 'push.forceWithLease', 'push.force', 'push.push', 'pushTag.push', 'push.new', 'push.upstreamTag',
       'sidebar.checkout', 'graph.checkoutCommit', 'graph.cherryPickCommit', 'graph.revertCommit', 'addRemote.url', 'stash.stash', 'graph.sha', 'amend.amend',
       'rebase.title', 'rebase.rootBase', 'rebase.autosquash', 'rebaseTarget.title', 'rebaseTarget.checkout',

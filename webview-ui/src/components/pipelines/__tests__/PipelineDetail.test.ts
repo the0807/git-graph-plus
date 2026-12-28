@@ -245,7 +245,7 @@ describe('PipelineDetail', () => {
     replyToLatest('getJobLog', 'jobLog', { log: null, failed: 'expired' });
     await settle();
     expect(text()).toContain('log has expired or was deleted');
-    expect([...container.querySelectorAll('button')].some(b => b.textContent!.includes('Check again'))).toBe(false);
+    expect([...container.querySelectorAll('button')].some(b => b.textContent!.includes('Check Again'))).toBe(false);
   });
 
   it('asks to sign in where a log would be, without a login', async () => {
@@ -262,7 +262,7 @@ describe('PipelineDetail', () => {
     await settle();
     expect(text()).toContain('no log, or it was deleted');
     replyToLatest('getJobLog', 'jobLog', { log: null, failed: 'offline' });
-    await fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent!.includes('Check again'))!);
+    await fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent!.includes('Check Again'))!);
     expect(of('getJobLog')).toHaveLength(2);
     const failed = render(PipelineDetail, { data: ready([]), run: run(2), onBack: null });
     replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [], failed: 'offline' });

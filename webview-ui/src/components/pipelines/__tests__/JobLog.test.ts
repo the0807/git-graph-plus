@@ -29,11 +29,11 @@ describe('JobLog', () => {
     const { box, current, button, container } = await show(text(1000, [500, 700]), 'failed');
     expect(current()).toBe('line 500');
     expect(box.scrollTop).toBeGreaterThan(400 * 19);
-    await fireEvent.click(button('Next error'));
+    await fireEvent.click(button('Next Error'));
     expect([current(), container.querySelector('.error-count')!.textContent!.trim()]).toEqual(['line 700', 'Error 2 of 2']);
-    await fireEvent.click(button('Next error'));
+    await fireEvent.click(button('Next Error'));
     expect(current()).toBe('line 500');
-    await fireEvent.click(button('Previous error'));
+    await fireEvent.click(button('Previous Error'));
     expect(current()).toBe('line 700');
   });
 
@@ -48,7 +48,7 @@ describe('JobLog', () => {
   it('counts in a job that passed only the errors GitHub marks', async () => {
     const { container, current, button, rerender } = await show(text(100, [10, 20, 30]), 'running');
     const count = () => container.querySelector('.error-count')?.textContent!.trim();
-    await fireEvent.click(button('Previous error'));
+    await fireEvent.click(button('Previous Error'));
     expect(count()).toBe('Error 3 of 3');
     await rerender({ log: { ...text(100, [10, 20, 30]), markedErrors: [20] }, state: 'passed' });
     expect([count(), current()]).toEqual(['Error 1 of 1', 'line 20']);
@@ -81,28 +81,28 @@ describe('JobLog', () => {
     const heads = () => [...container.querySelectorAll<HTMLElement>('.step-head')];
     const height = () => container.querySelector<HTMLElement>('.log-lines')!.style.height;
     expect(height()).toBe(`${303 * 19}px`);
-    await fireEvent.click(button('Collapse all steps'));
+    await fireEvent.click(button('Collapse All Steps'));
     expect(height()).toBe(`${3 * 19}px`);
     expect(heads().map(h => [h.textContent!.trim(), h.getAttribute('aria-expanded')])).toEqual([['step 0', 'false'], ['step 1', 'false'], ['step 2', 'false']]);
     await fireEvent.click(heads()[0]);
     expect(height()).toBe(`${103 * 19}px`);
-    await fireEvent.click(button('Next error'));
+    await fireEvent.click(button('Next Error'));
     expect(current()).toBe('line 250');
     expect(height()).toBe(`${203 * 19}px`);
     expect(box.scrollTop).toBeGreaterThan(130 * 19);
-    await fireEvent.click(button('Collapse all steps'));
-    await fireEvent.click(button('Expand all steps'));
+    await fireEvent.click(button('Collapse All Steps'));
+    await fireEvent.click(button('Expand All Steps'));
     expect(height()).toBe(`${303 * 19}px`);
   });
 
   it('has nothing to fold without steps', async () => {
     const { button, container } = await show(text(10));
-    expect([button('Collapse all steps'), container.querySelector('.step-head')]).toEqual([null, null]);
+    expect([button('Collapse All Steps'), container.querySelector('.step-head')]).toEqual([null, null]);
   });
 
   it('copies the log and says when it is only the end of one', async () => {
     const { button, container } = await show({ ...text(2), truncated: true });
-    await fireEvent.click(button('Copy log'));
+    await fireEvent.click(button('Copy Log'));
     expect(globalThis.__postedMessages.at(-1)!.data).toEqual({ type: 'copyToClipboard', payload: { text: 'line 0\nline 1' } });
     expect(container.textContent).toContain('only its last 2 MB');
   });

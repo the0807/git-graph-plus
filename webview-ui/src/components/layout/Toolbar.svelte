@@ -83,23 +83,23 @@
   </div>
 
   <div class="toolbar-right">
-    <ToolbarButton icon="cloud-download" label={t('toolbar.fetchAll')} operation="fetch" onclick={openFetchFlow} />
+    <ToolbarButton icon="cloud-download" label={t('fetch.title')} operation="fetch" onclick={openFetchFlow} />
     <ToolbarButton
       icon="arrow-down"
-      label={t('toolbar.pullDesc')}
+      label={t('pull.title')}
       operation="pull"
       badge={{ count: behind, label: t('toolbar.behindCount', { count: behind }), kind: 'pull' }}
       onclick={() => openPullFlow()}
     />
     <ToolbarButton
       icon={!hasUpstream && branchStore.currentBranch ? 'cloud-upload unpublished-icon' : 'arrow-up'}
-      label={!hasUpstream && branchStore.currentBranch ? t('toolbar.publishDesc') : t('toolbar.pushDesc')}
+      label={!hasUpstream && branchStore.currentBranch ? t('toolbar.publish') : t('push.title')}
       operation="push"
       badge={{ count: ahead, label: t('toolbar.aheadCount', { count: ahead }), kind: 'push' }}
       onclick={() => openPushFlow()}
     />
     <span class="separator"></span>
-    <ToolbarButton icon="archive" label={t('toolbar.stashDesc')} onclick={() => modalStore.openStashSave()} />
+    <ToolbarButton icon="archive" label={t('stash.stash')} onclick={() => modalStore.openStashSave()} />
     <FlowMenu />
     <MoreMenu {onRefresh} />
   </div>
