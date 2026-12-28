@@ -5,7 +5,7 @@ import ConflictFilesPopover from '../ConflictFilesPopover.svelte';
 
 // Trigger content shared across tests.
 const trigger = createRawSnippet(() => ({
-  render: () => `<span class="trigger-label">Merge conflict in 2 file(s)</span>`,
+  render: () => `<span class="trigger-label">Merge conflict expected in 2 file(s)</span>`,
 }));
 
 function renderPopover(props: { files: string[] }) {
@@ -15,7 +15,7 @@ function renderPopover(props: { files: string[] }) {
 describe('ConflictFilesPopover', () => {
   it('renders the trigger content', () => {
     const { container } = renderPopover({ files: ['src/a.ts', 'src/b.ts'] });
-    expect(container.querySelector('.trigger-label')?.textContent).toBe('Merge conflict in 2 file(s)');
+    expect(container.querySelector('.trigger-label')?.textContent).toBe('Merge conflict expected in 2 file(s)');
   });
 
   it('does not show the popover until hovered', () => {
@@ -29,8 +29,8 @@ describe('ConflictFilesPopover', () => {
 
     const items = container.querySelectorAll('.conflict-files-popover__item');
     expect(items.length).toBe(2);
-    expect(items[0].textContent).toContain('src/a.ts');
-    expect(items[1].textContent).toContain('src/nested/b.ts');
+    const parts = [...items].map(item => [item.querySelector('.file-name')?.textContent, item.querySelector('.file-dir')?.textContent]);
+    expect(parts).toEqual([['a.ts', 'src'], ['b.ts', 'src/nested']]);
   });
 
   it('comes up from a trigger with no room below', async () => {
@@ -82,6 +82,45 @@ describe('ConflictFilesPopover', () => {
       await fireEvent.mouseEnter(container.querySelector('.conflict-files-popover')!);
       await vi.advanceTimersByTimeAsync(300);
       expect(container.querySelector('.conflict-files-popover')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stays after a click when the mouse leaves, until a click on it again or beside it', async () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = renderPopover({ files: ['src/a.ts'] });
+      const trigger = container.querySelector<HTMLElement>('.conflict-files-trigger')!;
+      const isOpen = () => container.querySelector('.conflict-files-popover') !== null;
+      /** As the browser does it: the press also moves the focus. */
+      const click = async () => {
+        await fireEvent.mouseEnter(trigger);
+        await fireEvent.mouseDown(trigger);
+        await fireEvent.focus(trigger);
+        await fireEvent.click(trigger);
+        await fireEvent.mouseLeave(trigger);
+        await vi.advanceTimersByTimeAsync(300);
+      };
+      await click();
+      expect(isOpen()).toBe(true);
+      // A press in the list, which takes the focus from the trigger.
+      await fireEvent.mouseDown(container.querySelector('.conflict-files-popover__item')!);
+      await fireEvent.blur(trigger);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(isOpen()).toBe(true);
+      await click();
+      expect(isOpen()).toBe(false);
+
+      await click();
+      await fireEvent.mouseDown(document.body);
+      expect(isOpen()).toBe(false);
+
+      await click();
+      const next = document.body.appendChild(document.createElement('button'));
+      await fireEvent.blur(trigger, { relatedTarget: next });
+      next.remove();
+      expect(isOpen()).toBe(false);
     } finally {
       vi.useRealTimers();
     }

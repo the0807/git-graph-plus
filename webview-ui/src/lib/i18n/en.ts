@@ -423,7 +423,7 @@ export const en = {
   'cherryPick.noCommit': 'Apply changes without committing',
   'cherryPick.pushAfter': 'Push the branch after cherry-picking',
   'cherryPick.checkingConflicts': 'Checking for cherry-pick conflicts',
-  'cherryPick.conflictWarning': 'Cherry-pick conflict in {count} file(s)',
+  'cherryPick.conflictWarning': 'Cherry-pick conflict expected in {count} file(s)',
   'cherryPick.noConflict': 'No cherry-pick conflicts',
   'cherryPick.cherryPick': 'Cherry-pick',
 
@@ -446,7 +446,7 @@ export const en = {
   'revert.noCommit': 'Apply changes without committing',
   'revert.pushAfter': 'Push the branch after reverting',
   'revert.checkingConflicts': 'Checking for revert conflicts',
-  'revert.conflictWarning': 'Revert conflict in {count} file(s)',
+  'revert.conflictWarning': 'Revert conflict expected in {count} file(s)',
   'revert.noConflict': 'No revert conflicts',
   'revert.revert': 'Revert',
 
@@ -459,7 +459,7 @@ export const en = {
   'merge.squash': 'Squash - Combine all commits into one',
   'merge.squashWarning': 'Original commits will <span class="modal-emph modal-emph--danger">not be preserved</span> in the history.',
   'merge.checkingConflicts': 'Checking for merge conflicts',
-  'merge.conflictWarning': 'Merge conflict in {count} file(s)',
+  'merge.conflictWarning': 'Merge conflict expected in {count} file(s)',
   'merge.noConflict': 'No merge conflicts',
 
   'merge.pushAfter': 'Push the current branch after a successful merge',
@@ -470,7 +470,7 @@ export const en = {
   'merge.noCommits': 'Nothing to merge: the current branch already has every commit.',
 
   'rebase.checkingConflicts': 'Checking for rebase conflicts',
-  'rebase.conflictWarning': 'Rebase conflict in {count} file(s)',
+  'rebase.conflictWarning': 'Rebase conflict expected in {count} file(s)',
   'rebase.noConflict': 'No rebase conflicts',
 
   // Rebase modal

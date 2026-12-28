@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { leaveCopy } from '../../lib/leave-copy';
+  import FileIcon from './FileIcon.svelte';
 
   interface Props {
     files: string[];
@@ -10,7 +12,9 @@
 
   let { files, children }: Props = $props();
 
-  let open = $state(false);
+  /** A click pins the list: it stays when the mouse leaves. */
+  let shown = $state<'no' | 'hovered' | 'pinned'>('no');
+  const open = $derived(shown !== 'no');
   let triggerEl: HTMLSpanElement | undefined = $state();
   let popoverEl: HTMLDivElement | undefined = $state();
   let closeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -28,13 +32,32 @@
   // popover (e.g. to scroll a long list) without it closing underneath.
   function scheduleClose() {
     clearCloseTimer();
-    closeTimer = setTimeout(() => { open = false; }, 150);
+    if (shown === 'pinned') return;
+    closeTimer = setTimeout(close, 150);
+  }
+
+  function close() {
+    clearCloseTimer();
+    shown = 'no';
   }
 
   function show() {
     if (files.length === 0) { return; }
     clearCloseTimer();
-    open = true;
+    if (!open) shown = 'hovered';
+  }
+
+  function togglePin() {
+    if (files.length === 0) return;
+    clearCloseTimer();
+    shown = shown === 'pinned' ? 'no' : 'pinned';
+  }
+
+  // A click in the list or beside it takes the focus to nothing, which is no
+  // reason to close a pinned one; Tab takes it to something else.
+  function handleBlur(e: FocusEvent) {
+    if (e.relatedTarget) close();
+    else scheduleClose();
   }
 
   // A button's keys: Enter and Space toggle the list (focus already opened
@@ -44,13 +67,12 @@
     if (files.length === 0) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      clearCloseTimer();
-      open = !open;
+      if (open) close();
+      else show();
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
       e.stopPropagation();
-      clearCloseTimer();
-      open = false;
+      close();
     }
   }
 
@@ -71,18 +93,24 @@
   });
 
   onMount(() => {
-    const onBlur = () => { open = false; };
+    const onBlur = close;
+    const onMouseDown = (e: MouseEvent) => {
+      const at = e.target as Node;
+      if (open && !triggerEl?.contains(at) && !popoverEl?.contains(at)) close();
+    };
     // Esc closes just the popover. Capture phase, before the enclosing
     // Modal's listener; preventDefault tells the Modal the key was handled.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !open) return;
       e.preventDefault();
       e.stopPropagation();
-      open = false;
+      close();
     };
+    window.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('blur', onBlur);
     window.addEventListener('keydown', onKey, true);
     return () => {
+      window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('keydown', onKey, true);
       clearCloseTimer();
@@ -101,8 +129,9 @@
   aria-expanded={files.length > 0 ? open : undefined}
   onmouseenter={show}
   onmouseleave={scheduleClose}
+  onclick={togglePin}
   onfocus={show}
-  onblur={scheduleClose}
+  onblur={handleBlur}
   onkeydown={handleKeydown}
 >
   {@render children()}
@@ -124,7 +153,12 @@
     </div>
     <ul class="conflict-files-popover__list">
       {#each files as file (file)}
-        <li class="conflict-files-popover__item">{file}</li>
+        {@const name = file.lastIndexOf('/') + 1}
+        <li class="conflict-files-popover__item" use:tooltip={ifCut(file)}>
+          <FileIcon path={file} />
+          <span class="file-name truncate">{file.slice(name)}</span>
+          {#if name > 0}<span class="file-dir truncate">{file.slice(0, name - 1)}</span>{/if}
+        </li>
       {/each}
     </ul>
   </div>
@@ -151,13 +185,13 @@
     padding: 0.8rem 1rem;
     min-width: 22rem;
     max-width: 42rem;
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
     color: var(--text-primary);
     pointer-events: auto;
   }
 
   .conflict-files-popover__header {
-    font-size: 0.85em;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-secondary);
     margin-bottom: 0.6rem;
@@ -173,11 +207,21 @@
     overflow-y: auto;
   }
 
+  /* As a row of the Changes tab's list. */
   .conflict-files-popover__item {
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 0.95em;
-    line-height: 1.6;
-    word-break: break-all;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.4rem;
+  }
+
+  .file-name { min-width: 0; }
+
+  .file-dir {
+    /* Only the room the name leaves: a shrinking one would cut the name too. */
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.9em;
     color: var(--text-secondary);
   }
 </style>

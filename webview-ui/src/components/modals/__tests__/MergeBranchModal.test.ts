@@ -119,8 +119,8 @@ describe('MergeBranchModal', () => {
     expect(container.querySelector('.modal-status.is-warning')).not.toBeNull();
     expect(container.querySelector('.modal-status .spinner')).toBeNull();
     await fireEvent.mouseEnter(container.querySelector('.conflict-files-trigger')!);
-    const items = container.querySelectorAll('.conflict-files-popover__item');
-    expect(Array.from(items).map(i => i.textContent)).toEqual(['src/a.ts', 'src/b.ts']);
+    const items = container.querySelectorAll('.conflict-files-popover__item .file-name');
+    expect(Array.from(items).map(i => i.textContent)).toEqual(['a.ts', 'b.ts']);
   });
 });
 

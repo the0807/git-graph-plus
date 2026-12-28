@@ -425,7 +425,7 @@ export const zh: Record<I18nKey, string> = {
   'cherryPick.noCommit': '应用更改但不 commit',
   'cherryPick.pushAfter': 'Cherry-pick 后 push 分支',
   'cherryPick.checkingConflicts': '正在检查 Cherry-pick 冲突',
-  'cherryPick.conflictWarning': 'Cherry-pick 冲突 {count} 个文件',
+  'cherryPick.conflictWarning': 'Cherry-pick 预计冲突 {count} 个文件',
   'cherryPick.noConflict': '无 Cherry-pick 冲突',
   'cherryPick.cherryPick': 'Cherry-pick',
 
@@ -448,7 +448,7 @@ export const zh: Record<I18nKey, string> = {
   'revert.noCommit': '应用更改但不 commit',
   'revert.pushAfter': 'Revert 后 push 分支',
   'revert.checkingConflicts': '正在检查 Revert 冲突',
-  'revert.conflictWarning': 'Revert 冲突 {count} 个文件',
+  'revert.conflictWarning': 'Revert 预计冲突 {count} 个文件',
   'revert.noConflict': '无 Revert 冲突',
   'revert.revert': 'Revert',
 
@@ -461,7 +461,7 @@ export const zh: Record<I18nKey, string> = {
   'merge.squash': 'Squash - 将所有 commit 合为一个',
   'merge.squashWarning': '原始 commit 在历史中<span class="modal-emph modal-emph--danger">将不会被保留</span>。',
   'merge.checkingConflicts': '正在检查 Merge 冲突',
-  'merge.conflictWarning': 'Merge 冲突 {count} 个文件',
+  'merge.conflictWarning': 'Merge 预计冲突 {count} 个文件',
   'merge.noConflict': '无 Merge 冲突',
 
   'merge.pushAfter': 'Merge 成功后 push 当前分支',
@@ -472,7 +472,7 @@ export const zh: Record<I18nKey, string> = {
   'merge.noCommits': '没有需要 merge 的 commit：当前分支已包含所有 commit。',
 
   'rebase.checkingConflicts': '正在检查 Rebase 冲突',
-  'rebase.conflictWarning': 'Rebase 冲突 {count} 个文件',
+  'rebase.conflictWarning': 'Rebase 预计冲突 {count} 个文件',
   'rebase.noConflict': '无 Rebase 冲突',
 
   // Rebase modal

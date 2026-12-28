@@ -425,7 +425,7 @@ export const ko: Record<I18nKey, string> = {
   'cherryPick.noCommit': 'Commit 없이 변경 사항만 적용',
   'cherryPick.pushAfter': 'Cherry-pick 후 브랜치 push',
   'cherryPick.checkingConflicts': 'Cherry-pick 충돌 확인 중',
-  'cherryPick.conflictWarning': 'Cherry-pick 시 파일 {count}개에서 충돌 발생',
+  'cherryPick.conflictWarning': 'Cherry-pick 시 파일 {count}개에서 충돌 예상',
   'cherryPick.noConflict': 'Cherry-pick 시 충돌 없음',
   'cherryPick.cherryPick': 'Cherry-pick',
 
@@ -448,7 +448,7 @@ export const ko: Record<I18nKey, string> = {
   'revert.noCommit': 'Commit 없이 변경 사항만 적용',
   'revert.pushAfter': 'Revert 후 브랜치 push',
   'revert.checkingConflicts': 'Revert 충돌 확인 중',
-  'revert.conflictWarning': 'Revert 시 파일 {count}개에서 충돌 발생',
+  'revert.conflictWarning': 'Revert 시 파일 {count}개에서 충돌 예상',
   'revert.noConflict': 'Revert 시 충돌 없음',
   'revert.revert': 'Revert',
 
@@ -461,7 +461,7 @@ export const ko: Record<I18nKey, string> = {
   'merge.squash': 'Squash - 모든 commit을 하나로 합침',
   'merge.squashWarning': '원본 commit이 히스토리에 <span class="modal-emph modal-emph--danger">보존되지 않습니다</span>.',
   'merge.checkingConflicts': 'Merge 충돌 확인 중',
-  'merge.conflictWarning': 'Merge 시 파일 {count}개에서 충돌 발생',
+  'merge.conflictWarning': 'Merge 시 파일 {count}개에서 충돌 예상',
   'merge.noConflict': 'Merge 시 충돌 없음',
 
   'merge.pushAfter': 'Merge 성공 후 현재 브랜치 push',
@@ -472,7 +472,7 @@ export const ko: Record<I18nKey, string> = {
   'merge.noCommits': 'Merge할 commit이 없습니다. 현재 브랜치에 이미 모두 있습니다.',
 
   'rebase.checkingConflicts': 'Rebase 충돌 확인 중',
-  'rebase.conflictWarning': 'Rebase 시 파일 {count}개에서 충돌 발생',
+  'rebase.conflictWarning': 'Rebase 시 파일 {count}개에서 충돌 예상',
   'rebase.noConflict': 'Rebase 시 충돌 없음',
 
   // Rebase modal
