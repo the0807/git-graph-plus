@@ -241,7 +241,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 > [!Tip]
 > 더 나은 사용 경험을 위해 아래 VS Code 설정을 활성화하는 것을 권장합니다.
-> - `git.autofetch: true` - 모든 리모트에서 주기적으로 fetch하여 그래프를 최신 상태로 유지
+> - `git.autofetch: true` - 기본 리모트에서 주기적으로 fetch하여 그래프를 최신 상태로 유지 (`all`이면 모든 리모트)
 > - `git.fetchPrune: true` - Fetch 시 삭제된 리모트 브랜치를 정리하여 그래프를 깔끔하게 유지
 
 ### Orca
@@ -260,6 +260,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **SSH 작업 공간** | 사이드바 패널에서 `~/.ssh/config`의 서버를 한 번 선택합니다. 비밀번호 없이 로그인되는 키나 agent가 필요합니다. 외부 diff 도구와 파일 관리자에서 보기는 로컬 리포지토리에서만 됩니다. Windows 서버와 페어링한 Orca 서버는 지원하지 않습니다. |
 | **WSL 작업 공간** | 로컬처럼 설정 없이 열립니다. 배포판에 Git이 설치되어 있어야 합니다. 외부 diff 도구는 쓸 수 없고, Git Graph+ 밖에서 바뀐 내용은 약 5초 안에 표시됩니다. |
 | **리모트 로그인** | Git Graph+가 비밀번호를 물어볼 수 없으므로 Git credential helper나 SSH agent를 사용합니다 |
+| **자동 fetch** | Orca에는 없는 기능이라 내장되어 있습니다. 그래프가 보이는 동안 3분마다 기본 리모트에서 fetch하고, 리모트에서 삭제된 브랜치의 추적 브랜치도 정리합니다. 남겨 두려면 `git config --global fetch.prune false`를 실행합니다. 플러그인 설정의 **Auto Fetch**와 **Auto Fetch Period**에서 바꿀 수 있습니다. SSH agent가 키를 쓸 때마다 승인을 요청한다면 fetch할 때마다 승인 창이 뜨니, **Auto Fetch**를 끄거나 주기를 늘리세요. |
 | **Pipelines** | GitHub 로그인 버튼이 없으므로 `gh`, `glab` 또는 Git에 저장된 로그인을 사용합니다. SSH와 WSL 작업 공간에서도 `gh`와 `glab`은 이 컴퓨터에 있어야 합니다. |
 | **충돌** | 충돌 파일은 Orca 편집기에서 열리며, 3-way 병합 화면은 없습니다 |
 | **파일 미리보기** | Orca에는 플러그인이 파일의 미리보기를 여는 방법이 없어 지원하지 않습니다 |

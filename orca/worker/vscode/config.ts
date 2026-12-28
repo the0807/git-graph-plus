@@ -1,4 +1,5 @@
 import packageJson from '../../../package.json';
+import ownSettings from '../../own-settings.json';
 import { EventEmitter } from './events';
 import type { Uri } from './uri';
 
@@ -19,11 +20,12 @@ export interface WorkspaceConfiguration {
   update(section: string, value: unknown, target?: ConfigurationTarget | boolean | null): Promise<void>;
 }
 
-const defaults = new Map<string, unknown>(
-  [packageJson.contributes.configuration].flat()
+const defaults = new Map<string, unknown>([
+  ...[packageJson.contributes.configuration].flat()
     .flatMap(group => Object.entries(group.properties))
     .map(([key, schema]): [string, unknown] => [key, schema.default]),
-);
+  ...ownSettings.map((setting): [string, unknown] => [`gitGraphPlus.${setting.key}`, setting.default]),
+]);
 
 /** The values set in Orca (../settings.ts), by full name. */
 let values: ReadonlyMap<string, unknown> = new Map();

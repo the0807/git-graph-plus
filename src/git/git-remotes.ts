@@ -1,11 +1,22 @@
 import { autostashArgs } from './autostash';
 import { GitError, RefusedError } from './git-error';
 import { hasControlChars } from './control-chars';
+import { readConfigValue } from './config-value';
 import { parseRemoteHost } from './commit-link-rules';
 import type { ExecOptions } from './git-host';
 import { headRef, remoteBranchRef } from './ref-names';
 import { readTagClashes } from './tag-clash';
 import type { TagSync } from './tag-sync';
+import type { BranchInfo } from './types';
+import { mainRemote, trackedOnRemote } from './upstream-ref';
+
+/** Makes git fail where it would ask for a login: the user pressed nothing
+ *  that would explain a prompt. */
+const NEVER_ASK = {
+  args: ['-c', 'credential.interactive=never'],
+  // Empty, not unset: git then asks no program, whatever core.askPass says.
+  env: { GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never' },
+};
 
 /** The git access GitRemotes needs, provided by GitService. */
 export interface RemotesGitHost {
@@ -15,6 +26,9 @@ export interface RemotesGitHost {
   assertSafeRef(ref: string, context: string): void;
   /** Drop the cached remote names after adding or removing a remote. */
   invalidateRemoteNames(): void;
+  branches(): Promise<BranchInfo[]>;
+  getRemoteNames(): Promise<string[]>;
+  longTimeoutMs(): number;
 }
 
 /**
@@ -57,6 +71,27 @@ export class GitRemotes {
       if (!onlyClashes) throw err;
       return { keptTags: tags };
     }
+  }
+
+  /**
+   * A fetch the user didn't ask for, of every remote or of the default one:
+   * the current branch's, else the main one. It prunes, as the user's own
+   * Fetch does, unless git's config says otherwise, and never asks for a login.
+   */
+  async fetchQuietly(from: 'default' | 'all'): Promise<void> {
+    const remotes = await this.git.getRemoteNames();
+    if (remotes.length === 0) return;
+    const remote = from === 'all' ? '--all' : await this.defaultRemote(remotes);
+    if (from !== 'all') this.git.assertSafeRef(remote, 'fetch');
+    // In the config rather than `--prune`, which would override a remote's own setting.
+    const prune = await readConfigValue(this.git, 'fetch.prune') === null ? ['-c', 'fetch.prune=true'] : [];
+    await this.git.exec([...NEVER_ASK.args, ...prune, 'fetch', remote], { env: NEVER_ASK.env, timeout: this.git.longTimeoutMs() });
+  }
+
+  private async defaultRemote(remotes: string[]): Promise<string> {
+    const tracked = trackedOnRemote((await this.git.branches()).find(b => b.current), remotes);
+    if (tracked && remotes.includes(tracked.remote)) return tracked.remote;
+    return mainRemote(remotes, await readConfigValue(this.git, 'checkout.defaultRemote'))!;
   }
 
   async pull(remote?: string, branch?: string, options?: { rebase?: boolean; autostash?: boolean }): Promise<string> {
@@ -116,19 +151,12 @@ export class GitRemotes {
     return raw.trim();
   }
 
-  /**
-   * The login git's credential helper keeps for a web address, or null. Never
-   * asks for one: the user pressed nothing that would explain a prompt.
-   */
+  /** The login git's credential helper keeps for a web address, or null. Never asks for one. */
   async savedLogin(url: string): Promise<{ username: string; password: string } | null> {
     if (hasControlChars(url)) throw new Error('Not a web address');
     let answer: string;
     try {
-      answer = await this.git.exec(['-c', 'credential.interactive=never', 'credential', 'fill'], {
-        stdin: `url=${url}\n\n`,
-        // Empty, not unset: git then asks no program, whatever core.askPass says.
-        env: { GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never' },
-      });
+      answer = await this.git.exec([...NEVER_ASK.args, 'credential', 'fill'], { stdin: `url=${url}\n\n`, env: NEVER_ASK.env });
     } catch {
       // How git says that it has none.
       return null;

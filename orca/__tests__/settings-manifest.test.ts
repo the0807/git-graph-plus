@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import nls from '../../package.nls.json';
 import pkg from '../../package.json';
+import ownSettings from '../own-settings.json';
 import { createSettings } from '../settings-manifest.mjs';
 import { JSON_SETTINGS } from '../worker/settings';
 
@@ -8,9 +9,9 @@ const settings = createSettings(pkg, nls);
 const byKey = new Map(settings.map(s => [s.key, s]));
 
 describe('createSettings', () => {
-  it('offers every setting of the extension', () => {
+  it('offers every setting of the extension, and the plugin\'s own', () => {
     const own = pkg.contributes.configuration.flatMap(group => Object.keys(group.properties)).map(key => key.replace('gitGraphPlus.', ''));
-    expect([...byKey.keys()].sort()).toEqual(own.sort());
+    expect([...byKey.keys()].sort()).toEqual([...own, ...ownSettings.map(({ key }) => key)].sort());
     expect(settings.length).toBeLessThanOrEqual(64);
   });
 

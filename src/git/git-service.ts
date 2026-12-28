@@ -31,6 +31,7 @@ import { GitOperation } from './git-operation';
 import { GitSignatures } from './git-signatures';
 import { GitRefs } from './git-refs';
 import { GitStatus } from './git-status';
+import { NetworkTurns } from './network-turns';
 import { SharedReads } from './shared-reads';
 import { GitReflog } from './git-reflog';
 import { GitUndo } from './git-undo';
@@ -58,6 +59,7 @@ export class GitService {
   private warningHandler: ((message: string) => void) | null = null;
   private authRetryHandler: ((remote?: string) => Promise<boolean>) | null = null;
   private readonly sharedReads: SharedReads;
+  private readonly network: NetworkTurns;
 
   private readonly host: GitHost;
   private readonly refs: GitRefs;
@@ -92,6 +94,7 @@ export class GitService {
     // What all instances share is kept per repository: a path can be on several machines.
     const repoKey = `${repoHost.id}\0${repoPath}`;
     this.sharedReads = new SharedReads(repoKey);
+    this.network = new NetworkTurns(repoKey);
     // Each call goes back through `this`, so a test that stubs exec (or
     // branches, ...) on this instance reaches every module.
     this.host = {
@@ -99,7 +102,7 @@ export class GitService {
       repoHost,
       fallbackEncoding: () => this.fallbackEncoding,
       exec: (...args) => this.exec(...args),
-      execWithAuthRetry: (args, remote) => this.execWithAuthRetry(args, remote),
+      execWithAuthRetry: (args, remote) => this.network.forUser(() => this.execWithAuthRetry(args, remote)),
       assertSafeRef: (ref, context) => this.assertSafeRef(ref, context),
       assertSafePath: (path, context) => this.assertSafePath(path, context),
       assertSafeArgPath: (path, context) => this.assertSafeArgPath(path, context),
@@ -428,6 +431,9 @@ export class GitService {
 
   // --- Remotes (see GitRemotes) ---
   fetch(...args: Parameters<GitRemotes['fetch']>): ReturnType<GitRemotes['fetch']> { return this.remoteOps.fetch(...args); }
+  /** See GitRemotes.fetchQuietly. False when it was left out, as the user is
+   *  fetching, pulling or pushing. */
+  fetchInBackground(from: 'default' | 'all'): Promise<boolean> { return this.network.inBackground(() => this.remoteOps.fetchQuietly(from)); }
   tagClashes(...args: Parameters<TagSync['clashes']>): ReturnType<TagSync['clashes']> { return this.tagSync.clashes(...args); }
   tagPushCheck(commit: string, remotes: readonly string[]): ReturnType<typeof checkTagPush> { return checkTagPush(this.host, commit, remotes); }
   replaceTags(...args: Parameters<TagSync['replace']>): ReturnType<TagSync['replace']> { return this.tagSync.replace(...args); }

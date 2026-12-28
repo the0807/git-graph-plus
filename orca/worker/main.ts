@@ -11,6 +11,7 @@ import { errorMessageOf } from '../../src/utils/error-message';
 import { initL10n } from '../../src/utils/l10n';
 import { setLogSink } from '../../src/utils/log';
 import { samePath } from '../../src/utils/path';
+import { AutoFetch } from './auto-fetch';
 import { userCacheDir } from './cache-dir';
 import { PostQueue, WorkerChannel } from './channel';
 import { GraphTabs, placeOfScope } from './graph-tabs';
@@ -79,7 +80,9 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
   ) => orca.panels.handle(name, (input, context) => handler(input as Requests[K]['input'], context));
 
   const sessions = new Sessions();
+  const autoFetch = new AutoFetch(sessions);
   endSessions = () => {
+    autoFetch.dispose();
     sessions.dispose();
     servers.dispose();
     wsl.dispose();

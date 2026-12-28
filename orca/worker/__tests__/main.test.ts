@@ -157,6 +157,19 @@ describe('the graph tab', () => {
     }, { timeout: 25_000, interval: 2_500 });
   });
 
+  it('shows what was merged on the remote by itself', async () => {
+    commit(repo, 'one');
+    const remote = join(root, 'remote.git');
+    runGit(root, ['clone', '-q', '--bare', repo, remote]);
+    runGit(repo, ['remote', 'add', 'upstream', remote]);
+    const merged = runGit(remote, ['-c', 'user.name=A', '-c', 'user.email=a@example.com', 'commit-tree', '-p', 'main', '-m', 'merged on the web', 'main^{tree}']).trim();
+    runGit(remote, ['update-ref', 'refs/heads/main', merged]);
+    const orca = await start('local', {}, { autoFetch: 'true' });
+    await orca.open('s1');
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(JSON.stringify(orca.ofType('s1', 'fullRefresh'))).toContain('merged on the web'));
+  });
+
   it('says when an action has finished, also a failed one, but not for a view request', async () => {
     commit(repo, 'one');
     runGit(repo, ['tag', 'v1']);

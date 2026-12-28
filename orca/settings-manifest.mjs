@@ -1,3 +1,7 @@
+// Settings only the plugin has, for what VS Code's own ones do there
+// (`git.autofetch`, `git.autofetchPeriod`).
+import ownSettings from './own-settings.json' with { type: 'json' };
+
 /** The most settings Orca takes from one plugin. */
 const MAX_SETTINGS = 64;
 
@@ -28,6 +32,7 @@ const CHOICES = {
   'commitDetails.defaultTab': { commit: 'Commit (message, author, signature)', changes: 'Changes (changed files and diff)' },
   'commitDetails.layout': { tabs: 'Tabs (details and changed files apart)', combined: 'Combined (details and changed files side by side)' },
   'interactiveRebase.mode': { ui: 'UI (built-in editor)', classic: 'Classic (git rebase -i in a terminal)' },
+  autoFetch: { true: 'On (the default remote)', all: 'On (all remotes)', false: 'Off' },
   'defaults.push.force': { none: 'None', 'with-lease': 'With lease (--force-with-lease)', force: 'Force (--force)' },
   'defaults.merge.mode': { default: 'Default (fast-forward when possible)', 'no-ff': 'No-ff (always create a merge commit)', squash: 'Squash' },
   'defaults.dragMerge.mode': { default: 'Default (fast-forward when possible)', 'no-ff': 'No-ff (always create a merge commit)', squash: 'Squash' },
@@ -57,7 +62,7 @@ const plain = markdown => markdown
   .replace(/\*\*|`/g, '');
 
 /**
- * The extension's settings as `contributes.settings`. Orca doesn't translate
+ * The extension's settings, and the plugin's own, as `contributes.settings`. Orca doesn't translate
  * them, so they are in English.
  * @param {{ contributes: { configuration: Array<{ properties: Record<string, any> }> } }} pkg
  * @param {Record<string, string>} nls package.nls.json
@@ -81,6 +86,11 @@ export function createSettings(pkg, nls) {
       ...(schema.maximum !== undefined && { maximum: schema.maximum }),
     };
   });
+  const own = ownSettings.map(setting => ({
+    ...setting, title: settingTitle(setting.key), ...(setting.enum && { enumLabels: choiceLabels(setting.key, setting.enum) }),
+  }));
+  // Next to the setting about refreshing.
+  settings.splice(settings.findIndex(({ key }) => key === 'autoRefresh') + 1, 0, ...own);
   if (settings.length > MAX_SETTINGS) throw new Error(`${settings.length} settings, but Orca takes at most ${MAX_SETTINGS}`);
   return settings;
 }

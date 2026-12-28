@@ -40,6 +40,39 @@ describe.each([[['origin1']], [['origin1', 'origin2']]])('GitService integration
   });
   afterEach(() => { repo.cleanup(); Object.values(remotes).forEach(r => r.cleanup()); });
 
+  it('fetches in the background from the current branch\'s remote, else the main one, or from all', async () => {
+    for (const name of names) await svc.push(name, 'main');
+    const fetched = async (from: 'default' | 'all') => {
+      for (const name of names) runGit(repo.path, ['update-ref', '-d', `refs/remotes/${name}/main`]);
+      expect(await svc.fetchInBackground(from)).toBe(true);
+      return runGit(repo.path, ['for-each-ref', '--format=%(refname:lstrip=2)', 'refs/remotes/*/main']).trim().split('\n');
+    };
+    expect(await fetched('default')).toEqual([`${names[0]}/main`]);
+    runGit(repo.path, ['config', 'checkout.defaultRemote', last]);
+    expect(await fetched('default')).toEqual([`${last}/main`]);
+    runGit(repo.path, ['config', '--unset', 'checkout.defaultRemote']);
+    runGit(repo.path, ['config', 'branch.main.remote', last]);
+    runGit(repo.path, ['config', 'branch.main.merge', 'refs/heads/main']);
+    expect(await fetched('default')).toEqual([`${last}/main`]);
+    expect(await fetched('all')).toEqual(names.map(name => `${name}/main`));
+  });
+
+  it('prunes in the background unless fetch.prune or the remote\'s own setting is off', async () => {
+    const [name] = names;
+    await svc.push(name, 'main');
+    const isKept = async (...config: string[][]) => {
+      for (const [key, value] of config) runGit(repo.path, ['config', key, value]);
+      runGit(repo.path, ['update-ref', `refs/remotes/${name}/merged`, 'HEAD']);
+      await svc.fetchInBackground('default');
+      return runGit(repo.path, ['for-each-ref', `refs/remotes/${name}/merged`]) !== '';
+    };
+    expect(await isKept()).toBe(false);
+    expect(await isKept([`remote.${name}.prune`, 'false'])).toBe(true);
+    expect(await isKept([`remote.${name}.prune`, 'true'])).toBe(false);
+    runGit(repo.path, ['config', '--unset', `remote.${name}.prune`]);
+    expect(await isKept(['fetch.prune', 'false'])).toBe(true);
+  });
+
   it('pushes, fetches and pulls on the remote named', async () => {
     await svc.push(last, 'main', { setUpstream: true });
     expect(refs(last)).toEqual(['refs/heads/main']);

@@ -24,7 +24,8 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
   const handlers = new Map<string, (input: unknown, context: PanelRequestContext) => unknown>();
   const commands = new Map<string, () => unknown>();
   const storage = new Map(Object.entries(stored));
-  const settings = new Map(Object.entries(initialSettings));
+  // An automatic fetch would come in between; its own test turns it on.
+  const settings = new Map<string, JsonValue>(Object.entries({ autoFetch: 'false', ...initialSettings }));
   const settingListeners: Array<(change: { key: string }) => unknown> = [];
   const violations: string[] = [];
   const calls: Array<[string, unknown]> = [];
