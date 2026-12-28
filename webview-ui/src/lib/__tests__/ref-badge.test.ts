@@ -1,10 +1,15 @@
 import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
 import { describe, it, expect } from 'vitest';
-import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../ref-badge';
+import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refKey, refLabel } from '../ref-badge';
 import type { Ref } from '../types';
 
 const ref = (type: Ref['type'], name: string, remote = ''): Ref =>
   (type === 'remote-branch' ? { type, name, remote } : { type, name });
+
+it('refKey stays the same for a branch as it is checked out, and tells the kinds apart', () => {
+  expect(refKey(ref('head', 'main'))).toBe(refKey(ref('branch', 'main')));
+  expect(new Set([ref('branch', 'v1'), ref('tag', 'v1'), ref('remote-branch', 'v1', 'origin')].map(refKey)).size).toBe(3);
+});
 
 describe('refLabel', () => {
   it('prefixes a remote branch with its remote', () => {

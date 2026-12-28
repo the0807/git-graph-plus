@@ -20,6 +20,12 @@ export function refLabel(ref: Ref): string {
   return ref.type === 'remote-branch' ? remoteBranchName(ref) : ref.name;
 }
 
+/** Names a badge in a list. A branch keeps it when it is checked out or left,
+ *  so that its badge can show the change (fillAsHead). */
+export function refKey(ref: Ref): string {
+  return `${ref.type === 'head' ? 'branch' : ref.type}:${refLabel(ref)}`;
+}
+
 /** Whether `ref` is a remote's symbolic HEAD (`origin/HEAD`): an alias of
  *  another remote branch, so no list or menu shows it as a ref of its own. */
 export function isRemoteHead(ref: Ref): boolean {

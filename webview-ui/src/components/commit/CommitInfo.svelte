@@ -9,7 +9,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { signerDisplay } from '../../lib/signer-display';
   import { showInGraph } from '../../lib/show-in-graph';
-  import { detailRefs } from '../../lib/ref-badge';
+  import { detailRefs, refKey } from '../../lib/ref-badge';
   import { tooltip } from '../../lib/actions/tooltip';
   import RefBadge from '../common/RefBadge.svelte';
   import CommitMessage, { type MessageOverride } from './CommitMessage.svelte';
@@ -47,7 +47,7 @@
       <div class="meta-row">
         <span class="meta-label">{t('details.refs')}</span>
         <span class="meta-value refs">
-          {#each shownRefs as ref}
+          {#each shownRefs as ref (refKey(ref))}
             <RefBadge {ref} {laneColor} />
           {/each}
         </span>

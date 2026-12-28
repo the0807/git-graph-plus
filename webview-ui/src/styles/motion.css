@@ -138,6 +138,32 @@
 
 .motion-bar { animation: bar-in var(--motion-bar) ease-out; }
 
+/* A ref badge as its branch is checked out, and as another one is
+   (lib/actions/fill-as-head.ts): the color spreads from the icon's block, or
+   goes back to it. */
+@property --badge-fill {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes badge-fill {
+  from { --badge-fill: var(--badge-mark-width, 0px); color: var(--vscode-strongForeground, var(--vscode-foreground, #fff)); border-color: var(--fill-strong); }
+  to { --badge-fill: 100%; }
+}
+@keyframes badge-drain {
+  from { --badge-fill: 100%; color: var(--badge-ink); border-color: var(--badge-color); }
+  to { --badge-fill: var(--badge-mark-width, 0px); }
+}
+/* Over the look of .badge-head, which has the color all over. */
+body .ref-badge.ref-badge:is(.motion-fill, .motion-drain) {
+  background:
+    linear-gradient(var(--badge-over), var(--badge-over)),
+    linear-gradient(to right, var(--badge-color) var(--badge-fill), transparent 0),
+    linear-gradient(var(--fill), var(--fill)), var(--bg-primary);
+}
+.motion-fill { animation: badge-fill var(--motion-panel) ease-out; }
+.motion-drain { animation: badge-drain var(--motion-panel) ease-out; }
+
 /* HEAD's row after a jump to it or a new commit there, which leave the selection
    where it is. The tint lies over the row, so it shows on a selected or marked one too, and lets
    the row's text through. */
@@ -153,7 +179,7 @@
 
 /* With gitGraphPlus.animations off, or the OS "reduce motion" setting on
    (lib/motion.svelte.ts). Not the tint of HEAD's row: it says where a jump went. */
-.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-open, .motion-tip, .motion-wait, .motion-bar) { animation: none; }
+.no-motion :is(.motion-popup, .motion-panel, .motion-overlay, .motion-dialog, .motion-content, .motion-open, .motion-tip, .motion-wait, .motion-bar, .motion-fill, .motion-drain) { animation: none; }
 .no-motion :is(.motion-chevron, .motion-turn) { transition: none; }
 /* Without the fade, but no sooner. */
 .no-motion .motion-dim { transition-duration: 0s; }

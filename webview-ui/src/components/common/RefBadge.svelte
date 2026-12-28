@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fillAsHead } from '../../lib/actions/fill-as-head';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { Ref } from '../../lib/types';
   import { isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../../lib/ref-badge';
@@ -17,6 +18,7 @@
   class="ref-badge"
   class:badge-head={ref.type === 'head'}
   style="--badge-color: {refBadgeColor(ref, worktree, laneColor)};"
+  use:fillAsHead={ref.type === 'head'}
   use:tooltip={ref.type === 'remote-branch' && ref.remote ? withRemoteAddress(refLabel(ref), ref.remote) : ifCut(refLabel(ref))}
 >
   <span class="badge-mark">

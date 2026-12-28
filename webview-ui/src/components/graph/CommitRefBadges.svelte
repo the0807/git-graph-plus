@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { fillAsHead } from '../../lib/actions/fill-as-head';
   import { tooltip } from '../../lib/actions/tooltip';
   import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { t } from '../../lib/i18n/index.svelte';
-  import { graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../../lib/ref-badge';
+  import { graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refKey, refLabel } from '../../lib/ref-badge';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { BranchInfo, Commit, Ref } from '../../lib/types';
@@ -44,7 +45,7 @@
   const worktreeBranches = $derived(branchStore.worktreeBranches);
 </script>
 
-{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream) as { ref, cloudUpstream }}
+{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream) as { ref, cloudUpstream } (refKey(ref))}
     {@const isWtBranch = isWorktreeRef(ref, worktreeBranches)}
     <span
       class="ref-badge"
@@ -53,6 +54,7 @@
       data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
       class:drag-over={drag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
       onpointerdown={(e) => { if (ref.type === 'branch' || ref.type === 'head') drag.pointerDown(e, ref.name); }}
+      use:fillAsHead={ref.type === 'head'}
       use:tooltip={badgeTip(ref)}
       onclick={(e) => clicks.badge(e, ref)}
       ondblclick={(e) => clicks.badgeDouble(e, commit, ref)}
