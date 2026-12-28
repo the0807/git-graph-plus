@@ -86,67 +86,87 @@ export function dynamicProgrammingDiff(a: CharSequence, b: CharSequence): Sequen
   return out.reverse();
 }
 
-class SnakePath {
-  constructor(readonly prev: SnakePath | null, readonly x: number, readonly y: number, readonly length: number) {}
-}
-
-/** Myers' O(ND) diff, for blocks too large for the quadratic algorithm. */
+/**
+ * Myers' O(ND) diff, for blocks too large for the quadratic algorithm. It keeps
+ * its state in typed arrays: with a Map per diagonal and an object per run of
+ * equal characters, one block took up to 65 ms.
+ */
 export function myersDiff(a: CharSequence, b: CharSequence, budget: WordDiffBudget): SequenceDiff[] | null {
   if (a.length === 0 || b.length === 0) return trivialDiff(a, b);
+  const n = a.length;
+  const m = b.length;
+  const left = a.elements;
+  const right = b.elements;
   const limit = Math.min(MAX_BLOCK_STEPS, budget.steps);
   let steps = 0;
-  const slide = (x: number, y: number) => {
-    while (x < a.length && y < b.length && a.getElement(x) === b.getElement(y)) {
-      x++;
-      y++;
-    }
-    return x;
-  };
-  const maxX = new Map<number, number>();
-  const paths = new Map<number, SnakePath | null>();
-  maxX.set(0, slide(0, 0));
-  paths.set(0, maxX.get(0) === 0 ? null : new SnakePath(null, 0, 0, maxX.get(0)!));
 
-  let k: number;
+  // By diagonal k = x - y, which stays within -(m + 1) and n + 1: the furthest
+  // x reached, and the last run of equal characters on the way there.
+  const origin = m + 1;
+  const maxX = new Int32Array(n + m + 3);
+  const lastRun = new Int32Array(n + m + 3);
+  // The runs, by number; 0 is none. `runPrev` is the run before it.
+  const runPrev = [0];
+  const runX = [0];
+  const runY = [0];
+  const runLength = [0];
+  const addRun = (prev: number, x: number, y: number, length: number) => {
+    runPrev.push(prev);
+    runX.push(x);
+    runY.push(y);
+    return runLength.push(length) - 1;
+  };
+
+  let start = 0;
+  while (start < n && start < m && left[start] === right[start]) start++;
+  maxX[origin] = start;
+  if (start > 0) lastRun[origin] = addRun(0, 0, 0, start);
+
+  let run: number;
   let d = 0;
   loop: for (;;) {
     d++;
-    const lowerBound = -Math.min(d, b.length + (d % 2));
-    const upperBound = Math.min(d, a.length + (d % 2));
+    const lowerBound = -Math.min(d, m + (d % 2));
+    const upperBound = Math.min(d, n + (d % 2));
     steps += upperBound - lowerBound + 1;
     if (steps > limit) {
       budget.steps -= steps;
       return null;
     }
-    for (k = lowerBound; k <= upperBound; k += 2) {
-      const maxXofDLineTop = k === upperBound ? -1 : (maxX.get(k + 1) ?? 0);
-      const maxXofDLineLeft = k === lowerBound ? -1 : (maxX.get(k - 1) ?? 0) + 1;
-      const x = Math.min(Math.max(maxXofDLineTop, maxXofDLineLeft), a.length);
-      const y = x - k;
-      if (x > a.length || y > b.length) continue;
-      const newMaxX = slide(x, y);
-      maxX.set(k, newMaxX);
-      const lastPath = (x === maxXofDLineTop ? paths.get(k + 1) : paths.get(k - 1)) ?? null;
-      paths.set(k, newMaxX !== x ? new SnakePath(lastPath, x, y, newMaxX - x) : lastPath);
-      if (maxX.get(k) === a.length && maxX.get(k)! - k === b.length) break loop;
+    for (let k = lowerBound; k <= upperBound; k += 2) {
+      const at = origin + k;
+      const fromTop = k === upperBound ? -1 : maxX[at + 1];
+      const fromLeft = k === lowerBound ? -1 : maxX[at - 1] + 1;
+      const startX = Math.min(Math.max(fromTop, fromLeft), n);
+      if (startX - k > m) continue;
+      let x = startX;
+      let y = startX - k;
+      while (x < n && y < m && left[x] === right[y]) {
+        x++;
+        y++;
+      }
+      maxX[at] = x;
+      run = startX === fromTop ? lastRun[at + 1] : lastRun[at - 1];
+      if (x !== startX) run = addRun(run, startX, startX - k, x - startX);
+      lastRun[at] = run;
+      if (x === n && y === m) break loop;
     }
   }
 
   budget.steps -= steps;
-  let path = paths.get(k) ?? null;
   const out: SequenceDiff[] = [];
-  let lastX = a.length;
-  let lastY = b.length;
+  let lastX = n;
+  let lastY = m;
   for (;;) {
-    const endX = path ? path.x + path.length : 0;
-    const endY = path ? path.y + path.length : 0;
+    const endX = runX[run] + runLength[run];
+    const endY = runY[run] + runLength[run];
     if (endX !== lastX || endY !== lastY) {
       out.push(new SequenceDiff(new OffsetRange(endX, lastX), new OffsetRange(endY, lastY)));
     }
-    if (!path) break;
-    lastX = path.x;
-    lastY = path.y;
-    path = path.prev;
+    if (run === 0) break;
+    lastX = runX[run];
+    lastY = runY[run];
+    run = runPrev[run];
   }
   return out.reverse();
 }
