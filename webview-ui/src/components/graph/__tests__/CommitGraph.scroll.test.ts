@@ -285,6 +285,36 @@ describe('CommitGraph while its rows change', () => {
     expect(container.querySelector('.graph-ghost')).toBe(ghost);
   });
 
+  it('keeps the lines that stay as they were, in their place', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    // Below a header of 28.6 px.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, this.matches('.scroll-content') ? 28.6 : 0, 0, 0);
+    });
+    // In two lanes, or the lines of the rows on screen would be the same without one.
+    const inLanes = (...hashes: string[]): CommitGraphData => ({
+      ...rows(...hashes), dots: hashes.map((h, i) => ({ center: { x: Number(h.slice(1)) % 2, y: i }, color: 0, type: 'default' })),
+    });
+    applyLog(inLanes(...old));
+    const { container } = renderCommitGraph();
+    await tick();
+    // jsdom computes none by itself.
+    container.querySelector<HTMLElement>('.scroll-content')!.style.opacity = '1';
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    applyLog(inLanes(...old.filter(h => h !== 'h3')));
+    await tick();
+    await tick();
+    const ghost = container.querySelector<HTMLElement>('.graph-ghost')!;
+    expect(ghost.style.top).toBe('28.6px');
+    // Added up, the two are always as strong as one.
+    const both = container.querySelector('.scroll-content > .graph-ghost-lines')!;
+    const [now, before] = [...both.children] as SVGSVGElement[];
+    const fades = (svg: Element) => animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === svg).map(([frames]) => frames);
+    expect([fades(now), fades(before)]).toEqual([[[{ opacity: 0 }, { opacity: 1 }]], [[{ opacity: 1 }, { opacity: 0 }]]]);
+    expect(before.style.mixBlendMode).toBe('plus-lighter');
+    expect(ghost.querySelector('.graph-lines')).toBeNull();
+  });
+
   it('fades in another repository, with nothing moving from the one before', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     applyLog(rows('UNCOMMITTED', ...old));

@@ -44,9 +44,10 @@ function messageParts(row: Element, copy: Element = row): Map<string, MessagePar
 export class GraphMorph {
   private old: { content: HTMLElement; parts: Map<string, MessagePart>[]; top: number; left: number; opacity: string } | null = null;
   private ghost: HTMLElement | null = null;
+  private both: HTMLElement | null = null;
   private animations: Animation[] = [];
 
-  constructor(private readonly scroll: Pick<GraphScroll, 'container' | 'header'>) {}
+  constructor(private readonly scroll: Pick<GraphScroll, 'container'>) {}
 
   private get content(): HTMLElement | null {
     return this.scroll.container?.querySelector<HTMLElement>(':scope > .scroll-content') ?? null;
@@ -68,7 +69,7 @@ export class GraphMorph {
    *  is where it was scrolled to before any jump that came with it. */
   start(before: readonly string[], after: readonly string[], place: number): void {
     const { old, content } = this;
-    const { container, header } = this.scroll;
+    const { container } = this.scroll;
     this.old = null;
     if (!old || !container || !content) return;
     // A jump went on to other rows, which were not on screen.
@@ -80,6 +81,9 @@ export class GraphMorph {
       return;
     }
 
+    // Below the header, whose height has a fraction: rounded, the old lines
+    // would be a little off the new ones, and those that stay would twitch.
+    const contentTop = content.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientTop + container.scrollTop;
     // The old graph as it was on screen, in the new one's coordinates.
     const shift = container.scrollTop - old.top;
     const startOf = (y: number) => morph.fromOld(y) + shift;
@@ -108,16 +112,12 @@ export class GraphMorph {
     const oldLines = linesOf(old.content);
     // As when only a badge changed.
     const sameLines = shift === 0 && lines?.innerHTML === oldLines?.innerHTML;
-    if (lines && !sameLines) {
-      this.moveLines(lines, span, startOf, y => y);
-      this.animate(lines, [{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }]);
-    }
 
-    // The old one on top: its lines, and the rows the new one doesn't draw.
+    // The old one on top: the rows the new one doesn't draw.
     const drawn = new Set(newRows.map(row => row.dataset.hash));
     const firstOld = before.indexOf([...oldRows.keys()][0] ?? '');
     const oldMetas = metaOf(old.content);
-    this.showGhost(old, container, header?.offsetHeight ?? 0);
+    this.showGhost(old, container, contentTop);
     [...oldRows].forEach(([hash = '', row], i) => {
       const y = (firstOld + i) * rowHeight();
       for (const el of [row, oldMetas[i]]) {
@@ -130,10 +130,13 @@ export class GraphMorph {
     });
     // Dimmed while a slow filter loaded: it comes back together with the new one.
     if (Number(old.opacity) < 1) this.animate(old.content, [{ opacity: old.opacity }, { opacity: 1, offset: 0.5 }, { opacity: 1 }]);
-    if (oldLines && sameLines) oldLines.style.visibility = 'hidden';
-    else if (oldLines) {
+    oldLines?.remove();
+    if (lines && oldLines && !sameLines) {
+      const now = this.showLines(content, lines, oldLines, container.scrollLeft - old.left);
+      this.moveLines(now, span, startOf, y => y);
       this.moveLines(oldLines, [firstOld * rowHeight(), (firstOld + oldRows.size) * rowHeight()], y => y + shift, morph.toNew);
-      this.animate(oldLines, [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }]);
+      this.animate(now, [{ opacity: 0 }, { opacity: 1 }]);
+      this.animate(oldLines, [{ opacity: Number(old.opacity) }, { opacity: 0 }]);
     }
     // They all take the same time.
     if (this.animations.length > 0) this.animations[0].onfinish = () => this.end();
@@ -147,20 +150,22 @@ export class GraphMorph {
     this.animations = [];
     this.ghost?.remove();
     this.ghost = null;
+    this.both?.remove();
+    this.both = null;
     this.old = null;
     if (this.content) this.content.style.overflow = '';
   }
 
-  private showGhost(old: { content: HTMLElement; left: number }, container: HTMLElement, headerHeight: number): void {
+  private showGhost(old: { content: HTMLElement; left: number }, container: HTMLElement, contentTop: number): void {
     const ghost = document.createElement('div');
     ghost.className = 'graph-ghost';
     ghost.inert = true;
     ghost.setAttribute('aria-hidden', 'true');
     Object.assign(ghost.style, {
-      top: `${container.scrollTop + headerHeight}px`,
+      top: `${container.scrollTop + contentTop}px`,
       left: `${container.scrollLeft}px`,
       width: `${container.clientWidth}px`,
-      height: `${Math.max(0, container.clientHeight - headerHeight)}px`,
+      height: `${Math.max(0, container.clientHeight - contentTop)}px`,
     });
     Object.assign(old.content.style, { top: `${-container.scrollTop}px`, left: `${-old.left}px` });
     // Rows are looked up by these, and must not be found in the copy.
@@ -171,6 +176,23 @@ export class GraphMorph {
     ghost.append(old.content);
     container.append(ghost);
     this.ghost = ghost;
+  }
+
+  /** The lines of both graphs in the place of the new one's. They are added up
+   *  (`plus-lighter`), not laid over each other: what is the same in both looks
+   *  the same all the way, and doesn't flicker. Returns the copy of the new ones. */
+  private showLines(content: HTMLElement, lines: SVGSVGElement, oldLines: SVGSVGElement, left: number): SVGSVGElement {
+    const both = document.createElement('div');
+    both.className = 'graph-ghost-lines';
+    both.setAttribute('aria-hidden', 'true');
+    const now = lines.cloneNode(true) as SVGSVGElement;
+    oldLines.style.left = `${left}px`;
+    oldLines.style.mixBlendMode = 'plus-lighter';
+    both.append(now, oldLines);
+    content.append(both);
+    this.both = both;
+    this.animate(lines, [{ visibility: 'hidden' }, { visibility: 'hidden' }]);
+    return now;
   }
 
   private animate(el: Element, frames: Keyframe[]): Animation {

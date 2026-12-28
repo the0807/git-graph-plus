@@ -517,6 +517,15 @@
     pointer-events: none;
   }
 
+  /* The lines of both, where those of the graph are (GraphLines). */
+  .commit-graph :global(.graph-ghost-lines) {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    isolation: isolate;
+    pointer-events: none;
+  }
+
   /* ---- Header ---- */
   .graph-header > div {
     padding: 0 1rem;

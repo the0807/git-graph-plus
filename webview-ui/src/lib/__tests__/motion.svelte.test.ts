@@ -27,6 +27,18 @@ describe('the animations setting', () => {
     expect(off).not.toContain('row-flash');
   });
 
+  it('does not let what has appeared do so again in the copy of a graph that changes', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(path.resolve(__dirname, '../../styles/motion.css'), 'utf8');
+    document.head.append(style);
+    document.body.innerHTML = '<div class="motion-open"></div><div class="graph-ghost"><div class="motion-open"></div></div>';
+    const [graph, copy] = [...document.querySelectorAll('.motion-open')].map(el => getComputedStyle(el).getPropertyValue('animation'));
+    style.remove();
+    document.body.innerHTML = '';
+    expect(graph).toContain('fade-in');
+    expect(copy).toBe('none');
+  });
+
   it('takes the time of every transition from motion.css', () => {
     const src = path.resolve(__dirname, '../..');
     const own = readdirSync(src, { recursive: true, encoding: 'utf8' })
