@@ -1,7 +1,7 @@
 [
   {
     "key": "autoFetch",
-    "description": "Fetch regularly while the graph is in view, so that what others pushed or merged shows up by itself. Branches deleted on the remote go too, unless Git's own fetch.prune is false. The default remote is the current branch's. It never asks for a login, so a remote that needs one has to have it saved.",
+    "description": "Fetch regularly while the graph is in view, so that what others pushed or merged shows up by itself. Branches deleted on the remote go too, unless Git's own fetch.prune is false. It never asks for a login, so a remote that needs one has to have it saved.",
     "type": "string",
     "default": "true",
     "enum": [

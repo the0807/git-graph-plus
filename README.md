@@ -241,7 +241,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 > [!Tip]
 > For the best experience, enable these VS Code settings:
-> - `git.autofetch: true` - keeps the graph up to date by periodically fetching from the default remote (`all` for every remote)
+> - `git.autofetch: true` - keeps the graph up to date by periodically fetching from the current branch's remote (`all` for every remote)
 > - `git.fetchPrune: true` - removes stale remote-tracking branches on each fetch
 
 ### Orca
@@ -260,7 +260,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers and paired Orca servers are not supported. |
 | **WSL workspaces** | Open like local ones, with nothing to set up. Git has to be installed in the distribution. The external diff tool is not available, and changes made outside Git Graph+ show up within about 5 seconds. |
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
-| **Auto fetch** | Built in, as Orca has none: it fetches the default remote every 3 minutes while the graph is in view, and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with **Auto Fetch** and **Auto Fetch Period** in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn **Auto Fetch** off or make the period longer. |
+| **Auto fetch** | Built in, as Orca has none: it fetches the current branch's remote every 3 minutes while the graph is in view (**Auto Fetch** can take all remotes), and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with **Auto Fetch** and **Auto Fetch Period** in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn **Auto Fetch** off or make the period longer. |
 | **Pipelines** | There is no GitHub sign-in button: use `gh`, `glab` or the login Git has saved. `gh` and `glab` have to be on this computer, also for SSH and WSL workspaces. |
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |

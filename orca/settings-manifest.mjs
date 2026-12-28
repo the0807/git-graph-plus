@@ -32,7 +32,7 @@ const CHOICES = {
   'commitDetails.defaultTab': { commit: 'Commit (message, author, signature)', changes: 'Changes (changed files and diff)' },
   'commitDetails.layout': { tabs: 'Tabs (details and changed files apart)', combined: 'Combined (details and changed files side by side)' },
   'interactiveRebase.mode': { ui: 'UI (built-in editor)', classic: 'Classic (git rebase -i in a terminal)' },
-  autoFetch: { true: 'On (the default remote)', all: 'On (all remotes)', false: 'Off' },
+  autoFetch: { true: 'On (the current branch\'s remote)', all: 'On (all remotes)', false: 'Off' },
   'defaults.push.force': { none: 'None', 'with-lease': 'With lease (--force-with-lease)', force: 'Force (--force)' },
   'defaults.merge.mode': { default: 'Default (fast-forward when possible)', 'no-ff': 'No-ff (always create a merge commit)', squash: 'Squash' },
   'defaults.dragMerge.mode': { default: 'Default (fast-forward when possible)', 'no-ff': 'No-ff (always create a merge commit)', squash: 'Squash' },
