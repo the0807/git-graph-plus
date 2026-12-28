@@ -78,16 +78,6 @@ export function refBadgeIcons(ref: Ref, worktree: boolean): string[] {
   }
 }
 
-/**
- * The refs the details panel lists, each on its own: no stash or
- * `<remote>/HEAD`, in order (`compareRefs`).
- */
-export function detailRefs(refs: readonly Ref[], defaults: ReadonlySet<string>): Ref[] {
-  return refs
-    .filter(r => r.type !== 'stash' && !isRemoteHead(r))
-    .sort(compareRefs(defaults));
-}
-
 /** One badge on a graph row. `cloudUpstream` is set when the local branch's
  *  upstream sits on the same commit and is shown as a cloud mark on it,
  *  instead of a remote badge of its own. */
@@ -134,4 +124,14 @@ export function graphRefBadges(
       const cloud = !!remoteRef && (showAll || (showLocal && remoteFilter.includes(remoteRef.remote)));
       return { ref, cloudUpstream: cloud && upstream ? upstream : null };
     });
+}
+
+/** The badges of a commit's own details, in the panel and on its hover card:
+ *  as on the graph's row, whatever its filter, but for the stash. */
+export function detailRefBadges(
+  refs: readonly Ref[],
+  upstreamOf: (localBranch: string) => string | undefined,
+  defaults: ReadonlySet<string>,
+): GraphRefBadge[] {
+  return graphRefBadges(refs.filter(r => r.type !== 'stash'), [], upstreamOf, defaults);
 }

@@ -8,7 +8,7 @@
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
-  import { graphRefBadges, refKey } from '../../lib/ref-badge';
+  import { detailRefBadges, refKey } from '../../lib/ref-badge';
   import RefBadge from './RefBadge.svelte';
 
   interface Props {
@@ -22,11 +22,8 @@
   let cardEl: HTMLDivElement | undefined = $state();
 
   const MAX_REFS = 4;
-  // As on the graph's row, but for the stash. An upstream on the same commit is
-  // a cloud on its branch, which leaves room for the tags.
-  const allRefs = $derived(graphRefBadges(
-    (commit.refs ?? []).filter(r => r.type !== 'stash'),
-    [],
+  const allRefs = $derived(detailRefBadges(
+    commit.refs ?? [],
     name => branchStore.localBranches.find(b => b.name === name)?.upstream,
     branchStore.defaultBranches,
   ));

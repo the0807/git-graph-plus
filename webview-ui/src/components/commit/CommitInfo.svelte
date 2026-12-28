@@ -10,7 +10,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { signerDisplay } from '../../lib/signer-display';
   import { showInGraph } from '../../lib/show-in-graph';
-  import { detailRefs, refKey } from '../../lib/ref-badge';
+  import { detailRefBadges, refKey } from '../../lib/ref-badge';
   import { tooltip } from '../../lib/actions/tooltip';
   import RefBadge from '../common/RefBadge.svelte';
   import CommitMessage, { type MessageOverride } from './CommitMessage.svelte';
@@ -28,7 +28,11 @@
   let { commit, signature, messageOverride = $bindable(), onParentEnter, onParentLeave }: Props = $props();
 
   const vscode = getVsCodeApi();
-  const shownRefs = $derived(detailRefs(commit.refs, branchStore.defaultBranches));
+  const shownRefs = $derived(detailRefBadges(
+    commit.refs,
+    name => branchStore.localBranches.find(b => b.name === name)?.upstream,
+    branchStore.defaultBranches,
+  ));
   // Branch badges in the commit's graph lane color, as the graph draws them.
   const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));
 </script>
@@ -48,8 +52,8 @@
       <div class="meta-row">
         <span class="meta-label">{t('details.refs')}</span>
         <span class="meta-value refs">
-          {#each shownRefs as ref (refKey(ref))}
-            <RefBadge {ref} {laneColor} />
+          {#each shownRefs as { ref, cloudUpstream } (refKey(ref))}
+            <RefBadge {ref} {laneColor} {cloudUpstream} />
           {/each}
         </span>
       </div>

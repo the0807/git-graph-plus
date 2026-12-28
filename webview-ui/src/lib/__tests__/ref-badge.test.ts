@@ -1,6 +1,6 @@
 import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
 import { describe, it, expect } from 'vitest';
-import { REF_COLORS, detailRefs, graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refKey, refLabel } from '../ref-badge';
+import { REF_COLORS, detailRefBadges, graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refKey, refLabel } from '../ref-badge';
 import type { Ref } from '../types';
 
 const ref = (type: Ref['type'], name: string, remote = ''): Ref =>
@@ -50,13 +50,19 @@ describe('refBadgeColor', () => {
   });
 });
 
-describe('detailRefs', () => {
+describe('detailRefBadges', () => {
   it('drops stashes and <remote>/HEAD, then orders by kind and name', () => {
     const refs = [
       ref('tag', 'v1'), ref('remote-branch', 'main', 'origin'), ref('remote-branch', 'HEAD', 'origin'),
       ref('stash', 'stash@{0}'), ref('branch', 'b'), ref('branch', 'a'), ref('head', 'c'),
     ];
-    expect(detailRefs(refs, new Set()).map(refLabel)).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
+    expect(detailRefBadges(refs, () => undefined, new Set()).map(b => refLabel(b.ref))).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
+  });
+
+  it('shows an upstream on the same commit as a cloud on its branch', () => {
+    const refs = [ref('head', 'main'), ref('remote-branch', 'main', 'origin'), ref('remote-branch', 'x', 'origin')];
+    expect(detailRefBadges(refs, () => 'origin/main', new Set()).map(b => [refLabel(b.ref), b.cloudUpstream]))
+      .toEqual([['main', 'origin/main'], ['origin/x', null]]);
   });
 });
 
