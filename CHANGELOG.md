@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.3 (2026-12-28)
+
+### Performance
+- **Large Graphs** - Graphs with tens of thousands of loaded commits and many parallel branches are laid out about 3 times faster.
+- **Changed Words in Diffs** - The changed words of a large rewrite are found 2 to 4 times faster, so opening its diff stutters less.
+
 ## 2.0.2 (2026-12-28)
 
 ### New Features
