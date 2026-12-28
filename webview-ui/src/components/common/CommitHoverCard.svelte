@@ -8,7 +8,7 @@
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
-  import { detailRefs } from '../../lib/ref-badge';
+  import { graphRefBadges, refKey } from '../../lib/ref-badge';
   import RefBadge from './RefBadge.svelte';
 
   interface Props {
@@ -22,8 +22,14 @@
   let cardEl: HTMLDivElement | undefined = $state();
 
   const MAX_REFS = 4;
-  // Same refs and order as the details panel's Refs row.
-  const allRefs = $derived(detailRefs(commit.refs ?? [], branchStore.defaultBranches));
+  // As on the graph's row, but for the stash. An upstream on the same commit is
+  // a cloud on its branch, which leaves room for the tags.
+  const allRefs = $derived(graphRefBadges(
+    (commit.refs ?? []).filter(r => r.type !== 'stash'),
+    [],
+    name => branchStore.localBranches.find(b => b.name === name)?.upstream,
+    branchStore.defaultBranches,
+  ));
   const shownRefs = $derived(allRefs.slice(0, MAX_REFS));
   // Branch badges in the commit's graph lane color, as the graph draws them.
   const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));
@@ -78,8 +84,8 @@
   </div>
   {#if shownRefs.length > 0}
     <div class="ref-line">
-      {#each shownRefs as ref}
-        <RefBadge {ref} {laneColor} />
+      {#each shownRefs as { ref, cloudUpstream } (refKey(ref))}
+        <RefBadge {ref} {laneColor} {cloudUpstream} />
       {/each}
       {#if allRefs.length > MAX_REFS}
         <span class="ref-more">+{allRefs.length - MAX_REFS}</span>

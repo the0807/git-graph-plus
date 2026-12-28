@@ -80,13 +80,6 @@
     transition: --badge-over var(--motion-hover);
   }
 
-  /* As tall as the badge, so that its tooltip is easy to hit. */
-  .badge-mark .badge-cloud {
-    display: inline-flex;
-    align-items: center;
-    align-self: stretch;
-  }
-
   /* No ring from :focus-visible, only from the keyboard (data-focus-ring).
      Otherwise clicking a badge and then
      pressing Esc flips it into :focus-visible, drawing an unwanted outline. */

@@ -183,6 +183,13 @@
   color: var(--badge-ink);
 }
 
+/* As tall as the badge, so that its tooltip is easy to hit. */
+.badge-mark .badge-cloud {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+}
+
 .badge-mark .codicon[class*='codicon-'],
 .modal-pill > .codicon[class*='codicon-'] {
   font-size: 1em;

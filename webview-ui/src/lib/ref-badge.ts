@@ -79,7 +79,7 @@ export function refBadgeIcons(ref: Ref, worktree: boolean): string[] {
 }
 
 /**
- * The refs the details panel and the hover card list: no stash or
+ * The refs the details panel lists, each on its own: no stash or
  * `<remote>/HEAD`, in order (`compareRefs`).
  */
 export function detailRefs(refs: readonly Ref[], defaults: ReadonlySet<string>): Ref[] {

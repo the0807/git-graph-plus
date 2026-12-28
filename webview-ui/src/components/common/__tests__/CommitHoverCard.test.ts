@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import CommitHoverCard from '../CommitHoverCard.svelte';
+import { branchStore } from '../../../lib/stores/branches.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { graphColorsStore } from '../../../lib/stores/graph-colors.svelte';
 import { DEFAULT_GRAPH_COLORS } from '../../../lib/utils/graph-color';
@@ -69,7 +70,7 @@ describe('CommitHoverCard', () => {
     expect(empty.container.querySelector('.commit-body')).toBeNull();
   });
 
-  it('shows refs like the details panel (no stash/working dir/remote HEAD), capped with a +N count', () => {
+  it('shows refs without the stash and the remote HEAD, capped with a +N count', () => {
     const refs: Commit['refs'] = [
       { type: 'tag', name: 'v1.0' },
       { type: 'remote-branch', name: 'main', remote: 'origin' },
@@ -83,6 +84,36 @@ describe('CommitHoverCard', () => {
     const names = [...container.querySelectorAll('.ref-badge .ref-name')].map(e => e.textContent);
     expect(names).toEqual(['main', 'b1', 'b2', 'origin/main']);
     expect(container.querySelector('.ref-more')?.textContent).toBe('+1');
+  });
+
+  it('shows an upstream on the same commit as a cloud on its branch, which leaves room for the tag', () => {
+    const branch = { ahead: 0, behind: 0, hash: 'abcdef1' };
+    branchStore.branches = [
+      { ...branch, name: 'main', current: true, upstream: 'origin/main' },
+      { ...branch, name: 'develop', current: false, upstream: 'origin/develop' },
+    ];
+    const refs: Commit['refs'] = [
+      { type: 'head', name: 'main' },
+      { type: 'branch', name: 'develop' },
+      { type: 'remote-branch', name: 'main', remote: 'origin' },
+      { type: 'remote-branch', name: 'develop', remote: 'origin' },
+      { type: 'tag', name: 'v1.0' },
+    ];
+    try {
+      const { container } = render(CommitHoverCard, { commit: { ...commit, refs }, at, onClose: vi.fn() });
+      const badges = [...container.querySelectorAll('.ref-badge')].map(badge => [
+        badge.querySelector('.ref-name')?.textContent,
+        ...[...badge.querySelectorAll('.codicon')].map(icon => icon.classList[1]),
+      ]);
+      expect(badges).toEqual([
+        ['main', 'codicon-check', 'codicon-cloud'],
+        ['develop', 'codicon-git-branch', 'codicon-cloud'],
+        ['v1.0', 'codicon-tag'],
+      ]);
+      expect(container.querySelector('.ref-more')).toBeNull();
+    } finally {
+      branchStore.branches = [];
+    }
   });
 
   it("colors branch badges in the commit's graph lane, and tags in their own color", () => {

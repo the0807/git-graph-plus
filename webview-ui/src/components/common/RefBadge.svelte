@@ -3,13 +3,22 @@
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { Ref } from '../../lib/types';
   import { isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../../lib/ref-badge';
-  import { withRemoteAddress } from '../../lib/remote-address';
+  import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
   /** A read-only ref badge, as the details panel and the hover card show it.
    *  The graph draws its own, interactive one with the same colors: a branch
    *  takes `laneColor`, its commit's graph lane, when the commit is loaded. */
-  let { ref, laneColor, icon }: { ref: Ref; laneColor?: string; /** A codicon in place of the type's. */ icon?: string } = $props();
+  interface Props {
+    ref: Ref;
+    laneColor?: string;
+    /** A codicon in place of the type's. */
+    icon?: string;
+    /** The upstream on the same commit, shown as a cloud. */
+    cloudUpstream?: string | null;
+  }
+
+  let { ref, laneColor, icon, cloudUpstream = null }: Props = $props();
 
   const worktree = $derived(isWorktreeRef(ref, branchStore.worktreeBranches));
 </script>
@@ -23,6 +32,7 @@
 >
   <span class="badge-mark">
     {#each icon ? [icon] : refBadgeIcons(ref, worktree) as name}<i class="codicon codicon-{name}"></i>{/each}
+    {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
   </span>
   <span class="ref-name truncate">{refLabel(ref)}</span>
 </span>
