@@ -114,7 +114,8 @@
     margin: 0.3em 0;
     padding: 0.5em 0.7em;
     overflow-x: auto;
-    background: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
+    /* Seen on the box of a commit message in any theme, see .md-codespan. */
+    background: var(--fill);
     border-radius: var(--radius-control);
     font-family: var(--vscode-editor-font-family, monospace);
     font-size: 0.92em;
