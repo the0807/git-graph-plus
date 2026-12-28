@@ -37,6 +37,17 @@ describe('footerHeight', () => {
     expect(disconnect).toHaveBeenCalled();
   });
 
+  it('takes in a warning before the footer is told of its new size', async () => {
+    const el = body('<div class="modal-footer"><div class="form-actions"></div></div>');
+    const footer = el.firstElementChild!;
+    size(footer, 50);
+    const action = footerHeight(el);
+    size(footer, 90);
+    footer.prepend(document.createElement('p'));
+    await vi.waitFor(() => expect(height(el)).toBe('90px'));
+    action.destroy();
+  });
+
   it('finds buttons that come later, and is nothing without any', async () => {
     const el = body('<p></p>');
     const action = footerHeight(el);

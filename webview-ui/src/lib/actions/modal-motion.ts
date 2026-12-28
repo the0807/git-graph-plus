@@ -66,11 +66,16 @@ function smoothHeight(dialog: HTMLElement, body: HTMLElement | null, unseen: () 
   let windowHeight = window.innerHeight;
   let pressed = false;
   let running: Animation | null = null;
+  let footerShown = 0;
 
   const resize = new ResizeObserver(() => {
     // Not `offsetHeight`, which is rounded: it would end with a small jump.
     const [from, to] = [shown, parseFloat(getComputedStyle(dialog).height)];
     shown = to;
+    const footer = dialog.querySelector<HTMLElement>('.modal-footer');
+    const footerHeight = footer?.offsetHeight ?? 0;
+    const footerGrowth = footerShown && footerHeight - footerShown;
+    footerShown = footerHeight;
     // It follows the window, and a message box that the user drags larger, at once.
     const follows = pressed || window.innerHeight !== windowHeight;
     windowHeight = window.innerHeight;
@@ -78,6 +83,9 @@ function smoothHeight(dialog: HTMLElement, body: HTMLElement | null, unseen: () 
 
     // No scrollbar on the way when there is none at the end.
     if (body && body.scrollHeight <= body.clientHeight) body.animate([{ overflowY: 'hidden' }, { overflowY: 'hidden' }], TIMING);
+    // A new warning comes out from under the options, which it would lie over
+    // until the dialog has the room for it.
+    if (footer && footerGrowth > 0 && to > from) revealFrom(footer, Math.min(footerGrowth, to - from));
     // Observed again at the end, which reports the height it has by then: its
     // own steps are not to be followed.
     resize.unobserve(dialog);
@@ -97,4 +105,15 @@ function smoothHeight(dialog: HTMLElement, body: HTMLElement | null, unseen: () 
     window.removeEventListener('pointerup', release);
     window.removeEventListener('pointercancel', release);
   };
+}
+
+/** Uncovers the top `height` of a modal's footer as the dialog grows. */
+function revealFrom(footer: HTMLElement, height: number): void {
+  const reveal = footer.animate([{ clipPath: `inset(${height}px 0 0)` }, { clipPath: 'inset(0)' }], TIMING);
+  // Once it changes again, the part that is hidden could be the buttons.
+  const changed = new MutationObserver(() => { reveal.cancel(); });
+  changed.observe(footer, { childList: true, subtree: true });
+  const stop = () => { changed.disconnect(); };
+  reveal.onfinish = stop;
+  reveal.oncancel = stop;
 }

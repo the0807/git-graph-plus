@@ -7,7 +7,7 @@ describe('modalMotion', () => {
   const observe = vi.fn();
   const unobserve = vi.fn();
   const disconnect = vi.fn();
-  let animations: Array<{ onfinish: (() => void) | null }>;
+  let animations: Array<{ onfinish: (() => void) | null; cancel: () => void }>;
   let animate: MockInstance<Element['animate']>;
   let overlay: HTMLElement;
   let dialog: HTMLElement;
@@ -43,7 +43,7 @@ describe('modalMotion', () => {
     });
     animations = [];
     animate = vi.spyOn(Element.prototype, 'animate').mockImplementation(() => {
-      const animation = { onfinish: null };
+      const animation = { onfinish: null, cancel: vi.fn() };
       animations.push(animation);
       return animation as unknown as Animation;
     });
@@ -113,6 +113,21 @@ describe('modalMotion', () => {
     uiStore.animations = true;
     size(210);
     expect(heights()).toEqual([['200px', '210px']]);
+  });
+
+  it('uncovers a new warning as it grows, but not one that changes on the way', async () => {
+    open('<div class="modal-footer"><div class="form-actions"></div></div>');
+    const footer = dialog.querySelector<HTMLElement>('.modal-footer')!;
+    const footerSize = (value: number) => Object.defineProperty(footer, 'offsetHeight', { value, configurable: true });
+    footerSize(50);
+    size(200);
+    footerSize(90);
+    size(240);
+    expect(animate.mock.calls.map(call => (call[0] as Keyframe[])[0])).toEqual([{ clipPath: 'inset(40px 0 0)' }, { height: '200px' }]);
+    expect(animate.mock.contexts[0]).toBe(footer);
+    expect(animations[0].cancel).not.toHaveBeenCalled();
+    footer.append(document.createElement('p'));
+    await vi.waitFor(() => expect(animations[0].cancel).toHaveBeenCalledOnce());
   });
 
   it('stops when the modal closes on the way', () => {

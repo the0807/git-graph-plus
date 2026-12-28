@@ -14,12 +14,19 @@ export function footerHeight(body: HTMLElement): { destroy(): void } {
   const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
   function watch() {
     resize?.disconnect();
-    for (const el of parts()) resize?.observe(el);
+    added.disconnect();
+    added.observe(body, { childList: true });
+    for (const el of parts()) {
+      resize?.observe(el);
+      // A warning that comes or goes is measured before the modal is drawn. The
+      // resize is told of too late: the modal would show in its new height for
+      // a frame, before it grows to it (modal-motion.ts).
+      added.observe(el, { childList: true, subtree: true });
+    }
     measure();
   }
   // Some modals show their buttons only once something has loaded.
   const added = new MutationObserver(watch);
-  added.observe(body, { childList: true });
   watch();
   return {
     destroy() {
