@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import CommitDetails from '../CommitDetails.svelte';
+import { HOVER_DELAY_MS } from '../../../lib/hover-delay';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { avatarStore } from '../../../lib/stores/avatars.svelte';
@@ -431,7 +432,7 @@ describe('CommitDetails — parent hover preview', () => {
     await waitUntil(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(HOVER_DELAY_MS);
     const req = globalThis.__postedMessages.find(
       (m) => (m.data as { type?: string }).type === 'getCommitData'
     );
@@ -448,7 +449,7 @@ describe('CommitDetails — parent hover preview', () => {
     await waitUntil(() => container.querySelector('.parent-link'));
     globalThis.__postedMessages = [];
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 50, clientY: 50 });
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(HOVER_DELAY_MS);
     // No getCommitData request when commit is in the store cache
     expect(globalThis.__postedMessages.some(
       (m) => (m.data as { type?: string }).type === 'getCommitData'
@@ -483,7 +484,7 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     await waitUntil(() => container.querySelector('.parent-link'));
     // Hover to set hoveredHash + previewPos
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
-    vi.advanceTimersByTime(400); // triggers getCommitData (no cache)
+    vi.advanceTimersByTime(HOVER_DELAY_MS); // triggers getCommitData (no cache)
     vi.useRealTimers();
     // Deliver commitData for the hovered hash → previewCommit gets set
     postFromHost('commitData', { commit: commit({
@@ -502,7 +503,7 @@ describe('CommitDetails — hover preview cache & navigate', () => {
     await waitUntil(() => container.querySelector('.parent-link'));
     // Cached commit → preview shows directly after delay
     await fireEvent.mouseEnter(container.querySelector('.parent-link')!, { clientX: 100, clientY: 100 });
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(HOVER_DELAY_MS);
     vi.useRealTimers();
     await waitUntil(() => container.querySelector('.commit-hover-card'));
     await fireEvent.mouseLeave(container.querySelector('.commit-hover-card')!);

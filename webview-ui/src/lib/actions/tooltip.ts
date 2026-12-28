@@ -1,3 +1,5 @@
+import { HOVER_DELAY_MS } from '../hover-delay';
+
 // Shared, lazily-bound global handlers so each tooltip instance doesn't add its own
 // window listeners (there can be hundreds of tooltips across the virtual-scrolled
 // graph, and they churn on every row create/destroy).
@@ -126,7 +128,7 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
       el.textContent = shown;
       document.body.appendChild(el);
       position();
-    }, 500);
+    }, HOVER_DELAY_MS);
   }
 
   function onPress(e: PointerEvent) {

@@ -5,12 +5,21 @@ import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
 import type { PipelineState } from '../../../../../src/pipelines/types';
 import { ready } from '../../../__tests__/pipelines-fixture';
 import { applyStoreMessage } from '../../../lib/store-messages';
+import { HOVER_DELAY_MS } from '../../../lib/hover-delay';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { pipelineStore } from '../../../lib/stores/pipelines.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { makeCommit, makeGraphData, renderCommitGraph } from './CommitGraph.helpers';
 
 const icons = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.pipeline-status')];
+
+/** Come to an icon and stay until its card shows. */
+async function rest(icon: HTMLElement, come = fireEvent.mouseEnter) {
+  if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  await come(icon);
+  vi.advanceTimersByTime(HOVER_DELAY_MS);
+  await tick();
+}
 
 async function graph(...hashes: string[]) {
   commitStore.setData(makeGraphData(hashes.map(hash => makeCommit(hash, hash))));
@@ -89,7 +98,7 @@ describe('pipeline status in the graph', () => {
     const until = Date.UTC(2026, 0, 1, 12);
     pipelineStore.data = ready([run(1, { hash: 'h1' })], { problem: { kind: 'rate-limited', until } });
     const container = await graph('h1');
-    await fireEvent.mouseEnter(icons(container)[0]);
+    await rest(icons(container)[0]);
     const problem = () => document.querySelector('.pipeline-card .problem')?.textContent!.trim();
     expect(problem()).toBe(`github.com takes no more requests for now. Looks again at ${new Date(until).toLocaleTimeString('en', { timeStyle: 'short' })}.`);
     pipelineStore.data = ready([run(1, { hash: 'h1' })]);
@@ -111,7 +120,7 @@ describe('pipeline status in the graph', () => {
     ]);
     const container = await graph('h1');
     const icon = icons(container)[0];
-    await fireEvent.mouseEnter(icon);
+    await rest(icon);
     const card = document.querySelector('.pipeline-card')!;
     expect(card.closest('.commit-row, .meta-row')).toBeNull();
     expect([card.id !== '', icon.getAttribute('aria-describedby')]).toEqual([true, card.id]);
@@ -121,26 +130,28 @@ describe('pipeline status in the graph', () => {
     await fireEvent.mouseLeave(icon);
     expect(icon.hasAttribute('aria-describedby')).toBe(false);
     expect(document.querySelector('.pipeline-card')).toBeNull();
-    await fireEvent.focus(icon);
+    await rest(icon, fireEvent.focus);
     expect(document.querySelector('.pipeline-card')).not.toBeNull();
     await fireEvent.blur(icon);
     expect(document.querySelector('.pipeline-card')).toBeNull();
     // A refresh can take the row away from under the pointer.
-    await fireEvent.mouseEnter(icon);
+    await rest(icon);
     commitStore.setData(makeGraphData([makeCommit('h2', 'h2')]));
     await tick();
     expect(document.querySelector('.pipeline-card')).toBeNull();
   });
 
   it('counts the time of a running one while the card is open, and only then', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     const startedAt = '2026-01-01T00:00:00Z';
-    vi.setSystemTime(Date.parse(startedAt) + 5000);
+    vi.setSystemTime(Date.parse(startedAt) + 5000 - 2 * HOVER_DELAY_MS);
     pipelineStore.data = ready([run(1, { hash: 'h1', state: 'running', startedAt, finishedAt: null })]);
     const container = await graph('h1');
+    // Whatever the graph itself started is over.
+    vi.advanceTimersByTime(HOVER_DELAY_MS);
     const timers = vi.getTimerCount();
     const time = () => document.querySelector('.pipeline-card .time')?.textContent;
-    await fireEvent.mouseEnter(icons(container)[0]);
+    await rest(icons(container)[0]);
     expect(time()).toBe('0:05');
     vi.advanceTimersByTime(2000);
     await tick();
@@ -148,14 +159,14 @@ describe('pipeline status in the graph', () => {
     await fireEvent.mouseLeave(icons(container)[0]);
     expect(vi.getTimerCount()).toBe(timers);
     vi.advanceTimersByTime(10_000);
-    await fireEvent.mouseEnter(icons(container)[0]);
+    await rest(icons(container)[0]);
     expect(time()).toBe('0:17');
   });
 
   it('puts what failed first on the card, and a ref they share only once', async () => {
     pipelineStore.data = ready([run(3, { hash: 'h1' }), run(2, { hash: 'h1', workflow: '2', name: 'Lint', state: 'failed' })]);
     const container = await graph('h1');
-    await fireEvent.mouseEnter(icons(container)[0]);
+    await rest(icons(container)[0]);
     const card = document.querySelector('.pipeline-card')!;
     expect([...card.querySelectorAll('.run-line')].map(l => l.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Lint #2 0:00', 'CI #3 0:00']);
     expect([...card.querySelectorAll('.ref-badge')].map(b => b.closest('.summary') !== null)).toEqual([true]);

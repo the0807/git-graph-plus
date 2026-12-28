@@ -1,10 +1,9 @@
+import { HOVER_DELAY_MS } from '../hover-delay';
 import { avatarStore } from '../stores/avatars.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import type { Commit } from '../types';
 import { getVsCodeApi } from '../vscode-api';
 import { LruCache } from './lru-cache';
-
-const HOVER_DELAY_MS = 400;
 
 /** The card shown while the pointer or the keyboard focus rests on a parent's hash. */
 export class CommitPreview {
