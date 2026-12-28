@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { samePoint } from '../../lib/actions/tooltip';
   import { arrivalFade } from '../../lib/arrival-fade';
   import { t } from '../../lib/i18n/index.svelte';
   import { PIPELINE_CARD_ID, pipelineHover } from '../../lib/stores/pipeline-hover.svelte';
@@ -32,6 +33,15 @@
   const hide = () => pipelineHover.hide(hash);
   onDestroy(hide);
 
+  // As with a tooltip: when the menu closes over a mouse that didn't move, the
+  // browser says that the mouse came in.
+  let menuAt: [number, number] | null = null;
+  function enter(e: MouseEvent & { currentTarget: Element }) {
+    if (menuAt && samePoint(menuAt, e)) return;
+    menuAt = null;
+    pipelineHover.show(hash, e.currentTarget);
+  }
+
   function open(e: MouseEvent) {
     // Those pick commits: they are the row's.
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -54,7 +64,8 @@
     tabindex={tabStop ? 0 : -1}
     onclick={open}
     {onkeydown}
-    onmouseenter={(e) => pipelineHover.show(hash, e.currentTarget)}
+    oncontextmenu={(e) => { menuAt = [e.clientX, e.clientY]; }}
+    onmouseenter={enter}
     onmouseleave={hide}
     onfocus={(e) => pipelineHover.show(hash, e.currentTarget)}
     onblur={hide}

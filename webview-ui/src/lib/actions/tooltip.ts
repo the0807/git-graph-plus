@@ -16,6 +16,11 @@ let globalsBound = false;
 // up over them. See suppressTooltips().
 let suppressDepth = 0;
 
+/** The hover cards, which a suppression hides too: they add their hide(). */
+export const hoverCards = new Set<() => void>();
+
+export const tooltipsSuppressed = (): boolean => suppressDepth > 0;
+
 function hideAll() {
   // Copy first: hide() mutates the set.
   for (const h of [...activeTips]) h();
@@ -30,6 +35,7 @@ function hideAll() {
 export function suppressTooltips(): () => void {
   suppressDepth++;
   hideAll();
+  for (const hide of hoverCards) hide();
   let released = false;
   return () => {
     if (released) return;
@@ -63,6 +69,9 @@ const isCut = (el: Element): boolean =>
 /** `text` while the element, or one in it, ends in an ellipsis for want of room. */
 export const ifCut = (text: string) => (node: HTMLElement): string | undefined =>
   isCut(node) || [...node.querySelectorAll('*')].some(isCut) ? text : undefined;
+
+/** Whether the mouse is still where it was pressed. */
+export const samePoint = ([x, y]: readonly [number, number], e: MouseEvent): boolean => Math.hypot(x - e.clientX, y - e.clientY) < 1.5;
 
 export function tooltip(node: HTMLElement, text: TooltipText) {
   bindGlobals();
@@ -104,7 +113,7 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
     if (!current() || suppressDepth > 0) return;
     // The browser says so too when what the press opened closes over a mouse
     // that didn't move. A press has fractions of a pixel, and this doesn't.
-    if (pressedAt && Math.hypot(pressedAt[0] - e.clientX, pressedAt[1] - e.clientY) < 1.5) return;
+    if (pressedAt && samePoint(pressedAt, e)) return;
     pressedAt = null;
     hide();
     // Entering a nested tooltip element (e.g. a link inside the commit subject

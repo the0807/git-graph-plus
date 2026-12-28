@@ -14,7 +14,7 @@ import { makeCommit, makeGraphData, renderCommitGraph } from './CommitGraph.help
 const icons = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.pipeline-status')];
 
 /** Come to an icon and stay until its card shows. */
-async function rest(icon: HTMLElement, come = fireEvent.mouseEnter) {
+async function rest(icon: HTMLElement, come: (icon: HTMLElement) => Promise<boolean> = fireEvent.mouseEnter) {
   if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   await come(icon);
   vi.advanceTimersByTime(HOVER_DELAY_MS);
@@ -139,6 +139,37 @@ describe('pipeline status in the graph', () => {
     commitStore.setData(makeGraphData([makeCommit('h2', 'h2')]));
     await tick();
     expect(document.querySelector('.pipeline-card')).toBeNull();
+  });
+
+  it('hides the card for the context menu, and shows it again only once the mouse comes in anew', async () => {
+    pipelineStore.data = ready([run(1, { hash: 'h1' })]);
+    const container = await graph('h1');
+    const icon = icons(container)[0];
+    const card = () => document.querySelector('.pipeline-card');
+    const wait = async () => { vi.advanceTimersByTime(HOVER_DELAY_MS); await tick(); };
+    await rest(icon, el => { el.focus(); return fireEvent.mouseEnter(el); });
+    expect(card()).not.toBeNull();
+    await fireEvent.contextMenu(icon, { clientX: 10, clientY: 10 });
+    await tick();
+    expect(document.querySelector('.context-menu')).not.toBeNull();
+    expect(card()).toBeNull();
+    // The browser sends this one when the menu appears or moves under the mouse.
+    await fireEvent.mouseEnter(icon, { clientX: 12, clientY: 10 });
+    await wait();
+    expect(card()).toBeNull();
+
+    await fireEvent.contextMenu(icon, { clientX: 10, clientY: 10 });
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await tick();
+    expect(document.querySelector('.context-menu')).toBeNull();
+    expect(document.activeElement).toBe(icon);
+    await fireEvent.mouseEnter(icon, { clientX: 10, clientY: 10 });
+    await wait();
+    expect(card()).toBeNull();
+    await fireEvent.mouseLeave(icon);
+    await fireEvent.mouseEnter(icon, { clientX: 14, clientY: 10 });
+    await wait();
+    expect(card()).not.toBeNull();
   });
 
   it('counts the time of a running one while the card is open, and only then', async () => {

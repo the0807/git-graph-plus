@@ -1,3 +1,4 @@
+import { hoverCards, tooltipsSuppressed } from '../actions/tooltip';
 import { HOVER_DELAY_MS } from '../hover-delay';
 
 /** The card's element id, for what it describes. */
@@ -12,6 +13,8 @@ class PipelineHover {
   private waiting: { hash: string; timer: ReturnType<typeof setTimeout> } | null = null;
 
   show(hash: string, icon: Element): void {
+    // The card would cover an open menu, which gives the focus back as it closes.
+    if (tooltipsSuppressed()) return;
     // A click on the icon under the pointer focuses it too.
     if (this.at?.hash === hash || this.waiting?.hash === hash) return;
     this.stopWaiting();
@@ -29,6 +32,12 @@ class PipelineHover {
     if (this.at?.hash === hash) this.at = null;
   }
 
+  /** Whichever card shows or waits. */
+  dismiss = (): void => {
+    this.stopWaiting();
+    this.at = null;
+  };
+
   private stopWaiting(): void {
     clearTimeout(this.waiting?.timer);
     this.waiting = null;
@@ -36,3 +45,4 @@ class PipelineHover {
 }
 
 export const pipelineHover = new PipelineHover();
+hoverCards.add(pipelineHover.dismiss);
