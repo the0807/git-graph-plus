@@ -92,9 +92,12 @@
       ? { kind: 'between', from: target.path, to }
       : { kind: 'notOnRemote', remote: selectedRemote, to };
   });
+
+  /** Whether there are commits to list: a list takes the wide size. */
+  let listed = $state(false);
 </script>
 
-<Modal title={t('push.title')} {onClose} wide>
+<Modal title={t('push.title')} {onClose} wide={listed}>
   <p class="modal-desc">{commit ? t('push.descUpToCommit', { commit: commit.abbreviatedHash }) : t('push.desc')}</p>
   <div class="modal-context-card">
     {#if commit}
@@ -105,7 +108,7 @@
     <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={withRemoteAddress(targetLabel(selectedRemote), selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text">{target.path}</span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
-  <CommitRangeList range={pushRange} label={t('push.commits')} emptyText={t('push.noCommits')} />
+  <CommitRangeList range={pushRange} label={t('push.commits')} emptyText={t('push.noCommits')} onLoad={commits => { listed = !!commits?.length; }} />
   {#if remotes.length > 1}
     <div class="modal-form-group">
       <div class="modal-field-label" id="push-remote-label">{t('push.remote')}</div>

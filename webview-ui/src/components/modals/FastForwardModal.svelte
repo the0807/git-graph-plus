@@ -24,16 +24,19 @@
   // asked to check it out. The modal is remounted each time it opens, so
   // capturing the initial prop values is correct.
   let noCheckout = $state(untrack(() => !isCurrentBranch && !checkout));
+
+  /** Whether there are commits to list: a list takes the wide size. */
+  let listed = $state(false);
 </script>
 
-<Modal title={noCheckout ? t('fastForward.titleNoCheckout') : t('fastForward.title')} {onClose} wide>
+<Modal title={noCheckout ? t('fastForward.titleNoCheckout') : t('fastForward.title')} {onClose} wide={listed}>
   <p class="modal-desc">{noCheckout ? t('fastForward.descNoCheckout') : t('fastForward.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={remoteBranchTip(remote)} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remote}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
     <span use:tooltip={ifCut(localBranch)} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{localBranch}</span></span>
   </div>
-  <CommitRangeList range={{ kind: 'between', from: headRef(localBranch), to: REMOTES_PREFIX + remote }} label={t('fastForward.commits')} />
+  <CommitRangeList range={{ kind: 'between', from: headRef(localBranch), to: REMOTES_PREFIX + remote }} label={t('fastForward.commits')} onLoad={commits => { listed = !!commits?.length; }} />
   {#if !isCurrentBranch}
     <div class="modal-form-group">
       <label class="modal-checkbox">

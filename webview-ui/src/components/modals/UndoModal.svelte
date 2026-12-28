@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { shortRefName } from '../../../../src/git/ref-names';
-  import type { UndoPlan } from '../../../../src/git/types';
+  import type { Commit, UndoPlan } from '../../../../src/git/types';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -24,7 +24,12 @@
    *  step, or it would grow for each one's loading sign and shrink again. */
   let listsLeft = $state(0);
   const ready = $derived(plan !== null && listsLeft === 0);
-  const listLoaded = () => { listsLeft--; };
+  /** Whether one of them has commits: a list takes the wide size. */
+  let listed = $state(false);
+  const listLoaded = (commits: Commit[] | null) => {
+    listsLeft--;
+    if (commits?.length) listed = true;
+  };
 
   onMount(() => {
     const req = requestFromHost('undoPlanData', requestId => ({ type: 'getUndoPlan', payload: { requestId } }), UNDO_PLAN_TIMEOUT_MS);
@@ -44,7 +49,7 @@
   }
 </script>
 
-<Modal title={t('undo.title')} {onClose} wide>
+<Modal title={t('undo.title')} {onClose} wide={listed}>
   {#if !ready}
     <p class="modal-desc undo-loading motion-wait"><span class="spinner"></span>{t('common.loading')}</p>
   {/if}

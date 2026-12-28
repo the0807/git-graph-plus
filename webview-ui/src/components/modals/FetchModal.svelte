@@ -57,7 +57,7 @@
   }
 </script>
 
-<Modal title={t('fetch.title')} {onClose}>
+<Modal title={t('fetch.title')} {onClose} wide={!!clashes?.length}>
   <p class="modal-desc">{t('fetch.desc')}</p>
   {#if remotes.length > 1}
     <div class="modal-form-group">

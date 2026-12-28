@@ -12,7 +12,7 @@
     onClose: () => void;
     children: Snippet;
     /** The one wide size (760px) instead of the default 480px: modals that
-     *  list commits or other long rows. Only these two widths exist, so
+     *  list commits or other long rows, while there are any. Only these two widths exist, so
      *  modals stay consistent. */
     wide?: boolean;
     /** Lay the body out as a flex column so one child marked flex-shrink: 1

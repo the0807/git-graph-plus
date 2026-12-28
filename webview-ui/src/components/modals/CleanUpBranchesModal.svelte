@@ -61,7 +61,7 @@
   const unmergedText = (count: number) => (count === 1 ? t('cleanUp.unmergedOne') : t('cleanUp.unmerged', { count: String(count) }));
 </script>
 
-<Modal title={t('cleanUp.title')} {onClose} wide>
+<Modal title={t('cleanUp.title')} {onClose} wide={groups.length > 0}>
   <p class="modal-desc">{t('cleanUp.desc')}</p>
   {#if found === null}
     <p class="clean-up-state motion-wait"><span class="spinner"></span>{t('cleanUp.loading')}</p>

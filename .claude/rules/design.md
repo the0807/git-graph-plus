@@ -30,6 +30,8 @@ The look is settled: extend it, don't restyle. The values are in `styles/tokens.
 
 - **Refs** (`.ref-badge`, in a modal `.modal-pill`): the icon of the kind on a block in the badge's color, the name on a neutral fill. Only the current branch is filled with its color. Set `--badge-color`; the ink on it is worked out from there.
 - **In a modal** the color tells the part: `--source` green, `--target` blue, `--danger` red. The row of them has no background of its own.
+- **A modal's width** is one of two: narrow, or `wide` while it lists commits or other long rows. Bind `wide` to the list (`wide={listed}`, set from `CommitRangeList`'s `onLoad`), so that without one it stays narrow; the move between them is `modal-motion.ts`'s. A new one that loads its list gets a case in `components/modals/__tests__/modal-width.test.ts`.
+- **A modal's order**: what it acts on (the pills), the commits it is about, the options, then the warnings and buttons.
 - **Flags** (`.modal-flag-badge`): the git option a choice stands for, in the editor's font, right after its label.
 - **Counts** (`.count-pill`): a number beside a name. Leave it out while the number isn't known: 0 is an answer.
 
