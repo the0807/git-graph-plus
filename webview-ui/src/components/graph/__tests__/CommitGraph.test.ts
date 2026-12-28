@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -223,6 +223,7 @@ describe('CommitGraph smoke', () => {
     const row = container.querySelectorAll<HTMLElement>('.commit-row')[1]; // h1
     await fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
     await tick();
+    await fireEvent.mouseEnter(screen.getByRole('menuitem', { name: 'Create Autosquash Commit' }));
     const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
       .find(el => el.children.length === 0 && /^create amend commit$/i.test((el.textContent ?? '').trim()));
     expect(item).toBeTruthy();

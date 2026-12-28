@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { render, fireEvent, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -153,7 +153,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
       .filter(el => el.children.length === 0)
       .map(el => (el.textContent ?? '').trim());
     expect(labels).not.toContain('Collapse All Merges');
-    expect(labels).not.toContain('Collapse Merge');
+    expect(labels).not.toContain('Fold Merges');
     uiStore.slice = null;
   });
 
@@ -166,12 +166,15 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     const labels = Array.from(container.querySelectorAll<HTMLElement>('*'))
       .filter(el => el.children.length === 0)
       .map(el => (el.textContent ?? '').trim());
-    expect(labels).toContain('Collapse Merge');
+    expect(labels).toContain('Fold Merges');
   });
 
   async function menuLabels(container: HTMLElement, row = 0): Promise<string[]> {
     await fireEvent.contextMenu(container.querySelectorAll<HTMLElement>('.commit-row')[row], { clientX: 10, clientY: 10 });
     await tick();
+    // The folding entries are in a submenu when there are several.
+    const folding = screen.queryByRole('menuitem', { name: 'Fold Merges' });
+    if (folding) await fireEvent.mouseEnter(folding);
     return Array.from(container.querySelectorAll<HTMLElement>('*'))
       .filter(el => el.children.length === 0)
       .map(el => (el.textContent ?? '').trim());
@@ -185,7 +188,8 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
     expect(labels).toContain('Collapse Merge');
     expect(labels).not.toContain('Expand All Merges');
     const one = labels.indexOf('Collapse Merge');
-    expect(labels.slice(one, one + 4)).toEqual(['Collapse Merge', 'Collapse All Merges', '', i18n.t('graph.savePatch')]);
+    expect(labels.slice(one, one + 2)).toEqual(['Collapse Merge', 'Collapse All Merges']);
+    expect(labels.indexOf(i18n.t('graph.savePatch'))).toBeGreaterThan(one);
     const item = Array.from(container.querySelectorAll<HTMLElement>('*'))
       .find(el => el.children.length === 0 && (el.textContent ?? '').trim() === 'Collapse All Merges')!;
     await fireEvent.click(item);

@@ -57,6 +57,11 @@ function compareToLocalItem(hash: string): MenuAction {
   };
 }
 
+/** Entries much like each other as one with a submenu; a single one stays as it is. */
+function asSubmenu(label: string, items: MenuAction[]): MenuAction[] {
+  return items.length > 1 ? [{ label, action: () => {}, children: items }] : items;
+}
+
 /**
  * The commit part of a graph row's context menu, as groups the caller joins
  * with separators: create, commit operations (checkout, cherry-pick, revert:
@@ -184,9 +189,11 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     // the current branch's history. A marker against a commit on an unrelated
     // branch could never be autosquashed, so only offer it for ancestors of HEAD.
     if (isOnCurrentBranch) {
-      modifyOps.push({ label: t('graph.commitFixup'),  action: () => openAutosquash('fixup') });
-      modifyOps.push({ label: t('graph.commitSquash'), action: () => openAutosquash('squash') });
-      modifyOps.push({ label: t('graph.commitAmendFixup'), action: () => openAutosquash('amend') });
+      modifyOps.push(...asSubmenu(t('graph.commitAutosquash'), [
+        { label: t('graph.commitFixup'),  action: () => openAutosquash('fixup') },
+        { label: t('graph.commitSquash'), action: () => openAutosquash('squash') },
+        { label: t('graph.commitAmendFixup'), action: () => openAutosquash('amend') },
+      ]));
     }
     if (modifyOps.length > 0) groups.push(modifyOps);
 
@@ -241,16 +248,16 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     if (anyCollapsed) {
       foldGroup.push({ label: t('graph.expandAllMerges'), action: () => vscode.postMessage({ type: 'setAllMergesCollapsed', payload: { collapsed: false } }) });
     }
-    if (foldGroup.length > 0) groups.push(foldGroup);
+    if (foldGroup.length > 0) groups.push(asSubmenu(t('graph.foldMerges'), foldGroup));
   }
 
   // ── Pipelines ── what the row's icon opens, also when the icons are off.
   const run = pipelineStore.runBehind(commit.hash);
   if (run) {
-    groups.push([
+    groups.push(asSubmenu(t('pipelines.menu'), [
       { label: t('pipelines.view'), action: () => pipelineStore.open(commit.hash) },
       { label: t('pipelines.viewInBrowser'), action: () => vscode.postMessage({ type: 'openExternalUrl', payload: { url: run.url } }) },
-    ]);
+    ]));
   }
 
   // ── Export / Copy ──
@@ -261,11 +268,11 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
   if (!isStashCommit) {
     copyGroup.push({ label: t('graph.savePatch'), action: () => vscode.postMessage({ type: 'saveCommitPatch', payload: { hash: commit.hash } }) });
   }
-  copyGroup.push(
+  copyGroup.push(...asSubmenu(t('graph.copy'), [
     { label: t('graph.copySHA'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: commit.hash } }) },
     { label: t('graph.copyShortSHA'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: commit.abbreviatedHash } }) },
     { label: t('graph.copyCommitInfo'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: `${commit.abbreviatedHash} - ${commit.subject}` } }) },
-  );
+  ]));
   groups.push(copyGroup);
   return groups;
 }

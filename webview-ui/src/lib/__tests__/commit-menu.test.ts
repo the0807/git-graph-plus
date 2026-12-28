@@ -32,8 +32,11 @@ function ctx(over: Partial<CommitMenuContext> = {}): CommitMenuContext {
 }
 
 const labels = (c: Commit, x: CommitMenuContext) => buildCommitMenuGroups(c, x).flat().map(i => i.label);
+/** The entries of the submenu `label`. */
+const under = (c: Commit, x: CommitMenuContext, label: string) =>
+  (item(c, x, label).children ?? []).flatMap(i => (i.separator ? [] : [i.label]));
 const item = (c: Commit, x: CommitMenuContext, label: string) => {
-  const found = buildCommitMenuGroups(c, x).flat().find(i => i.label === label);
+  const found = buildCommitMenuGroups(c, x).flat().flatMap(i => [i, ...(i.children ?? [])]).filter(i => !i.separator).find(i => i.label === label);
   if (!found) throw new Error(`no "${label}" item`);
   return found;
 };
@@ -44,7 +47,7 @@ describe('buildCommitMenuGroups', () => {
     expect(l).toContain('Cherry-pick');
     expect(l).toContain("Rebase 'main' to Here");
     expect(l).not.toContain('Revert');
-    expect(l).not.toContain('Create Fixup Commit');
+    expect(l).not.toContain('Create Autosquash Commit');
   });
 
   it.each<[Ref, string]>([
@@ -68,7 +71,7 @@ describe('buildCommitMenuGroups', () => {
   it('offers revert and fixup for an ancestor of HEAD, and no cherry-pick', () => {
     const l = labels(commit(), ctx({ isOnCurrentBranch: true }));
     expect(l).toContain('Revert');
-    expect(l).toContain('Create Fixup Commit');
+    expect(l).toContain('Create Autosquash Commit');
     expect(l).not.toContain('Cherry-pick');
   });
 
@@ -127,17 +130,25 @@ describe('buildCommitMenuGroups', () => {
       "Rebase 'main' to Here",
       "Reset 'main' to Here",
       'Compare to Local Changes',
-      'Save as Patch', 'Copy Commit SHA', 'Copy Short SHA', 'Copy Commit Info',
+      'Save as Patch', 'Copy',
     ]);
+    expect(under(commit({ unreachable: true }), ctx(), 'Copy')).toEqual(['Copy Commit SHA', 'Copy Short SHA', 'Copy Commit Info']);
   });
 
   it('offers merge folding only when unpinned', () => {
     const x = ctx({ fold: 'collapsed', mergeFoldState: { anyExpanded: true, anyCollapsed: false } });
-    expect(labels(commit(), x)).toEqual(expect.arrayContaining(['Expand Merge', 'Collapse All Merges']));
+    expect(under(commit(), x, 'Fold Merges')).toEqual(['Expand Merge', 'Collapse All Merges']);
     item(commit(), x, 'Expand Merge').action();
     expect(x.setMergeCollapsed).toHaveBeenCalledWith('c1', false);
     uiStore.slice = { hash: 'c1' };
-    expect(labels(commit(), x)).not.toContain('Expand Merge');
+    expect(labels(commit(), x)).not.toContain('Fold Merges');
+    uiStore.slice = null;
+  });
+
+  it('offers a single way to fold merges without a submenu', () => {
+    const l = labels(commit(), ctx({ mergeFoldState: { anyExpanded: true, anyCollapsed: false } }));
+    expect(l).toContain('Collapse All Merges');
+    expect(l).not.toContain('Fold Merges');
   });
 
   it('gives a stash only compare and copy items', () => {
@@ -187,8 +198,9 @@ describe('View Pipeline on a commit', () => {
     pipelineStore.receive(ready([shown]));
     const x = ctx({ fold: 'expanded' });
     const groups = buildCommitMenuGroups(commit(), x).map(g => g.map(i => i.label));
-    const at = groups.findIndex(g => g.includes('View Pipeline'));
-    expect(groups[at]).toEqual(['View Pipeline', 'Open Pipeline in Browser']);
+    const at = groups.findIndex(g => g.includes('Pipeline'));
+    expect(groups[at]).toEqual(['Pipeline']);
+    expect(under(commit(), x, 'Pipeline')).toEqual(['View Pipeline', 'Open Pipeline in Browser']);
     expect(groups[at - 1]).toContain('Collapse Merge');
     expect(groups[at + 1]).toContain('Save as Patch');
 
@@ -210,11 +222,11 @@ describe('View Pipeline on a commit', () => {
   it('is offered with the icons turned off too', () => {
     pipelineStore.receive(ready([run(1, { hash: 'c1' })]));
     uiStore.showPipelineStatus = false;
-    expect(labels(commit(), ctx())).toContain('View Pipeline');
+    expect(labels(commit(), ctx())).toContain('Pipeline');
   });
 
   it('is left out where the commit has no known pipeline', () => {
     pipelineStore.receive(ready([run(1, { hash: 'other' })]));
-    expect(labels(commit(), ctx())).not.toContain('View Pipeline');
+    expect(labels(commit(), ctx())).not.toContain('Pipeline');
   });
 });
