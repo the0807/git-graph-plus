@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { slideMark } from '../../lib/actions/slide-mark';
   import { tooltip } from '../../lib/actions/tooltip';
   import { buildDiffLineMenu, type ReverseTarget } from '../../lib/diff-line-menu';
@@ -16,6 +15,7 @@
   import type { FileSortKey } from '../../lib/utils/fileList';
   import { FileTreeState } from '../../lib/utils/file-tree-state.svelte';
   import type { FileTreeNode } from '../../lib/utils/fileTree';
+  import { heldValue } from '../../lib/utils/held-value.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
@@ -37,7 +37,9 @@
   const vscode = getVsCodeApi();
 
   const changes = new CommitChanges(() => commit);
-  const tree = new FileTreeState(() => changes.files);
+  /** The files as listed: those of the commit before until this one's are read. */
+  const listed = heldValue(() => (changes.loaded ? changes.files : null));
+  const tree = new FileTreeState(() => listed.current ?? []);
   const selection = new CommitFileSelection({ multiple: () => !!commit, order: () => tree.shownFiles(), opensInEditor: () => combined, open: openFileDiff });
   const preview = new CommitPreview();
 
@@ -275,6 +277,7 @@
 {#snippet filesPanel()}
   <CommitFilesPanel
     {changes}
+    files={listed.current}
     {tree}
     {selection}
     width={filesPanelWidth}
@@ -300,7 +303,7 @@
         </button>
       {/if}
       <button class="top-tab" class:active={activeTab === 'changes'} aria-pressed={activeTab === 'changes'} onclick={() => { activeTab = 'changes'; }}>
-        {t('details.changes')} {#if changes.loaded}<span class="tab-count count-pill motion-content">{changes.files.length}</span>{/if}
+        {t('details.changes')} {#if listed.current}<span class="tab-count count-pill motion-content">{listed.current.length}</span>{/if}
       </button>
     {/if}
     <div class="tabs-actions">
@@ -316,7 +319,7 @@
   {#if combined && commit}
     {@const c = commit}
     <div class="combined-content">
-      <div class="commit-tab-content combined-info" use:fadeOnChange={c.hash}>
+      <div class="commit-tab-content combined-info">
         <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
       </div>
       <ColumnResizeHandle bind:width={filesPanelWidth} {...FILES_PANEL_WIDTH} column="right" label={t('details.resizeFiles')} />
@@ -326,7 +329,7 @@
   <!-- Commit tab -->
   {:else if activeTab === 'commit' && commit}
     {@const c = commit}
-    <div class="commit-tab-content motion-content" use:fadeOnChange={c.hash}>
+    <div class="commit-tab-content motion-content">
       <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
     </div>
 

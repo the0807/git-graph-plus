@@ -7,6 +7,7 @@
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
+  import type { ChangedFile } from '../../lib/types';
   import type { CommitChanges } from '../../lib/utils/commit-changes.svelte';
   import type { CommitFileSelection } from '../../lib/utils/commit-file-selection.svelte';
   import type { FileTreeState } from '../../lib/utils/file-tree-state.svelte';
@@ -20,6 +21,9 @@
 
   interface Props {
     changes: CommitChanges;
+    /** The files listed, which can still be those of the commit before
+     *  (`changes.loaded` says so); null while there are none to list. */
+    files: readonly ChangedFile[] | null;
     tree: FileTreeState;
     selection: CommitFileSelection;
     width: number;
@@ -35,7 +39,7 @@
     onFolderMenu: (e: MouseEvent, node: FileTreeNode) => void;
   }
 
-  let { changes, tree, selection, width, combined, canSelectFolders, menuRow, onOpenDiff, onSortMenu, onFileMenu, onFolderMenu }: Props = $props();
+  let { changes, files, tree, selection, width, combined, canSelectFolders, menuRow, onOpenDiff, onSortMenu, onFileMenu, onFolderMenu }: Props = $props();
 
   // Parent folder of the selected file: its children's guide at that level is
   // drawn highlighted, as in VS Code trees.
@@ -72,6 +76,9 @@
   //       merge folding (#95): ← collapses the innermost visible ancestor folder,
   //       → expands the outermost collapsed one.
   let filesListEl = $state<HTMLElement | null>(null);
+
+  // Another list starts at its top.
+  $effect(() => { if (changes.loaded && filesListEl) filesListEl.scrollTop = 0; });
 
   function handleFileNavKey(e: KeyboardEvent) {
     if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -116,7 +123,7 @@
 
 <div class="files-panel" style="width: {rem(width)}">
   <div class="files-header">
-    <span class="files-header-label">{t('details.files')}{#if combined && changes.loaded}<span class="tab-count count-pill motion-content">{changes.files.length}</span>{/if}</span>
+    <span class="files-header-label">{t('details.files')}{#if combined && files}<span class="tab-count count-pill motion-content">{files.length}</span>{/if}</span>
     {#if tree.isList}
       <button
         class="files-header-btn files-sort-btn icon-btn"
@@ -139,7 +146,8 @@
   <div
     class="files-list"
     bind:this={filesListEl}
-    use:fadeOnChange={changes.loaded}
+    inert={files !== null && !changes.loaded}
+    use:fadeOnChange={files !== null}
     class:guides-always={uiStore.treeIndentGuides === 'always'}
     class:guides-hover={uiStore.treeIndentGuides === 'onHover'}
   >
@@ -211,9 +219,9 @@
         {/if}
       {/each}
     {/snippet}
-    {#if !changes.loaded}
+    {#if !files}
       <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
-    {:else if changes.files.length === 0}
+    {:else if files.length === 0}
       <div class="empty-state">{t('details.noFiles')}</div>
     {:else if tree.isList}
       {#each tree.list as f (f.path)}

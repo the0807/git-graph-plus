@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import CommitDetails from '../CommitDetails.svelte';
@@ -585,28 +586,54 @@ describe('CommitDetails - motion', () => {
     return (selector: string) => animate.mock.contexts.filter(el => (el as Element).matches(selector)).length;
   }
 
-  it('fades in the info of another commit, not that of the same one read again', async () => {
+  it('shows the info of another commit at once', async () => {
     const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
     await openCommitTab(container);
+    const content = container.querySelector('.commit-tab-content');
     const fades = spyFades();
-    await rerender({ commit: commit({ hash: 'h1' }) });
-    expect(fades('.commit-tab-content')).toBe(0);
     await rerender({ commit: commit({ hash: 'h2' }) });
-    expect(fades('.commit-tab-content')).toBe(1);
+    expect(fades('.commit-tab-content')).toBe(0);
+    // Nor as a new element, which `.motion-content` would fade in.
+    expect(container.querySelector('.commit-tab-content')).toBe(content);
   });
 
-  it('fades in the files of another commit', async () => {
+  it('keeps the files and their number until those of another commit are there, but not for long', async () => {
     uiStore.commitDetailsDefaultTab = 'changes';
-    const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
-    deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
-    await waitUntil(() => container.querySelector('.file-item'));
-    await rerender({ commit: commit({ hash: 'h2' }) });
-    await waitFor(() => expect(container.querySelector('.file-item')).toBeNull());
-    const fades = spyFades();
-    deliverCommitDiff('h2', [{ path: 'b.ts', status: 'M' }]);
-    await waitUntil(() => container.querySelector('.file-item'));
-    expect(fades('.files-list')).toBe(1);
-    // Their number is a new element each time.
-    expect(container.querySelector('.tab-count')?.classList).toContain('motion-content');
+    vi.useFakeTimers();
+    try {
+      const { container, rerender } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+      const list = container.querySelector<HTMLElement>('.files-list')!;
+      const shown = () => [container.querySelector('.tab-count')?.textContent, ...[...list.querySelectorAll('.file-name')].map(el => el.textContent)];
+      deliverCommitDiff('h1', [{ path: 'a.ts', status: 'M' }]);
+      await tick();
+      expect(shown()).toEqual(['1', 'a.ts']);
+      const count = container.querySelector('.tab-count');
+      const fades = spyFades();
+      list.scrollTop = 50;
+
+      await rerender({ commit: commit({ hash: 'h2' }) });
+      expect(shown()).toEqual(['1', 'a.ts']);
+      // A click would open the file in the wrong commit.
+      expect(list.inert).toBe(true);
+      deliverCommitDiff('h2', [{ path: 'b.ts', status: 'M' }, { path: 'c.ts', status: 'M' }]);
+      await tick();
+      expect(shown()).toEqual(['2', 'b.ts', 'c.ts']);
+      expect([list.inert, list.scrollTop]).toEqual([false, 0]);
+      expect(fades('.files-list')).toBe(0);
+      expect(container.querySelector('.tab-count')).toBe(count);
+
+      // One that takes long, or fails: the files fade in when they come.
+      await rerender({ commit: commit({ hash: 'h3' }) });
+      vi.advanceTimersByTime(200);
+      await tick();
+      expect(shown()).toEqual([undefined]);
+      const before = fades('.files-list');
+      deliverCommitDiff('h3', [{ path: 'd.ts', status: 'M' }]);
+      await tick();
+      expect(shown()).toEqual(['1', 'd.ts']);
+      expect(fades('.files-list')).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
