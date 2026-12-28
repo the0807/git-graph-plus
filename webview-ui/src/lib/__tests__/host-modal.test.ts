@@ -18,6 +18,7 @@ describe('openHostModal', () => {
       [{ modal: 'renameBranch', branchName: 'old' }, () => modalStore.renameBranch, { oldName: 'old' }],
       [{ modal: 'createBranch' }, () => modalStore.createBranch, { startPoint: 'HEAD' }],
       [{ modal: 'mergeBranch', ref: 'refs/heads/feat' }, () => modalStore.merge, { source: 'refs/heads/feat', target: 'main' }],
+      [{ modal: 'rebaseBranch', ref: 'refs/heads/feat' }, () => modalStore.rebase, { onto: 'refs/heads/feat' }],
       [{ modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }, () => modalStore.setUpstream, { branchName: 'dev', currentUpstream: 'origin/dev' }],
       [{ modal: 'createTag' }, () => modalStore.createTag, { ref: 'HEAD' }],
       [{ modal: 'deleteTag', tagName: 'v1' }, () => modalStore.deleteTag, { name: 'v1' }],

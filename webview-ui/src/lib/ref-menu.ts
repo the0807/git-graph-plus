@@ -49,8 +49,21 @@ function mergeIntoItem(source: string, ctx: RefMenuContext): MenuAction {
   };
 }
 
+/** The current branch onto `onto`, a full ref. */
+function rebaseOntoItem(onto: string, ctx: RefMenuContext): MenuAction {
+  return {
+    label: t('graph.rebaseTo', { branch: ctx.currentBranch }),
+    action: () => { modalStore.openRebase(onto); },
+  };
+}
+
+// Every submenu has its groups in one order, which the sidebar's menus
+// (package.json) follow too: look at it, bring it in, its remote, manage it,
+// copy, delete.
+
 /** A local branch's submenu. A branch checked out in a linked worktree offers
- *  to remove the worktree instead of creating one or setting its upstream. */
+ *  to open or remove the worktree instead of creating one or setting its
+ *  upstream. */
 function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext): MenuAction {
   const worktree = branchStore.worktrees.find(w => !w.isMain && w.branch === branch);
   const mergeable = branch !== ctx.currentBranch && !ctx.isOnCurrentBranch;
@@ -59,16 +72,15 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
     label: branch,
     icon: worktree ? 'worktree' : 'git-branch',
     action: noop,
-    // Groups, joined with separators; an empty one (no delete group on the
-    // checked-out branch) is skipped rather than leaving two separators.
-    children: joinMenuGroups([[
+    // Empty groups (no delete on the checked-out branch) are skipped.
+    children: joinMenuGroups([worktree ? [{
+      label: t('graph.openWorktree'),
+      action: () => vscode.postMessage({ type: 'openWorktreeInNewWindow', payload: { path: worktree.path } }),
+    }] : [], [
       // Checking out or deleting the checked-out branch is a no-op / refused.
       ...(isCurrentRef ? [] : [{ label: t('sidebar.checkout'), action: () => ctx.checkout(branch) }]),
-      ...(worktree ? [] : [{
-        label: t('graph.createWorktree'),
-        action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: branch } }),
-      }]),
-      ...(mergeable ? [mergeIntoItem(headRef(branch), ctx)] : []),
+      ...(mergeable ? [mergeIntoItem(headRef(branch), ctx), rebaseOntoItem(headRef(branch), ctx)] : []),
+    ], [
       ...(branchStore.remotes.length > 0 ? [
         { label: t('push.push'), action: () => openPushFlow(branch) },
         pullRequestItem(branchStore.remoteOf(branch), branch),
@@ -80,9 +92,14 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
           modalStore.openSetUpstream(branch, info?.upstreamIsLocal ? undefined : info?.upstream);
         },
       }]),
-      // Not destructive: with the other branch actions, as in the sidebar.
+    ], [
+      ...(worktree ? [] : [{
+        label: t('graph.createWorktree'),
+        action: () => vscode.postMessage({ type: 'worktreeAddModalRequest', payload: { startPoint: branch } }),
+      }]),
       { label: t('graph.rename'), action: () => { modalStore.openRenameBranch(branch); } },
-    ], pinItems(headRef(branch)), [
+      ...pinItems(headRef(branch)),
+    ], [
       copyItem(t('graph.copyBranchName'), branch),
     ], [
       ...(worktree ? [{
@@ -107,7 +124,11 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction
     action: noop,
     children: joinMenuGroups([[
       { label: t('sidebar.checkout'), action: () => ctx.checkoutRemote(fullName, ref.name) },
-      ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(remoteBranchRef(ref.remote, ref.name), ctx)]),
+      ...(ctx.isOnCurrentBranch ? [] : [
+        mergeIntoItem(remoteBranchRef(ref.remote, ref.name), ctx),
+        rebaseOntoItem(remoteBranchRef(ref.remote, ref.name), ctx),
+      ]),
+    ], [
       pullRequestItem(ref.remote, ref.name, ref.remote),
     ], pinItems(remoteBranchRef(ref.remote, ref.name)), [
       copyItem(t('graph.copyBranchName'), fullName),
@@ -127,21 +148,23 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
     label: tag,
     icon: 'tag',
     action: noop,
-    children: [
-      { label: t('sidebar.checkout'), action: () => ctx.checkoutTag(tag) },
+    children: joinMenuGroups([[
       {
-        label: t('graph.showTagDetails', { tag }),
+        label: t('graph.tagDetails'),
         action: () => getVsCodeApi().postMessage({ type: 'showTagDetails', payload: { name: tag } }),
       },
+    ], [
+      { label: t('sidebar.checkout'), action: () => ctx.checkoutTag(tag) },
       ...(ctx.isOnCurrentBranch ? [] : [mergeIntoItem(tagRef(tag), ctx)]),
+    ], [
       // Only with a remote to push to (as Delete Remote Tag below).
       ...(pushRemote ? [{
-        label: t('graph.pushTag', { tag, remote: pushRemote }),
+        label: t('graph.pushTag', { remote: pushRemote }),
         action: () => modalStore.openPushTag(tag, pushRemote),
       }] : []),
-      MENU_SEPARATOR,
+    ], [
       copyItem(t('graph.copyTagName'), tag),
-      MENU_SEPARATOR,
+    ], [
       { label: t('graph.deleteTag'), action: () => { modalStore.openDeleteTag(tag); }, danger: true },
       // Remote only, keeping the local tag (the sidebar offers the same).
       ...(branchStore.remotes.length > 0 ? [{
@@ -149,7 +172,7 @@ function tagMenu(tag: string, ctx: RefMenuContext): MenuAction {
         action: () => { modalStore.openDeleteRemoteTag(tag); },
         danger: true,
       }] : []),
-    ],
+    ]]),
   };
 }
 
@@ -173,12 +196,12 @@ function stashMenu(commit: Commit, name: string): MenuAction | null {
         action: () => vscode.postMessage({ type: 'openStashInMultiDiff', payload: { index, hash: commit.hash, message: entry?.message } }),
       },
       MENU_SEPARATOR,
-      { label: t('sidebar.apply'), action: () => modalStore.openStashApply(stash, false) },
-      { label: t('sidebar.pop'), action: () => modalStore.openStashApply(stash, true) },
+      { label: t('graph.stashApply'), action: () => modalStore.openStashApply(stash, false) },
+      { label: t('graph.stashPop'), action: () => modalStore.openStashApply(stash, true) },
       { label: t('stashBranch.menu'), action: () => modalStore.openStashBranch(stash) },
       MENU_SEPARATOR,
       {
-        label: t('sidebar.drop'),
+        label: t('graph.stashDrop'),
         // Confirmed in a modal, as from the sidebar: a dropped stash is gone.
         action: () => modalStore.openStashDrop(stash),
         danger: true,

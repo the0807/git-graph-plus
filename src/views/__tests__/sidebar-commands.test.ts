@@ -191,6 +191,8 @@ describe('sidebar commands that open a modal', () => {
       ['gitGraphPlus.pushAllTags', undefined, { modal: 'pushAllTags' }],
       ['gitGraphPlus.showTagDetails', { tag: { name: 'v1' } }, { modal: 'tagDetails', tagName: 'v1' }],
       ['gitGraphPlus.mergeBranch', { branch: remoteBranch }, { modal: 'mergeBranch', ref: 'refs/remotes/origin/feat/x' }],
+      ['gitGraphPlus.rebaseBranch', { branch: { name: 'dev' } }, { modal: 'rebaseBranch', ref: 'refs/heads/dev' }],
+      ['gitGraphPlus.rebaseBranch', { branch: remoteBranch }, { modal: 'rebaseBranch', ref: 'refs/remotes/origin/feat/x' }],
       ['gitGraphPlus.setUpstream', { branch: { name: 'dev', upstream: 'origin/dev' } },
         { modal: 'setUpstream', branchName: 'dev', upstream: 'origin/dev' }],
       ['gitGraphPlus.removeWorktree', { branch: { name: 'dev' }, worktree: { path: '/wt', branch: 'dev' } },
@@ -214,7 +216,7 @@ describe('sidebar commands that open a modal', () => {
 
   it('do nothing without a sidebar item (command palette)', async () => {
     for (const id of [
-      'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch',
+      'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch', 'gitGraphPlus.rebaseBranch',
       'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
       'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
       'gitGraphPlus.removeWorktree', 'gitGraphPlus.pushBranch', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',

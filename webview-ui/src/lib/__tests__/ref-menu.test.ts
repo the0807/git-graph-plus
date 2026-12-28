@@ -35,11 +35,11 @@ describe('buildRefMenuItems', () => {
     modalStore.closeAll();
   });
 
-  it('gives a branch checkout, worktree, merge, upstream, rename, delete and copy', () => {
+  it('gives a branch checkout, merge, rebase, upstream, worktree, rename, copy and delete', () => {
     expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
       label: 'feat',
       icon: 'git-branch',
-      children: ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Delete Branch'],
+      children: ['Checkout', "Merge into 'main'", "Rebase 'main' to Here", 'Set Upstream', 'New Worktree', 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Delete Branch'],
     }]);
   });
 
@@ -52,8 +52,18 @@ describe('buildRefMenuItems', () => {
     expect(sources).toEqual(['refs/heads/feat', 'refs/remotes/origin/feat', 'refs/tags/feat']);
   });
 
+  it('rebases the current branch onto the full ref of a branch, but not onto a tag', () => {
+    const refs: Ref[] = [{ type: 'branch', name: 'feat' }, { type: 'remote-branch', remote: 'origin', name: 'feat' }, { type: 'tag', name: 'feat' }];
+    const [local, remote, tag] = buildRefMenuItems(commit, refs, ctx());
+    menuAction(local.children, "Rebase 'main' to Here").action();
+    expect(modalStore.rebase).toEqual({ show: true, onto: 'refs/heads/feat' });
+    menuAction(remote.children, "Rebase 'main' to Here").action();
+    expect(modalStore.rebase.onto).toBe('refs/remotes/origin/feat');
+    expect(menuLabels(tag.children)).not.toContain("Rebase 'main' to Here");
+  });
+
   it('offers neither checkout nor delete for the checked-out branch', () => {
-    expect(labels([{ type: 'head', name: 'main' }])[0].children).toEqual(['New Worktree', 'Set Upstream', 'Rename Branch', 'Pin to Left', 'Copy Branch Name']);
+    expect(labels([{ type: 'head', name: 'main' }])[0].children).toEqual(['Set Upstream', 'New Worktree', 'Rename Branch', 'Pin to Left', 'Copy Branch Name']);
   });
 
   it('creates a pull request from a remote branch, and from a local one where there is a remote', () => {
@@ -74,7 +84,7 @@ describe('buildRefMenuItems', () => {
   it('pushes a local branch, checked out or not, where there is a remote', () => {
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const [feat] = buildRefMenuItems(commit, [{ type: 'branch', name: 'feat' }], ctx());
-    expect(menuLabels(feat.children)).toEqual(['Checkout', 'New Worktree', "Merge into 'main'", 'Push', 'Create Pull Request', 'Set Upstream', 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Delete Branch']);
+    expect(menuLabels(feat.children)).toEqual(['Checkout', "Merge into 'main'", "Rebase 'main' to Here", 'Push', 'Create Pull Request', 'Set Upstream', 'New Worktree', 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Delete Branch']);
     menuAction(feat.children, 'Push').action();
     expect(modalStore.push).toMatchObject({ show: true, remote: 'origin', branch: 'feat' });
     expect(labels([{ type: 'remote-branch', remote: 'origin', name: 'feat' }])[0].children).not.toContain('Push');
@@ -84,19 +94,23 @@ describe('buildRefMenuItems', () => {
     expect(labels([{ type: 'head', name: 'HEAD' }], ctx({ headDetached: true }))).toEqual([]);
   });
 
-  it('offers to remove the worktree of a branch checked out in one', () => {
+  it('offers to open and remove the worktree of a branch checked out in one', () => {
     branchStore.worktrees = [{ path: '/wt/feat', branch: 'feat', isMain: false } as WorktreeInfo];
     expect(labels([{ type: 'branch', name: 'feat' }])).toEqual([{
       label: 'feat',
       icon: 'worktree',
-      children: ['Checkout', "Merge into 'main'", 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Remove Worktree', 'Delete Branch'],
+      children: ['Open Worktree', 'Checkout', "Merge into 'main'", "Rebase 'main' to Here", 'Rename Branch', 'Pin to Left', 'Copy Branch Name', 'Remove Worktree', 'Delete Branch'],
     }]);
+    globalThis.__postedMessages = [];
+    menuAction(buildRefMenuItems(commit, [{ type: 'branch', name: 'feat' }], ctx())[0].children, 'Open Worktree').action();
+    expect(globalThis.__postedMessages.map(m => m.data)).toEqual([{ type: 'openWorktreeInNewWindow', payload: { path: '/wt/feat' } }]);
   });
 
-  it('leaves merge out for a commit already in the current branch', () => {
+  it('leaves merge and rebase out for a commit already in the current branch', () => {
     const c = ctx({ isOnCurrentBranch: true });
     for (const ref of [{ type: 'branch', name: 'feat' }, { type: 'remote-branch', name: 'feat', remote: 'origin' }, { type: 'tag', name: 'v1' }] as Ref[]) {
       expect(labels([ref], c)[0].children).not.toContain("Merge into 'main'");
+      expect(labels([ref], c)[0].children).not.toContain("Rebase 'main' to Here");
     }
   });
 
@@ -117,14 +131,14 @@ describe('buildRefMenuItems', () => {
   it('reads the stash index from its name', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
-    menuAction(stash.children, 'Pop (Apply & Drop)').action();
+    menuAction(stash.children, 'Pop Stash').action();
     expect(modalStore.stashApply).toMatchObject({ show: true, index: 2, drop: true });
   });
 
   it('names the stash by its message in Apply and Pop, as in Drop and Create Branch', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
-    menuAction(stash.children, 'Apply').action();
+    menuAction(stash.children, 'Apply Stash').action();
     expect(modalStore.stashApply).toEqual({ show: true, hash: commit.hash, index: 2, message: 'wip', drop: false });
   });
 
@@ -132,7 +146,7 @@ describe('buildRefMenuItems', () => {
     branchStore.stashes = [{ index: 2, message: 'wip', date: '', hash: 'c1' }];
     const post = vi.spyOn(getVsCodeApi(), 'postMessage');
     const [stash] = buildRefMenuItems(commit, [{ type: 'stash', name: 'stash@{2}' }], ctx());
-    menuAction(stash.children, 'Drop').action();
+    menuAction(stash.children, 'Drop Stash').action();
     expect(modalStore.stashDrop).toEqual({ show: true, hash: commit.hash, index: 2, message: 'wip' });
     expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'stashDrop' }));
     post.mockRestore();
@@ -160,10 +174,11 @@ describe('branch submenu groups', () => {
     return out;
   };
 
-  it('keeps rename with the other branch actions, apart from delete', () => {
+  it('groups what brings it in, its remote, managing it, copying and deleting', () => {
     expect(groups({ type: 'branch', name: 'feat' })).toEqual([
-      ['Checkout', 'New Worktree', "Merge into 'main'", 'Set Upstream', 'Rename Branch'],
-      ['Pin to Left'],
+      ['Checkout', "Merge into 'main'", "Rebase 'main' to Here"],
+      ['Set Upstream'],
+      ['New Worktree', 'Rename Branch', 'Pin to Left'],
       ['Copy Branch Name'],
       ['Delete Branch'],
     ]);
@@ -171,8 +186,8 @@ describe('branch submenu groups', () => {
 
   it('leaves no empty group (two separators) on the checked-out branch', () => {
     expect(groups({ type: 'head', name: 'main' })).toEqual([
-      ['New Worktree', 'Set Upstream', 'Rename Branch'],
-      ['Pin to Left'],
+      ['Set Upstream'],
+      ['New Worktree', 'Rename Branch', 'Pin to Left'],
       ['Copy Branch Name'],
     ]);
   });
@@ -185,13 +200,13 @@ describe('tag submenu', () => {
   it('checks out the tag, and offers pushing it or deleting it from the remote only when there is one', () => {
     const c = ctx();
     expect(menuLabels(children(c))).toEqual([
-      'Checkout', "Show 'v1' Details", "Merge into 'main'", 'Copy Tag Name', 'Delete Tag',
+      'Show Tag Details', 'Checkout', "Merge into 'main'", 'Copy Tag Name', 'Delete Tag',
     ]);
     menuAction(children(c), 'Checkout').action();
     expect(c.checkoutTag).toHaveBeenCalledWith('v1');
 
     branchStore.remotes = [{ name: 'upstream', fetchUrl: '', pushUrl: '' }];
-    menuAction(children(), "Push 'v1' to 'upstream'").action();
+    menuAction(children(), "Push to 'upstream'").action();
     expect(modalStore.pushTag).toMatchObject({ show: true, tagName: 'v1', remote: 'upstream' });
     const remoteDelete = menuAction(children(), 'Delete Tag from Remote');
     expect(remoteDelete.danger).toBe(true);

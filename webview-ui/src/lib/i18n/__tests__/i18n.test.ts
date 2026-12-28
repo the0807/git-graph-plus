@@ -4,7 +4,7 @@ import { i18n, t, tHtml, initLocaleFromDocument, type I18nKey } from '../index.s
 describe('I18n', () => {
 
   it('fills each parameter once, so a value holding `{name}` stays as it is', () => {
-    expect(t('graph.pushTag', { tag: '{remote}', remote: 'origin' })).toContain('{remote}');
+    expect(t('graph.dragMergeInto', { source: '{target}', target: 'main' })).toContain('{target}');
   });
 
   it('returns the key itself when not found in any dictionary', () => {

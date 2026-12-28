@@ -36,8 +36,6 @@ export const ko: Record<I18nKey, string> = {
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
   'sidebar.delete': '삭제',
-  'sidebar.apply': '적용',
-  'sidebar.pop': 'Pop (적용 후 삭제)',
   'sidebar.drop': '삭제',
 
   // Create branch modal
@@ -186,10 +184,14 @@ export const ko: Record<I18nKey, string> = {
   'graph.copyBranchName': '브랜치 이름 복사',
   'graph.copyTagName': '태그 이름 복사',
   'graph.openStashInMultiDiff': 'Multi-Diff 에디터에서 변경 사항 열기',
+  'graph.stashApply': 'Stash 적용',
+  'graph.stashPop': 'Stash Pop',
+  'graph.stashDrop': 'Stash 삭제',
   'graph.deleteTag': '태그 삭제',
   'graph.deleteRemoteTag': '리모트에서 태그 삭제',
   'graph.showTagDetails': "'{tag}' 상세 보기",
-  'graph.pushTag': "'{tag}'을(를) '{remote}'에 Push",
+  'graph.pushTag': "'{remote}'에 Push",
+  'graph.tagDetails': '태그 상세 보기',
   'pushTag.title': '태그 Push',
   'pushTag.desc': '태그를 리모트 레포지토리에 push합니다.',
   'pushTag.push': 'Push',
@@ -205,6 +207,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.createMergeRequest': 'Merge Request 생성',
   'graph.deleteBranch': '브랜치 삭제',
   'graph.deleteRemoteBranch': '리모트 브랜치 삭제',
+  'graph.openWorktree': 'Worktree 열기',
   'graph.removeWorktree': 'Worktree 삭제',
   'graph.setUpstream': 'Upstream 설정',
 

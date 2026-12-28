@@ -341,6 +341,8 @@ export type ShowModalPayload =
   | { modal: 'renameBranch'; branchName: string }
   | { modal: 'setUpstream'; branchName: string; upstream?: string }
   | { modal: 'mergeBranch'; ref: string }
+  /** The current branch onto `ref`. */
+  | { modal: 'rebaseBranch'; ref: string }
   | { modal: 'createBranch' }
   | { modal: 'cleanUpBranches' }
   | { modal: 'createTag' }

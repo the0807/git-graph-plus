@@ -8,17 +8,17 @@ describe('menuItems', () => {
   it('has the entries of VS Code\'s menu, in groups, with the deletions marked', () => {
     const run = vi.fn();
     const items = menuItems(menus, 'tags', row('tag:v1', { context: 'tag' }), 'en', run);
-    expect(labels(items)).toEqual(['Checkout Tag', 'Show Tag Details', 'Merge into Current Branch', 'Push Tag to Remote', '-', 'Copy Tag Name', '-', 'Delete Tag', 'Delete Tag from Remote']);
+    expect(labels(items)).toEqual(['Show Tag Details', '-', 'Checkout Tag', 'Merge into Current Branch', '-', 'Push Tag to Remote', '-', 'Copy Tag Name', '-', 'Delete Tag', 'Delete Tag from Remote']);
     expect(items.filter(i => !i.separator && i.danger)).toHaveLength(2);
-    const [checkout] = items;
-    if (!checkout.separator) checkout.action();
-    expect(run).toHaveBeenCalledWith('gitGraphPlus.checkoutTag');
+    const [details] = items;
+    if (!details.separator) details.action();
+    expect(run).toHaveBeenCalledWith('gitGraphPlus.showTagDetails');
   });
 
   it('is empty for a folder, and in the language of a regional locale', () => {
     expect(menuItems(menus, 'branches', row('branches/feat', { context: 'branch-folder' }), 'en', vi.fn())).toEqual([]);
     const [first] = menuItems(menus, 'tags', row('tag:v1', { context: 'tag' }), 'zh-CN', vi.fn());
-    expect(first).toMatchObject({ label: menus.labels.zh['gitGraphPlus.checkoutTag'] });
+    expect(first).toMatchObject({ label: menus.labels.zh['gitGraphPlus.showTagDetails'] });
   });
 });
 

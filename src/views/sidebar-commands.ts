@@ -47,6 +47,11 @@ export interface SidebarCommandDeps {
   refreshSidebar(): void;
 }
 
+/** The full ref of a local or remote branch: a tag can have the same name. */
+function branchRef(branch: BranchInfo): string {
+  return branch.remote ? REMOTES_PREFIX + branch.name : headRef(branch.name);
+}
+
 /**
  * The commands behind the sidebar views' toolbar and item menus (and the
  * command palette). Most open a modal in the graph panel; the rest run git
@@ -135,10 +140,14 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       // A local or remote branch, or a tag, merged into the current branch.
       const { branch, tag } = item ?? {};
       if (branch?.name) {
-        showModal({ modal: 'mergeBranch', ref: branch.remote ? REMOTES_PREFIX + branch.name : headRef(branch.name) });
+        showModal({ modal: 'mergeBranch', ref: branchRef(branch) });
       } else if (tag?.name) {
         showModal({ modal: 'mergeBranch', ref: tagRef(tag.name) });
       }
+    }),
+    vscode.commands.registerCommand('gitGraphPlus.rebaseBranch', (item: BranchArg) => {
+      // The current branch, onto the one of the menu.
+      if (item?.branch?.name) showModal({ modal: 'rebaseBranch', ref: branchRef(item.branch) });
     }),
     vscode.commands.registerCommand('gitGraphPlus.stashApply', (stashItem: StashArg) => {
       // Item-only command: without a stash item, do nothing rather than fall

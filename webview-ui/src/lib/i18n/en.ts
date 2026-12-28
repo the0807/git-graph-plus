@@ -34,8 +34,6 @@ export const en = {
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
   'sidebar.delete': 'Delete',
-  'sidebar.apply': 'Apply',
-  'sidebar.pop': 'Pop (Apply & Drop)',
   'sidebar.drop': 'Drop',
 
   // Create branch modal
@@ -184,10 +182,14 @@ export const en = {
   'graph.copyBranchName': 'Copy Branch Name',
   'graph.copyTagName': 'Copy Tag Name',
   'graph.openStashInMultiDiff': 'Open Changes in Multi-Diff Editor',
+  'graph.stashApply': 'Apply Stash',
+  'graph.stashPop': 'Pop Stash',
+  'graph.stashDrop': 'Drop Stash',
   'graph.deleteTag': 'Delete Tag',
   'graph.deleteRemoteTag': 'Delete Tag from Remote',
   'graph.showTagDetails': "Show '{tag}' Details",
-  'graph.pushTag': "Push '{tag}' to '{remote}'",
+  'graph.pushTag': "Push to '{remote}'",
+  'graph.tagDetails': 'Show Tag Details',
   'pushTag.title': 'Push Tag',
   'pushTag.desc': 'Push tag to remote repository',
   'pushTag.push': 'Push',
@@ -203,6 +205,7 @@ export const en = {
   'graph.createMergeRequest': 'Create Merge Request',
   'graph.deleteBranch': 'Delete Branch',
   'graph.deleteRemoteBranch': 'Delete Remote Branch',
+  'graph.openWorktree': 'Open Worktree',
   'graph.removeWorktree': 'Remove Worktree',
   'graph.setUpstream': 'Set Upstream',
 

@@ -21,6 +21,7 @@ export function openHostModal(payload: ShowModalPayload): void {
       else modalStore.openSetUpstream(payload.branchName, payload.upstream);
       break;
     case 'mergeBranch': modalStore.openMerge(payload.ref, branchStore.currentBranchLabel); break;
+    case 'rebaseBranch': modalStore.openRebase(payload.ref); break;
     case 'createBranch': modalStore.openCreateBranch('HEAD'); break;
     case 'cleanUpBranches': modalStore.openCleanUpBranches(); break;
     case 'createTag': modalStore.openCreateTag('HEAD'); break;

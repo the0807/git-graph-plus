@@ -36,8 +36,6 @@ export const zh: Record<I18nKey, string> = {
   // Sidebar context menu
   'sidebar.checkout': 'Checkout',
   'sidebar.delete': '删除',
-  'sidebar.apply': '应用',
-  'sidebar.pop': 'Pop（应用并删除）',
   'sidebar.drop': '删除',
 
   // Create branch modal
@@ -186,10 +184,14 @@ export const zh: Record<I18nKey, string> = {
   'graph.copyBranchName': '复制分支名',
   'graph.copyTagName': '复制标签名',
   'graph.openStashInMultiDiff': '在多文件差异编辑器中打开更改',
+  'graph.stashApply': '应用 stash',
+  'graph.stashPop': 'Pop stash',
+  'graph.stashDrop': '删除 stash',
   'graph.deleteTag': '删除标签',
   'graph.deleteRemoteTag': '从远程删除标签',
   'graph.showTagDetails': "显示 '{tag}' 详情",
-  'graph.pushTag': "将 '{tag}' push 到 '{remote}'",
+  'graph.pushTag': "Push 到 '{remote}'",
+  'graph.tagDetails': '显示标签详情',
   'pushTag.title': 'Push 标签',
   'pushTag.desc': '将标签 push 到远程仓库',
   'pushTag.push': 'Push',
@@ -205,6 +207,7 @@ export const zh: Record<I18nKey, string> = {
   'graph.createMergeRequest': '创建 Merge Request',
   'graph.deleteBranch': '删除分支',
   'graph.deleteRemoteBranch': '删除远程分支',
+  'graph.openWorktree': '打开 worktree',
   'graph.removeWorktree': '移除 worktree',
   'graph.setUpstream': '设置 upstream',
 
