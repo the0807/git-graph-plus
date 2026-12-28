@@ -33,6 +33,7 @@ function makeCtx() {
     post: vi.fn((m: ExtensionMessage) => { posted.push(m); }),
     postOperationComplete: vi.fn(),
     postShowModal: vi.fn(),
+    graph: { showCheckout: vi.fn() },
     refreshAll: vi.fn(async () => {}),
     onPushed: vi.fn(),
     pipelines: { onRefs: vi.fn(), onGraphShown: vi.fn(), setInView: vi.fn(), onWebviewReady: vi.fn(), load: vi.fn(), reconnect: vi.fn(), jobs: vi.fn(), log: vi.fn(), rerun: vi.fn(), cancel: vi.fn(), changeJob: vi.fn(), missing: null as PanelContext['pipelines']['missing'] },
