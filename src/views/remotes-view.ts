@@ -73,6 +73,7 @@ function buildRemoteBranchTree(branches: BranchInfo[], mergeRequests: boolean): 
     shortName,
     (branch, name) => new RemoteBranchItem(branch, mergeRequests, name),
     name => new RemoteFolderItem(name),
+    b => !!b.isDefault,
   );
 }
 

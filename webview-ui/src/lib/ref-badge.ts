@@ -1,3 +1,4 @@
+import { compareBranches } from '../../../src/git/branch-order';
 import { LOCAL_SOURCE } from '../../../src/git/source-filter';
 import type { Ref } from './types';
 
@@ -32,9 +33,22 @@ export function isRemoteHead(ref: Ref): boolean {
   return ref.type === 'remote-branch' && ref.name === 'HEAD';
 }
 
-/** The order ref kinds are listed in, everywhere: HEAD, local branches,
- *  remote branches, tags, stashes. */
-export const REF_TYPE_ORDER: Record<Ref['type'], number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3, stash: 4 };
+const REF_TYPE_ORDER: Record<Ref['type'], number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3, stash: 4 };
+
+/** The order refs are listed in, everywhere: HEAD, local branches, remote
+ *  branches (by remote), tags, stashes. Branches are in the sidebar's order,
+ *  the default one first (`defaults`, by refKey), and the rest by name. */
+export function compareRefs(defaults: ReadonlySet<string>): (a: Ref, b: Ref) => number {
+  const branch = (ref: Ref) => ({ name: ref.name, isDefault: defaults.has(refKey(ref)) });
+  return (a, b) => {
+    const byType = REF_TYPE_ORDER[a.type] - REF_TYPE_ORDER[b.type];
+    if (byType) return byType;
+    if (a.type === 'remote-branch' && b.type === 'remote-branch') {
+      return a.remote.localeCompare(b.remote) || compareBranches(branch(a), branch(b));
+    }
+    return a.type === 'branch' ? compareBranches(branch(a), branch(b)) : a.name.localeCompare(b.name);
+  };
+}
 
 /** Whether `ref` is a local branch checked out in a linked worktree. */
 export function isWorktreeRef(ref: Ref, worktreeBranches: ReadonlySet<string>): boolean {
@@ -66,12 +80,12 @@ export function refBadgeIcons(ref: Ref, worktree: boolean): string[] {
 
 /**
  * The refs the details panel and the hover card list: no stash or
- * `<remote>/HEAD`, ordered HEAD, branches, remote branches, tags, then by name.
+ * `<remote>/HEAD`, in order (`compareRefs`).
  */
-export function detailRefs(refs: readonly Ref[]): Ref[] {
+export function detailRefs(refs: readonly Ref[], defaults: ReadonlySet<string>): Ref[] {
   return refs
     .filter(r => r.type !== 'stash' && !isRemoteHead(r))
-    .sort((a, b) => (REF_TYPE_ORDER[a.type] - REF_TYPE_ORDER[b.type]) || refLabel(a).localeCompare(refLabel(b)));
+    .sort(compareRefs(defaults));
 }
 
 /** One badge on a graph row. `cloudUpstream` is set when the local branch's
@@ -83,9 +97,8 @@ export interface GraphRefBadge {
 }
 
 /**
- * The badges a graph row shows, in order (HEAD, branches, remote branches,
- * tags, stashes), under the source filter (`remoteFilter`: LOCAL_SOURCE and/or
- * remote names, empty for all). A remote branch that a local branch on the
+ * The badges a graph row shows, in order (`compareRefs`), under the source
+ * filter (`remoteFilter`: LOCAL_SOURCE and/or remote names, empty for all). A remote branch that a local branch on the
  * same commit tracks becomes that local badge's cloud mark, while local
  * badges are shown. `upstreamOf` names a local branch's upstream.
  */
@@ -93,6 +106,7 @@ export function graphRefBadges(
   refs: readonly Ref[],
   remoteFilter: readonly string[],
   upstreamOf: (localBranch: string) => string | undefined,
+  defaults: ReadonlySet<string>,
 ): GraphRefBadge[] {
   const showAll = remoteFilter.length === 0;
   const showLocal = showAll || remoteFilter.includes(LOCAL_SOURCE);
@@ -113,7 +127,7 @@ export function graphRefBadges(
       }
       return !isLocal(r) || showLocal;
     })
-    .sort((a, b) => REF_TYPE_ORDER[a.type] - REF_TYPE_ORDER[b.type])
+    .sort(compareRefs(defaults))
     .map(ref => {
       const upstream = isLocal(ref) ? upstreamOf(ref.name) : undefined;
       const remoteRef = upstream ? remoteRefOn(upstream) : undefined;

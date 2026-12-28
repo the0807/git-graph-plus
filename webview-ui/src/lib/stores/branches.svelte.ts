@@ -23,6 +23,7 @@ class BranchStore {
   private _localBranches = $derived(this.branches.filter((b) => !b.remote));
   private _remoteBranches = $derived(this.branches.filter((b) => !!b.remote));
   private _currentBranch = $derived(this.branches.find((b) => b.current));
+  private _defaultBranches = $derived(new Set(this.branches.filter(b => b.isDefault).map(b => `${b.remote ? 'remote-branch' : 'branch'}:${b.name}`)));
   private _worktreeBranches = $derived(new Set(this.worktrees.filter(w => !w.isMain).map(w => w.branch)));
 
   get localBranches(): BranchInfo[] {
@@ -35,6 +36,11 @@ class BranchStore {
 
   get currentBranch(): BranchInfo | undefined {
     return this._currentBranch;
+  }
+
+  /** The default branches, as refKey (ref-badge.ts) names them. */
+  get defaultBranches(): ReadonlySet<string> {
+    return this._defaultBranches;
   }
 
   /** Branches checked out in a linked worktree (not the main one). */

@@ -13,14 +13,14 @@ describe('sortRefsForMenu', () => {
       { type: 'branch', name: 'alpha' },
       { type: 'remote-branch', name: 'dev', remote: 'fork' },
     ];
-    expect(sortRefsForMenu(refs).map(r => (r.remote ? `${r.remote}/${r.name}` : r.name))).toEqual([
+    expect(sortRefsForMenu(refs, new Set()).map(r => (r.remote ? `${r.remote}/${r.name}` : r.name))).toEqual([
       'main', 'alpha', 'zeta', 'fork/dev', 'origin/main', 'v1',
     ]);
   });
 
   it('leaves the input untouched', () => {
     const refs: Ref[] = [{ type: 'tag', name: 'b' }, { type: 'tag', name: 'a' }];
-    sortRefsForMenu(refs);
+    sortRefsForMenu(refs, new Set());
     expect(refs.map(r => r.name)).toEqual(['b', 'a']);
   });
 });

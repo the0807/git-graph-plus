@@ -5,6 +5,7 @@
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit } from '../../lib/types';
   import { displayName } from '../../lib/utils/github-login';
+  import { branchStore } from '../../lib/stores/branches.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { detailRefs } from '../../lib/ref-badge';
@@ -22,7 +23,7 @@
 
   const MAX_REFS = 4;
   // Same refs and order as the details panel's Refs row.
-  const allRefs = $derived(detailRefs(commit.refs ?? []));
+  const allRefs = $derived(detailRefs(commit.refs ?? [], branchStore.defaultBranches));
   const shownRefs = $derived(allRefs.slice(0, MAX_REFS));
   // Branch badges in the commit's graph lane color, as the graph draws them.
   const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));

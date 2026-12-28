@@ -78,6 +78,7 @@ function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInf
       return item;
     },
     (name, parent) => new BranchFolderItem(name, parent),
+    b => !!b.isDefault,
   );
   return { items, currentItem };
 }

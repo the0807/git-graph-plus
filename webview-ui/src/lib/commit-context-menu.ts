@@ -102,7 +102,7 @@ export function commitContextMenu(commit: Commit, ctx: CommitContext): MenuItem[
     });
   }
 
-  const refs = sortRefsForMenu(commit.refs);
+  const refs = sortRefsForMenu(commit.refs, branchStore.defaultBranches);
   // Ancestors of HEAD (HEAD included): their changes are already in the
   // current branch, so merge / cherry-pick / revert are offered only where
   // they would do something.

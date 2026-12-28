@@ -208,7 +208,9 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     return [];
   }
 
-  return raw.trim().split('\n').filter(Boolean).map((line): BranchInfo | null => {
+  // The full refs that a `<remote>/HEAD` points to, and the local ones of that name.
+  const defaults = new Set<string>();
+  const branches = raw.trim().split('\n').filter(Boolean).map((line): (BranchInfo & { ref: string }) | null => {
     const current = line.startsWith('*');
     const rest = current ? line.substring(1) : line;
     const fields = rest.split(FIELD_SEP);
@@ -238,12 +240,22 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     const isRemote = fullRefname.startsWith(REMOTES_PREFIX);
     // The symbolic `refs/remotes/<remote>/HEAD` (the remote's default branch)
     // is not a branch: left out here, so no list shows a branch named `<remote>`.
-    if (isRemote && fullRefname.endsWith('/HEAD')) return null;
+    if (isRemote && fullRefname.endsWith('/HEAD')) {
+      const target = fields[5]?.trim() ?? '';
+      const remotePrefix = fullRefname.slice(0, -'HEAD'.length);
+      if (target.startsWith(remotePrefix)) defaults.add(target).add(HEADS_PREFIX + target.slice(remotePrefix.length));
+      return null;
+    }
     const remote = isRemote ? splitUpstreamRef(fullRefname.slice(REMOTES_PREFIX.length), remoteNames).remote : undefined;
     const name = shortBranchName(fullRefname);
 
-    return { name, current, remote, upstream, ...(upstreamIsLocal && { upstreamIsLocal }), upstreamGone, pushRemote, ahead, behind, hash };
-  }).filter((b): b is BranchInfo => b !== null && b.name.length > 0);
+    return { ref: fullRefname, name, current, remote, upstream, ...(upstreamIsLocal && { upstreamIsLocal }), upstreamGone, pushRemote, ahead, behind, hash };
+  });
+  return branches.flatMap(found => {
+    if (!found?.name) return [];
+    const { ref, ...branch } = found;
+    return [defaults.has(ref) ? { ...branch, isDefault: true } : branch];
+  });
 }
 
 export function parseTags(raw: string): TagInfo[] {

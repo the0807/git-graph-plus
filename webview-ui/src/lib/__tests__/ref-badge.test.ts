@@ -56,7 +56,7 @@ describe('detailRefs', () => {
       ref('tag', 'v1'), ref('remote-branch', 'main', 'origin'), ref('remote-branch', 'HEAD', 'origin'),
       ref('stash', 'stash@{0}'), ref('branch', 'b'), ref('branch', 'a'), ref('head', 'c'),
     ];
-    expect(detailRefs(refs).map(refLabel)).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
+    expect(detailRefs(refs, new Set()).map(refLabel)).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
   });
 });
 
@@ -69,13 +69,24 @@ describe('graphRefBadges', () => {
   const upstreams: Record<string, string> = { main: 'origin/main' };
   const upstreamOf = (name: string) => upstreams[name];
   const badges = (refs: Ref[], filter: string[]) =>
-    graphRefBadges(refs, filter, upstreamOf).map(b => `${refLabel(b.ref)}${b.cloudUpstream ? ` (${b.cloudUpstream})` : ''}`);
+    graphRefBadges(refs, filter, upstreamOf, new Set()).map(b => `${refLabel(b.ref)}${b.cloudUpstream ? ` (${b.cloudUpstream})` : ''}`);
 
   it('orders HEAD, branches, remote branches, tags and drops <remote>/HEAD', () => {
     const refs: Ref[] = [
       tag, other, { type: 'remote-branch', name: 'HEAD', remote: 'origin' }, local, head,
     ];
     expect(badges(refs, [])).toEqual(['dev', 'main', 'fork/main', 'v1']);
+  });
+
+  it('puts the default branch first among the branches, main where none is known, and the rest of each kind by name', () => {
+    const remote = (name: string): Ref => ({ type: 'remote-branch', name, remote: 'origin' });
+    const refs: Ref[] = [
+      { type: 'tag', name: 'v2' }, tag, remote('main'), remote('a'), { type: 'branch', name: 'b' }, { type: 'branch', name: 'a' },
+      { type: 'branch', name: 'develop' }, local, head,
+    ];
+    const order = (defaults: string[]) => graphRefBadges(refs, [], () => undefined, new Set(defaults)).map(b => refLabel(b.ref));
+    expect(order(['branch:b', 'remote-branch:origin/a'])).toEqual(['dev', 'b', 'main', 'develop', 'a', 'origin/a', 'origin/main', 'v1', 'v2']);
+    expect(order([])).toEqual(['dev', 'main', 'develop', 'a', 'b', 'origin/main', 'origin/a', 'v1', 'v2']);
   });
 
   it('turns the tracked remote branch on the same commit into a cloud mark', () => {

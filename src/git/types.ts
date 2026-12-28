@@ -218,6 +218,9 @@ export interface BranchInfo {
   /** True when the branch still has upstream config but the tracked remote
    *  branch no longer exists (git reports the track field as "gone"). */
   upstreamGone?: boolean;
+  /** A remote's default branch, as its `<remote>/HEAD` says, or the local
+   *  branch of that name. */
+  isDefault?: boolean;
   /** The remote git pushes this local branch to: `branch.<name>.pushRemote`,
    *  `remote.pushDefault`, else its upstream's. Unset when none is configured
    *  or it is a bare URL. */

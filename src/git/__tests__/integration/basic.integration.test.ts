@@ -850,7 +850,9 @@ describe('GitService integration — basic queries', () => {
       runGit(repo.path, ['remote', 'add', 'company', remote.path]);
       runGit(repo.path, ['push', '-u', 'company', 'trunk']);
       runGit(repo.path, ['remote', 'set-head', 'company', 'trunk']);
-      expect(await new GitService(repo.path).defaultBranch()).toBe('trunk');
+      const git = new GitService(repo.path);
+      expect(await git.defaultBranch()).toBe('trunk');
+      expect((await git.branches()).filter(b => b.isDefault).map(b => b.name)).toEqual(['trunk', 'company/trunk']);
     });
 
     it('ignores a local branch named like origin/HEAD\'s target', async () => {

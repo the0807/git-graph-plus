@@ -3,18 +3,23 @@ import { buildFolderTree } from '../folder-tree';
 
 interface Folder { name: string; parent?: Folder; children: Array<string | Folder> }
 
-const tree = (paths: string[]) => buildFolderTree<string, string, Folder>(
+const tree = (paths: string[], defaultBranch?: string) => buildFolderTree<string, string, Folder>(
   paths,
   p => p,
   (_p, name, parent) => (parent ? `${parent.name}:${name}` : name),
   (name, parent) => ({ name, parent, children: [] }),
+  p => p === defaultBranch,
 );
 
 describe('buildFolderTree', () => {
   it('puts leaves first, primary branch names on top, then folders, case-insensitively', () => {
     const items = tree(['zeta', 'Alpha', 'develop', 'main', 'feature/b', 'Bugfix/x']);
-    expect(items.slice(0, 4)).toEqual(['develop', 'main', 'Alpha', 'zeta']);
+    expect(items.slice(0, 4)).toEqual(['main', 'develop', 'Alpha', 'zeta']);
     expect((items.slice(4) as Folder[]).map(f => f.name)).toEqual(['Bugfix', 'feature']);
+  });
+
+  it('puts the default branch before main', () => {
+    expect(tree(['alpha', 'main', 'production'], 'production')).toEqual(['production', 'main', 'alpha']);
   });
 
   it('nests folders and hands each leaf its parent folder', () => {

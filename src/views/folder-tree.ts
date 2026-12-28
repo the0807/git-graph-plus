@@ -1,5 +1,4 @@
-/** Branch names listed first, before the rest, in the sidebar's trees. */
-const PRIMARY_BRANCHES = ['main', 'master', 'develop', 'dev', 'trunk'];
+import { compareBranches } from '../git/branch-order';
 
 interface FolderNode<T> {
   leaves: Array<{ value: T; name: string }>;
@@ -9,8 +8,8 @@ interface FolderNode<T> {
 /**
  * Groups `values` into folders by the `/` in their path, as the Branches and
  * Remotes views show branches: `feature/a` sits in a `feature` folder. In
- * each folder the leaves come first (primary branch names on top), then the
- * subfolders, each sorted case-insensitively. `makeFolder` returns a folder
+ * each folder the leaves come first (`compareBranches`), then the
+ * subfolders, sorted case-insensitively. `makeFolder` returns a folder
  * whose `children` the caller fills in, so a leaf can know its parent.
  */
 export function buildFolderTree<T, Leaf, Folder extends { children: Array<Leaf | Folder> }>(
@@ -18,6 +17,7 @@ export function buildFolderTree<T, Leaf, Folder extends { children: Array<Leaf |
   pathOf: (value: T) => string,
   makeLeaf: (value: T, name: string, parent: Folder | undefined) => Leaf,
   makeFolder: (name: string, parent: Folder | undefined) => Folder,
+  isDefault: (value: T) => boolean = () => false,
 ): Array<Leaf | Folder> {
   const root: FolderNode<T> = { leaves: [], subfolders: new Map() };
   for (const value of values) {
@@ -32,7 +32,8 @@ export function buildFolderTree<T, Leaf, Folder extends { children: Array<Leaf |
   }
 
   const render = (node: FolderNode<T>, parent: Folder | undefined): Array<Leaf | Folder> => {
-    const leaves = [...node.leaves].sort((a, b) => compareBranchNames(a.name, b.name));
+    const leaves = [...node.leaves].sort((a, b) => compareBranches(
+      { name: a.name, isDefault: isDefault(a.value) }, { name: b.name, isDefault: isDefault(b.value) }));
     const folders = [...node.subfolders].sort(([a], [b]) => a.toLowerCase().localeCompare(b.toLowerCase()));
     return [
       ...leaves.map(l => makeLeaf(l.value, l.name, parent)),
@@ -44,12 +45,4 @@ export function buildFolderTree<T, Leaf, Folder extends { children: Array<Leaf |
     ];
   };
   return render(root, undefined);
-}
-
-function compareBranchNames(a: string, b: string): number {
-  const lowerA = a.toLowerCase();
-  const lowerB = b.toLowerCase();
-  const orderA = PRIMARY_BRANCHES.includes(lowerA) ? 0 : 1;
-  const orderB = PRIMARY_BRANCHES.includes(lowerB) ? 0 : 1;
-  return orderA !== orderB ? orderA - orderB : lowerA.localeCompare(lowerB);
 }

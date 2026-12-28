@@ -45,7 +45,7 @@
   const worktreeBranches = $derived(branchStore.worktreeBranches);
 </script>
 
-{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream) as { ref, cloudUpstream } (refKey(ref))}
+{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream, branchStore.defaultBranches) as { ref, cloudUpstream } (refKey(ref))}
     {@const isWtBranch = isWorktreeRef(ref, worktreeBranches)}
     <span
       class="ref-badge"

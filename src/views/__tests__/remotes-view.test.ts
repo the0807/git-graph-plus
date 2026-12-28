@@ -56,7 +56,7 @@ describe('RemotesViewProvider', () => {
     const top = await p.getChildren(origin);
     // Branches first (primary names on top, as in the Branches view), then
     // folders, each sorted case-insensitively.
-    expect(top.map(i => i.label)).toEqual(['dev', 'main', 'alpha', 'Bugfix', 'feature']);
+    expect(top.map(i => i.label)).toEqual(['main', 'dev', 'alpha', 'Bugfix', 'feature']);
     expect(top[3].contextValue).toBe('remote-branch-folder');
     const feature = await p.getChildren(top[4]);
     expect(feature.map(i => i.label)).toEqual(['zeta', 'deep']);

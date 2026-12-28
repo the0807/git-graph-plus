@@ -3,6 +3,7 @@
   // and the message.
   import type { Commit, CommitSignature } from '../../lib/types';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -27,7 +28,7 @@
   let { commit, signature, messageOverride = $bindable(), onParentEnter, onParentLeave }: Props = $props();
 
   const vscode = getVsCodeApi();
-  const shownRefs = $derived(detailRefs(commit.refs));
+  const shownRefs = $derived(detailRefs(commit.refs, branchStore.defaultBranches));
   // Branch badges in the commit's graph lane color, as the graph draws them.
   const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));
 </script>

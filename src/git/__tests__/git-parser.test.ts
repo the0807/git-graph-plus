@@ -419,6 +419,14 @@ describe('parseBranches remote resolution', () => {
     expect(parseBranches(raw, ['origin', 'team/fork'])[0].remote).toBe('team/fork');
   });
 
+  it('marks the branch <remote>/HEAD points to, and the local one of its name', () => {
+    const raw = [
+      ' refs/heads/main', ' refs/heads/team/live', ' refs/remotes/origin/HEAD\x00h\x00\x00\x00\x00refs/remotes/origin/team/live',
+      ' refs/remotes/origin/main', ' refs/remotes/origin/team/live',
+    ].join('\n');
+    expect(parseBranches(raw, ['origin']).filter(b => b.isDefault).map(b => b.name)).toEqual(['team/live', 'origin/team/live']);
+  });
+
   it('leaves out the symbolic <remote>/HEAD, which is not a branch', () => {
     const raw = ' refs/remotes/origin/HEAD\x00abc1234\x00\x00\n refs/remotes/origin/main\x00abc1234\x00\x00';
     expect(parseBranches(raw, ['origin']).map(b => b.name)).toEqual(['origin/main']);
