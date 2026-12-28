@@ -117,7 +117,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 | Feature                | Description                                                     |
 | ---------------------- | --------------------------------------------------------------- |
-| **Conflict Prediction** | Merge, rebase, cherry-pick, and revert modals preview which files would conflict, listed on hover before you run the operation |
+| **Conflict Prediction** | Merge, rebase, cherry-pick, and revert modals preview which files would conflict, listed on hover before you run the operation; click to keep the list open |
 | **Conflict Banner**    | Lists the conflicting files with their status; mark each one as resolved (which stages it), then continue or, after a confirmation, abort the operation |
 | **Editor Integration** | Click conflict files to open in VS Code's 3-way merge editor (respects `git.mergeEditor`) |
 

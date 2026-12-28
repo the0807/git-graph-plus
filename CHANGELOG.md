@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.0.2 (2026-12-28)
+
+### New Features
+- **Auto Fetch in Orca** - The plugin fetches the current branch's remote every 3 minutes while the graph is in view, and removes remote-tracking branches deleted there. Change it with **Auto Fetch** and **Auto Fetch Period** in the plugin settings.
+- **Commits a Delete Loses** - Deleting a branch lists the commits only that branch has.
+- **Rebase and Open Worktree** - The sidebar's branch menu can rebase onto a branch, and open the worktree a branch is checked out in.
+- **Pipeline in the Browser** - A commit's menu opens its pipeline on GitHub or GitLab.
+
+### Improvements
+- **Shorter Menus** - Copying, autosquash commits, the pipeline and folding merges are submenus of the commit menu. The menus of branches, tags, stashes and remotes follow one order in the graph and the sidebar.
+- **Order of Badges** - The default branch comes first and the rest follow by name, in the graph, the details, the menus and the sidebar.
+- **Checkout Motion** - A branch's badge fills with its color as it is checked out.
+- **Predicted Conflicts** - A click keeps the list open, and its files have icons.
+- **Commit Details** - A line sets the title apart from the message, and references look as they do in the graph.
+- **Pipeline Icons** - Status icons have one size everywhere. Waiting is gray and running is orange.
+- **Fonts** - The editor's font is used only for code, hashes and commit messages.
+- **Tooltips** - Tooltips are shorter, and hover cards show after the same half second.
+
+### Performance
+- **Checkout** - The graph shows a checkout at once, before it reads the log again.
+
+### Bug Fixes
+- **Graph Flicker** - The graph no longer flashes or shifts slightly when it changes.
+- **Go to HEAD** - The button works when HEAD isn't among the loaded commits.
+- **Commit Details** - Another commit shows at once instead of fading in, and clicking the uncommitted row keeps the panel open.
+- **Markdown Messages** - The subject shows as the title in Markdown too, and code has its background.
+- **Dialogs** - Options stay in place when a warning appears.
+- **Pipeline Card** - The hover card stays away while a menu is open.
+- **High Contrast** - The first graph color is blue instead of red.
+
 ## 2.0.1 (2026-12-28)
 
 ### Improvements
