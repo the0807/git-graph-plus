@@ -59,7 +59,7 @@ describe('CommitGraph smoke', () => {
     expect(row.textContent).toContain('Uncommitted (2 staged, 3 unstaged)');
   });
 
-  it('clicking the UNCOMMITTED row opens the SCM view instead of selecting it', async () => {
+  it('clicking the UNCOMMITTED row opens the SCM view and leaves the selected commit', async () => {
     commitStore.setData(makeGraphData([
       makeCommit('UNCOMMITTED', 'Uncommitted changes'),
       makeCommit('h1', 'first'),
@@ -68,10 +68,11 @@ describe('CommitGraph smoke', () => {
     await tick();
     globalThis.__postedMessages = [];
     const rows = container.querySelectorAll<HTMLElement>('.commit-row');
+    await fireEvent.click(rows[1]);
     await fireEvent.click(rows[0]);
     await tick();
     expect(globalThis.__postedMessages.some(m => (m.data as { type?: string }).type === 'openScmView')).toBe(true);
-    expect(uiStore.selectedCommitHash).toBeNull();
+    expect(uiStore.selectedCommitHash).toBe('h1');
   });
 
   it('right-clicking the UNCOMMITTED row opens an Amend menu, then the amend modal + SCM', async () => {

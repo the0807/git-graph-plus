@@ -130,9 +130,8 @@ export class GraphClicks {
   }
 
   /** The uncommitted-changes row opens VS Code's Source Control view (where
-   *  the user stages and commits) instead of the in-graph detail panel. */
+   *  the user stages and commits). A commit whose details are open stays so. */
   private openUncommitted(): void {
-    uiStore.selectedCommitHash = null;
     getVsCodeApi().postMessage({ type: 'openScmView' });
   }
 }
