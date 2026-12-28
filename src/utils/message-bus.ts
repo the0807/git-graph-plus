@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
 import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -245,6 +245,9 @@ export type ExtensionMessage =
   | { type: 'uncommittedRow'; payload: { row: Commit } }
   | { type: 'branchData'; payload: BranchData }
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; showHead?: ShowHead } }
+  /** A checkout moved HEAD in the loaded graph: shown at once, ahead of the
+   *  `fullRefresh` that follows. */
+  | { type: 'headMoved'; payload: { logData: CommitGraphData; branches: BranchInfo[]; head: HeadInfo } }
   | { type: 'commitDiffData'; payload: { hash?: string; files: ChangedFile[] } }
   | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; failed?: boolean; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }

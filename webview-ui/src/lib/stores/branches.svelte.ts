@@ -95,6 +95,12 @@ class BranchStore {
     this.worktrees = data.worktrees;
   }
 
+  /** Another local branch was checked out; nothing else changed. */
+  moveHead(branches: BranchInfo[], head: HeadInfo) {
+    this.branches = branches;
+    this.head = head;
+  }
+
   /** Back to a new store's state, for test isolation only. */
   reset(): void {
     resetToFresh(this, new BranchStore());

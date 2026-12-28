@@ -58,6 +58,12 @@ export class AppMessages {
       case 'branchData':
         branchStore.setData(msg.payload);
         break;
+      case 'headMoved':
+        // Another log is on its way or on screen: the refresh that follows shows it.
+        if (uiStore.slice || commitStore.loading || commitStore.loadingMore) break;
+        branchStore.moveHead(msg.payload.branches, msg.payload.head);
+        applyLog(msg.payload.logData);
+        break;
       case 'fullRefresh':
         this.fill.drop();
         this.filters.remotes = msg.payload.logData.remoteFilter ?? [];

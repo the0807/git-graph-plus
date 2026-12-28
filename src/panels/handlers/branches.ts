@@ -66,6 +66,7 @@ export const branchesHandlers = {
   },
 
   checkout: async (ctx, message) => {
+    const { repoToken } = ctx;
     // "Stash and checkout" sets the local changes aside and leaves them
     // in the stash — it must not pop them back, which would carry them
     // onto the target branch (identical to "keep changes and checkout").
@@ -75,6 +76,8 @@ export const branchesHandlers = {
       await ctx.gitService.pull();
     }
     ctx.postOperationComplete('checkout');
+    // A pull may have brought commits, and the graph may be another repository's by now.
+    if (!message.payload.pullAfter && repoToken === ctx.repoToken) ctx.graph.showCheckout(message.payload.ref);
     const checkedOutRef = await ctx.abbrev(message.payload.ref);
     void vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
     if (message.payload.localChanges === 'stash') {

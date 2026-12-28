@@ -412,6 +412,34 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
   });
 });
 
+// A checkout shows its new HEAD ahead of the refresh.
+describe('App - headMoved', () => {
+  const current = { name: 'topic', current: true, ahead: 0, behind: 0, hash: 'b' };
+  const post = () => postFromHost('headMoved', {
+    logData: { commits: [makeCommit('bbbbbbb1', { refs: [{ type: 'head', name: 'topic' }] })], hasMore: false, currentLimit: 50 },
+    branches: [current], head: { detached: false, hash: 'bbbbbbb1' },
+  });
+
+  it('moves HEAD in the graph and the toolbar', async () => {
+    render(App);
+    postFromHost('logData', { commits: [makeCommit('aaaaaaa1')], hasMore: false, currentLimit: 50 });
+    await waitFor(() => expect(commitStore.commits).toHaveLength(1));
+    post();
+    await waitFor(() => expect(commitStore.headHash).toBe('bbbbbbb1'));
+    expect(branchStore.currentBranch?.name).toBe('topic');
+  });
+
+  it('leaves the history of one commit on screen', async () => {
+    render(App);
+    postFromHost('logData', { commits: [makeCommit('aaaaaaa1')], hasMore: false, currentLimit: 50, slice: { hash: 'aaaaaaa1' } });
+    await waitFor(() => expect(uiStore.slice).not.toBeNull());
+    post();
+    await settle();
+    expect(uiStore.slice).not.toBeNull();
+    expect(commitStore.commits.map(c => c.hash)).toEqual(['aaaaaaa1']);
+  });
+});
+
 // A rebase or reset asks the refresh to reveal HEAD (showHead on fullRefresh).
 describe('App — following HEAD after a rebase or reset', () => {
   const row = (hash: string, head = false) => makeCommit(hash, { refs: head ? [{ type: 'head', name: 'main' }] : [] });

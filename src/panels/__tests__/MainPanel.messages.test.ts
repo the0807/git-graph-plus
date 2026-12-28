@@ -403,6 +403,36 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect(H.git.checkout).toHaveBeenCalledWith('main', expect.anything());
   });
 
+  describe('a checkout in the loaded graph', () => {
+    const branch = (name: string, current = false) => ({ name, current, ahead: 0, behind: 0, hash: name });
+    const load = async () => {
+      H.git.log.mockResolvedValue([
+        commit('b', ['a'], [{ type: 'branch', name: 'topic' }]), commit('a', [], [{ type: 'head', name: 'main' }]),
+      ] as never);
+      H.git.branches.mockResolvedValue([branch('main', true), branch('topic')] as never);
+      await dispatch({ type: 'getLog', payload: { limit: 50 } });
+    };
+
+    it('shows HEAD on its new branch before the refresh reads the log', async () => {
+      await load();
+      await dispatch({ type: 'checkout', payload: { ref: 'topic' } });
+      const [moved] = postedOfType('headMoved');
+      expect(moved.payload).toMatchObject({
+        logData: { commits: [{ hash: 'b', refs: [{ type: 'head', name: 'topic' }] }, { hash: 'a', refs: [{ type: 'branch', name: 'main' }] }] },
+        branches: [{ name: 'main', current: false }, { name: 'topic', current: true }],
+        head: { detached: false, hash: 'b' },
+      });
+      expect(postedOfType('fullRefresh').length).toBeGreaterThan(0);
+    });
+
+    it('leaves it to the refresh when the checkout pulls', async () => {
+      await load();
+      await dispatch({ type: 'checkout', payload: { ref: 'topic', pullAfter: true } });
+      expect(postedOfType('headMoved')).toHaveLength(0);
+      expect(postedOfType('fullRefresh').length).toBeGreaterThan(0);
+    });
+  });
+
   it('rejects switchRepo to a path outside the discovered repo list', async () => {
     await new Promise(r => setTimeout(r, 0)); // let sendRepoList populate cachedRepos
     await dispatch({ type: 'switchRepo', payload: { path: '/somewhere/else' } });

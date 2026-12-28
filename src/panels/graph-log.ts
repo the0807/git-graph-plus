@@ -1,5 +1,6 @@
 import type { GitService } from '../git/git-service';
 import { windowLog } from '../git/log-window';
+import { moveHead } from '../git/move-head';
 import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
 import { logWarning } from '../utils/log';
 import type { ExtensionMessage } from '../utils/message-bus';
@@ -185,6 +186,19 @@ export class GraphLog {
     this.host.post({
       type: 'logData',
       payload: this.payload(raw.commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit, true),
+    });
+  }
+
+  /** Show a checkout of `ref` in the loaded log at once, where that is all it
+   *  takes. The refresh that follows reads the log and has the last word. */
+  showCheckout(ref: string): void {
+    const raw = this.rawLog;
+    const moved = raw && moveHead(raw.commits, raw.branches, ref);
+    if (!moved) return;
+    const { commits, branches, head } = moved;
+    this.host.post({
+      type: 'headMoved',
+      payload: { logData: this.payload(commits, branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit), branches, head },
     });
   }
 
