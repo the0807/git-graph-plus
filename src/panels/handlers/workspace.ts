@@ -97,6 +97,10 @@ export const workspaceHandlers = {
     await hostActions().openWorktree(resolved);
   },
 
+  revealWorktree: async (ctx, message) => {
+    await hostActions().revealInFileManager(ctx.assertSafeArgPath(expandHome(message.payload.path), 'revealWorktree'));
+  },
+
   // --- Git Flow ---
   checkFlowStatus: async (ctx) => {
     ctx.post({ type: 'flowStatus', payload: await ctx.gitService.flowStatus() });

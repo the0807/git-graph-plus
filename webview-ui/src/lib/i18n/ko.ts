@@ -763,6 +763,7 @@ export const ko: Record<I18nKey, string> = {
   'checkout.discardWarning': '기존 파일의 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 삭제</span>됩니다. 새 파일은 남지만, 대상에 같은 경로의 파일이 있으면 덮어씁니다.',
   'checkout.worktreeBlockedTitle': '브랜치 사용 중',
   'checkout.worktreeBlockedDesc': '이 브랜치는 다른 worktree에서 사용 중입니다.',
+  'checkout.worktreeBlockedMainDesc': '이 브랜치는 메인 worktree에서 사용 중입니다.',
   'checkout.openInNewWindow': '새 창에서 열기',
   'copiedToClipboard': '클립보드에 복사되었습니다',
   'setUpstream.title': 'Upstream 설정',

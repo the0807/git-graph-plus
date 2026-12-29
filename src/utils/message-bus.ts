@@ -197,6 +197,7 @@ export type WebviewMessage =
   | { type: 'openConflictFile'; payload: { file: string } }
   | { type: 'setUpstream'; payload: { branch: string; remote: string; remoteBranch: string; createRemote?: boolean } }
   | { type: 'openWorktreeInNewWindow'; payload: { path: string } }
+  | { type: 'revealWorktree'; payload: { path: string } }
   | { type: 'showNotification'; payload: { message: string } }
   | { type: 'showTagDetails'; payload: { name: string } }
   | { type: 'getUncommittedDiff' }

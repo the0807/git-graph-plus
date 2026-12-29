@@ -1,6 +1,6 @@
 import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
 import type { Ref } from './types';
-import { compareRefs, isRemoteHead } from './ref-badge';
+import { compareRefs, isRemoteHead, type RefOrder } from './ref-badge';
 
 /** A context-menu separator line. */
 export const MENU_SEPARATOR: MenuItem = { separator: true };
@@ -12,13 +12,13 @@ export function menuEntries(items: readonly MenuItem[]): MenuAction[] {
 
 /**
  * The refs a commit's context menu lists, in menu order: the checked-out
- * branch, local branches, remote branches, tags, stashes, worktrees, each
+ * branch, local branches, remote branches, tags, stashes, each
  * group in `compareRefs` order. A remote's symbolic HEAD is left out.
  */
-export function sortRefsForMenu(refs: readonly Ref[], defaults: ReadonlySet<string>): Ref[] {
+export function sortRefsForMenu(refs: readonly Ref[], order: RefOrder): Ref[] {
   return refs
     .filter(r => !isRemoteHead(r))
-    .sort(compareRefs(defaults));
+    .sort(compareRefs(order));
 }
 
 /**

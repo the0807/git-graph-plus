@@ -1,6 +1,7 @@
 import { buildFolderTree } from './folder-tree';
 import * as vscode from 'vscode';
 import type { GitService } from '../git/git-service';
+import { otherWorktreeOf } from '../git/worktree-use';
 import { CachedTreeProvider } from './cached-tree-provider';
 import { runInBackground } from '../utils/background';
 import type { BranchData, BranchInfo, RemoteInfo, WorktreeInfo } from '../git/types';
@@ -65,15 +66,15 @@ export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, B
 
 /** The local branches as a folder tree, and the item of the current one. */
 function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInfo[], remotes: readonly RemoteInfo[]): { items: BranchTreeItem[]; currentItem: BranchLeafItem | null } {
-  // A branch checked out in a linked worktree (as the graph's branch menu
-  // tells them apart): its menu removes that worktree instead of adding one.
-  const linkedWorktrees = new Map(worktrees.filter(w => !w.isMain && w.branch).map(w => [w.branch, w]));
+  // A branch checked out in another worktree (as the graph's branch menu
+  // tells them apart): its menu opens that worktree instead of adding one.
+  const current = branches.find(b => b.current)?.name;
   let currentItem: BranchLeafItem | null = null;
   const items = buildFolderTree<BranchInfo, BranchLeafItem, BranchFolderItem>(
     branches,
     b => b.name,
     (branch, name, parent) => {
-      const item = new BranchLeafItem(branch, name, getsMergeRequest(branch, remotes), parent, linkedWorktrees.get(branch.name));
+      const item = new BranchLeafItem(branch, name, getsMergeRequest(branch, remotes), parent, otherWorktreeOf(branch.name, worktrees, current));
       if (branch.current) currentItem = item;
       return item;
     },
@@ -101,13 +102,15 @@ class BranchLeafItem extends vscode.TreeItem {
     displayName: string,
     mergeRequests: boolean,
     public readonly parent?: BranchFolderItem,
-    /** The linked worktree it is checked out in; read by Remove Worktree. */
+    /** The other worktree it is checked out in; read by Open and Remove Worktree. */
     public readonly worktree?: WorktreeInfo,
   ) {
     super(displayName, vscode.TreeItemCollapsibleState.None);
 
     // `-mr`: its menu creates a merge request rather than a pull request.
-    this.contextValue = (branch.current ? 'branch-current' : worktree ? 'branch-worktree' : 'branch') + (mergeRequests ? '-mr' : '');
+    // `-main-worktree`: neither that worktree nor its branch can be removed.
+    const kind = branch.current ? '-current' : !worktree ? '' : worktree.isMain ? '-main-worktree' : '-worktree';
+    this.contextValue = 'branch' + kind + (mergeRequests ? '-mr' : '');
     this.iconPath = new vscode.ThemeIcon(branch.current ? 'check' : 'git-branch');
 
     if (branch.current) {

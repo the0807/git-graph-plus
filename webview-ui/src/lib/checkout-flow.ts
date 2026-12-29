@@ -32,9 +32,9 @@ export function checkoutDetached(hash: string): void {
  * handled (from the checkout modal), so no dirty check.
  */
 export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: DirtyPayload = {}, skipBehindCheck = false): void {
-  const wt = branchStore.worktrees.find(w => !w.isMain && w.branch === ref);
+  const wt = branchStore.otherWorktreeOf(ref);
   if (wt) {
-    modalStore.openWorktreeBlocked(ref, wt.path, tildePath(wt.path, uiStore.homeDir));
+    modalStore.openWorktreeBlocked(ref, wt.path, tildePath(wt.path, uiStore.homeDir), wt.isMain);
     return;
   }
   // Local changes are settled first, so a fast-forward that checks the branch
@@ -91,7 +91,7 @@ export function checkoutTag(name: string): void {
 function checkoutRemoteBadge(remote: string, name: string): void {
   const full = `${remote}/${name}`;
   const tracking = branchStore.localBranches.find(b => b.upstream === full);
-  const inOtherWorktree = !!tracking && branchStore.worktrees.some(w => !w.isMain && w.branch === tracking.name);
+  const inOtherWorktree = !!tracking && !!branchStore.otherWorktreeOf(tracking.name);
   if (tracking && (tracking.behind ?? 0) > 0 && !inOtherWorktree) modalStore.openFastForward(tracking.name, full);
   else checkoutRemoteBranch(full, name);
 }

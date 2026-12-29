@@ -1,5 +1,5 @@
 import { headRef, remoteBranchRef, tagRef } from '../../../src/git/ref-names';
-import { remoteBranchName } from './ref-badge';
+import { remoteBranchName, worktreeIcon } from './ref-badge';
 import type { MenuAction } from '../components/common/ContextMenu.svelte';
 import type { Commit, Ref, RemoteBranchRef } from './types';
 import { MENU_SEPARATOR, joinMenuGroups } from './menu';
@@ -61,16 +61,16 @@ function rebaseOntoItem(onto: string, ctx: RefMenuContext): MenuAction {
 // (package.json) follow too: look at it, bring it in, its remote, manage it,
 // copy, delete.
 
-/** A local branch's submenu. A branch checked out in a linked worktree offers
+/** A local branch's submenu. A branch checked out in another worktree offers
  *  to open or remove the worktree instead of creating one or setting its
- *  upstream. */
+ *  upstream. The main worktree can't be removed, so neither can its branch. */
 function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext): MenuAction {
-  const worktree = branchStore.worktrees.find(w => !w.isMain && w.branch === branch);
+  const worktree = branchStore.otherWorktreeOf(branch);
   const mergeable = branch !== ctx.currentBranch && !ctx.isOnCurrentBranch;
   const vscode = getVsCodeApi();
   return {
     label: branch,
-    icon: worktree ? 'worktree' : 'git-branch',
+    icon: worktree ? worktreeIcon(worktree) : 'git-branch',
     action: noop,
     // Empty groups (no delete on the checked-out branch) are skipped.
     children: joinMenuGroups([worktree ? [{
@@ -102,12 +102,12 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
     ], [
       copyItem(t('graph.copyBranchName'), branch),
     ], [
-      ...(worktree ? [{
+      ...(worktree && !worktree.isMain ? [{
         label: t('graph.removeWorktree'),
         action: () => { modalStore.openRemoveWorktree(worktree.path, branch); },
         danger: true,
       }] : []),
-      ...(isCurrentRef ? [] : [{
+      ...(isCurrentRef || worktree?.isMain ? [] : [{
         label: t('graph.deleteBranch'),
         action: () => { modalStore.openDeleteBranch(branch); },
         danger: true,

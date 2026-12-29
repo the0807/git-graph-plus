@@ -22,6 +22,7 @@ const NOT_RUN: Partial<Record<ActionType, string>> = {
   lfsLock: 'needs an LFS server',
   lfsUnlock: 'needs an LFS server',
   revealInExplorer: 'opens a window on this computer; see reveal-file.test.ts',
+  revealWorktree: 'opens a window on this computer; see reveal-file.test.ts',
   commitAmendFixup: 'the same path as commitFixup and commitSquash with another prefix',
   openScmView: 'see main.test.ts',
   openExtensionSettings: 'see main.test.ts',

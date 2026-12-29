@@ -43,6 +43,8 @@
 .modal-pill--source { --badge-color: var(--role-source); }
 .modal-pill--target { --badge-color: var(--role-target); }
 .modal-pill--tag    { --badge-color: var(--role-tag); }
+/* As the graph's badge of a branch another worktree has. */
+.modal-pill--worktree { --badge-color: var(--role-worktree); }
 .modal-pill--stash  { --badge-color: #888; }
 .modal-pill--danger { --badge-color: var(--status-danger); --badge-border: var(--status-danger); }
 

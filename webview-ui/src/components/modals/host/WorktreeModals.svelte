@@ -33,6 +33,9 @@
   <WorktreeBlockedModal
     branchRef={modalStore.worktreeBlocked.ref}
     displayPath={modalStore.worktreeBlocked.displayPath}
+    isMain={modalStore.worktreeBlocked.isMain}
+    onCopyPath={() => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: modalStore.worktreeBlocked.path } }); }}
+    onReveal={() => { vscode.postMessage({ type: 'revealWorktree', payload: { path: modalStore.worktreeBlocked.path } }); }}
     onClose={() => { modalStore.closeWorktreeBlocked(); }}
     onOpenInNewWindow={() => {
       const path = modalStore.worktreeBlocked.path;

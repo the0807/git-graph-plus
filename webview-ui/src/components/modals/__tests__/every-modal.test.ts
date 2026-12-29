@@ -52,7 +52,7 @@ const SAFE: Record<string, Mount> = {
   StashApply: (onClose, action) => render(StashApplyModal, { index: 0, message: 'WIP', drop: false, targetBranch: 'main', onClose, onApply: action }),
   StashBranch: (onClose, action) => render(StashBranchModal, { index: 0, message: 'WIP', onClose, onCreate: action }),
   StashSave: (onClose, action) => render(StashSaveModal, { onClose, onSave: action }),
-  WorktreeBlocked: (onClose, action) => render(WorktreeBlockedModal, { branchRef: 'feature/x', displayPath: '/wt', onClose, onOpenInNewWindow: action }),
+  WorktreeBlocked: (onClose, action) => render(WorktreeBlockedModal, { branchRef: 'feature/x', displayPath: '/wt', isMain: false, onCopyPath: () => {}, onReveal: () => {}, onClose, onOpenInNewWindow: action }),
 };
 
 /** Their action loses something: a `.danger-btn` confirms them. */

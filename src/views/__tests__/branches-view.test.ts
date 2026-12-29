@@ -39,6 +39,16 @@ describe('BranchesViewProvider', () => {
     expect(byName('dev').contextValue).toBe('branch');
   });
 
+  it('takes the main worktree for the other one when a linked one is open', async () => {
+    const wt = (b: string, isMain: boolean) => ({ path: `/${b}`, hash: 'h', branch: b, detached: false, locked: false, prunable: false, isMain });
+    const p = new BranchesViewProvider(mockSvc({
+      branches: [branch('main'), branch('feat', { current: true })],
+      worktreeList: [wt('main', true), wt('feat', false)],
+    }));
+    await p.refresh();
+    expect((await p.getChildren()).map(i => [i.label, i.contextValue]).sort()).toEqual([['feat', 'branch-current'], ['main', 'branch-main-worktree']]);
+  });
+
   it('names a merge request by the remote each branch is on', async () => {
     const p = new BranchesViewProvider(mockSvc({
       branches: [branch('main', { current: true, upstream: 'origin/main' }), branch('new'), branch('other', { upstream: 'hub/other' })],

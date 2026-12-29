@@ -763,6 +763,7 @@ export const zh: Record<I18nKey, string> = {
   'checkout.discardWarning': '已跟踪文件的更改将<span class="modal-emph modal-emph--danger">永久丢失</span>。新文件会保留，但若目标中有同路径的文件则会被覆盖。',
   'checkout.worktreeBlockedTitle': '分支正在使用',
   'checkout.worktreeBlockedDesc': '此分支已在另一个 worktree 中 checkout。',
+  'checkout.worktreeBlockedMainDesc': '此分支已在主 worktree 中 checkout。',
   'checkout.openInNewWindow': '在新窗口中打开',
   'copiedToClipboard': '已复制到剪贴板',
   'setUpstream.title': '设置 upstream',

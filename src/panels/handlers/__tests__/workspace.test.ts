@@ -53,6 +53,15 @@ describe('workspace handlers', () => {
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
   });
 
+  it('revealWorktree shows the folder in the file manager and refuses an option-like path', async () => {
+    const reveal = vi.spyOn(vscodeHostActions, 'revealInFileManager').mockResolvedValue();
+    await send({ type: 'revealWorktree', payload: { path: '/wt/feat' } });
+    expect(reveal.mock.calls).toEqual([['/wt/feat']]);
+    await expect(send({ type: 'revealWorktree', payload: { path: '--x' } })).rejects.toThrow();
+    expect(reveal).toHaveBeenCalledTimes(1);
+    reveal.mockRestore();
+  });
+
   it('worktreeAdd expands ~ and refuses an option-like path', async () => {
     await send({ type: 'worktreeAdd', payload: { path: '~/wt/feat', branch: 'feat' } });
     expect(h.git.worktreeAdd).toHaveBeenCalledWith(homedir() + '/wt/feat', 'feat', undefined);

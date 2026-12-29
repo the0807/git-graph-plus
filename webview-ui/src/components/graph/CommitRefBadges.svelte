@@ -4,7 +4,7 @@
   import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { t } from '../../lib/i18n/index.svelte';
-  import { graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refKey, refLabel } from '../../lib/ref-badge';
+  import { graphRefBadges, refBadgeColor, refBadgeIcons, refKey, refLabel, worktreeIconOf } from '../../lib/ref-badge';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { BranchInfo, Commit, Ref } from '../../lib/types';
@@ -45,11 +45,11 @@
   const worktreeBranches = $derived(branchStore.worktreeBranches);
 </script>
 
-{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream, branchStore.defaultBranches) as { ref, cloudUpstream } (refKey(ref))}
-    {@const isWtBranch = isWorktreeRef(ref, worktreeBranches)}
+{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream, branchStore) as { ref, cloudUpstream } (refKey(ref))}
+    {@const worktree = worktreeIconOf(ref, worktreeBranches)}
     <span
       class="ref-badge"
-      style="--badge-color: {refBadgeColor(ref, isWtBranch, nodeColor)};"
+      style="--badge-color: {refBadgeColor(ref, worktree, nodeColor)};"
       class:badge-head={ref.type === 'head'}
       data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
       class:drag-over={drag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
@@ -63,7 +63,7 @@
       onkeydown={(e) => clicks.badgeKey(e, ref)} onfocus={focus.badgeFocused} onblur={focus.badgeBlurred}
     >
       <span class="badge-mark">
-        {#each refBadgeIcons(ref, isWtBranch) as name}<i class="codicon codicon-{name}"></i>{/each}
+        {#each refBadgeIcons(ref, worktree) as name}<i class="codicon codicon-{name}"></i>{/each}
         {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
       </span>
       <span class="ref-name">{refLabel(ref)}</span>

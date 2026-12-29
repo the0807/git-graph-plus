@@ -1,6 +1,6 @@
 import { compareBranches } from '../../../src/git/branch-order';
 import { LOCAL_SOURCE } from '../../../src/git/source-filter';
-import type { Ref } from './types';
+import type { Ref, WorktreeInfo } from './types';
 
 /** Badge accent colors shared by the graph, the details panel and the hover
  *  card. The role colors follow the graph color scheme (see App.svelte). */
@@ -35,31 +35,54 @@ export function isRemoteHead(ref: Ref): boolean {
 
 const REF_TYPE_ORDER: Record<Ref['type'], number> = { head: 0, branch: 1, 'remote-branch': 2, tag: 3, stash: 4 };
 
-/** The order refs are listed in, everywhere: HEAD, local branches, remote
+/** What the order of refs depends on (`branchStore` has it). */
+export interface RefOrder {
+  /** The default branches, by refKey. */
+  readonly defaultBranches: ReadonlySet<string>;
+  /** The branches other worktrees have checked out. */
+  readonly worktreeBranches: ReadonlyMap<string, WorktreeInfo>;
+}
+
+const WORKTREE_ORDER: Record<WorktreeIcon, number> = { home: 1, worktree: 2 };
+
+/** The order refs are listed in on a commit: HEAD, local branches, remote
  *  branches (by remote), tags, stashes. Branches are in the sidebar's order,
- *  the default one first (`defaults`, by refKey), and the rest by name. */
-export function compareRefs(defaults: ReadonlySet<string>): (a: Ref, b: Ref) => number {
-  const branch = (ref: Ref) => ({ name: ref.name, isDefault: defaults.has(refKey(ref)) });
+ *  the default one first and the rest by name, but those of other worktrees,
+ *  which can't be checked out here, come last, the main one's before the rest. */
+export function compareRefs({ defaultBranches, worktreeBranches }: RefOrder): (a: Ref, b: Ref) => number {
+  const branch = (ref: Ref) => ({ name: ref.name, isDefault: defaultBranches.has(refKey(ref)) });
+  const worktree = (ref: Ref) => {
+    const icon = worktreeIconOf(ref, worktreeBranches);
+    return icon ? WORKTREE_ORDER[icon] : 0;
+  };
   return (a, b) => {
     const byType = REF_TYPE_ORDER[a.type] - REF_TYPE_ORDER[b.type];
     if (byType) return byType;
     if (a.type === 'remote-branch' && b.type === 'remote-branch') {
       return a.remote.localeCompare(b.remote) || compareBranches(branch(a), branch(b));
     }
-    return a.type === 'branch' ? compareBranches(branch(a), branch(b)) : a.name.localeCompare(b.name);
+    return a.type === 'branch' ? worktree(a) - worktree(b) || compareBranches(branch(a), branch(b)) : a.name.localeCompare(b.name);
   };
 }
 
-/** Whether `ref` is a local branch checked out in a linked worktree. */
-export function isWorktreeRef(ref: Ref, worktreeBranches: ReadonlySet<string>): boolean {
-  return (ref.type === 'branch' || ref.type === 'head') && worktreeBranches.has(ref.name);
+export type WorktreeIcon = 'home' | 'worktree';
+
+/** The codicon of a worktree: a house for the main one, as in the sidebar. */
+export function worktreeIcon({ isMain }: Pick<WorktreeInfo, 'isMain'>): WorktreeIcon {
+  return isMain ? 'home' : 'worktree';
+}
+
+/** The icon of the other worktree that has the local branch `ref` checked out, if one has. */
+export function worktreeIconOf(ref: Ref, worktreeBranches: ReadonlyMap<string, WorktreeInfo>): WorktreeIcon | null {
+  const worktree = ref.type === 'branch' ? worktreeBranches.get(ref.name) : undefined;
+  return worktree ? worktreeIcon(worktree) : null;
 }
 
 /**
  * The badge's accent color. A branch takes `laneColor` (its graph lane) where
  * there is one, and the plain branch color elsewhere.
  */
-export function refBadgeColor(ref: Ref, worktree: boolean, laneColor: string = REF_COLORS.branch): string {
+export function refBadgeColor(ref: Ref, worktree: WorktreeIcon | null, laneColor: string = REF_COLORS.branch): string {
   if (ref.type === 'tag') return REF_COLORS.tag;
   if (ref.type === 'stash') return REF_COLORS.stash;
   if (worktree) return REF_COLORS.worktree;
@@ -67,11 +90,11 @@ export function refBadgeColor(ref: Ref, worktree: boolean, laneColor: string = R
 }
 
 /** The codicons on a badge's colored block: what the ref is, and for the
- *  current branch the check mark first. */
-export function refBadgeIcons(ref: Ref, worktree: boolean): string[] {
+ *  current branch a check mark. */
+export function refBadgeIcons(ref: Ref, worktree: WorktreeIcon | null): string[] {
   switch (ref.type) {
-    case 'head': return worktree ? ['check', 'worktree'] : ['check'];
-    case 'branch': return [worktree ? 'worktree' : 'git-branch'];
+    case 'head': return ['check'];
+    case 'branch': return [worktree ?? 'git-branch'];
     case 'remote-branch': return ['cloud'];
     case 'tag': return ['tag'];
     case 'stash': return ['archive'];
@@ -96,7 +119,7 @@ export function graphRefBadges(
   refs: readonly Ref[],
   remoteFilter: readonly string[],
   upstreamOf: (localBranch: string) => string | undefined,
-  defaults: ReadonlySet<string>,
+  order: RefOrder,
 ): GraphRefBadge[] {
   const showAll = remoteFilter.length === 0;
   const showLocal = showAll || remoteFilter.includes(LOCAL_SOURCE);
@@ -117,7 +140,7 @@ export function graphRefBadges(
       }
       return !isLocal(r) || showLocal;
     })
-    .sort(compareRefs(defaults))
+    .sort(compareRefs(order))
     .map(ref => {
       const upstream = isLocal(ref) ? upstreamOf(ref.name) : undefined;
       const remoteRef = upstream ? remoteRefOn(upstream) : undefined;
@@ -131,7 +154,7 @@ export function graphRefBadges(
 export function detailRefBadges(
   refs: readonly Ref[],
   upstreamOf: (localBranch: string) => string | undefined,
-  defaults: ReadonlySet<string>,
+  order: RefOrder,
 ): GraphRefBadge[] {
-  return graphRefBadges(refs.filter(r => r.type !== 'stash'), [], upstreamOf, defaults);
+  return graphRefBadges(refs.filter(r => r.type !== 'stash'), [], upstreamOf, order);
 }

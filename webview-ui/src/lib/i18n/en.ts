@@ -763,6 +763,7 @@ export const en = {
   'checkout.discardWarning': 'Changes to tracked files will be <span class="modal-emph modal-emph--danger">permanently lost</span>. New files stay, unless the target has a file at the same path.',
   'checkout.worktreeBlockedTitle': 'Branch In Use',
   'checkout.worktreeBlockedDesc': 'This branch is already checked out in another worktree.',
+  'checkout.worktreeBlockedMainDesc': 'This branch is already checked out in the main worktree.',
   'checkout.openInNewWindow': 'Open in New Window',
   'copiedToClipboard': 'Copied to clipboard',
   'setUpstream.title': 'Set Upstream',

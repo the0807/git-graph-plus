@@ -91,7 +91,25 @@ describe('checkoutBranch', () => {
     uiStore.homeDir = '/home/u';
     setBranches([branch('feature')], [{ path: '/home/u/wt', hash: 'h', branch: 'feature', detached: false, locked: false, prunable: false, isMain: false }]);
     checkoutBranch('feature');
-    expect(modalStore.worktreeBlocked).toEqual({ show: true, ref: 'feature', path: '/home/u/wt', displayPath: '~/wt' });
+    expect(modalStore.worktreeBlocked).toEqual({ show: true, ref: 'feature', path: '/home/u/wt', displayPath: '~/wt', isMain: false });
+  });
+});
+
+describe('checkoutBranch from a linked worktree', () => {
+  it('blocks the main worktree\'s branch, and goes on with the branch left there before', async () => {
+    const wt = (path: string, name: string, isMain: boolean) => ({ path, hash: 'h', branch: name, detached: false, locked: false, prunable: false, isMain });
+    setBranches([branch('main'), branch('feature', { current: true }), branch('dev')], [wt('/repo', 'main', true), wt('/wt', 'feature', false)]);
+    expect([...branchStore.worktreeBranches.keys()]).toEqual(['main']);
+    checkoutBranch('main');
+    expect(modalStore.worktreeBlocked).toMatchObject({ show: true, ref: 'main', path: '/repo', isMain: true });
+    modalStore.closeWorktreeBlocked();
+    // The list of worktrees comes later than the checked out branch.
+    branchStore.moveHead([branch('main'), branch('feature'), branch('dev', { current: true })], { detached: false, hash: 'h' });
+    dirty.request.mockResolvedValue(false);
+    checkoutBranch('feature');
+    await flush();
+    expect(modalStore.worktreeBlocked.show).toBe(false);
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'feature', pullAfter: false } }]);
   });
 });
 

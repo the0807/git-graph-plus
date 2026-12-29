@@ -106,6 +106,13 @@ describe('buildRefMenuItems', () => {
     expect(globalThis.__postedMessages.map(m => m.data)).toEqual([{ type: 'openWorktreeInNewWindow', payload: { path: '/wt/feat' } }]);
   });
 
+  it('offers to open the main worktree, not to remove it or its branch', () => {
+    branchStore.worktrees = [{ path: '/repo', branch: 'feat', isMain: true } as WorktreeInfo];
+    const [{ icon, children }] = labels([{ type: 'branch', name: 'feat' }]);
+    expect(icon).toBe('home');
+    expect(children).toEqual(['Open Worktree', 'Checkout', "Merge into 'main'", "Rebase 'main' to Here", 'Rename Branch', 'Pin to Left', 'Copy Branch Name']);
+  });
+
   it('leaves merge and rebase out for a commit already in the current branch', () => {
     const c = ctx({ isOnCurrentBranch: true });
     for (const ref of [{ type: 'branch', name: 'feat' }, { type: 'remote-branch', name: 'feat', remote: 'origin' }, { type: 'tag', name: 'v1' }] as Ref[]) {

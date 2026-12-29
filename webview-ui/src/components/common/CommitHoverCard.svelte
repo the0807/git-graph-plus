@@ -29,7 +29,7 @@
   const allRefs = $derived(detailRefBadges(
     commit.refs ?? [],
     name => branchStore.localBranches.find(b => b.name === name)?.upstream,
-    branchStore.defaultBranches,
+    branchStore,
   ));
   const shownRefs = $derived(allRefs.slice(0, MAX_REFS));
   // Branch badges in the commit's graph lane color, as the graph draws them.

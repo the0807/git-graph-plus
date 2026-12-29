@@ -238,9 +238,9 @@ class ModalStore {
   openFastForward(localBranch: string, remote: string, dirtyPayload: DirtyPayload = {}, checkout = false) { this.fastForward = { show: true, localBranch, remote, dirtyPayload, checkout }; }
   closeFastForward() { this.fastForward = { show: false, localBranch: '', remote: '', dirtyPayload: {}, checkout: false }; }
 
-  worktreeBlocked = $state({ show: false, ref: '', path: '', displayPath: '' });
-  openWorktreeBlocked(ref: string, path: string, displayPath: string) { this.worktreeBlocked = { show: true, ref, path, displayPath }; }
-  closeWorktreeBlocked() { this.worktreeBlocked = { show: false, ref: '', path: '', displayPath: '' }; }
+  worktreeBlocked = $state({ show: false, ref: '', path: '', displayPath: '', isMain: false });
+  openWorktreeBlocked(ref: string, path: string, displayPath: string, isMain: boolean) { this.worktreeBlocked = { show: true, ref, path, displayPath, isMain }; }
+  closeWorktreeBlocked() { this.worktreeBlocked = { show: false, ref: '', path: '', displayPath: '', isMain: false }; }
 
   // ── Abort a paused merge/rebase/cherry-pick/revert ──
   abortConfirm = $state<{ show: false } | { show: true; operation: OperationType }>({ show: false });

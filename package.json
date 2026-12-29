@@ -581,37 +581,37 @@
       "view/item/context": [
         {
           "command": "gitGraphPlus.openWorktree",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch-worktree(|-mr)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(-worktree|-main-worktree)(|-mr)$/",
           "group": "0_view@1"
         },
         {
           "command": "gitGraphPlus.checkoutBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)(|-mr)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree|-main-worktree)(|-mr)$/",
           "group": "1_apply@1"
         },
         {
           "command": "gitGraphPlus.mergeBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)(|-mr)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree|-main-worktree)(|-mr)$/",
           "group": "1_apply@2"
         },
         {
           "command": "gitGraphPlus.rebaseBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree)(|-mr)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree|-main-worktree)(|-mr)$/",
           "group": "1_apply@3"
         },
         {
           "command": "gitGraphPlus.pushBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree|-main-worktree)(|-mr)$/",
           "group": "2_remote@1"
         },
         {
           "command": "gitGraphPlus.createPullRequest",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree|-main-worktree)$/",
           "group": "2_remote@2"
         },
         {
           "command": "gitGraphPlus.createMergeRequest",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)-mr$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree|-main-worktree)-mr$/",
           "group": "2_remote@2"
         },
         {
@@ -626,12 +626,12 @@
         },
         {
           "command": "gitGraphPlus.renameBranch",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree|-main-worktree)(|-mr)$/",
           "group": "3_manage@2"
         },
         {
           "command": "gitGraphPlus.copyBranchName",
-          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree)(|-mr)$/",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-current|-worktree|-main-worktree)(|-mr)$/",
           "group": "4_copy@1"
         },
         {

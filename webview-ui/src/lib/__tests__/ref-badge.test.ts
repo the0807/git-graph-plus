@@ -1,6 +1,6 @@
 import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
 import { describe, it, expect } from 'vitest';
-import { REF_COLORS, detailRefBadges, graphRefBadges, isWorktreeRef, refBadgeColor, refBadgeIcons, refKey, refLabel } from '../ref-badge';
+import { REF_COLORS, detailRefBadges, graphRefBadges, refBadgeColor, refBadgeIcons, refKey, refLabel, worktreeIconOf, type RefOrder } from '../ref-badge';
 import type { Ref } from '../types';
 
 const ref = (type: Ref['type'], name: string, remote = ''): Ref =>
@@ -18,35 +18,39 @@ describe('refLabel', () => {
   });
 });
 
+const worktree = (isMain: boolean) => ({ path: '/w', hash: 'h', branch: '', detached: false, locked: false, prunable: false, isMain });
+const NO_ORDER: RefOrder = { defaultBranches: new Set(), worktreeBranches: new Map() };
+
 describe('refBadgeIcons', () => {
   it('names the kind of every ref, with the check mark first on the current branch', () => {
     const kinds = [ref('branch', 'a'), ref('head', 'a'), ref('remote-branch', 'a', 'origin'), ref('tag', 'v1'), ref('stash', 'stash@{0}')];
-    expect(kinds.map(r => refBadgeIcons(r, false))).toEqual([['git-branch'], ['check'], ['cloud'], ['tag'], ['archive']]);
-    expect(kinds.slice(0, 2).map(r => refBadgeIcons(r, true))).toEqual([['worktree'], ['check', 'worktree']]);
+    expect(kinds.map(r => refBadgeIcons(r, null))).toEqual([['git-branch'], ['check'], ['cloud'], ['tag'], ['archive']]);
+    expect(refBadgeIcons(kinds[0], 'home')).toEqual(['home']);
   });
 });
 
-describe('isWorktreeRef', () => {
-  const wt = new Set(['feat']);
-  it('matches a local branch or HEAD checked out in a linked worktree', () => {
-    expect(isWorktreeRef(ref('branch', 'feat'), wt)).toBe(true);
-    expect(isWorktreeRef(ref('head', 'feat'), wt)).toBe(true);
+describe('worktreeIconOf', () => {
+  const wt = new Map([['feat', worktree(false)], ['main', worktree(true)]]);
+
+  it('marks a local branch checked out in another worktree, the main one by a house', () => {
+    expect(worktreeIconOf(ref('branch', 'feat'), wt)).toBe('worktree');
+    expect(worktreeIconOf(ref('branch', 'main'), wt)).toBe('home');
   });
-  it('ignores a tag or remote branch of the same name', () => {
-    expect(isWorktreeRef(ref('tag', 'feat'), wt)).toBe(false);
-    expect(isWorktreeRef(ref('remote-branch', 'feat', 'origin'), wt)).toBe(false);
+
+  it('marks no other branch or ref, nor the branch checked out here', () => {
+    for (const r of [ref('branch', 'dev'), ref('head', 'feat'), ref('tag', 'feat'), ref('remote-branch', 'feat', 'origin')]) expect(worktreeIconOf(r, wt), r.type).toBeNull();
   });
 });
 
 describe('refBadgeColor', () => {
   it('colors tags, stashes and worktree branches the same everywhere', () => {
-    expect(refBadgeColor(ref('tag', 'v1'), false, '#123')).toBe(REF_COLORS.tag);
-    expect(refBadgeColor(ref('stash', 'stash@{0}'), false, '#123')).toBe(REF_COLORS.stash);
-    expect(refBadgeColor(ref('branch', 'feat'), true, '#123')).toBe(REF_COLORS.worktree);
+    expect(refBadgeColor(ref('tag', 'v1'), null, '#123')).toBe(REF_COLORS.tag);
+    expect(refBadgeColor(ref('stash', 'stash@{0}'), null, '#123')).toBe(REF_COLORS.stash);
+    expect(refBadgeColor(ref('branch', 'feat'), 'worktree', '#123')).toBe(REF_COLORS.worktree);
   });
   it('gives a branch its lane color, or the plain branch color without one', () => {
-    expect(refBadgeColor(ref('branch', 'main'), false, '#123')).toBe('#123');
-    expect(refBadgeColor(ref('branch', 'main'), false)).toBe(REF_COLORS.branch);
+    expect(refBadgeColor(ref('branch', 'main'), null, '#123')).toBe('#123');
+    expect(refBadgeColor(ref('branch', 'main'), null)).toBe(REF_COLORS.branch);
   });
 });
 
@@ -56,12 +60,12 @@ describe('detailRefBadges', () => {
       ref('tag', 'v1'), ref('remote-branch', 'main', 'origin'), ref('remote-branch', 'HEAD', 'origin'),
       ref('stash', 'stash@{0}'), ref('branch', 'b'), ref('branch', 'a'), ref('head', 'c'),
     ];
-    expect(detailRefBadges(refs, () => undefined, new Set()).map(b => refLabel(b.ref))).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
+    expect(detailRefBadges(refs, () => undefined, NO_ORDER).map(b => refLabel(b.ref))).toEqual(['c', 'a', 'b', 'origin/main', 'v1']);
   });
 
   it('shows an upstream on the same commit as a cloud on its branch', () => {
     const refs = [ref('head', 'main'), ref('remote-branch', 'main', 'origin'), ref('remote-branch', 'x', 'origin')];
-    expect(detailRefBadges(refs, () => 'origin/main', new Set()).map(b => [refLabel(b.ref), b.cloudUpstream]))
+    expect(detailRefBadges(refs, () => 'origin/main', NO_ORDER).map(b => [refLabel(b.ref), b.cloudUpstream]))
       .toEqual([['main', 'origin/main'], ['origin/x', null]]);
   });
 });
@@ -75,7 +79,7 @@ describe('graphRefBadges', () => {
   const upstreams: Record<string, string> = { main: 'origin/main' };
   const upstreamOf = (name: string) => upstreams[name];
   const badges = (refs: Ref[], filter: string[]) =>
-    graphRefBadges(refs, filter, upstreamOf, new Set()).map(b => `${refLabel(b.ref)}${b.cloudUpstream ? ` (${b.cloudUpstream})` : ''}`);
+    graphRefBadges(refs, filter, upstreamOf, NO_ORDER).map(b => `${refLabel(b.ref)}${b.cloudUpstream ? ` (${b.cloudUpstream})` : ''}`);
 
   it('orders HEAD, branches, remote branches, tags and drops <remote>/HEAD', () => {
     const refs: Ref[] = [
@@ -90,9 +94,15 @@ describe('graphRefBadges', () => {
       { type: 'tag', name: 'v2' }, tag, remote('main'), remote('a'), { type: 'branch', name: 'b' }, { type: 'branch', name: 'a' },
       { type: 'branch', name: 'develop' }, local, head,
     ];
-    const order = (defaults: string[]) => graphRefBadges(refs, [], () => undefined, new Set(defaults)).map(b => refLabel(b.ref));
+    const order = (defaults: string[]) => graphRefBadges(refs, [], () => undefined, { ...NO_ORDER, defaultBranches: new Set(defaults) }).map(b => refLabel(b.ref));
     expect(order(['branch:b', 'remote-branch:origin/a'])).toEqual(['dev', 'b', 'main', 'develop', 'a', 'origin/a', 'origin/main', 'v1', 'v2']);
     expect(order([])).toEqual(['dev', 'main', 'develop', 'a', 'b', 'origin/main', 'origin/a', 'v1', 'v2']);
+  });
+
+  it('puts the branches of other worktrees last among the branches, the main one\'s before the rest', () => {
+    const refs: Ref[] = [tag, tracked, { type: 'branch', name: 'a' }, { type: 'branch', name: 'z' }, local, { type: 'branch', name: 'c' }, head];
+    const order = { defaultBranches: new Set(['branch:main']), worktreeBranches: new Map([['a', worktree(false)], ['main', worktree(true)]]) };
+    expect(graphRefBadges(refs, [], () => undefined, order).map(b => refLabel(b.ref))).toEqual(['dev', 'c', 'z', 'main', 'a', 'origin/main', 'v1']);
   });
 
   it('turns the tracked remote branch on the same commit into a cloud mark', () => {

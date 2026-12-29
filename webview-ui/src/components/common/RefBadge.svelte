@@ -2,7 +2,7 @@
   import { fillAsHead } from '../../lib/actions/fill-as-head';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { Ref } from '../../lib/types';
-  import { isWorktreeRef, refBadgeColor, refBadgeIcons, refLabel } from '../../lib/ref-badge';
+  import { refBadgeColor, refBadgeIcons, refLabel, worktreeIconOf } from '../../lib/ref-badge';
   import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
@@ -20,7 +20,7 @@
 
   let { ref, laneColor, icon, cloudUpstream = null }: Props = $props();
 
-  const worktree = $derived(isWorktreeRef(ref, branchStore.worktreeBranches));
+  const worktree = $derived(worktreeIconOf(ref, branchStore.worktreeBranches));
 </script>
 
 <span

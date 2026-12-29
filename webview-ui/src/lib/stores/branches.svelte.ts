@@ -1,3 +1,4 @@
+import { otherWorktreeOf } from '../../../../src/git/worktree-use';
 import { mainRemote, trackedOnRemote } from '../../../../src/git/upstream-ref';
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo } from '../types';
 import { t } from '../i18n/index.svelte';
@@ -24,7 +25,8 @@ class BranchStore {
   private _remoteBranches = $derived(this.branches.filter((b) => !!b.remote));
   private _currentBranch = $derived(this.branches.find((b) => b.current));
   private _defaultBranches = $derived(new Set(this.branches.filter(b => b.isDefault).map(b => `${b.remote ? 'remote-branch' : 'branch'}:${b.name}`)));
-  private _worktreeBranches = $derived(new Set(this.worktrees.filter(w => !w.isMain).map(w => w.branch)));
+  private _worktreeBranches = $derived(new Map(this.worktrees
+    .filter(w => w.branch !== '' && w.branch !== this._currentBranch?.name).map(w => [w.branch, w])));
 
   get localBranches(): BranchInfo[] {
     return this._localBranches;
@@ -43,8 +45,13 @@ class BranchStore {
     return this._defaultBranches;
   }
 
-  /** Branches checked out in a linked worktree (not the main one). */
-  get worktreeBranches(): ReadonlySet<string> {
+  /** The worktree other than this one that has the branch checked out. */
+  otherWorktreeOf(branch: string): WorktreeInfo | undefined {
+    return otherWorktreeOf(branch, this.worktrees, this._currentBranch?.name);
+  }
+
+  /** otherWorktreeOf() of every branch that has one. */
+  get worktreeBranches(): ReadonlyMap<string, WorktreeInfo> {
     return this._worktreeBranches;
   }
 
@@ -97,6 +104,9 @@ class BranchStore {
 
   /** Another local branch was checked out; nothing else changed. */
   moveHead(branches: BranchInfo[], head: HeadInfo) {
+    const from = this._currentBranch?.name;
+    const to = branches.find(b => b.current)?.name;
+    if (from && to) this.worktrees = this.worktrees.map(w => (w.branch === from ? { ...w, branch: to } : w));
     this.branches = branches;
     this.head = head;
   }
