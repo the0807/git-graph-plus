@@ -2,10 +2,11 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { separatorKeyValue } from '../../lib/separator-keys';
-  import { BOTTOM_PANEL_MAX_RATIO, BOTTOM_PANEL_MIN_RATIO, uiStore } from '../../lib/stores/ui.svelte';
+  import { BOTTOM_PANEL_DEFAULT_RATIO, BOTTOM_PANEL_MAX_RATIO, BOTTOM_PANEL_MIN_RATIO, uiStore } from '../../lib/stores/ui.svelte';
   import { trackDrag } from '../../lib/utils/drag';
 
-  // Between the graph and the details panel below it.
+  // Between the graph and the details panel below it. A double click gives the
+  // panel its default height.
 
   /** Whether a drag is in progress. */
   let { resizing = $bindable() }: { resizing: boolean } = $props();
@@ -51,6 +52,7 @@
   aria-valuemin={Math.round(BOTTOM_PANEL_MIN_RATIO * 100)}
   aria-valuemax={Math.round(BOTTOM_PANEL_MAX_RATIO * 100)}
   onmousedown={startResize}
+  ondblclick={() => { uiStore.bottomPanelRatio = BOTTOM_PANEL_DEFAULT_RATIO; }}
   onkeydown={handleResizeKey}
 >
   <div class="resize-handle-line motion-moves"></div>
