@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { checkoutProgress } from '../../../lib/stores/checkout-progress.svelte';
   import { headRef, REMOTES_PREFIX } from '../../../../../src/git/ref-names';
   import { t } from '../../../lib/i18n/index.svelte';
   import { startRef } from '../../../lib/start-ref';
@@ -139,6 +140,7 @@
       // A no-checkout fast-forward leaves the working tree alone, so the dirty
       // (stash/clean) payload is irrelevant there.
       const dp = noCheckout ? {} : { ...dirtyPayload };
+      if (!noCheckout) checkoutProgress.start(local, 'fastForward');
       vscode.postMessage({ type: 'fastForward', payload: { local, remote, noCheckout, ...dp } });
     }}
   />

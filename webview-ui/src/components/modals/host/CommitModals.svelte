@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { checkoutBranch, checkoutRemoteBranch } from '../../../lib/checkout-flow';
+  import { checkoutBranch, checkoutRemoteBranch, postCheckout } from '../../../lib/checkout-flow';
   import { isRemoteHead, remoteBranchName } from '../../../lib/ref-badge';
   import { branchStore } from '../../../lib/stores/branches.svelte';
   import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -50,7 +50,7 @@
     onConfirm={(branch, dirty) => {
       // rebaseAfterCheckout stays set: the editor opens once this checkout completes.
       modalStore.closeRebaseTarget();
-      vscode.postMessage({ type: 'checkout', payload: { ref: branch, ...dirty } });
+      postCheckout({ ref: branch, ...dirty });
     }}
     onClose={() => {
       if (!modalStore.rebaseTarget.show) return;
@@ -158,7 +158,7 @@
     onCheckout={(ref, dirty) => {
       const remote = linkedRemoteBranches.find(rb => remoteBranchName(rb) === ref);
       // The commit itself: the modal already asked about local changes.
-      if (ref === m.hash) vscode.postMessage({ type: 'checkout', payload: { ref, pullAfter: false, ...dirty } });
+      if (ref === m.hash) postCheckout({ ref, pullAfter: false, ...dirty });
       else if (remote && !linkedBranches.includes(ref)) checkoutRemoteBranch(ref, remote.name, dirty);
       else checkoutBranch(ref, false, dirty);
     }}

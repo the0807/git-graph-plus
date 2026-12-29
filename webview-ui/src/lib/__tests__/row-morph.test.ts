@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipPath, pathWith, rowMorph } from '../row-morph';
+import { clipPath, pathWith, rowMorph, overtaken } from '../row-morph';
 
 const morph = (before: string, after: string) => rowMorph([...before], [...after]);
 
@@ -50,5 +50,17 @@ describe('clipPath', () => {
 
   it('moves every y, and only y', () => {
     expect(pathWith(clipPath(d, 0, 120), y => y + 1)).toBe('M 5 16 L 5 101 Q 17 101, 17 131');
+  });
+});
+
+describe('overtaken', () => {
+  it('names the parts that another one passes, not those that only make room', () => {
+    const line = (...keys: string[]) => new Map(keys.map((key, i) => [key, i * 10]));
+    const cases: Array<[string[], string[], string[]]> = [
+      [['main', 'login', 'v1'], ['main', 'login', 'v1'], []],
+      [['develop', 'main', 'login', 'v1'], ['login', 'main', 'develop', 'v1'], ['main', 'develop']],
+      [['main', 'v1'], ['new', 'main', 'v1'], []],
+    ];
+    for (const [before, after, passed] of cases) expect([...overtaken(line(...before), line(...after))], after.join(' ')).toEqual(passed);
   });
 });

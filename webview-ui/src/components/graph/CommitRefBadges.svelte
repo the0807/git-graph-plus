@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fillAsHead } from '../../lib/actions/fill-as-head';
+  import { checkoutProgress } from '../../lib/stores/checkout-progress.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
@@ -47,6 +48,7 @@
 
 {#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream, branchStore) as { ref, cloudUpstream } (refKey(ref))}
     {@const worktree = worktreeIconOf(ref, worktreeBranches)}
+    {@const checkingOut = checkoutProgress.isFor(ref)}
     <span
       class="ref-badge"
       style="--badge-color: {refBadgeColor(ref, worktree, nodeColor)};"
@@ -59,11 +61,12 @@
       onclick={(e) => clicks.badge(e, ref)}
       ondblclick={(e) => clicks.badgeDouble(e, commit, ref)}
       role="button"
+      aria-busy={checkingOut}
       tabindex={tabStop ? 0 : -1}
       onkeydown={(e) => clicks.badgeKey(e, ref)} onfocus={focus.badgeFocused} onblur={focus.badgeBlurred}
     >
       <span class="badge-mark">
-        {#each refBadgeIcons(ref, worktree) as name}<i class="codicon codicon-{name}"></i>{/each}
+        {#each refBadgeIcons(ref, worktree, checkingOut) as name}<i class="codicon codicon-{name}"></i>{/each}
         {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
       </span>
       <span class="ref-name">{refLabel(ref)}</span>

@@ -97,3 +97,17 @@ export function clipPath(d: string, top: number, bottom: number): Array<{ comman
 export function pathWith(clipped: ReturnType<typeof clipPath>, y: (y: number) => number): string {
   return clipped.map(({ command, points }) => `${command} ${points.map(p => `${p[0]} ${y(p[1])}`).join(', ')}`).join(' ');
 }
+
+/** Of parts in a line, by where each was and is, those that another one passes
+ *  on its way to a place before them. */
+export function overtaken(before: ReadonlyMap<string, number>, after: ReadonlyMap<string, number>): Set<string> {
+  const passed = new Set<string>();
+  let last = -Infinity;
+  for (const [key] of [...after].sort(([, a], [, b]) => a - b)) {
+    const from = before.get(key);
+    if (from === undefined) continue;
+    if (from < last) passed.add(key);
+    last = Math.max(last, from);
+  }
+  return passed;
+}

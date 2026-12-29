@@ -4,6 +4,7 @@
   import type { Ref } from '../../lib/types';
   import { refBadgeColor, refBadgeIcons, refLabel, worktreeIconOf } from '../../lib/ref-badge';
   import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
+  import { checkoutProgress } from '../../lib/stores/checkout-progress.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
   /** A read-only ref badge, as the details panel and the hover card show it.
@@ -31,7 +32,7 @@
   use:tooltip={ref.type === 'remote-branch' && ref.remote ? withRemoteAddress(refLabel(ref), ref.remote) : ifCut(refLabel(ref))}
 >
   <span class="badge-mark">
-    {#each icon ? [icon] : refBadgeIcons(ref, worktree) as name}<i class="codicon codicon-{name}"></i>{/each}
+    {#each icon ? [icon] : refBadgeIcons(ref, worktree, checkoutProgress.isFor(ref)) as name}<i class="codicon codicon-{name}"></i>{/each}
     {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
   </span>
   <span class="ref-name truncate">{refLabel(ref)}</span>

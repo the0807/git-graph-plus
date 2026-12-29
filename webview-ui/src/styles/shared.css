@@ -223,6 +223,9 @@
   }
 }
 
+/* While the badge's branch is checked out. */
+.badge-mark .codicon-loading { animation: spin 0.6s linear infinite; }
+
 /* Only the check mark gets a heavier stroke: on the other icons it looks like a
    rendering glitch. */
 .badge-mark .codicon.codicon-check {

@@ -1,12 +1,12 @@
 import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { rowHeight } from '../graph-viewport';
 import { motionOff } from '../motion.svelte';
-import { clipPath, pathWith, rowMorph } from '../row-morph';
+import { clipPath, overtaken, pathWith, rowMorph } from '../row-morph';
 import type { GraphScroll } from './graph-scroll.svelte';
 
 /** Also of what moves in a list (list-motion.svelte.ts). The duration is
  *  --motion-morph in styles/motion.css too, for the badges. */
-export const MORPH_TIMING: KeyframeAnimationOptions = { duration: 150, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+export const MORPH_TIMING: KeyframeAnimationOptions = { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
 
 const rowsOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.commit-row')];
 const metaOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.meta-row')];
@@ -217,10 +217,20 @@ export class GraphMorph {
   /** Within a row that stays: badges come and go, and the rest makes room. */
   private moveParts(before: Map<string, MessagePart> | undefined, after: Map<string, MessagePart> | undefined): void {
     if (!before || !after) return;
+    const lefts = (parts: Map<string, MessagePart>) => new Map([...parts].map(([key, { left }]) => [key, left]));
+    // A badge goes over those it passes, and they step back meanwhile, or the
+    // names would run into each other.
+    const passed = overtaken(lefts(before), lefts(after));
+    for (const key of passed) {
+      this.animate(after.get(key)!.el, [{}, { opacity: 0.3, offset: 0.3 }, { opacity: 0.3, offset: 0.6 }, {}]);
+    }
     for (const [key, { el, left }] of after) {
       const from = before.get(key);
       if (!from) this.fade(el, 'in');
-      else if (from.left !== left) this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }]);
+      else if (from.left !== left) {
+        this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }]);
+        if (passed.size > 0 && !passed.has(key)) this.animate(el, [{ zIndex: 1 }, { zIndex: 1 }]);
+      }
     }
     for (const [key, { el }] of before) {
       if (after.has(key)) continue;

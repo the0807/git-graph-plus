@@ -6,6 +6,7 @@ import { t } from '../i18n/index.svelte';
 import { showInGraph, showSlice } from '../show-in-graph';
 import { applyStoreMessage } from '../store-messages';
 import { branchStore } from '../stores/branches.svelte';
+import { checkoutProgress } from '../stores/checkout-progress.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { fileHistoryStore } from '../stores/file-history.svelte';
 import { modalStore } from '../stores/modals.svelte';
@@ -39,6 +40,7 @@ export class AppMessages {
   }
 
   receive(msg: ExtensionMessage): void {
+    checkoutProgress.receive(msg);
     if (applyStoreMessage(msg)) return;
     switch (msg.type) {
       case 'logData':
@@ -90,6 +92,7 @@ export class AppMessages {
           this.fill.drop();
           // So does an open modal: confirming it would act on the new repo.
           modalStore.closeAll();
+          checkoutProgress.clear();
           fileHistoryStore.close();
         }
         uiStore.repos = msg.payload.repos;

@@ -26,6 +26,7 @@ describe('refBadgeIcons', () => {
     const kinds = [ref('branch', 'a'), ref('head', 'a'), ref('remote-branch', 'a', 'origin'), ref('tag', 'v1'), ref('stash', 'stash@{0}')];
     expect(kinds.map(r => refBadgeIcons(r, null))).toEqual([['git-branch'], ['check'], ['cloud'], ['tag'], ['archive']]);
     expect(refBadgeIcons(kinds[0], 'home')).toEqual(['home']);
+    expect(refBadgeIcons({ type: 'branch', name: 'b' }, null, true)).toEqual(['loading']);
   });
 });
 

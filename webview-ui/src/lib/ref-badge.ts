@@ -90,8 +90,10 @@ export function refBadgeColor(ref: Ref, worktree: WorktreeIcon | null, laneColor
 }
 
 /** The codicons on a badge's colored block: what the ref is, and for the
- *  current branch a check mark. */
-export function refBadgeIcons(ref: Ref, worktree: WorktreeIcon | null): string[] {
+ *  current branch a check mark. A spinner in its place, and as wide,
+ *  while it is being checked out. */
+export function refBadgeIcons(ref: Ref, worktree: WorktreeIcon | null, checkingOut = false): string[] {
+  if (checkingOut) return ['loading'];
   switch (ref.type) {
     case 'head': return ['check'];
     case 'branch': return [worktree ?? 'git-branch'];

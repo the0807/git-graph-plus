@@ -5,6 +5,7 @@ vi.mock('../utils/dirty-check', () => ({ requestDirtyState: dirty.request }));
 
 import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutTag, checkoutRefBadge } from '../checkout-flow';
 import { branchStore } from '../stores/branches.svelte';
+import { checkoutProgress } from '../stores/checkout-progress.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
@@ -36,6 +37,19 @@ describe('checkoutBranch', () => {
     checkoutBranch('feature');
     await flush();
     expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'feature', pullAfter: false } }]);
+  });
+
+  it('has the branch\'s badge say so when it takes a while', async () => {
+    vi.useFakeTimers();
+    try {
+      setBranches([branch('feature')]);
+      checkoutBranch('feature', false, { localChanges: 'keep' });
+      vi.advanceTimersByTime(200);
+      expect(checkoutProgress.isFor({ type: 'branch', name: 'feature' })).toBe(true);
+    } finally {
+      checkoutProgress.clear();
+      vi.useRealTimers();
+    }
   });
 
   it('asks how to handle local changes on a dirty tree', async () => {

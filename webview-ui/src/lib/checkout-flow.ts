@@ -1,10 +1,11 @@
 import { branchStore } from './stores/branches.svelte';
+import { checkoutProgress } from './stores/checkout-progress.svelte';
 import { commitStore } from './stores/commits.svelte';
 import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import { requestDirtyState } from './utils/dirty-check';
 import type { DirtyPayload } from './utils/dirty-payload';
-import { getVsCodeApi } from './vscode-api';
+import { getVsCodeApi, type WebviewMessage } from './vscode-api';
 import type { Ref } from './types';
 import { tagRef } from '../../../src/git/ref-names';
 import { tildePath } from '../../../src/utils/path';
@@ -17,11 +18,17 @@ import { tildePath } from '../../../src/utils/path';
  * could lose changes.
  */
 
+/** Have the host check out `payload.ref`; its badge says so if that takes a while. */
+export function postCheckout(payload: Extract<WebviewMessage, { type: 'checkout' }>['payload']): void {
+  checkoutProgress.start(payload.ref);
+  getVsCodeApi().postMessage({ type: 'checkout', payload });
+}
+
 /** Check out `hash` itself (detached HEAD), even when branches point at it. */
 export function checkoutDetached(hash: string): void {
   requestDirtyState().then(dirty => {
     if (dirty) modalStore.openCheckoutCommit(hash, true);
-    else getVsCodeApi().postMessage({ type: 'checkout', payload: { ref: hash, pullAfter: false } });
+    else postCheckout({ ref: hash, pullAfter: false });
   }).catch(() => { /* no reply: do nothing rather than check out blind */ });
 }
 
@@ -44,7 +51,7 @@ export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: Dir
     if (branch?.behind && branch.behind > 0 && branch.upstream) {
       modalStore.openFastForward(ref, branch.upstream, payload, true);
     } else {
-      getVsCodeApi().postMessage({ type: 'checkout', payload: { ref, pullAfter, ...payload } });
+      postCheckout({ ref, pullAfter, ...payload });
     }
   };
   if (Object.keys(dirtyPayload).length > 0) {
