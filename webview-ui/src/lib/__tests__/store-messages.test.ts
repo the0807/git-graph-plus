@@ -6,6 +6,7 @@ import { avatarStore } from '../stores/avatars.svelte';
 import { dateFormatStore } from '../stores/date-format.svelte';
 import { fileIconStore } from '../stores/fileIcons.svelte';
 import type { ExtensionMessage } from '../../../../src/utils/message-bus';
+import { branchStore } from '../stores/branches.svelte';
 import { commitStore } from '../stores/commits.svelte';
 
 describe('applyStoreMessage', () => {
@@ -40,6 +41,14 @@ describe('applyStoreMessage', () => {
       expect(applyStoreMessage(message), message.type).toBe(true);
       expect(read(), message.type).toEqual(expected);
     }
+  });
+
+  it('keeps the remotes of each tag', () => {
+    const remotes = [{ remote: 'origin', tags: ['v1', 'v2'] }, { remote: 'fork', tags: ['v1'] }];
+    expect(applyStoreMessage({ type: 'remoteTags', payload: { remotes } })).toBe(true);
+    expect([...branchStore.tagRemotes]).toEqual([['v1', ['origin', 'fork']], ['v2', ['origin']]]);
+    applyStoreMessage({ type: 'remoteTags', payload: { remotes: [] } });
+    expect(branchStore.tagRemotes.size).toBe(0);
   });
 
   it('swaps in the uncommitted row', () => {

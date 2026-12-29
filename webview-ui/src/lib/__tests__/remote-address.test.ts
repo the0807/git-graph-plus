@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { badgeLabel, remoteAddress, remoteBranchLabel, remoteBranchOptions, remoteBranchTip, remoteOptions, withRemoteAddress } from '../remote-address';
+import { badgeLabel, cloudLabel, cloudTip, remoteAddress, remoteBranchLabel, remoteBranchOptions, remoteBranchTip, remoteOptions, withRemoteAddress } from '../remote-address';
 import { branchStore } from '../stores/branches.svelte';
 
 const SAME = 'https://github.com/o/r.git';
@@ -26,6 +26,13 @@ describe('remote addresses', () => {
   it('finds the remote of a branch by the configured names', () => {
     expect(remoteBranchTip('team/fork/a/b')).toContain('team/fork/a/b\nFetch: ');
     expect(remoteBranchTip('main')).toBe('main');
+  });
+
+  it('names on a cloud the upstream, or every remote of a tag', () => {
+    expect(cloudLabel({ upstream: 'origin/main' })).toBe('origin/main');
+    expect(cloudTip({ upstream: 'origin/main' })).toBe(`origin/main\n${SAME}`);
+    expect(cloudLabel({ tagOn: ['origin', 'team/fork'] })).toBe('origin, team/fork');
+    expect(cloudTip({ tagOn: ['origin', 'gone'] })).toBe(`origin\n${SAME}\ngone`);
   });
 
   it('leaves the remote out of a branch beside a cloud only while it is the only one', () => {

@@ -1,6 +1,6 @@
 import { otherWorktreeOf } from '../../../../src/git/worktree-use';
 import { mainRemote, trackedOnRemote } from '../../../../src/git/upstream-ref';
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo } from '../types';
+import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo, RemoteTags } from '../types';
 import { t } from '../i18n/index.svelte';
 import { resetToFresh } from './reset-store';
 
@@ -13,6 +13,9 @@ class BranchStore {
   branches = $state<BranchInfo[]>([]);
   tags = $state<TagInfo[]>([]);
   remotes = $state<RemoteInfo[]>([]);
+  /** Which tags are on which remote, as far as known: the host finds it out
+   *  after the refs are shown. */
+  remoteTags = $state.raw<RemoteTags[]>([]);
   private preferredRemote = $state<string | null>(null);
   stashes = $state<StashEntry[]>([]);
   worktrees = $state<WorktreeInfo[]>([]);
@@ -25,6 +28,17 @@ class BranchStore {
   private _remoteBranches = $derived(this.branches.filter((b) => !!b.remote));
   private _currentBranch = $derived(this.branches.find((b) => b.current));
   private _defaultBranches = $derived(new Set(this.branches.filter(b => b.isDefault).map(b => `${b.remote ? 'remote-branch' : 'branch'}:${b.name}`)));
+  private _tagRemotes = $derived.by(() => {
+    const remotes = new Map<string, string[]>();
+    for (const { remote, tags } of this.remoteTags) {
+      for (const tag of tags) {
+        const known = remotes.get(tag);
+        if (known) known.push(remote);
+        else remotes.set(tag, [remote]);
+      }
+    }
+    return remotes;
+  });
   private _worktreeBranches = $derived(new Map(this.worktrees
     .filter(w => w.branch !== '' && w.branch !== this._currentBranch?.name).map(w => [w.branch, w])));
 
@@ -53,6 +67,11 @@ class BranchStore {
   /** otherWorktreeOf() of every branch that has one. */
   get worktreeBranches(): ReadonlyMap<string, WorktreeInfo> {
     return this._worktreeBranches;
+  }
+
+  /** The remotes each tag is on, by the tag's name. */
+  get tagRemotes(): ReadonlyMap<string, readonly string[]> {
+    return this._tagRemotes;
   }
 
   /** The remote preselected when nothing points to another: the one

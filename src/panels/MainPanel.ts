@@ -26,6 +26,7 @@ import { baseResourceRoots, panelHtml, resolveLocale } from './panel-html';
 import { PanelLinkRules } from './panel-link-rules';
 import { PanelPipelines } from './panel-pipelines';
 import { PanelRefresh } from './panel-refresh';
+import { PanelRemoteTags } from './panel-remote-tags';
 import { PanelRepos } from './panel-repos';
 import { WaitingRequests, type PanelRequests, type RevealRequest } from './panel-requests';
 import { panelStorage } from './panel-storage';
@@ -84,6 +85,7 @@ export class MainPanel {
   readonly conflicts: ConflictView;
   readonly predictions: ConflictPredictions;
   readonly pipelines: PanelPipelines;
+  readonly remoteTags: PanelRemoteTags;
   readonly worktreeChanges: PanelWorktreeChanges;
   private readonly refresh: PanelRefresh;
   private readonly linkRules: PanelLinkRules;
@@ -195,6 +197,7 @@ export class MainPanel {
     this.refresh = new PanelRefresh(this);
     this.linkRules = new PanelLinkRules(this);
     this.pipelines = new PanelPipelines(this);
+    this.remoteTags = new PanelRemoteTags(this);
     this.worktreeChanges = new PanelWorktreeChanges(this);
     this.disposables.push(this.pipelines, this.worktreeChanges, panel.onDidChangeViewState(() => {
       this.pipelines.onVisibility();
@@ -366,6 +369,7 @@ export class MainPanel {
     this.conflicts.reset();
     this.graph.reset();
     this.pipelines.reset();
+    this.remoteTags.reset();
     this.worktreeChanges.reset();
 
     const oldWatcher = this.repoWatcher;
@@ -483,6 +487,7 @@ export class MainPanel {
     MainPanel.onSidebarRefresh?.(data, this.repoPath);
     // The graph was sent just before its refs.
     this.pipelines.onRefs(data);
+    this.remoteTags.onRefs(data);
     this.pipelines.onGraphShown();
   }
 
@@ -491,9 +496,10 @@ export class MainPanel {
     this.post({ type: 'operationComplete', payload: { operation } });
   }
 
-  /** `refs` were pushed: follow the pipelines that starts (see PanelPipelines). */
+  /** `refs` were pushed, maybe with tags: follow the pipelines that starts (see PanelPipelines). */
   onPushed(refs: string[]): void {
     runInBackground(this.pipelines.onPushed(refs), 'pipeline status');
+    this.remoteTags.onPushed();
   }
 
   /** A full commit hash shortened like git's `%h`, a full tag ref as its tag

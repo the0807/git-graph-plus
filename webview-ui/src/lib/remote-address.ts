@@ -1,7 +1,7 @@
 import { safeRemoteUrl, shortRemoteUrl } from '../../../src/git/remote-address';
 import { splitUpstreamRef } from '../../../src/git/upstream-ref';
 import { t } from './i18n/index.svelte';
-import { refLabel } from './ref-badge';
+import { refLabel, type CloudMark } from './ref-badge';
 import { branchStore } from './stores/branches.svelte';
 import type { Ref, RemoteInfo } from './types';
 
@@ -29,6 +29,16 @@ export function withRemoteAddress(text: string, remote: string): string {
 /** A remote branch (`origin/main`) with its remote's address on the line below. */
 export function remoteBranchTip(branch: string): string {
   return withRemoteAddress(branch, remoteOf(branch));
+}
+
+/** What a badge's cloud mark stands for: the upstream, or the tag's remotes. */
+export function cloudLabel(cloud: CloudMark): string {
+  return 'upstream' in cloud ? cloud.upstream : cloud.tagOn.join(', ');
+}
+
+/** The same with the addresses. */
+export function cloudTip(cloud: CloudMark): string {
+  return 'upstream' in cloud ? remoteBranchTip(cloud.upstream) : cloud.tagOn.map(remote => withRemoteAddress(remote, remote)).join('\n');
 }
 
 /**

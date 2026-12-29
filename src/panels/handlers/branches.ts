@@ -371,6 +371,7 @@ export const branchesHandlers = {
       }
     }
     ctx.postOperationComplete('deleteTag');
+    if (message.payload.deleteRemote) ctx.remoteTags.expectChange();
     void vscode.window.showInformationMessage(t('tagDeleted', message.payload.name));
     await ctx.refreshAll();
   },

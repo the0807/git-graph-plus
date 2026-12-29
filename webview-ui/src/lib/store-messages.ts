@@ -114,6 +114,9 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setSyntaxTheme':
       syntaxStore.set(msg.payload.theme, msg.payload.languages);
       return true;
+    case 'remoteTags':
+      branchStore.remoteTags = msg.payload.remotes;
+      return true;
     case 'uncommittedRow':
       commitStore.replaceUncommittedRow(msg.payload.row);
       return true;

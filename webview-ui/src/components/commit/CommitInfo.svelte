@@ -52,8 +52,8 @@
       <div class="meta-row">
         <span class="meta-label">{t('details.refs')}</span>
         <span class="meta-value refs">
-          {#each shownRefs as { ref, cloudUpstream } (refKey(ref))}
-            <RefBadge {ref} {laneColor} {cloudUpstream} />
+          {#each shownRefs as { ref, cloud } (refKey(ref))}
+            <RefBadge {ref} {laneColor} {cloud} />
           {/each}
         </span>
       </div>

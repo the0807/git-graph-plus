@@ -6,6 +6,7 @@ import { hasControlChars } from './control-chars';
 import { GitError } from './git-error';
 import { parseConfigValues } from './git-flow';
 import type { GitHost } from './git-host';
+import { NEVER_ASK } from './never-ask';
 import { TAGS_PREFIX, tagRef } from './ref-names';
 import type { TagClash, TagCommit, TagReplacement } from './types';
 
@@ -15,12 +16,14 @@ export type TagSyncGitHost = Pick<GitHost, 'exec' | 'assertSafeRef' | 'getRemote
 const REMOTES_AT_ONCE = 4;
 /** A remote that takes longer is left to the fetch, which has more time. */
 const LS_REMOTE_TIMEOUT_MS = 20_000;
+/** For a look nobody asked for: on a server, each takes one of a few shells. */
+const QUIET_REMOTES_AT_ONCE = 2;
 const OBJECTS_TIMEOUT_MS = 40_000;
 
 /**
- * Tags that a remote has on another object than this repository: finds them
- * before a fetch, which would leave them alone, and takes the remote's for
- * those the user picks.
+ * Compares the tags with those of the remotes. The ones a remote has on another
+ * object are found before a fetch, which would leave them alone, and those the
+ * user picks take the remote's.
  */
 export class TagSync {
   constructor(private readonly git: TagSyncGitHost) {}
@@ -77,6 +80,27 @@ export class TagSync {
       }
     }
     return [...byTag.values()];
+  }
+
+  /**
+   * The local tags each of `names` has on the same object, null for a remote that
+   * could not be read, and the tags that were compared. For a look the user
+   * didn't ask for, so it shows no login.
+   */
+  async onRemotes(names: readonly string[]): Promise<{ compared: string[]; remotes: Array<{ remote: string; tags: string[] | null }> }> {
+    for (const name of names) this.git.assertSafeRef(name, 'ls-remote');
+    const locals = await this.localTags();
+    if (locals.size === 0) return { compared: [], remotes: [] };
+    const remotes = await mapLimit(names, QUIET_REMOTES_AT_ONCE, async remote => {
+      try {
+        const theirs = parseTags(await this.git.exec([...NEVER_ASK.args, 'ls-remote', '--tags', '--refs', remote], { env: NEVER_ASK.env, timeout: LS_REMOTE_TIMEOUT_MS }), '\t');
+        return { remote, tags: [...locals].filter(([tag, oid]) => theirs.get(tag) === oid).map(([tag]) => tag) };
+      } catch (err) {
+        logWarning('reading the tags of a remote failed', err);
+        return { remote, tags: null };
+      }
+    });
+    return { compared: [...locals.keys()], remotes };
   }
 
   private async localTags(): Promise<Map<string, string>> {

@@ -48,6 +48,20 @@ describe('GitService integration — tags that differ from a remote', () => {
     expect((await svc.tagClashes('fork')).map(c => c.name)).toEqual(['nightly']);
   });
 
+  it('knows which tags each remote has on the same object, and which remote did not answer', async () => {
+    expect(await svc.tagsOnRemotes(['origin'])).toEqual({ compared: [], remotes: [] });
+    for (const tag of ['moved', 'mine', 'both']) runGit(repo.path, ['tag', tag]);
+    runGit(repo.path, ['tag', '-a', '-m', 'release', 'v1']);
+    runGit(repo.path, ['push', '-q', 'origin', 'v1', 'both']);
+    runGit(repo.path, ['push', '-q', 'fork', 'both']);
+    tagThere('origin', 'moved', 'another build');
+    tagThere('origin', 'remote-only', 'x');
+    runGit(repo.path, ['remote', 'add', 'gone', join(repo.path, 'missing')]);
+    const { compared, remotes: on } = await svc.tagsOnRemotes(['origin', 'fork', 'gone']);
+    expect(compared).toEqual(['both', 'mine', 'moved', 'v1']);
+    expect(Object.fromEntries(on.map(r => [r.remote, r.tags]))).toEqual({ origin: ['both', 'v1'], fork: ['both'], gone: null });
+  });
+
   it('leaves out a remote whose config says --no-tags', async () => {
     runGit(repo.path, ['tag', 'nightly']);
     tagThere('fork', 'nightly', 'theirs');

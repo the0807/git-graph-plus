@@ -4,19 +4,12 @@ import { hasControlChars } from './control-chars';
 import { readConfigValue } from './config-value';
 import { parseRemoteHost } from './commit-link-rules';
 import type { ExecOptions } from './git-host';
+import { NEVER_ASK } from './never-ask';
 import { headRef, remoteBranchRef } from './ref-names';
 import { readTagClashes } from './tag-clash';
 import type { TagSync } from './tag-sync';
 import type { BranchInfo } from './types';
 import { mainRemote, trackedOnRemote } from './upstream-ref';
-
-/** Makes git fail where it would ask for a login: the user pressed nothing
- *  that would explain a prompt. */
-const NEVER_ASK = {
-  args: ['-c', 'credential.interactive=never'],
-  // Empty, not unset: git then asks no program, whatever core.askPass says.
-  env: { GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never' },
-};
 
 /** The git access GitRemotes needs, provided by GitService. */
 export interface RemotesGitHost {

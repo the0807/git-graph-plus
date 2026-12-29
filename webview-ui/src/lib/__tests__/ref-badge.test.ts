@@ -1,6 +1,6 @@
 import { LOCAL_SOURCE } from '../../../../src/git/source-filter';
 import { describe, it, expect } from 'vitest';
-import { REF_COLORS, detailRefBadges, graphRefBadges, refBadgeColor, refBadgeIcons, refKey, refLabel, worktreeIconOf, type RefOrder } from '../ref-badge';
+import { REF_COLORS, detailRefBadges, graphRefBadges, refBadgeColor, refBadgeIcons, refKey, refLabel, worktreeIconOf, type BadgeSource } from '../ref-badge';
 import type { Ref } from '../types';
 
 const ref = (type: Ref['type'], name: string, remote = ''): Ref =>
@@ -19,7 +19,7 @@ describe('refLabel', () => {
 });
 
 const worktree = (isMain: boolean) => ({ path: '/w', hash: 'h', branch: '', detached: false, locked: false, prunable: false, isMain });
-const NO_ORDER: RefOrder = { defaultBranches: new Set(), worktreeBranches: new Map() };
+const NO_ORDER: BadgeSource = { defaultBranches: new Set(), worktreeBranches: new Map(), tagRemotes: new Map() };
 
 describe('refBadgeIcons', () => {
   it('names the kind of every ref, with the check mark first on the current branch', () => {
@@ -66,8 +66,8 @@ describe('detailRefBadges', () => {
 
   it('shows an upstream on the same commit as a cloud on its branch', () => {
     const refs = [ref('head', 'main'), ref('remote-branch', 'main', 'origin'), ref('remote-branch', 'x', 'origin')];
-    expect(detailRefBadges(refs, () => 'origin/main', NO_ORDER).map(b => [refLabel(b.ref), b.cloudUpstream]))
-      .toEqual([['main', 'origin/main'], ['origin/x', null]]);
+    expect(detailRefBadges(refs, () => 'origin/main', NO_ORDER).map(b => [refLabel(b.ref), b.cloud]))
+      .toEqual([['main', { upstream: 'origin/main' }], ['origin/x', null]]);
   });
 });
 
@@ -79,8 +79,8 @@ describe('graphRefBadges', () => {
   const tag: Ref = { type: 'tag', name: 'v1' };
   const upstreams: Record<string, string> = { main: 'origin/main' };
   const upstreamOf = (name: string) => upstreams[name];
-  const badges = (refs: Ref[], filter: string[]) =>
-    graphRefBadges(refs, filter, upstreamOf, NO_ORDER).map(b => `${refLabel(b.ref)}${b.cloudUpstream ? ` (${b.cloudUpstream})` : ''}`);
+  const badges = (refs: Ref[], filter: string[], tagRemotes: BadgeSource['tagRemotes'] = new Map()) =>
+    graphRefBadges(refs, filter, upstreamOf, { ...NO_ORDER, tagRemotes }).map(b => `${refLabel(b.ref)}${b.cloud ? ` (${'upstream' in b.cloud ? b.cloud.upstream : b.cloud.tagOn.join()})` : ''}`);
 
   it('orders HEAD, branches, remote branches, tags and drops <remote>/HEAD', () => {
     const refs: Ref[] = [
@@ -102,7 +102,7 @@ describe('graphRefBadges', () => {
 
   it('puts the branches of other worktrees last among the branches, the main one\'s before the rest', () => {
     const refs: Ref[] = [tag, tracked, { type: 'branch', name: 'a' }, { type: 'branch', name: 'z' }, local, { type: 'branch', name: 'c' }, head];
-    const order = { defaultBranches: new Set(['branch:main']), worktreeBranches: new Map([['a', worktree(false)], ['main', worktree(true)]]) };
+    const order = { ...NO_ORDER, defaultBranches: new Set(['branch:main']), worktreeBranches: new Map([['a', worktree(false)], ['main', worktree(true)]]) };
     expect(graphRefBadges(refs, [], () => undefined, order).map(b => refLabel(b.ref))).toEqual(['dev', 'c', 'z', 'main', 'a', 'origin/main', 'v1']);
   });
 
@@ -117,6 +117,13 @@ describe('graphRefBadges', () => {
   it('shows the cloud mark only when the upstream remote is in the source filter', () => {
     expect(badges([local, tracked], [LOCAL_SOURCE, 'origin'])).toEqual(['main (origin/main)']);
     expect(badges([local, tracked], [LOCAL_SOURCE])).toEqual(['main']);
+  });
+
+  it('marks a tag with the shown remotes it is on', () => {
+    const on = new Map([['v1', ['origin', 'fork']]]);
+    expect(badges([tag, { type: 'tag', name: 'mine' }], [], on)).toEqual(['mine', 'v1 (origin,fork)']);
+    expect(badges([tag], ['fork'], on)).toEqual(['v1 (fork)']);
+    expect(badges([tag], [LOCAL_SOURCE], on)).toEqual(['v1']);
   });
 
   it('hides local badges, and shows the remote one in full, when local is filtered out', () => {

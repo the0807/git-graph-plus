@@ -159,6 +159,8 @@ export const logHandlers = {
       ctx.post({ type: 'branchData', payload: branchData });
       ctx.post({ type: 'bisectState', payload: { state: bisect } });
       ctx.pipelines.onRefs(branchData, true);
+      ctx.remoteTags.onWebviewReady();
+      ctx.remoteTags.onRefs(branchData);
       await ctx.worktreeChanges.onWorktrees(branchData.worktrees);
     }
     ctx.processPendingModal();

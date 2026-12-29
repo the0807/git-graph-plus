@@ -2,7 +2,7 @@
   import { fillAsHead } from '../../lib/actions/fill-as-head';
   import { checkoutProgress } from '../../lib/stores/checkout-progress.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { badgeLabel, remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
+  import { badgeLabel, cloudLabel, cloudTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { t } from '../../lib/i18n/index.svelte';
   import { graphRefBadges, refBadgeColor, refBadgeIcons, refKey, refLabel, worktreeIconOf } from '../../lib/ref-badge';
@@ -46,7 +46,7 @@
   const worktreeBranches = $derived(branchStore.worktreeBranches);
 </script>
 
-{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream, branchStore) as { ref, cloudUpstream } (refKey(ref))}
+{#each graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream, branchStore) as { ref, cloud } (refKey(ref))}
     {@const worktree = worktreeIconOf(ref, worktreeBranches)}
     {@const checkingOut = checkoutProgress.isFor(ref)}
     <span
@@ -67,7 +67,7 @@
     >
       <span class="badge-mark">
         {#each refBadgeIcons(ref, worktree, checkingOut) as name}<i class="codicon codicon-{name}"></i>{/each}
-        {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
+        {#if cloud}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudLabel(cloud)} use:tooltip={cloudTip(cloud)}></i>{/if}
       </span>
       <span class="ref-name">{badgeLabel(ref)}</span>
     </span>

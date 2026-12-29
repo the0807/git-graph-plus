@@ -2,8 +2,8 @@
   import { fillAsHead } from '../../lib/actions/fill-as-head';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { Ref } from '../../lib/types';
-  import { refBadgeColor, refBadgeIcons, refLabel, worktreeIconOf } from '../../lib/ref-badge';
-  import { badgeLabel, remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
+  import { type CloudMark, refBadgeColor, refBadgeIcons, refLabel, worktreeIconOf } from '../../lib/ref-badge';
+  import { badgeLabel, cloudLabel, cloudTip, withRemoteAddress } from '../../lib/remote-address';
   import { checkoutProgress } from '../../lib/stores/checkout-progress.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
@@ -15,11 +15,10 @@
     laneColor?: string;
     /** A codicon in place of the type's. */
     icon?: string;
-    /** The upstream on the same commit, shown as a cloud. */
-    cloudUpstream?: string | null;
+    cloud?: CloudMark | null;
   }
 
-  let { ref, laneColor, icon, cloudUpstream = null }: Props = $props();
+  let { ref, laneColor, icon, cloud = null }: Props = $props();
 
   const worktree = $derived(worktreeIconOf(ref, branchStore.worktreeBranches));
 </script>
@@ -33,7 +32,7 @@
 >
   <span class="badge-mark">
     {#each icon ? [icon] : refBadgeIcons(ref, worktree, checkoutProgress.isFor(ref)) as name}<i class="codicon codicon-{name}"></i>{/each}
-    {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
+    {#if cloud}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudLabel(cloud)} use:tooltip={cloudTip(cloud)}></i>{/if}
   </span>
   <span class="ref-name truncate">{badgeLabel(ref)}</span>
 </span>

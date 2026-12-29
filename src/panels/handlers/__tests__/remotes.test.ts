@@ -17,6 +17,20 @@ describe('remotes handlers', () => {
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
   });
 
+  it('looks for the tags on the remotes with the refresh after what can change them', async () => {
+    gitReturns('fetch', { keptTags: [] });
+    await send({ type: 'fetch', payload: {} });
+    await send({ type: 'pull', payload: {} });
+    await send({ type: 'deleteRemoteTag', payload: { name: 'v1' } });
+    await send({ type: 'deleteTag', payload: { name: 'v1', deleteRemote: {} } });
+    const { expectChange } = h.ctxMocks.remoteTags;
+    expect(expectChange).toHaveBeenCalledTimes(4);
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalledTimes(4);
+    expectChange.mock.invocationCallOrder.forEach((order, i) => expect(order).toBeLessThan(h.ctxMocks.refreshAll.mock.invocationCallOrder[i]));
+    await send({ type: 'deleteTag', payload: { name: 'v2' } });
+    expect(expectChange).toHaveBeenCalledTimes(4);
+  });
+
   it('fetch says how many tags it left as they are', async () => {
     gitReturns('fetch', { keptTags: ['nightly', 'latest'] });
     await send({ type: 'fetch', payload: {} });

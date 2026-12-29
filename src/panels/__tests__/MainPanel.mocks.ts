@@ -19,6 +19,7 @@ function makeH() {
     head: vi.fn(async () => ({ detached: false, hash: '' })),
     tags: vi.fn(async () => []),
     remotes: vi.fn(async () => [{ name: 'origin' }]),
+    tagsOnRemotes: vi.fn(async () => ({ compared: [] as string[], remotes: [] as Array<{ remote: string; tags: string[] | null }> })),
     preferredRemote: vi.fn(async () => null),
     stashList: vi.fn(async () => []),
     worktreeList: vi.fn(async () => []),

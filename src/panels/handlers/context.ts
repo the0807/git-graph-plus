@@ -21,6 +21,7 @@ export type PanelContext = Pick<MainPanel,
   | 'postGrammar'
   | 'postInitialSettings'
   | 'postLfsData'
+  | 'remoteTags'
   | 'repoToken'
   | 'postOperationComplete'
   | 'postShowModal'

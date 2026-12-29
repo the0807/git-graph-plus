@@ -295,6 +295,9 @@ interface TagSide { oid: string; commit: TagCommit | null }
 /** A local tag that one or more remotes have on another object. */
 export interface TagClash { name: string; local: TagSide; remotes: Array<TagSide & { remote: string }> }
 
+/** The local tags that a remote has on the same object. */
+export interface RemoteTags { remote: string; tags: string[] }
+
 /** A tag to move, and the objects it is on and goes to. */
 export interface TagReplacement { name: string; from: string; to: string }
 

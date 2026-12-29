@@ -25,6 +25,7 @@ export const remotesHandlers = {
     ctx.postOperationComplete('fetch');
     void vscode.window.showInformationMessage(keptTags.length > 0 && !tagsChecked ? t('fetchedTagsKept', keptTags.length) : t('fetched'));
     ctx.maybeWriteCommitGraph();
+    ctx.remoteTags.expectChange();
     await ctx.refreshAll();
   },
 
@@ -51,6 +52,7 @@ export const remotesHandlers = {
     ctx.postOperationComplete('pull');
     void vscode.window.showInformationMessage(t('pulled'));
     ctx.maybeWriteCommitGraph();
+    ctx.remoteTags.expectChange();
     await ctx.refreshAll();
   },
 
@@ -149,6 +151,7 @@ export const remotesHandlers = {
       await ctx.gitService.deleteTagFromAllRemotes(message.payload.name);
     }
     ctx.postOperationComplete('deleteRemoteTag');
+    ctx.remoteTags.expectChange();
     await ctx.refreshAll();
   },
 } satisfies MessageHandlers;

@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, CommitRangeEnd, CommitRangePage, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, CommitRangeEnd, CommitRangePage, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, RemoteTags, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
 import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -270,6 +270,8 @@ export type ExtensionMessage =
   | { type: 'undoPlanData'; payload: { requestId: string; plan: UndoPlan | null } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
   /** Null when a remote couldn't be read. */
+  /** Which tags are on which remote, as far as known. */
+  | { type: 'remoteTags'; payload: { remotes: RemoteTags[] } }
   | { type: 'tagClashes'; payload: { requestId: string; clashes: TagClash[] | null } }
   | { type: 'tagPushCheck'; payload: { requestId: string } & TagPushCheck }
   | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }

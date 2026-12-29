@@ -103,25 +103,33 @@ export function refBadgeIcons(ref: Ref, worktree: WorktreeIcon | null, checkingO
   }
 }
 
-/** One badge on a graph row. `cloudUpstream` is set when the local branch's
- *  upstream sits on the same commit and is shown as a cloud mark on it,
- *  instead of a remote badge of its own. */
+/** The cloud mark on a badge: the local branch's upstream is on the same commit,
+ *  and has no remote badge of its own, or the tag is on these remotes too. */
+export type CloudMark = { upstream: string } | { tagOn: readonly string[] };
+
+/** One badge on a graph row. */
 export interface GraphRefBadge {
   ref: Ref;
-  cloudUpstream: string | null;
+  cloud: CloudMark | null;
+}
+
+/** What the badges of a commit depend on (`branchStore` has it). */
+export interface BadgeSource extends RefOrder {
+  /** The remotes each tag is on, by the tag's name. */
+  readonly tagRemotes: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
  * The badges a graph row shows, in order (`compareRefs`), under the source
  * filter (`remoteFilter`: LOCAL_SOURCE and/or remote names, empty for all). A remote branch that a local branch on the
  * same commit tracks becomes that local badge's cloud mark, while local
- * badges are shown. `upstreamOf` names a local branch's upstream.
+ * badges are shown. A tag has one for the shown remotes it is on. `upstreamOf` names a local branch's upstream.
  */
 export function graphRefBadges(
   refs: readonly Ref[],
   remoteFilter: readonly string[],
   upstreamOf: (localBranch: string) => string | undefined,
-  order: RefOrder,
+  source: BadgeSource,
 ): GraphRefBadge[] {
   const showAll = remoteFilter.length === 0;
   const showLocal = showAll || remoteFilter.includes(LOCAL_SOURCE);
@@ -142,12 +150,16 @@ export function graphRefBadges(
       }
       return !isLocal(r) || showLocal;
     })
-    .sort(compareRefs(order))
+    .sort(compareRefs(source))
     .map(ref => {
+      if (ref.type === 'tag') {
+        const tagOn = (source.tagRemotes.get(ref.name) ?? []).filter(remote => showAll || remoteFilter.includes(remote));
+        return { ref, cloud: tagOn.length > 0 ? { tagOn } : null };
+      }
       const upstream = isLocal(ref) ? upstreamOf(ref.name) : undefined;
       const remoteRef = upstream ? remoteRefOn(upstream) : undefined;
       const cloud = !!remoteRef && (showAll || (showLocal && remoteFilter.includes(remoteRef.remote)));
-      return { ref, cloudUpstream: cloud && upstream ? upstream : null };
+      return { ref, cloud: cloud && upstream ? { upstream } : null };
     });
 }
 
@@ -156,7 +168,7 @@ export function graphRefBadges(
 export function detailRefBadges(
   refs: readonly Ref[],
   upstreamOf: (localBranch: string) => string | undefined,
-  order: RefOrder,
+  source: BadgeSource,
 ): GraphRefBadge[] {
-  return graphRefBadges(refs.filter(r => r.type !== 'stash'), [], upstreamOf, order);
+  return graphRefBadges(refs.filter(r => r.type !== 'stash'), [], upstreamOf, source);
 }

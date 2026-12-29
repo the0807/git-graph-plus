@@ -21,6 +21,7 @@ export type {
   GraphSlice,
   BranchInfo,
   RemoteInfo,
+  RemoteTags,
   TagInfo,
   StashEntry,
   DiffData,

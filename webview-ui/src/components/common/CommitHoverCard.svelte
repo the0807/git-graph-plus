@@ -85,8 +85,8 @@
   </div>
   {#if shownRefs.length > 0}
     <div class="ref-line">
-      {#each shownRefs as { ref, cloudUpstream } (refKey(ref))}
-        <RefBadge {ref} {laneColor} {cloudUpstream} />
+      {#each shownRefs as { ref, cloud } (refKey(ref))}
+        <RefBadge {ref} {laneColor} {cloud} />
       {/each}
       {#if allRefs.length > MAX_REFS}
         <span class="ref-more">+{allRefs.length - MAX_REFS}</span>

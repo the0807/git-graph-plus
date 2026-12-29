@@ -438,6 +438,7 @@ export class GitService {
    *  fetching, pulling or pushing. */
   fetchInBackground(from: 'default' | 'all'): Promise<boolean> { return this.network.inBackground(() => this.remoteOps.fetchQuietly(from)); }
   tagClashes(...args: Parameters<TagSync['clashes']>): ReturnType<TagSync['clashes']> { return this.tagSync.clashes(...args); }
+  tagsOnRemotes(...args: Parameters<TagSync['onRemotes']>): ReturnType<TagSync['onRemotes']> { return this.tagSync.onRemotes(...args); }
   tagPushCheck(commit: string, remotes: readonly string[]): ReturnType<typeof checkTagPush> { return checkTagPush(this.host, commit, remotes); }
   replaceTags(...args: Parameters<TagSync['replace']>): ReturnType<TagSync['replace']> { return this.tagSync.replace(...args); }
   pull(...args: Parameters<GitRemotes['pull']>): ReturnType<GitRemotes['pull']> { return this.remoteOps.pull(...args); }
