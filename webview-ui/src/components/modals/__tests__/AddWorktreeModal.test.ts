@@ -39,6 +39,16 @@ describe('AddWorktreeModal', () => {
     expect(submit.disabled).toBe(false);
   });
 
+  it('names the worktree only once its branch or its location is given', async () => {
+    const { container } = render(AddWorktreeModal, { defaultPath: '/Users/me/worktrees/', onClose: vi.fn(), onAdd: vi.fn() });
+    await fireEvent.click(container.querySelector('.choice-card[data-value="new"]')!);
+    const pills = () => [...container.querySelectorAll('.modal-pill')].map(p => p.textContent);
+    await tick();
+    expect(pills()).toEqual(['New branch', 'New worktree']);
+    await fireEvent.input(container.querySelector('#wt-branch')!, { target: { value: 'feature/x' } });
+    expect(pills()).toEqual(['feature/x', 'feature-x']);
+  });
+
   it('auto-fills location as a child folder under defaultPath (slashes replaced with dashes)', async () => {
     const { container } = render(AddWorktreeModal, {
       defaultPath: '/Users/me/worktrees/',

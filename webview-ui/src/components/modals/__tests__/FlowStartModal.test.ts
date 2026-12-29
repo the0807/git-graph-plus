@@ -38,7 +38,7 @@ describe('FlowStartModal', () => {
     const { container } = render(FlowStartModal, { ...baseProps, onStart });
     const submit = container.querySelector<HTMLButtonElement>('button.primary')!;
     expect(submit.disabled).toBe(true);
-    expect(container.querySelector('.modal-pill--target')?.textContent).toContain('feature/...');
+    expect(container.querySelector('.modal-pill--target')?.textContent).toBe('feature/name');
     await fireEvent.input(container.querySelector<HTMLInputElement>('.flow-name')!, { target: { value: '  login  ' } });
     await fireEvent.click(submit);
     expect(onStart).toHaveBeenCalledWith('login');

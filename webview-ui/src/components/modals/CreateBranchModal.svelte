@@ -5,6 +5,7 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import NewNamePill from '../common/NewNamePill.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import CommitList from '../common/CommitList.svelte';
   import { commitListItem } from '../../lib/utils/commit-list-item';
@@ -49,7 +50,7 @@
   <div class="modal-context-card">
     <span use:tooltip={isStartPointHash ? startPoint : ifCut(startPoint)} class="modal-pill modal-pill--source"><i class="codicon {isStartPointHash ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{isStartPointHash ? shortHash(startPoint) : startPoint}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={ifCut(name.trim() || '...')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
+    <NewNamePill role="target" icon="git-branch" name={name.trim()} placeholder={t('newItem.branch')} />
   </div>
   {#if commitItem}<CommitList commits={[commitItem]} label={t('createBranch.commit')} />{/if}
   {#if asksRemote && publishRemote}

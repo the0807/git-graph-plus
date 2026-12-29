@@ -3,6 +3,7 @@
   import { flowStartDesc, flowStartTitle } from '../../lib/flow-text';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import NewNamePill from '../common/NewNamePill.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
@@ -37,7 +38,7 @@
   <div class="modal-context-card">
     <span use:tooltip={ifCut(baseBranch)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{baseBranch}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={ifCut(prefix + (name || '...'))} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{prefix}{name || '...'}</span></span>
+    <NewNamePill role="target" icon="git-branch" {prefix} name={name.trim()} placeholder={t('flow.start.namePlaceholder')} />
   </div>
 
   <div class="modal-form-group">

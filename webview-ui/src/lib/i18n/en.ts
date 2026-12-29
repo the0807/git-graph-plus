@@ -36,6 +36,11 @@ export const en = {
   'sidebar.delete': 'Delete',
   'sidebar.drop': 'Drop',
 
+  // In place of the name, until one is given.
+  'newItem.branch': 'New branch',
+  'newItem.tag': 'New tag',
+  'newItem.worktree': 'New worktree',
+
   // Create branch modal
   'createBranch.title': 'Create Branch',
   'createBranch.commit': 'Branch starts at',

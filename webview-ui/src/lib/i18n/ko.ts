@@ -38,6 +38,11 @@ export const ko: Record<I18nKey, string> = {
   'sidebar.delete': '삭제',
   'sidebar.drop': '삭제',
 
+  // In place of the name, until one is given.
+  'newItem.branch': '새 브랜치',
+  'newItem.tag': '새 태그',
+  'newItem.worktree': '새 Worktree',
+
   // Create branch modal
   'createBranch.title': '브랜치 생성',
   'createBranch.commit': '브랜치가 시작될 commit',

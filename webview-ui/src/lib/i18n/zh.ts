@@ -38,6 +38,11 @@ export const zh: Record<I18nKey, string> = {
   'sidebar.delete': '删除',
   'sidebar.drop': '删除',
 
+  // In place of the name, until one is given.
+  'newItem.branch': '新分支',
+  'newItem.tag': '新标签',
+  'newItem.worktree': '新 worktree',
+
   // Create branch modal
   'createBranch.title': '创建分支',
   'createBranch.commit': '分支起点 commit',

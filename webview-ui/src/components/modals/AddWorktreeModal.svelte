@@ -4,10 +4,10 @@
   import { onMount } from 'svelte';
   import { requestFromHost, type HostRequest, type ResponsePayload } from '../../lib/utils/host-request';
   import Modal from '../common/Modal.svelte';
+  import NewNamePill from '../common/NewNamePill.svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import ChoiceCards, { type ChoiceCard } from '../common/ChoiceCards.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { isCommitHash } from '../../lib/utils/git-ref';
@@ -61,6 +61,8 @@
 
   const sourceRef = $derived(startAt || 'HEAD');
   const targetBranch = $derived(mode === 'new' ? branchName.trim() : existingBranch);
+  // Without a branch, the location is only the folder the worktree goes in.
+  const worktreeName = $derived(targetBranch || locationEdited ? lastSegment(location.trim()) : '');
   const refLabel = (ref: string) => (isCommitHash(ref) ? shortHash(ref) : ref);
 
   $effect(() => {
@@ -135,9 +137,9 @@
 <Modal title={t('worktree.addTitle')} {onClose}>
   <p class="modal-desc">{t('worktree.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={ifCut(targetBranch || '...')} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{targetBranch || '...'}</span></span>
+    <NewNamePill role="source" icon="git-branch" name={targetBranch} placeholder={t('newItem.branch')} />
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={location.trim() || '...'} class="modal-pill modal-pill--target"><i class="codicon codicon-worktree"></i><span class="modal-pill-text">{lastSegment(location.trim()) || '...'}</span></span>
+    <NewNamePill role="target" icon="worktree" name={worktreeName} full={location.trim()} placeholder={t('newItem.worktree')} />
   </div>
 
   <div class="modal-form-group">

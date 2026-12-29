@@ -2,6 +2,7 @@
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { onMount } from 'svelte';
   import Modal from '../common/Modal.svelte';
+  import NewNamePill from '../common/NewNamePill.svelte';
   import ModalWarning from '../common/ModalWarning.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
@@ -36,7 +37,7 @@
   <div class="modal-context-card">
     <span use:tooltip={ifCut(label)} class="modal-pill modal-pill--stash"><i class="codicon codicon-archive"></i><span class="modal-pill-text">{label}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={ifCut(name.trim() || '...')} class="modal-pill modal-pill--target"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{name.trim() || '...'}</span></span>
+    <NewNamePill role="target" icon="git-branch" name={name.trim()} placeholder={t('newItem.branch')} />
   </div>
   <div class="modal-form-group">
     <label class="modal-field-label" for="stash-branch-name">{t('createBranch.name')}</label>
