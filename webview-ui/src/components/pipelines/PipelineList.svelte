@@ -64,7 +64,7 @@
     return [
       [run.name && `${run.name} #${run.number}`, run.ref].filter(Boolean).join(' · ') || nameOf(run),
       runTitle(run) || shortHash(run.hash),
-      [t(`pipelines.state.${run.state}`), timeOf(run), dateFormatStore.relative(run.startedAt, 'narrow')].filter(Boolean).join(' · '),
+      [t(`pipelines.state.${run.state}`), timeOf(run), dateFormatStore.relative(run.startedAt)].filter(Boolean).join(' · '),
     ].join('\n');
   }
 
@@ -87,7 +87,7 @@
     >
       {#if compact}
         <PipelineIcon state={run.state} decorative />
-        <span class="run-age truncate">{dateFormatStore.relative(run.startedAt, 'narrow')}</span>
+        <span class="run-age truncate">{dateFormatStore.relative(run.startedAt)}</span>
       {:else}
         <span class="run-text">
           <span class="run-title">
@@ -99,7 +99,7 @@
           <span class="run-when">
             <span>{timeOf(run) || t(`pipelines.state.${run.state}`)}</span>
             <span aria-hidden="true">·</span>
-            <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt, 'narrow')}</span>
+            <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt)}</span>
           </span>
         </span>
       {/if}

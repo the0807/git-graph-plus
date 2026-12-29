@@ -297,7 +297,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.graphStyle`              | `rounded`     | Graph line style (`rounded` curves, `angular` right-angled elbows) |
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase mode (`ui` visual editor, `classic` `git rebase -i` in a terminal) |
 | `gitGraphPlus.avatars`                 | `online`      | Author avatars: `online` (Gravatar, or GitHub for noreply emails, cached; people without one get the `local` avatar), `local` (generated pixel avatars, nothing sent over the network), `off` (names only) |
-| `gitGraphPlus.dateType`               | `absolute`    | Graph date column: `absolute` date/time or `relative` time (e.g. "5 minutes ago"); hover shows the full date |
+| `gitGraphPlus.dateType`               | `absolute`    | Graph date column: `absolute` date/time or `relative` time (e.g. "5m ago"); hover shows the full date |
 | `gitGraphPlus.dateFormatPattern`      | `""`          | Pattern for absolute dates, e.g. `YYYY-MM-DD HH:mm` (tokens like `YYYY MM DD HH mm ss A`; `[text]` is literal); empty uses the locale's format |
 | `gitGraphPlus.dateLocale`             | `""`          | Locale for dates, e.g. `en-CA`; empty uses VS Code's default |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |

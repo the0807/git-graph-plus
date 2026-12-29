@@ -55,7 +55,7 @@
     <div class="summary">
       <PipelineIcon state={summary.state} decorative />
       <span class="run-name">{summary.text}</span>
-      <span class="secondary">{dateFormatStore.relative(summary.startedAt, 'narrow')}</span>
+      <span class="secondary">{dateFormatStore.relative(summary.startedAt)}</span>
       {#if sameRef}<span class="ref"><PipelineRef run={runs[0]} /></span>{/if}
     </div>
     {#each runs.slice(0, MAX_RUNS) as run (run.id)}

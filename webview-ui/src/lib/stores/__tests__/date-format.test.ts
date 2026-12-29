@@ -25,11 +25,11 @@ describe('dateFormatStore', () => {
 
     dateFormatStore.set({ type: 'relative', pattern: '', locale: 'en' });
     const fiveMinAgo = new Date(Date.now() - 5 * 60_000).toISOString();
-    expect(dateFormatStore.short(fiveMinAgo)).toBe('5 minutes ago');
+    expect(dateFormatStore.short(fiveMinAgo)).toBe('5m ago');
 
     // Relative ignores the custom pattern.
     dateFormatStore.set({ type: 'relative', pattern: 'YYYY', locale: 'en' });
-    expect(dateFormatStore.short(fiveMinAgo)).toBe('5 minutes ago');
+    expect(dateFormatStore.short(fiveMinAgo)).toBe('5m ago');
   });
 
   it('long() uses the locale long format regardless of type', () => {
@@ -43,14 +43,14 @@ describe('dateFormatStore', () => {
     expect(dateFormatStore.tooltip(fiveMinAgo)).toBe(dateFormatStore.long(fiveMinAgo));
 
     dateFormatStore.set({ type: 'absolute', pattern: '', locale: 'en-US' });
-    expect(dateFormatStore.tooltip(fiveMinAgo)).toBe(`5 minutes ago · ${dateFormatStore.long(fiveMinAgo)}`);
+    expect(dateFormatStore.tooltip(fiveMinAgo)).toBe(`5m ago · ${dateFormatStore.long(fiveMinAgo)}`);
   });
 
-  it('longWithRelative() puts the relative time after the full date, whatever the type', () => {
+  it('relativeAndLong() puts the relative time before the full date, whatever the type', () => {
     const fiveMinAgo = new Date(Date.now() - 5 * 60_000).toISOString();
     for (const type of ['absolute', 'relative'] as const) {
       dateFormatStore.set({ type, pattern: '', locale: 'en-US' });
-      expect(dateFormatStore.longWithRelative(fiveMinAgo)).toBe(`${dateFormatStore.long(fiveMinAgo)} (5 minutes ago)`);
+      expect(dateFormatStore.relativeAndLong(fiveMinAgo)).toBe(`5m ago · ${dateFormatStore.long(fiveMinAgo)}`);
     }
   });
 

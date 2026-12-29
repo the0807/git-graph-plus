@@ -6,7 +6,6 @@ import {
   formatRelativeDate,
   resolveLocale,
   dateWidthSamples,
-  relativeWidthSamples,
 } from '../date-format';
 
 // Local-time date so token output doesn't depend on the runner's time zone.
@@ -55,20 +54,16 @@ describe('formatRelativeDate', () => {
 
   it('picks the largest unit that fits', () => {
     const cases: Array<[number, string]> = [
-      [10_000, '10 seconds ago'],
-      [5 * MIN, '5 minutes ago'],
-      [3 * HOUR, '3 hours ago'],
+      [10_000, '10s ago'],
+      [5 * MIN, '5m ago'],
+      [3 * HOUR, '3h ago'],
       [DAY, 'yesterday'],
-      [3 * DAY, '3 days ago'],
-      [14 * DAY, '2 weeks ago'],
-      [100 * DAY, '3 months ago'],
-      [800 * DAY, '2 years ago'],
+      [3 * DAY, '3d ago'],
+      [14 * DAY, '2w ago'],
+      [100 * DAY, '3mo ago'],
+      [800 * DAY, '2y ago'],
     ];
     expect(cases.map(([ms]) => formatRelativeDate(ago(ms), 'en', now))).toEqual(cases.map(([, text]) => text));
-  });
-
-  it('narrow style is compact', () => {
-    expect(formatRelativeDate(ago(5 * MIN), 'en', now, 'narrow')).toBe('5m ago');
   });
 
   it('localizes', () => {
@@ -111,7 +106,8 @@ describe('formatPatternDate', () => {
 describe('dateWidthSamples', () => {
   it('relative samples are relative phrases', () => {
     const samples = dateWidthSamples('relative', '', 'en');
-    expect(samples).toContain('59 minutes ago');
+    expect(samples).toContain('59m ago');
+    expect(samples).toContain('11mo ago');
     expect(samples).toContain('yesterday');
   });
 
@@ -131,11 +127,6 @@ describe('dateWidthSamples', () => {
     expect(dateWidthSamples('absolute', 'YYYY-MM-DD HH:mm', 'en').length).toBeLessThanOrEqual(4);
     // Bracketed literal text is not a name token.
     expect(dateWidthSamples('absolute', '[MMM] YYYY', 'en').length).toBeLessThanOrEqual(4);
-  });
-
-  it('relative samples follow the style', () => {
-    expect(relativeWidthSamples('en', 'narrow')).toContain('11mo ago');
-    expect(relativeWidthSamples('en')).toContain('11 months ago');
   });
 
   it('relative samples are narrower than full dates', () => {

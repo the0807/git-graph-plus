@@ -41,7 +41,7 @@
           ></i>
         {/if}
       </div>
-      <div class="person-date">{dateFormatStore.longWithRelative(person.date)}</div>
+      <div class="person-date">{dateFormatStore.relativeAndLong(person.date)}</div>
     </div>
   </div>
 </div>

@@ -39,7 +39,7 @@
     <span class="tag-clash-subject" class:is-used={used} use:tooltip={about(commit)}>{commit.subject}</span>
     <span class="tag-clash-date">
       {#if newer}<span class="tag-clash-newer">{t('tagClash.newer')}</span>{/if}
-      {dateFormatStore.relative(commit.date, 'narrow')}
+      {dateFormatStore.relative(commit.date)}
     </span>
   {:else}
     <span class="tag-clash-subject tag-clash-rest">{t('tagClash.unknown')}</span>

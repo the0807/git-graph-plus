@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import CommitHoverCard from '../CommitHoverCard.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
+import { dateFormatStore } from '../../../lib/stores/date-format.svelte';
 import { graphColorsStore } from '../../../lib/stores/graph-colors.svelte';
 import { DEFAULT_GRAPH_COLORS } from '../../../lib/utils/graph-color';
 import { REF_COLORS } from '../../../lib/ref-badge';
@@ -67,9 +68,9 @@ describe('CommitHoverCard', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('shows the relative date next to the full date', () => {
+  it('shows the relative date before the full date', () => {
     const { container } = render(CommitHoverCard, { commit, at, onClose: vi.fn() });
-    expect(container.querySelector('.commit-relative')?.textContent?.trim().length).toBeGreaterThan(0);
+    expect(container.querySelector('.commit-date')?.textContent).toBe(dateFormatStore.relativeAndLong(commit.author.date));
   });
 
   it('shows the message body below the subject, and nothing when it is empty', () => {

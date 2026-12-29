@@ -36,7 +36,7 @@
   let dateMeasureEl: HTMLDivElement | undefined = $state();
   const dateColWidth = $derived(measureColumnWidth(
     dateMeasureEl,
-    [t('reflog.elapsed').toUpperCase(), ...dateFormatStore.relativeWidthSamples('narrow')],
+    [t('reflog.elapsed').toUpperCase(), ...dateFormatStore.relativeWidthSamples()],
     { min: scaled(60), max: scaled(200), fallback: scaled(100) },
   ));
 

@@ -6,7 +6,7 @@ const NOW = Date.parse('2024-01-18T10:00:00Z');
 describe('formatRelativeAndAbsolute', () => {
   it('joins a relative time and an absolute date', () => {
     const out = formatRelativeAndAbsolute('2024-01-15T10:00:00Z', 'en', NOW);
-    expect(out.startsWith('3 days ago · ')).toBe(true);
+    expect(out.startsWith('3d ago · ')).toBe(true);
     expect(out).toContain('2024');
   });
 
@@ -15,8 +15,8 @@ describe('formatRelativeAndAbsolute', () => {
   });
 
   it('picks the largest fitting unit', () => {
-    expect(formatRelativeAndAbsolute('2024-01-18T07:00:00Z', 'en', NOW).startsWith('3 hours ago')).toBe(true);
-    expect(formatRelativeAndAbsolute('2021-01-17T10:00:00Z', 'en', NOW).startsWith('3 years ago')).toBe(true);
+    expect(formatRelativeAndAbsolute('2024-01-18T07:00:00Z', 'en', NOW).startsWith('3h ago')).toBe(true);
+    expect(formatRelativeAndAbsolute('2021-01-17T10:00:00Z', 'en', NOW).startsWith('3y ago')).toBe(true);
   });
 
   it('returns non-dates unchanged', () => {
@@ -26,8 +26,8 @@ describe('formatRelativeAndAbsolute', () => {
 
 describe('formatRelativeDate', () => {
   it('counts whole units, as the sidebar and the graph both show it', () => {
-    // 2 days 23 hours ago is still "2 days ago", not rounded up to 3.
-    expect(formatRelativeDate('2024-01-15T11:00:00Z', 'en', NOW)).toBe('2 days ago');
-    expect(formatRelativeAndAbsolute('2024-01-15T11:00:00Z', 'en', NOW).startsWith('2 days ago · ')).toBe(true);
+    // 2 days 23 hours ago is still "2d ago", not rounded up to 3.
+    expect(formatRelativeDate('2024-01-15T11:00:00Z', 'en', NOW)).toBe('2d ago');
+    expect(formatRelativeAndAbsolute('2024-01-15T11:00:00Z', 'en', NOW).startsWith('2d ago · ')).toBe(true);
   });
 });

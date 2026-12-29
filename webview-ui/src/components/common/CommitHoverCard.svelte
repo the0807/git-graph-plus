@@ -76,9 +76,7 @@
           <span class="author-email">&lt;{commit.author.email}&gt;</span>
         </div>
         <div class="date-line">
-          <span class="commit-date">{dateFormatStore.long(commit.author.date)}</span>
-          <span class="dot">·</span>
-          <span class="commit-relative">{dateFormatStore.relative(commit.author.date)}</span>
+          <span class="commit-date">{dateFormatStore.relativeAndLong(commit.author.date)}</span>
           <span class="dot">·</span>
           <span class="commit-hash">{commit.abbreviatedHash || shortHash(commit.hash)}</span>
         </div>

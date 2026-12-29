@@ -97,7 +97,7 @@ describe('CommitDetails — commit info rendering', () => {
     const date = new Date(Date.now() - 3 * 24 * 3600_000).toISOString();
     const { container } = render(CommitDetails, { commit: commit({ author: { name: 'Alice', email: 'a@x.com', date } }) });
     await openCommitTab(container);
-    expect(container.querySelector('.person-date')?.textContent).toMatch(/\(3 days ago\)$/);
+    expect(container.querySelector('.person-date')?.textContent).toMatch(/^3d ago · /);
   });
 
   it('shows the committer column only when the committer is not the author', async () => {

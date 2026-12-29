@@ -78,7 +78,7 @@
     <span class="reflog-msg truncate" use:tooltip={ifCut(entry.message)}><LinkifiedText text={displayMsg} /></span>
   </div>
   <div class="col-hash" use:tooltip={entry.hash}>{entry.shortHash}</div>
-  <div class="col-date" use:tooltip={dateFormatStore.long(entry.date)}>{dateFormatStore.relative(entry.date, 'narrow')}</div>
+  <div class="col-date" use:tooltip={dateFormatStore.long(entry.date)}>{dateFormatStore.relative(entry.date)}</div>
 </div>
 
 <style>

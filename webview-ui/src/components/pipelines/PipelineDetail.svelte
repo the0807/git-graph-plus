@@ -179,7 +179,7 @@
       <div class="facts">
         <span class="state {run.state}">{t(`pipelines.state.${run.state}`)}</span>
         {#if runTime(run, clock.now)}<span class="time">{runTime(run, clock.now)}</span>{/if}
-        <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt, 'narrow')}</span>
+        <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt)}</span>
         {#if run.actor}<span class="truncate" use:tooltip={ifCut(run.actor)}>{run.actor}</span>{/if}
         <button
           class="commit"

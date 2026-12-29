@@ -4,7 +4,7 @@
  * locale; `locale` may be undefined to use the webview's default.
  */
 
-import { formatRelativeDate, parseDate } from '../../../../src/utils/relative-date';
+import { formatRelativeDate, parseDate, relativeFormatter } from '../../../../src/utils/relative-date';
 
 import type { DateType } from '../types';
 
@@ -126,9 +126,9 @@ const WIDE_RELATIVE: Array<[number, Intl.RelativeTimeFormatUnit]> = [
   [-4, 'week'], [-11, 'month'], [-88, 'year'], [-1, 'day'],
 ];
 
-/** Widest-case relative phrases ("59 minutes ago"), for column sizing. */
-export function relativeWidthSamples(locale?: string, style: Intl.RelativeTimeFormatStyle = 'long'): string[] {
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
+/** Widest-case relative phrases ("59m ago"), for column sizing. */
+export function relativeWidthSamples(locale?: string): string[] {
+  const rtf = relativeFormatter(locale);
   return WIDE_RELATIVE.map(([n, unit]) => rtf.format(n, unit));
 }
 

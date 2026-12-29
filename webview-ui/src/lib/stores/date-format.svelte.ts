@@ -10,7 +10,7 @@ import {
 } from '../utils/date-format';
 import type { DateFormatSettings } from '../types';
 
-/** Relative times are re-rendered on this interval so "5 minutes ago" ages. */
+/** Relative times are re-rendered on this interval so "5m ago" ages. */
 const TICK_MS = 30_000;
 
 /**
@@ -56,10 +56,7 @@ class DateFormatStore {
    * full date (a custom pattern may omit parts of it).
    */
   tooltip(dateStr: string): string {
-    const long = this.long(dateStr);
-    if (this.type === 'relative') return long;
-    const relative = this.relative(dateStr);
-    return relative === long ? long : `${relative} · ${long}`;
+    return this.type === 'relative' ? this.long(dateStr) : this.relativeAndLong(dateStr);
   }
 
   /** Widest-case strings for the current settings (to size the date column). */
@@ -67,26 +64,27 @@ class DateFormatStore {
     return dateWidthSamples(this.type, this.pattern, this.locale);
   }
 
-  /** The same for `relative()` in the given style. */
-  relativeWidthSamples(style: Intl.RelativeTimeFormatStyle): string[] {
-    return relativeWidthSamples(this.locale, style);
+  /** The same for `relative()`. */
+  relativeWidthSamples(): string[] {
+    return relativeWidthSamples(this.locale);
   }
 
   long(dateStr: string): string {
     return formatLongDate(dateStr, this.locale);
   }
 
-  /** The commit details date: the full date with the relative time after it. */
-  longWithRelative(dateStr: string): string {
+  /** Both, as everywhere they are shown together: `3d ago · <full date>`. */
+  relativeAndLong(dateStr: string): string {
     const long = this.long(dateStr);
     const relative = this.relative(dateStr);
-    return relative === long ? long : `${long} (${relative})`;
+    // Text that isn't a date comes back as it is from both.
+    return relative === long ? long : `${relative} · ${long}`;
   }
 
-  relative(dateStr: string, style: Intl.RelativeTimeFormatStyle = 'long'): string {
+  relative(dateStr: string): string {
     // Reading `now` subscribes to the tick; the current time keeps the label
     // exact for data that arrived between ticks.
-    return formatRelativeDate(dateStr, this.locale, Math.max(this.now, Date.now()), style);
+    return formatRelativeDate(dateStr, this.locale, Math.max(this.now, Date.now()));
   }
 }
 

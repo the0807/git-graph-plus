@@ -170,7 +170,7 @@ describe('PipelinesView', () => {
     const rail = () => [...container.querySelectorAll<HTMLElement>('.list-rail [role="option"]')];
     const picked = () => rail().filter(r => r.getAttribute('aria-selected') === 'true').map(r => r.dataset.run);
     expect(rail().map(r => r.querySelector('.codicon')!.classList.contains('failed'))).toEqual([true, false, false]);
-    expect(rail().map(r => [...r.querySelectorAll('.run-age')].map(l => l.textContent))).toEqual([3, 2, 1].map(n => [dateFormatStore.relative(run(n).startedAt, 'narrow')]));
+    expect(rail().map(r => [...r.querySelectorAll('.run-age')].map(l => l.textContent))).toEqual([3, 2, 1].map(n => [dateFormatStore.relative(run(n).startedAt)]));
     expect(rail()[0].getAttribute('aria-label')).toMatch(/^CI #3 · dev\nbreak it\nFailed · /);
     expect(picked()).toEqual(['3']);
     await fireEvent.click(rail()[1]);
