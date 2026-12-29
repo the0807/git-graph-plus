@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { render, waitFor } from '@testing-library/svelte';
 import Markdown from '../Markdown.svelte';
+import { lexMarkdown } from '../../../lib/markdown';
 import { commitLinkRulesStore } from '../../../lib/stores/commit-link-rules.svelte';
 
 beforeEach(() => {
@@ -35,6 +36,28 @@ describe('Markdown', () => {
     expect(container.querySelector('pre code')?.textContent).toContain('code');
   });
 
+  it('colors a code block that names its language, and shows its markup as text', async () => {
+    const { container, rerender } = render(Markdown, { props: { text: '```ts\nconst a = "<b>";\n\nlet c;\n```' } });
+    const code = () => container.querySelector('pre code')!;
+    expect(code().textContent).toBe('const a = "<b>";\n\nlet c;');
+    await waitFor(() => expect(code().querySelector('span[style*="color"]')).not.toBeNull(), { timeout: 10_000 });
+    expect(code().textContent).toBe('const a = "<b>";\n\nlet c;');
+    expect(code().querySelector('b')).toBeNull();
+    await rerender({ text: '```nothing\nplain\n```' });
+    expect(code().innerHTML.replace(/<!--.*?-->/g, '')).toBe('plain');
+  });
+
+  it('keeps the stars of a path, and bold and italic beside a slash', () => {
+    const paths = ['src/**/lib/**', '**/lib/**', 'src/*/lib/*', 'src/*.ts and lib/*.js', 'a/**, b/**'];
+    for (const text of paths) {
+      const { container } = render(Markdown, { props: { text } });
+      expect(container.textContent, text).toBe(text);
+    }
+    const { container } = render(Markdown, { props: { text: 'either/**or** **src/lib/** a/*b* https://x.dev/a' } });
+    expect([...container.querySelectorAll('strong, em')].map(el => el.textContent)).toEqual(['or', 'src/lib/', 'b']);
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('https://x.dev/a');
+  });
+
   it('renders markup characters in inline code instead of visible HTML entities', () => {
     const snippet = '<if test="onlyHasVideo==true">';
     const { container } = render(Markdown, { props: { text: `- \`${snippet}\`` } });
@@ -43,7 +66,7 @@ describe('Markdown', () => {
     expect(container.querySelector('if')).toBeNull();
   });
 
-  it('decodes marked inline-code entities exactly once', () => {
+  it('leaves entities in inline code as written', () => {
     const { container } = render(Markdown, {
       props: { text: '`&lt;script&gt;alert(1)&lt;/script&gt;`' },
     });
@@ -61,7 +84,7 @@ describe('Markdown', () => {
     expect(container.querySelector('.md-li')?.textContent?.trim()).toBe('getEnumByCode("250")');
   });
 
-  it('decodes marked text entities exactly once', () => {
+  it('decodes entities in text exactly once', () => {
     const { container } = render(Markdown, {
       props: { text: '- &amp;lt;script&amp;gt;' },
     });
@@ -75,6 +98,20 @@ describe('Markdown', () => {
 
     expect(container.querySelector('.md-li')?.textContent?.trim()).toBe('<tag>');
     expect(container.querySelector('tag')).toBeNull();
+  });
+
+  it('renders one checkbox for each task, in a loose list too', () => {
+    for (const text of ['- [x] a\n- [ ] b', '- [x] a\n\n- [ ] b']) {
+      const { container } = render(Markdown, { props: { text } });
+      expect([...container.querySelectorAll('input')].map(i => i.checked), text).toEqual([true, false]);
+      expect([...container.querySelectorAll('.md-task')].map(li => li.textContent?.trim())).toEqual(['a', 'b']);
+    }
+  });
+
+  it('is quick with many marks that nothing closes', () => {
+    const start = performance.now();
+    lexMarkdown('a **b '.repeat(8000));
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it('renders nested unordered lists', () => {

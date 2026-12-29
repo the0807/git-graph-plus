@@ -1,6 +1,9 @@
 <script lang="ts">
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
+  import { fullMessage } from '../../../../src/git/commit-message';
+  import { parseInlineMarkdown, parsePreview, withoutHeadingMarks } from '../../lib/inline-markdown';
   import { leaveCopy } from '../../lib/leave-copy';
+  import { hasMarkdown } from '../../lib/markdown-detect';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit } from '../../lib/types';
@@ -9,6 +12,7 @@
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { detailRefBadges, refKey } from '../../lib/ref-badge';
+  import InlineMarkdown from './InlineMarkdown.svelte';
   import RefBadge from './RefBadge.svelte';
 
   interface Props {
@@ -33,6 +37,8 @@
 
   // First lines of the message body (clamped to 3 lines in CSS).
   const bodyPreview = $derived((commit.body ?? '').trim());
+  // As the details panel shows it by default.
+  const asMarkdown = $derived(hasMarkdown(fullMessage(commit)));
 
   const GAP = 6;
   const MARGIN = 10;
@@ -90,8 +96,10 @@
     </div>
   {/if}
   <div class="card-body">
-    <div class="commit-subject">{commit.subject}</div>
-    {#if bodyPreview}<div class="commit-body">{bodyPreview}</div>{/if}
+    <div class="commit-subject">{#if asMarkdown}<InlineMarkdown nodes={parseInlineMarkdown(withoutHeadingMarks(commit.subject))} plain />{:else}{commit.subject}{/if}</div>
+    {#if bodyPreview}
+      <div class="commit-body">{#if asMarkdown}{#each parsePreview(bodyPreview) as { heading, nodes }, i}{i > 0 ? '\n' : ''}<span class:heading><InlineMarkdown {nodes} plain /></span>{/each}{:else}{bodyPreview}{/if}</div>
+    {/if}
   </div>
 </div>
 
@@ -175,6 +183,12 @@
     color: var(--text-primary);
     border-top: 1px solid var(--border-color);
     padding-top: 1rem;
+  }
+
+  /* Larger than the lines around it, not than the commit's title. */
+  .commit-body .heading {
+    font-weight: 600;
+    font-size: calc(1em / 0.92);
   }
 
   .commit-body {

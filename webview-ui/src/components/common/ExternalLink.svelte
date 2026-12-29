@@ -3,7 +3,7 @@
   import { getVsCodeApi } from '../../lib/vscode-api';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { isHttpUrl } from '../../lib/utils/link-href';
+  import { isHttpUrl } from '../../../../src/utils/http-url';
 
   /** A link in commit text, opened by the extension in the browser. A
    *  non-http(s) href gets no real href on the DOM, so a middle-click or

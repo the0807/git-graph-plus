@@ -1,14 +1,10 @@
 <script lang="ts">
-  import { marked, type Token } from 'marked';
+  import { lexMarkdown } from '../../lib/markdown';
   import MarkdownNode from './MarkdownNode.svelte';
 
   const { text }: { text: string } = $props();
 
-  // Lex to tokens only — never render raw HTML. `breaks` keeps single newlines
-  // (commit bodies hard-wrap); `gfm` enables tables / task lists / strikethrough.
-  const tokens = $derived<Token[]>(
-    text ? (marked.lexer(text, { gfm: true, breaks: true }) as Token[]) : [],
-  );
+  const tokens = $derived(lexMarkdown(text));
 </script>
 
 <div class="md-root"><MarkdownNode {tokens} /></div>

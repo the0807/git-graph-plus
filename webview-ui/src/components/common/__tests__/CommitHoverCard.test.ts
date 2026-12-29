@@ -34,6 +34,17 @@ describe('CommitHoverCard', () => {
     expect(container.querySelector('.commit-subject')?.textContent).toBe('fix: thing');
   });
 
+  it('shows a Markdown message as the details panel does, and another one as written', () => {
+    const show = (subject: string, body: string) => {
+      const { container } = render(CommitHoverCard, { commit: { ...commit, subject, body }, at, onClose: vi.fn() });
+      return [container.querySelector('.commit-subject')!, container.querySelector('.commit-body')!];
+    };
+    const [subject, body] = show('# Rework `x`', '### Why\n\nIt is **slow**');
+    expect([subject.textContent, body.textContent]).toEqual(['Rework x', 'Why\nIt is slow']);
+    expect([body.querySelector('.heading')?.textContent, body.querySelector('strong')?.textContent]).toEqual(['Why', 'slow']);
+    expect(show('fix: a_b_c', 'one\n\ntwo').map(el => el.textContent)).toEqual(['fix: a_b_c', 'one\n\ntwo']);
+  });
+
   it('sits under the hash, over it with no room below, and inside the window', async () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 200));
     const place = async (left: number, top: number) => {

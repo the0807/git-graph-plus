@@ -8,15 +8,12 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-const MARKED_ENTITIES: Record<string, string> = {
+const ENTITIES: Record<string, string> = {
   '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'",
 };
 
-/**
- * Undo the one escaping pass marked applies to text meant for HTML output.
- * Used where its tokens are rendered as Svelte text nodes instead, which
- * keep the decoded text inert in the DOM.
- */
-export function decodeMarkedText(text: string): string {
-  return text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => MARKED_ENTITIES[entity]);
+/** Markdown text as it reads: `&lt;` written there stands for `<`, except in
+ *  code. Once only, and to be shown as a text node, which keeps it inert. */
+export function decodeEntities(text: string): string {
+  return text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]);
 }

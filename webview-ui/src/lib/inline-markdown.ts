@@ -1,6 +1,7 @@
-import { marked, type Token, type Tokens } from 'marked';
-import { decodeMarkedText } from './utils/html';
-import { isHttpUrl, markedLinkHref } from './utils/link-href';
+import type { Token, Tokens } from 'marked';
+import { lexInlineMarkdown } from './markdown';
+import { decodeEntities } from './utils/html';
+import { isHttpUrl } from '../../../src/utils/http-url';
 
 /**
  * Inline Markdown for single-line commit subjects in the graph (issue #133).
@@ -44,20 +45,20 @@ function convert(tokens: Token[]): InlineNode[] {
         break;
       }
       case 'codespan':
-        out.push({ type: 'code', text: decodeMarkedText((tok as Tokens.Codespan).text) });
+        out.push({ type: 'code', text: (tok as Tokens.Codespan).text });
         break;
       case 'text': {
         const txt = tok as Tokens.Text;
         if (txt.tokens && txt.tokens.length > 0) {
           pushAll(out, convert(txt.tokens));
         } else {
-          pushText(out, decodeMarkedText(txt.text));
+          pushText(out, decodeEntities(txt.text));
         }
         break;
       }
       case 'link': {
         const l = tok as Tokens.Link;
-        const href = markedLinkHref(l);
+        const { href } = l;
         const children = convert(l.tokens);
         if (isHttpUrl(href)) out.push({ type: 'link', href, children: children.length > 0 ? children : [{ type: 'text', text: href }] });
         else pushAll(out, children);
@@ -65,13 +66,13 @@ function convert(tokens: Token[]): InlineNode[] {
       }
       case 'image': {
         const img = tok as Tokens.Image;
-        const label = img.text ? decodeMarkedText(img.text) : img.href;
+        const label = img.text ? decodeEntities(img.text) : img.href;
         if (isHttpUrl(img.href)) out.push({ type: 'link', href: img.href, children: [{ type: 'text', text: label }] });
         else pushText(out, label);
         break;
       }
       case 'escape':
-        pushText(out, decodeMarkedText((tok as Tokens.Escape).text));
+        pushText(out, (tok as Tokens.Escape).text);
         break;
       default:
         pushText(out, (tok as { raw: string }).raw);
@@ -83,8 +84,57 @@ function convert(tokens: Token[]): InlineNode[] {
 export function parseInlineMarkdown(text: string): InlineNode[] {
   if (!text) return [];
   try {
-    return convert(marked.Lexer.lexInline(text, { gfm: true }));
+    return convert(lexInlineMarkdown(text));
   } catch {
     return [{ type: 'text', text }];
   }
+}
+
+/** A commit's subject without the marks of a heading: it is shown as the title anyway. */
+export function withoutHeadingMarks(subject: string): string {
+  return subject.replace(/^#{1,6}\s+(?=\S)/, '');
+}
+
+/** A heading of a message, or the lines up to the next one. */
+export interface PreviewPart { heading: boolean; nodes: InlineNode[] }
+
+const BULLET = /^(\s*)[-*+]\s+(?:\[([ xX])\]\s+)?(?=\S)/;
+const withBullet = (line: string) => line.replace(BULLET, (_, indent: string, task?: string) =>
+  `${indent}${task === undefined ? '•' : task === ' ' ? '☐' : '☑'} `);
+
+/**
+ * A message body for a preview of a few lines: headings, bullets and inline
+ * Markdown, the rest (quotes, tables) line by line as written. The blank lines
+ * after a heading are left out, and so are the marks around a code block.
+ */
+export function parsePreview(body: string): PreviewPart[] {
+  const parts: PreviewPart[] = [];
+  let lines: string[] = [];
+  let fence = '';
+  const flush = () => {
+    if (lines.length > 0) parts.push({ heading: false, nodes: parseInlineMarkdown(lines.join('\n')) });
+    lines = [];
+  };
+  const pushCode = (line: string) => {
+    flush();
+    parts.push({ heading: false, nodes: [{ type: 'text', text: line }] });
+  };
+  for (const line of body.split(/\r?\n/)) {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1] ?? '';
+    if (fence) {
+      if (mark.startsWith(fence)) fence = '';
+      else pushCode(line);
+      continue;
+    }
+    if (mark) { fence = mark; continue; }
+    const heading = /^ {0,3}#{1,6}\s+(\S.*?)(?:\s+#+)?\s*$/.exec(line)?.[1];
+    if (heading) {
+      flush();
+      parts.push({ heading: true, nodes: parseInlineMarkdown(heading) });
+    } else if (line.trim() || lines.length > 0 || !parts.at(-1)?.heading) {
+      lines.push(withBullet(line));
+    }
+  }
+  flush();
+  return parts;
 }

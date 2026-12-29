@@ -8,7 +8,7 @@
   import { slideMark } from '../../lib/actions/slide-mark';
   import { fullMessage } from '../../../../src/git/commit-message';
   import { t } from '../../lib/i18n/index.svelte';
-  import { parseInlineMarkdown } from '../../lib/inline-markdown';
+  import { parseInlineMarkdown, withoutHeadingMarks } from '../../lib/inline-markdown';
   import { hasMarkdown } from '../../lib/markdown-detect';
   import type { Commit } from '../../lib/types';
   import InlineMarkdown from '../common/InlineMarkdown.svelte';
@@ -34,7 +34,7 @@
   );
   const asMarkdown = $derived(messageHasMarkdown && messageMode === 'markdown');
   // The title either way, so one written as a heading needs no marks for it.
-  const title = $derived(commit.subject.replace(/^#{1,6}\s+(?=\S)/, ''));
+  const title = $derived(withoutHeadingMarks(commit.subject));
   // What the switch below fades: another commit's message fades in with the whole tab.
   const chosen = $derived(messageOverride && `${messageOverride.hash} ${messageOverride.mode}`);
 </script>

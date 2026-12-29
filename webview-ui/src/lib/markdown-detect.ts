@@ -12,12 +12,15 @@
  */
 const MARKDOWN_PATTERNS: RegExp[] = [
   /^#{1,6}\s+\S/m, // # heading
-  /```/, // ``` fenced code block
-  /`[^`\n]+`/, // `inline code`
+  /```|^ {0,3}~~~/m, // ``` or ~~~ fenced code block
+  /^\S.*\n={3,}\s*$/m, // heading underlined with ===
+  /(?<!\\)`[^`\n]+`/, // `inline code`, not \`escaped\`
   /^\s*>\s+\S/m, // > blockquote
   /^\s*[-*+]\s+\S/m, // - bullet list (incl. task lists)
-  /^\s*\d+\.\s+\S/m, // 1. ordered list
-  /\*\*[^*\n]+\*\*/, // **bold**
+  /^\s*\d+[.)]\s+\S/m, // 1. or 1) ordered list
+  // **bold**, not a glob (`src/**/lib/**`), arguments (`**kwargs and **opts`)
+  // or a power (`2**3**4`).
+  /(?:^|[^\\*\d/])\*{2,3}[^\s*/](?:[^*\n]*[^\s*/])?\*\*/m,
   // *italic*: opened after a space or the line start and closed before one or
   // punctuation, so a glob (`*.ts and *.js`) or `2*3*4` doesn't count.
   /(?:^|[\s(])\*[^*\s](?:[^*\n]*[^*\s])?\*(?=[\s.,;:!?)]|$)/m,

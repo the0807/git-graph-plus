@@ -1,13 +1,13 @@
-import { onMount, untrack } from 'svelte';
+import { untrack } from 'svelte';
 import { syntaxStore } from '../stores/syntax.svelte';
 import { uiPrefs } from '../stores/uiPrefs.svelte';
 import type { DiffData } from '../types';
 import { highlightDiff, MAX_HIGHLIGHT_LINES } from './diff-highlight';
 import { requestGrammar } from './grammar-request';
 import { getHighlighter } from './highlighter';
-import { activeShikiTheme } from './highlighter-theme';
 import { escapeHtml } from './html';
 import { markRanges } from './mark-ranges';
+import { ShikiTheme } from './shiki-theme.svelte';
 import { createWordDiffBudget } from './word-diff-algorithms';
 import { hunkWordRanges, type LineMarks } from './wordDiff';
 
@@ -40,15 +40,10 @@ export class DiffRendering {
 
   // Tracks the VS Code color theme so highlighting re-runs (with the matching
   // light/dark token colours) when the user switches themes mid-session.
-  private theme = $state(activeShikiTheme());
+  private readonly theme = new ShikiTheme();
 
   constructor(private readonly diff: () => DiffData) {
     $effect(() => this.markWords());
-    onMount(() => {
-      const observer = new MutationObserver(() => { this.theme = activeShikiTheme(); });
-      observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-      return () => observer.disconnect();
-    });
     $effect(() => this.highlightLines());
   }
 
@@ -82,7 +77,7 @@ export class DiffRendering {
     const hunks = this.hunks;
     // Read up front so a theme switch (or the user's theme / language maps
     // arriving) re-runs the pass.
-    const fallbackTheme = this.theme;
+    const fallbackTheme = this.theme.current;
     const userTheme = syntaxStore.theme;
     const languages = syntaxStore.languages;
     const mode = uiPrefs.diffMode;

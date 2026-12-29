@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseInlineMarkdown } from '../inline-markdown';
+import { parseInlineMarkdown, parsePreview } from '../inline-markdown';
 
 describe('parseInlineMarkdown', () => {
   it('returns plain text unchanged as a single text node', () => {
@@ -87,6 +87,22 @@ describe('parseInlineMarkdown', () => {
   it('unescapes backslash escapes', () => {
     expect(parseInlineMarkdown('not \\*bold\\*')).toEqual([
       { type: 'text', text: 'not *bold*' },
+    ]);
+  });
+});
+
+describe('parsePreview', () => {
+  const shown = (body: string) => parsePreview(body).map(({ heading, nodes }) => [heading ? 'heading' : 'lines', nodes.map(n => ('text' in n ? n.text : n.type)).join('|')]);
+
+  it('takes headings of any level apart from the lines, whose bullets are drawn as such', () => {
+    expect(shown('## Summary\n\nKeep **it**\n- one\n* [x] two\n\n#### More ##\nend #12')).toEqual([
+      ['heading', 'Summary'], ['lines', 'Keep |strong|\n• one\n☑ two\n'], ['heading', 'More'], ['lines', 'end #12'],
+    ]);
+  });
+
+  it('shows the lines of a code block without its marks, and none of them as Markdown', () => {
+    expect(shown('Run:\n```sh\n# not a heading\n- **b**\n```\ndone')).toEqual([
+      ['lines', 'Run:'], ['lines', '# not a heading'], ['lines', '- **b**'], ['lines', 'done'],
     ]);
   });
 });
