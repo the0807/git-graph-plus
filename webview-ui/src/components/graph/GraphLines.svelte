@@ -25,6 +25,16 @@
   // gray ring, so they read as history no ref holds any more.
   const UNREACHABLE_COLOR = '#888888';
   const unreachableDash = $derived(`${scaled(3)} ${scaled(2)}`);
+  const maskId = $props.id();
+
+  function nodeGapRadius(dot: GraphDotData): number {
+    const nodeRadius = dot.fold ? 6.25
+      : dot.uncommitted || dot.unreachable ? 5.75
+      : dot.type === 'head' ? 6
+      : dot.type === 'merge' ? 4.75
+      : 4;
+    return scaled(nodeRadius + 1.5);
+  }
 
   /** The codicon font's `pinned`. */
   const PIN_GLYPH = '\ueba0';
@@ -39,6 +49,15 @@
   {width}
   style="position: absolute; top: 0; height: {height}px; overflow: hidden;"
 >
+  <defs>
+    <mask id={maskId} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" {width} height={height}>
+      <rect x="0" y="0" {width} height={height} fill="white" />
+      {#each dots as dot}
+        <circle cx={laneX(dot.center.x)} cy={dot.center.y * rowHeight} r={nodeGapRadius(dot)} fill="black" />
+      {/each}
+    </mask>
+  </defs>
+  <g class="graph-rails" mask={`url(#${maskId})`}>
   <!-- Paths: continuous branch lines -->
   {#each paths as path}
     {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
@@ -79,23 +98,18 @@
       />
     {/if}
   {/each}
+  </g>
 
   <!-- Dots: commit nodes -->
   {#each dots as dot}
     {@const dotColor = dot.unreachable ? UNREACHABLE_COLOR : resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
     {@const dx = laneX(dot.center.x)}
     {@const dy = dot.center.y * rowHeight}
-    {@const nodeRadius = dot.fold ? 6.25
-      : dot.uncommitted || dot.unreachable ? 5.75
-      : dot.type === 'head' ? 6
-      : dot.type === 'merge' ? 4.75
-      : 4}
-    <circle class="node-halo" cx={dx} cy={dy} r={scaled(nodeRadius + 1.5)} fill="var(--bg-primary, #1e1e1e)" />
     {#if dot.uncommitted}
-      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
+      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
     {:else if dot.fold}
       <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
-      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5.5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
+      <circle cx={dx} cy={dy} r={scaled(5.5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
       <path
         class="fold-chevron"
         d={dot.fold === 'collapsed'
@@ -105,14 +119,14 @@
       />
     {:else if dot.unreachable}
       <!-- Reflog-only commit (#64): same dashed gray ring as the uncommitted node -->
-      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
+      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
     {:else if dot.type === 'head'}
-      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(2)} />
+      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(2)} />
     {:else if dot.type === 'merge'}
-      <circle class="graph-node" cx={dx} cy={dy} r={scaled(4)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
+      <circle cx={dx} cy={dy} r={scaled(4)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
       <circle cx={dx} cy={dy} r={scaled(2)} fill={dotColor} />
     {:else}
-      <circle class="graph-node" cx={dx} cy={dy} r={scaled(4)} fill={dotColor} />
+      <circle cx={dx} cy={dy} r={scaled(4)} fill={dotColor} />
     {/if}
     {#if dot.pinned}
       <!-- Above the node, whose own shape says HEAD, merge or fold -->

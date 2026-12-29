@@ -10,7 +10,7 @@ describe('the pin on a pinned branch\'s node', () => {
     commitStore.setData(data);
     const { container } = renderCommitGraph();
     await tick();
-    const nodeY = [...container.querySelectorAll('.graph-lines .graph-node')].map(n => Number(n.getAttribute('cy')));
+    const nodeY = [...container.querySelectorAll('.graph-lines > circle')].map(n => Number(n.getAttribute('cy')));
     const pinY = [...container.querySelectorAll('.graph-lines .pin')].map(n => Number(n.getAttribute('y')));
     expect(pinY).toHaveLength(2);
     pinY.forEach((y, i) => expect(y).toBeLessThan(nodeY[i]));

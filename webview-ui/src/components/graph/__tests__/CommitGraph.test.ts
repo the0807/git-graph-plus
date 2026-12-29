@@ -298,11 +298,12 @@ describe('CommitGraph smoke', () => {
 });
 
 describe('CommitGraph graph line style', () => {
-  it('leaves a visible gap between every kind of node and the connecting lines', async () => {
+  it('masks connecting lines around every kind of node without painting over row backgrounds', async () => {
     const commits = ['default', 'head', 'merge', 'fold', 'unreachable', 'uncommitted'].map((kind, i) => makeCommit(`h${i}`, kind));
     const data = makeGraphData(commits);
     commitStore.setData({
       ...data,
+      paths: [{ points: [{ x: 0, y: 0 }, { x: 0, y: commits.length - 1 }], color: 0 }],
       dots: [
         { ...data.dots![0], type: 'default' },
         { ...data.dots![1], type: 'head' },
@@ -315,15 +316,21 @@ describe('CommitGraph graph line style', () => {
     const { container } = renderCommitGraph();
     await tick();
 
-    const halos = [...container.querySelectorAll<SVGCircleElement>('.graph-lines .node-halo')];
-    const nodes = [...container.querySelectorAll<SVGCircleElement>('.graph-lines .graph-node')];
-    expect(halos).toHaveLength(commits.length);
-    expect(nodes).toHaveLength(commits.length);
-    halos.forEach((halo, i) => {
-      expect(halo.getAttribute('fill')).toBe('var(--bg-primary, #1e1e1e)');
-      expect(Number(halo.getAttribute('r'))).toBeGreaterThan(Number(nodes[i].getAttribute('r')));
-      expect(halo.nextElementSibling).toBe(nodes[i]);
-    });
+    const mask = container.querySelector<SVGMaskElement>('.graph-lines mask')!;
+    const holes = [...mask.querySelectorAll<SVGCircleElement>('circle')];
+    const nodes = [...container.querySelectorAll<SVGCircleElement>('.graph-lines > circle')];
+    expect(container.querySelector('.graph-lines .graph-rails path')).not.toBeNull();
+    expect(container.querySelector('.graph-lines .graph-rails')!.getAttribute('mask')).toBe(`url(#${mask.id})`);
+    expect(holes).toHaveLength(commits.length);
+    for (const hole of holes) {
+      const circlesAtCenter = nodes.filter(node =>
+        node.getAttribute('cx') === hole.getAttribute('cx') && node.getAttribute('cy') === hole.getAttribute('cy'));
+      expect(circlesAtCenter.length).toBeGreaterThan(0);
+      const outerRadius = Math.max(...circlesAtCenter.map(node =>
+        Number(node.getAttribute('r')) + Number(node.getAttribute('stroke-width') ?? 0) / 2));
+      expect(hole.getAttribute('fill')).toBe('black');
+      expect(Number(hole.getAttribute('r'))).toBeGreaterThan(outerRadius);
+    }
   });
 
   it('renders straight right-angled elbows (L only, no Q/C) when graphStyle is angular', async () => {

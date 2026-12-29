@@ -1,4 +1,5 @@
 import { isUncommittedRow } from '../../../../src/git/uncommitted';
+import { prepareAnimationCopy } from '../animation-copy';
 import { cloudChanged, moveCloud } from '../badge-icons';
 import { takeOver } from '../badge-takeover';
 import { dotTurns } from '../dot-turns';
@@ -18,14 +19,6 @@ const pinnedOf = (content: Element) => content.querySelector<HTMLElement>('.pinn
 const metaOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.meta-row')];
 const linesOf = (content: Element) => content.querySelector<SVGSVGElement>('.graph-lines');
 const messageOf = (row: Element) => row.querySelector<HTMLElement>('.col-message');
-
-/** Rows are looked up by these, and must not be found in a copy. */
-function dropNames(copy: Element): void {
-  for (const el of copy.querySelectorAll('[id], [data-hash]')) {
-    el.removeAttribute('id');
-    el.removeAttribute('data-hash');
-  }
-}
 
 /** A badge, the subject or a mark in a row's message, and how far it is from
  *  where the message starts. */
@@ -223,7 +216,7 @@ export class GraphMorph {
       height: `${Math.max(0, container.clientHeight - contentTop - covered)}px`,
     });
     Object.assign(old.content.style, { top: `${-container.scrollTop - covered}px`, left: `${-old.left}px` });
-    dropNames(old.content);
+    prepareAnimationCopy(old.content);
     ghost.append(old.content);
     container.append(ghost);
     this.ghost = ghost;
@@ -234,7 +227,7 @@ export class GraphMorph {
     if (now && !old) this.move(now, -rowHeight(), 0);
     if (!old || now || !this.ghost) return;
     Object.assign(old.style, { position: 'absolute', top: '0', left: '0', right: '0' });
-    dropNames(old);
+    prepareAnimationCopy(old);
     this.ghost.append(old);
     this.move(old, 0, -rowHeight());
   }
@@ -247,6 +240,7 @@ export class GraphMorph {
     both.className = 'graph-ghost-lines';
     both.setAttribute('aria-hidden', 'true');
     const now = lines.cloneNode(true) as SVGSVGElement;
+    prepareAnimationCopy(now);
     oldLines.style.left = `${left}px`;
     oldLines.style.mixBlendMode = 'plus-lighter';
     both.append(now, oldLines);
