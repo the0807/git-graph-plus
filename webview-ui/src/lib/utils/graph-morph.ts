@@ -8,10 +8,19 @@ import type { GraphScroll } from './graph-scroll.svelte';
  *  --motion-morph in styles/motion.css too, for the badges. */
 export const MORPH_TIMING: KeyframeAnimationOptions = { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
 
-const rowsOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.commit-row')];
+const rowsOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.visible-rows > .commit-row')];
+const pinnedOf = (content: Element) => content.querySelector<HTMLElement>('.pinned-row');
 const metaOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.meta-row')];
 const linesOf = (content: Element) => content.querySelector<SVGSVGElement>('.graph-lines');
 const messageOf = (row: Element) => row.querySelector<HTMLElement>('.col-message');
+
+/** Rows are looked up by these, and must not be found in a copy. */
+function dropNames(copy: Element): void {
+  for (const el of copy.querySelectorAll('[id], [data-hash]')) {
+    el.removeAttribute('id');
+    el.removeAttribute('data-hash');
+  }
+}
 
 /** A badge, the subject or a mark in a row's message, and how far it is from
  *  where the message starts. */
@@ -42,7 +51,7 @@ function messageParts(row: Element, copy: Element = row): Map<string, MessagePar
  * With no commit in both, as in another repository, the new one fades in.
  */
 export class GraphMorph {
-  private old: { content: HTMLElement; parts: Map<string, MessagePart>[]; top: number; left: number; opacity: string } | null = null;
+  private old: { content: HTMLElement; pinned: HTMLElement | null; parts: Map<string, MessagePart>[]; top: number; left: number; opacity: string } | null = null;
   private ghost: HTMLElement | null = null;
   private both: HTMLElement | null = null;
   private animations: Animation[] = [];
@@ -62,7 +71,9 @@ export class GraphMorph {
     const copy = content.cloneNode(true) as HTMLElement;
     const copiedRows = rowsOf(copy);
     const parts = rowsOf(content).map((row, i) => messageParts(row, copiedRows[i]));
-    this.old = { content: copy, parts, top: container.scrollTop, left: container.scrollLeft, opacity: getComputedStyle(content).opacity };
+    const pinned = pinnedOf(copy);
+    pinned?.remove();
+    this.old = { content: copy, pinned, parts, top: container.scrollTop, left: container.scrollLeft, opacity: getComputedStyle(content).opacity };
   }
 
   /** Start moving; call once the new graph is on the page and scrolled. `place`
@@ -117,7 +128,10 @@ export class GraphMorph {
     const drawn = new Set(newRows.map(row => row.dataset.hash));
     const firstOld = before.indexOf([...oldRows.keys()][0] ?? '');
     const oldMetas = metaOf(old.content);
-    this.showGhost(old, container, contentTop);
+    const pinned = pinnedOf(content);
+    // What goes passes beneath it.
+    this.showGhost(old, container, contentTop, pinned ? rowHeight() : 0);
+    this.movePinned(old.pinned, pinned);
     [...oldRows].forEach(([hash = '', row], i) => {
       const y = (firstOld + i) * rowHeight();
       for (const el of [row, oldMetas[i]]) {
@@ -156,26 +170,32 @@ export class GraphMorph {
     if (this.content) this.content.style.overflow = '';
   }
 
-  private showGhost(old: { content: HTMLElement; left: number }, container: HTMLElement, contentTop: number): void {
+  private showGhost(old: { content: HTMLElement; left: number }, container: HTMLElement, contentTop: number, covered: number): void {
     const ghost = document.createElement('div');
     ghost.className = 'graph-ghost';
     ghost.inert = true;
     ghost.setAttribute('aria-hidden', 'true');
     Object.assign(ghost.style, {
-      top: `${container.scrollTop + contentTop}px`,
+      top: `${container.scrollTop + contentTop + covered}px`,
       left: `${container.scrollLeft}px`,
       width: `${container.clientWidth}px`,
-      height: `${Math.max(0, container.clientHeight - contentTop)}px`,
+      height: `${Math.max(0, container.clientHeight - contentTop - covered)}px`,
     });
-    Object.assign(old.content.style, { top: `${-container.scrollTop}px`, left: `${-old.left}px` });
-    // Rows are looked up by these, and must not be found in the copy.
-    for (const el of old.content.querySelectorAll('[id], [data-hash]')) {
-      el.removeAttribute('id');
-      el.removeAttribute('data-hash');
-    }
+    Object.assign(old.content.style, { top: `${-container.scrollTop - covered}px`, left: `${-old.left}px` });
+    dropNames(old.content);
     ghost.append(old.content);
     container.append(ghost);
     this.ghost = ghost;
+  }
+
+  /** The row that stays at the top comes from under the header, and goes there. */
+  private movePinned(old: HTMLElement | null, now: HTMLElement | null): void {
+    if (now && !old) this.move(now, -rowHeight(), 0);
+    if (!old || now || !this.ghost) return;
+    Object.assign(old.style, { position: 'absolute', top: '0', left: '0', right: '0' });
+    dropNames(old);
+    this.ghost.append(old);
+    this.move(old, 0, -rowHeight());
   }
 
   /** The lines of both graphs in the place of the new one's. They are added up
@@ -242,8 +262,9 @@ export class GraphMorph {
   private moveLines(svg: SVGSVGElement, [top, bottom]: readonly [number, number], from: (y: number) => number, to: (y: number) => number): void {
     for (const path of svg.querySelectorAll('path')) {
       const clipped = clipPath(path.getAttribute('d') ?? '', top, bottom);
-      const [start, end] = [pathWith(clipped, from), pathWith(clipped, to)];
-      if (start !== end) this.animate(path, [{ d: `path("${start}")` }, { d: `path("${end}")` }]);
+      const [still, start, end] = [(y: number) => y, from, to].map(y => pathWith(clipped, y));
+      // One that stays in its place on screen can still be off where it was drawn.
+      if (start !== still || end !== still) this.animate(path, [{ d: `path("${start}")` }, { d: `path("${end}")` }]);
     }
     for (const dot of svg.querySelectorAll('circle, text')) {
       const y = Number(dot.getAttribute('cy') ?? dot.getAttribute('y'));

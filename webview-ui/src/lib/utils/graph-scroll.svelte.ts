@@ -23,6 +23,8 @@ interface GraphScrollOptions {
   position: (hash: string) => number | undefined;
   columns: () => GraphColumns;
   leftMargin: () => readonly number[];
+  /** How many of the first rows stay in view, over those that scroll. */
+  pinnedRows: () => number;
   /** Once per animation frame while scrolling, before the position is taken. */
   onFrame: () => void;
 }
@@ -64,13 +66,15 @@ export class GraphScroll {
     // Keep a few rows of breathing room around the selection when stepping.
     // Fewer when little is left of the graph: the margin must not push the row
     // out at the other edge.
-    const roomRows = Math.max(0, Math.floor((this.rowsHeight / rowHeight() - 1) / 2));
+    const covered = this.coveredFor(idx);
+    const height = this.rowsHeight - covered;
+    const roomRows = Math.max(0, Math.floor((height / rowHeight() - 1) / 2));
     const marginRows = align === 'edge' ? Math.min(SCROLL_MARGIN_ROWS, roomRows) : 0;
-    const next = computeScrollTop(idx, rowHeight(), container.scrollTop, this.rowsHeight, align, marginRows);
+    const next = computeScrollTop(idx, rowHeight(), container.scrollTop + covered, height, align, marginRows);
     if (next === null) return;
     this.stopGlide();
-    if (align === 'center') this.glideTo(container, next);
-    else container.scrollTop = next;
+    if (align === 'center') this.glideTo(container, next - covered);
+    else container.scrollTop = next - covered;
   }
 
   // Not scrollTo({ behavior: 'smooth' }): the sideways pan sets scrollLeft
@@ -160,7 +164,19 @@ export class GraphScroll {
   }
 
   isOffscreen(row: number): boolean {
-    return isRowOffscreen(row, rowHeight(), this.top, this.rowsHeight);
+    return this.isOffscreenAt(row, this.top);
+  }
+
+  private isOffscreenAt(row: number, top: number): boolean {
+    if (row < this.options.pinnedRows()) return false;
+    const covered = this.coveredFor(row);
+    return isRowOffscreen(row, rowHeight(), top + covered, this.rowsHeight - covered);
+  }
+
+  /** The height at the top of the view where a row is out of sight, under the pinned ones. */
+  private coveredFor(row: number): number {
+    const pinned = this.options.pinnedRows();
+    return row < pinned ? 0 : pinned * rowHeight();
   }
 
   // Coalesce scroll events into one update per animation frame. High-refresh
@@ -215,7 +231,7 @@ export class GraphScroll {
     const { container } = this;
     if (!container) return;
     const row = uiStore.selectedCommitHash ? this.options.position(uiStore.selectedCommitHash) : undefined;
-    const wasVisible = row !== undefined && !isRowOffscreen(row, rowHeight(), container.scrollTop, this.rowsHeight);
+    const wasVisible = row !== undefined && !this.isOffscreenAt(row, container.scrollTop);
     const before = this.rowsHeight;
     this.height = container.clientHeight;
     this.headerHeight = this.header?.offsetHeight ?? 0;
@@ -227,7 +243,7 @@ export class GraphScroll {
     // A jump under way ends at its row, for the height it already read.
     if (this.glideRaf !== null) return;
     // Height 0: the webview is behind another tab.
-    if (!wasVisible || this.height === 0 || this.rowsHeight >= before) return;
+    if (!wasVisible || row < this.options.pinnedRows() || this.height === 0 || this.rowsHeight >= before) return;
     if ((row + 1) * rowHeight() > container.scrollTop + this.rowsHeight) this.scrollIntoView(uiStore.selectedCommitHash!, 'edge');
   };
 

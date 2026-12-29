@@ -315,6 +315,68 @@ describe('CommitGraph while its rows change', () => {
     expect(ghost.querySelector('.graph-lines')).toBeNull();
   });
 
+  it('keeps the uncommitted row at the top of the view, and has it come from the header and go there', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    applyLog(rows('UNCOMMITTED', ...old));
+    const { container } = renderCommitGraph();
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    const pinned = () => container.querySelector('.scroll-content .pinned-row');
+    const shown = () => container.querySelectorAll('.scroll-content [data-hash="UNCOMMITTED"]').length;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, this.matches('.scroll-content') ? -graph.scrollTop : 0, 0, 0);
+    });
+    const dots = () => pinned()!.querySelectorAll('circle').length;
+    graph.scrollTop = 1215;
+    await fireEvent.scroll(graph);
+    await new Promise<void>(r => requestAnimationFrame(() => r()));
+    await tick();
+    expect(container.querySelector('[data-hash="h0"]')).toBeNull();
+    expect([shown(), dots(), pinned()!.classList.contains('stuck')]).toEqual([1, 1, true]);
+
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    const movesOf = (el: Element) => animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === el).map(([frames]) => frames);
+    applyLog(rows(...old));
+    await tick();
+    await tick();
+    // The commits stay where they are.
+    expect([graph.scrollTop, shown()]).toEqual([1185, 0]);
+    const going = container.querySelector('.graph-ghost > .pinned-row')!;
+    expect(movesOf(going)).toEqual([[{ translate: '0 0px' }, { translate: '0 -30px' }]]);
+    expect(going.querySelector('[data-hash]')).toBeNull();
+
+    applyLog(rows('UNCOMMITTED', ...old));
+    await tick();
+    await tick();
+    expect([graph.scrollTop, shown()]).toEqual([1215, 1]);
+    expect(movesOf(pinned()!)).toEqual([[{ translate: '0 -30px' }, { translate: '0 0px' }]]);
+    expect(container.querySelector<HTMLElement>('.graph-ghost')!.style.top).toBe('1245px');
+  });
+
+  it('keeps the old lines in place when a row above the view goes', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    // A line down to each row from the one above, by rows.
+    const lined = (...hashes: string[]): CommitGraphData => ({
+      ...rows(...hashes), paths: hashes.slice(1).map((_, i) => ({ points: [{ x: i % 2, y: i }, { x: i % 2, y: i + 1 }], color: 0 })),
+    });
+    applyLog(lined(...old));
+    const { container } = renderCommitGraph();
+    await tick();
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    graph.scrollTop = 615;
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    applyLog(lined(...old.slice(1)));
+    await tick();
+    await tick();
+    expect(graph.scrollTop).toBe(585);
+    const before = container.querySelector('.graph-ghost-lines')!.children[1];
+    const path = [...before.querySelectorAll('path')].at(-1)!;
+    const y = Number(/^M \S+ (\S+)/.exec(path.getAttribute('d')!)![1]);
+    const [frames] = animate.mock.calls.find((_, i) => animate.mock.contexts[i] === path)!;
+    const startsAt = (frames as Keyframe[]).map(({ d }) => Number(/M \S+ (\S+)/.exec(String(d))![1]));
+    expect(startsAt).toEqual([y - 30, y - 30]);
+  });
+
   it('fades in another repository, with nothing moving from the one before', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     applyLog(rows('UNCOMMITTED', ...old));

@@ -6,6 +6,7 @@ import { GraphScroll } from '../graph-scroll.svelte';
 
 const ROWS = 100;
 let margins: number[];
+let pinnedRows = 0;
 let scroll: GraphScroll;
 let el: HTMLDivElement;
 let frames: FrameRequestCallback[];
@@ -23,6 +24,7 @@ const finishGlide = () => { runFrames(0); runFrames(1000); };
 
 beforeEach(() => {
   frames = [];
+  pinnedRows = 0;
   onFrame.mockClear();
   vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
   vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
@@ -30,7 +32,7 @@ beforeEach(() => {
   el = element({ clientHeight: 330, clientWidth: 800 });
   scroll = new GraphScroll({
     rowCount: () => ROWS, hashAt: String, position: hash => (hash === 'gone' ? undefined : Number(hash)),
-    columns: () => graphColumns(margins, 800, 345), leftMargin: () => margins, onFrame,
+    columns: () => graphColumns(margins, 800, 345), leftMargin: () => margins, pinnedRows: () => pinnedRows, onFrame,
   });
   scroll.container = el;
   scroll.header = element({ offsetHeight: 30 });
@@ -58,6 +60,21 @@ describe('GraphScroll', () => {
     expect(el.scrollTop).toBe(50 * rowHeight() + rowHeight() / 2 - 150);
     resize(el, { clientHeight: 0 });
     expect(scroll.center('10')).toBe(false);
+  });
+
+  it('keeps a row clear of the pinned one above it, which itself is always in view', () => {
+    pinnedRows = 1;
+    const row = rowHeight();
+    el.scrollTop = scroll.top = 20 * row;
+    // Row 20 is beneath the pinned one.
+    expect([0, 19, 20, 21].map(i => scroll.isOffscreen(i))).toEqual([false, true, true, false]);
+    // Room for three rows above it, below the pinned one.
+    scroll.scrollIntoView('20', 'edge');
+    expect(el.scrollTop).toBe(16 * row);
+    scroll.center('90');
+    finishGlide();
+    // In the middle of what the pinned row leaves.
+    expect(el.scrollTop).toBe(90 * row + row / 2 - 150 - row / 2);
   });
 
   it('goes to the saved place with the first rows', () => {

@@ -41,6 +41,7 @@
   import FoldButtons from './FoldButtons.svelte';
   import GraphLines from './GraphLines.svelte';
   import PinnedMeta from './PinnedMeta.svelte';
+  import PinnedRow from './PinnedRow.svelte';
 
   interface Props {
     searchMatchedHashes?: Set<string> | null;
@@ -91,12 +92,16 @@
   let displayLeftMargin = $derived(commitStore.commitLeftMargin);
   const displayPositions = $derived(new Map(displayCommits.map((c, i) => [c.hash, i])));
 
+  /** The Uncommitted changes row stays in view while the commits scroll. */
+  const pinnedCommit = $derived(displayCommits[0]?.hash === UNCOMMITTED_HASH ? displayCommits[0] : null);
+
   const scroll = new GraphScroll({
     rowCount: () => displayCommits.length,
     hashAt: row => displayCommits[row]?.hash,
     position: hash => displayPositions.get(hash),
     columns: () => columns,
     leftMargin: () => displayLeftMargin,
+    pinnedRows: () => (pinnedCommit ? 1 : 0),
     onFrame: () => {
       maybeAutoLoadMore();
       // Mid-drag wheel scroll: re-resolve the target once the rows re-render.
@@ -225,6 +230,13 @@
     }))
   );
 
+  // In a view narrower than the columns the rows stick out of it, and what stays at
+  // the top has to cover them there too. The 2rem are the padding of the message's column.
+  const columnsWidth = $derived(`calc(${columns.graphWidth + metaWidth}px + 2rem)`);
+
+  const scrollingCommits = $derived(pinnedCommit && range.start === 0 ? visibleCommits.slice(1) : visibleCommits);
+  const isRendered = (hash: string) => hash === pinnedCommit?.hash || visibleCommits.some(v => v.commit.hash === hash);
+
   // ---- Keyboard focus ----
   // One tab stop for the whole list (roving tabindex): the selected row when it
   // is rendered, else the first rendered row. Tab enters/leaves the graph in one
@@ -232,14 +244,14 @@
   // badges follow it in the tab order, not every rendered row's.
   let tabStopHash = $derived.by(() => {
     const sel = uiStore.selectedCommitHash;
-    if (sel && visibleCommits.some(v => v.commit.hash === sel)) return sel;
+    if (sel && isRendered(sel)) return sel;
     return visibleCommits[0]?.commit.hash ?? null;
   });
 
   // A focused row scrolled out of the rendered window is destroyed without a
   // blur; drop its ring so it doesn't reappear on an unfocused row later.
   $effect(() => {
-    if (focus.ring && !visibleCommits.some(v => v.commit.hash === focus.ring)) focus.ring = null;
+    if (focus.ring && !isRendered(focus.ring)) focus.ring = null;
   });
 
   const drawing = new GraphDrawing(() => range);
@@ -296,6 +308,7 @@
   // overlay alike, so they always resolve to the same row with no cross-element
   // enter/leave flicker.
   function handleRowHover(e: PointerEvent) {
+    if (pinnedCommit && (e.target as Element).closest('.pinned-row')) { hoveredHash = pinnedCommit.hash; return; }
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const idx = Math.floor((e.clientY - rect.top) / rowHeight());
     hoveredHash = idx >= 0 && idx < displayCommits.length ? displayCommits[idx].hash : null;
@@ -389,7 +402,7 @@
     <div class="empty-state">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
     <!-- Column headers -->
-    <div class="graph-header list-header" class:motion-open={firstShown} bind:this={scroll.header} style={contentWidth ? `width: ${contentWidth}px;` : ''}>
+    <div class="graph-header list-header" class:motion-open={firstShown} bind:this={scroll.header} style="min-width: {columnsWidth};{contentWidth ? ` width: ${contentWidth}px;` : ''}">
       <div class="col-message">{t('graph.description')}</div>
       <div class="col-meta">
         {#if statusWidth > 0}<div style="width: {statusWidth}px;"></div>{/if}
@@ -412,7 +425,7 @@
         paths={drawing.paths}
         links={drawing.links}
         dots={drawing.dots}
-        uncommittedDot={range.start === 0 && displayCommits[0]?.hash === UNCOMMITTED_HASH ? 0 : -1}
+        uncommittedDot={range.start === 0 && pinnedCommit ? 0 : -1}
         width={columns.graphWidth}
         height={totalHeight}
         rowHeight={rowHeight()}
@@ -420,42 +433,58 @@
 
       <FoldButtons dots={drawing.dots} commits={visibleCommits} width={columns.graphWidth} height={totalHeight} onContextMenu={openContextMenu} />
 
+      {#snippet commitRow(commit: Commit, index: number, sideways: boolean)}
+        {@const dot = displayDots[index]}
+        {@const nodeColor = dot ? resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride) : '#888'}
+        <CommitRow
+          {commit}
+          {index}
+          classes={rowStateClasses(commit, rowState)}
+          {nodeColor}
+          leftMargin={displayLeftMargin[index] ?? 0}
+          unpushed={branchSets.currentBranchLocalOnly.has(commit.hash)}
+          unpulled={branchSets.currentBranchRemoteAhead.has(commit.hash)}
+          localBranches={localBranchMap}
+          remoteFilter={shownFilter}
+          tabStop={tabStopHash === commit.hash}
+          horizontalScroll={sideways}
+          {metaWidth}
+          {statusWidth}
+          {clicks}
+          {focus}
+          drag={branchDrag}
+          onContextMenu={openContextMenu}
+        />
+      {/snippet}
+
       <!-- Commit rows -->
       <div
-        class="visible-rows"
-        style="position: absolute; top: {range.start * rowHeight()}px; width: 100%;"
+        class="rows"
         role="grid"
         aria-label={t('toolbar.history')}
         aria-rowcount={displayCommits.length}
         aria-multiselectable="true"
       >
-        {#each visibleCommits as { commit, index } (commit.hash)}
-          {@const dot = displayDots[index]}
-          {@const nodeColor = dot ? resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride) : '#888'}
-          <CommitRow
-            {commit}
-            {index}
-            classes={rowStateClasses(commit, rowState)}
-            {nodeColor}
-            leftMargin={displayLeftMargin[index] ?? 0}
-            unpushed={branchSets.currentBranchLocalOnly.has(commit.hash)}
-            unpulled={branchSets.currentBranchRemoteAhead.has(commit.hash)}
-            localBranches={localBranchMap}
-            remoteFilter={shownFilter}
-            tabStop={tabStopHash === commit.hash}
-            {horizontalScroll}
-            {metaWidth}
-            {statusWidth}
-            {clicks}
-            {focus}
-            drag={branchDrag}
-            onContextMenu={openContextMenu}
-          />
-        {/each}
+        {#if pinnedCommit}
+          <PinnedRow
+            dot={displayDots[0]}
+            graphWidth={columns.graphWidth}
+            stuck={scroll.top > 0}
+            viewWidth={horizontalScroll ? scroll.width : 0}
+            minWidth={horizontalScroll ? '0' : columnsWidth}
+          >
+            {@render commitRow(pinnedCommit, 0, false)}
+          </PinnedRow>
+        {/if}
+        <div class="visible-rows" role="presentation" style="position: absolute; top: {(scrollingCommits[0]?.index ?? 0) * rowHeight()}px; width: 100%;">
+          {#each scrollingCommits as { commit, index } (commit.hash)}
+            {@render commitRow(commit, index, horizontalScroll)}
+          {/each}
+        </div>
       </div>
 
       {#if horizontalScroll}
-        <PinnedMeta commits={visibleCommits} {rowState} width={metaWidth} height={totalHeight} {statusWidth} {tabStopHash} {clicks} onContextMenu={openContextMenu} />
+        <PinnedMeta commits={scrollingCommits} {rowState} width={metaWidth} height={totalHeight} {statusWidth} {tabStopHash} {clicks} onContextMenu={openContextMenu} />
       {/if}
 
     </div>
@@ -529,6 +558,12 @@
   /* ---- Header ---- */
   .graph-header > div {
     padding: 0 1rem;
+  }
+
+  /* No z-index: the pinned row goes over the lines, the other rows beneath. */
+  .rows {
+    position: absolute;
+    inset: 0;
   }
 
   .visible-rows {

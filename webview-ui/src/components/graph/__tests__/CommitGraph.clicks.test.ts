@@ -223,7 +223,7 @@ describe('CommitGraph row clicks and double-click checkout (#134)', () => {
 
   it('is a grid whose rows tell their position and selection', async () => {
     const { rows } = await renderGraph();
-    const grid = rows[0].parentElement!;
+    const grid = rows[0].closest('[role="grid"]')!;
     expect(grid.getAttribute('role')).toBe('grid');
     expect(grid.getAttribute('aria-rowcount')).toBe(String(rows.length));
     expect(grid.getAttribute('aria-label')).toBeTruthy();
