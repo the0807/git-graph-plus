@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.1.0 (2026-12-29)
+
+### New Features
+- **Changes in Worktrees** - The graph shows the uncommitted changes of your other worktrees, each above the commit it has checked out. Click a row to see its staged and unstaged files with their diffs, or double-click it to open the worktree. Turn it off with `gitGraphPlus.showWorktreeChanges` (always on in Orca). (#142)
+- **Uncommitted Changes Stay in View** - Their row stays at the top of the graph while you scroll.
+- **Jump to HEAD from the Branch Name** - The repository and the current branch share one box at the top left. Click the branch to go to HEAD from any view. It is highlighted while HEAD is out of view, and replaces the button beside the search box.
+- **Long Commit Lists in Dialogs** - A dialog says how many commits there are and loads 50 more as you scroll.
+- **Reset the Panel Height** - Double-click the handle above the commit details to give the panel its default height.
+
+### Improvements
+- **Checkout** - The badge of a branch or tag shows a spinner while its checkout takes a while, and badges no longer run into each other when the current branch changes.
+- **Markdown Messages** - The hover card of a commit shows Markdown too, code blocks are highlighted, and wide tables scroll. The Markdown switch is beside the commit title.
+- **Menus** - Rows are a little higher, and icons, lines and arrows look the same in every menu.
+- **New Names in Dialogs** - The badge of a new branch, tag or worktree says what is being made until you type a name.
+- **File List** - The status letters and LFS badges are lighter, and a changed file type (T) has a color and a tooltip.
+
+### Bug Fixes
+- **Main Worktree** - With a linked worktree open, checking out the branch of the main one says where it is in use instead of failing. Branches of other worktrees are marked, the main one's with a house.
+- **Markdown Messages** - A message with thousands of unclosed marks (`*`, `_`) no longer freezes the view for seconds, and paths like `src/**/lib/**` keep their stars.
+- **Graph Lines** - Lines are no longer drawn one row off for a moment when a row above the view goes away.
+- **Narrow Graph** - Dates no longer show beside the header in a very narrow view.
+
 ## 2.0.3 (2026-12-28)
 
 ### Performance
