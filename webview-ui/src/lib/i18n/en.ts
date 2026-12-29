@@ -15,6 +15,7 @@ export const en = {
   'toolbar.noRemotes': 'No remotes configured. Add a remote first.',
   'toolbar.addRemote': 'Add Remote',
   'toolbar.detachedHead': '(Detached HEAD)',
+  'toolbar.jumpToHead': 'Jump to HEAD',
   'toolbar.filterRepos': 'Filter repositories',
   'toolbar.noMatchingRepos': 'No matching repositories',
 
@@ -310,7 +311,6 @@ export const en = {
   'search.historyFailed': 'Couldn\'t search all history: only loaded commits are listed',
   'search.prev': 'Previous Match (Shift+Enter)',
   'search.next': 'Next Match (Enter)',
-  'search.jumpToHead': 'Jump to HEAD',
   'search.showReflogCommits': 'Show Reflog Commits',
   'search.hideReflogCommits': 'Hide Reflog Commits',
   'search.simplifyGraph': 'Simplify Graph',

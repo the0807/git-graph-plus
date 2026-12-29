@@ -61,20 +61,14 @@ export function followGraphJumps(options: GraphJumpOptions): void {
     return headHash ? options.position(headHash) ?? -1 : -1;
   });
 
-  // Tell the toolbar's "jump to HEAD" button whether HEAD is currently off-screen,
-  // so it emphasizes itself only when scrolling is actually needed. Recomputed on
-  // scroll (scroll.top), resize (scroll.height) and data changes (headRowIndex).
-  // Guarded so we only notify the parent when the boolean actually flips.
-  let lastHeadOffscreen: boolean | null = null;
-  $effect(() => {
-    const offscreen = scroll.isOffscreen(headRowIndex);
-    if (offscreen !== lastHeadOffscreen) {
-      lastHeadOffscreen = offscreen;
-      options.onHeadOffscreenChange(offscreen);
-    }
-  });
+  // Tell the toolbar, whose branch name jumps to HEAD, whether HEAD is out of view,
+  // so it stands out only when there is somewhere to go. Recomputed on
+  // scroll (scroll.top), resize (scroll.height) and data changes (headRowIndex);
+  // a derived value passes on only a change.
+  const headOffscreen = $derived(scroll.isOffscreen(headRowIndex));
+  $effect(() => options.onHeadOffscreenChange(headOffscreen));
 
-  // Scroll HEAD into view (centered) when the toolbar button is clicked. The nonce
+  // Scroll HEAD into view (centered) when the branch in the toolbar is clicked. The nonce
   // (not the hash) drives this so repeated clicks re-scroll even when HEAD hasn't
   // changed. One already made is skipped, so opening the graph never jumps.
   $effect(() => {

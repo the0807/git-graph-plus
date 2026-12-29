@@ -17,6 +17,7 @@ export const zh: Record<I18nKey, string> = {
   'toolbar.noRemotes': '未配置远程仓库。请先添加一个远程仓库。',
   'toolbar.addRemote': '添加远程仓库',
   'toolbar.detachedHead': '（Detached HEAD）',
+  'toolbar.jumpToHead': '跳转到 HEAD',
   'toolbar.filterRepos': '筛选仓库',
   'toolbar.noMatchingRepos': '没有匹配的仓库',
 
@@ -312,7 +313,6 @@ export const zh: Record<I18nKey, string> = {
   'search.historyFailed': '无法搜索全部历史：仅列出已加载的 commit',
   'search.prev': '上一个匹配（Shift+Enter）',
   'search.next': '下一个匹配（Enter）',
-  'search.jumpToHead': '跳转到 HEAD',
   'search.showReflogCommits': '显示 reflog commit',
   'search.hideReflogCommits': '隐藏 reflog commit',
   'search.simplifyGraph': '简化图表',

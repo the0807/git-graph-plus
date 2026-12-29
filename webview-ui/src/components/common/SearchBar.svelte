@@ -5,7 +5,6 @@
   import SearchField from './SearchField.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
-  import { branchStore } from '../../lib/stores/branches.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { bannerSlide } from '../../lib/banner-slide';
@@ -22,8 +21,6 @@
     branches?: BranchInfo[];
     branchFilter?: string[];
     onBranchFilterChange?: (filter: string[]) => void;
-    headOffscreen?: boolean;
-    onJumpToHead?: () => void;
     showReflogCommits?: boolean;
     onToggleReflogCommits?: () => void;
     simplifyGraph?: boolean;
@@ -39,8 +36,6 @@
     branches = [],
     branchFilter = [],
     onBranchFilterChange = () => {},
-    headOffscreen = false,
-    onJumpToHead = () => {},
     showReflogCommits = false,
     onToggleReflogCommits = () => {},
     simplifyGraph = false,
@@ -64,9 +59,6 @@
     (showReflogCommits ? t('search.hideReflogCommits') : t('search.showReflogCommits'))
       + (showReflogCommits && (filterActive || branchFilterActive) ? ` (${t('search.reflogFiltered')})` : ''),
   );
-
-  // One folded away (#95) or not loaded yet still counts: the jump brings it in.
-  const hasHead = $derived(commitStore.headHash !== null || (!branchStore.outdated && branchStore.head.hash !== ''));
 
   function handleKeydown(e: KeyboardEvent) {
     // Enter searches only from the search box: in a filter dropdown (its own
@@ -126,18 +118,7 @@
   </SearchField>
 
   <button
-    class="square-btn head-btn"
-    class:active={headOffscreen || (hasHead && commitStore.headHash === null)}
-    onclick={() => onJumpToHead()}
-    disabled={!hasHead}
-    aria-label={t('search.jumpToHead')}
-    use:tooltip={t('search.jumpToHead')}
-  >
-    <i class="codicon codicon-location"></i>
-  </button>
-
-  <button
-    class="square-btn head-btn reflog-btn"
+    class="square-btn reflog-btn"
     class:active={showReflogCommits}
     aria-pressed={showReflogCommits}
     onclick={() => onToggleReflogCommits()}
@@ -148,7 +129,7 @@
   </button>
 
   <button
-    class="square-btn head-btn simplify-btn"
+    class="square-btn simplify-btn"
     class:active={simplifyGraph}
     aria-pressed={simplifyGraph}
     disabled={uiStore.slice !== null}

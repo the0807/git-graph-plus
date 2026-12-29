@@ -70,6 +70,13 @@
       && (uiStore.comparing || (!!uiStore.selectedCommitHash && !!commitStore.getCommit(uiStore.selectedCommitHash)))
   );
 
+  const graphShown = $derived(uiStore.viewMode === 'graph' && !(uiStore.commitDetailFullscreen && detailPanelOpen));
+
+  // HEAD's row can't be seen: scrolled away, folded (#95), left out by a filter,
+  // or further down than the loaded commits.
+  const headAway = $derived(graphShown && !branchStore.outdated && commitStore.commits.length > 0
+    && (headOffscreen || (commitStore.headHash === null && branchStore.head.hash !== '')));
+
   function handleKeydown(e: KeyboardEvent) {
     handleAppShortcut(e, filters.refreshAll);
   }
@@ -145,15 +152,28 @@
   }
 
   function handleJumpToHead() {
+    jumpToHead(() => headJumpNonce++);
+  }
+
+  // The branch in the toolbar: also from another view, or from details over the
+  // whole page. The graph isn't there yet then, and a reveal waits for it.
+  function goToHead() {
+    if (graphShown) { handleJumpToHead(); return; }
+    uiStore.viewMode = 'graph';
+    uiStore.commitDetailFullscreen = false;
+    jumpToHead(hash => uiStore.requestReveal(hash));
+  }
+
+  function jumpToHead(scroll: (hash: string) => void) {
     const hash = commitStore.headHash ?? branchStore.head.hash;
-    if (commitStore.headHash !== null || commitStore.hiddenHashes.has(hash)) commitStore.ensureVisible(hash, () => headJumpNonce++);
+    if (commitStore.headHash !== null || commitStore.hiddenHashes.has(hash)) commitStore.ensureVisible(hash, () => scroll(hash));
     // Further down than the loaded commits, or left out by the filters.
     else if (hash) vscode.postMessage({ type: 'revealCommitInGraph', payload: { hash, scrollOnly: true, clearFilters: true } });
   }
 </script>
 
 <div class="app-container motion-open" class:resizing>
-  <Toolbar onRefresh={filters.refreshAll} />
+  <Toolbar onRefresh={filters.refreshAll} {headAway} onGoToHead={goToHead} />
 
   {#if operation.conflict}
     <ConflictBanner conflict={operation.conflict} pending={operation.pending} onContinue={(op) => operation.run('continue', op)} />
@@ -185,8 +205,6 @@
           branches={branchStore.branches}
           branchFilter={filters.branches}
           onBranchFilterChange={(branches) => filters.setBranches(branches)}
-          {headOffscreen}
-          onJumpToHead={handleJumpToHead}
           showReflogCommits={uiStore.showReflogCommits}
           onToggleReflogCommits={toggleReflogCommits}
           simplifyGraph={commitStore.simplifyGraph}
@@ -201,7 +219,7 @@
           }}
         />
       {/if}
-      {#if !(uiStore.commitDetailFullscreen && detailPanelOpen)}
+      {#if graphShown}
         <!-- Its copy stays behind the details panel until that has grown over it. -->
         <div class="graph-area motion-under" out:leaveCopy>
           <CommitGraph searchMatchedHashes={searchMatchedHashes ?? fileHistoryStore.matched} {searchNavigateHash} revealRequest={uiStore.revealRequest} headJumpNonce={headJumpNonce} onHeadOffscreenChange={(v) => headOffscreen = v} bisectActive={messages.bisect !== null} bisectCulpritHash={messages.bisect?.phase === 'found' ? messages.bisect.culprit : null} remoteFilter={filters.remotes} onLoadMore={filters.request} />

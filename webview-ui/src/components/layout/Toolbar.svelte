@@ -8,6 +8,7 @@
   import { openPullFlow } from '../../lib/pull-flow';
   import { openPushFlow } from '../../lib/push-flow';
   import { branchStore } from '../../lib/stores/branches.svelte';
+  import { commitStore } from '../../lib/stores/commits.svelte';
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
@@ -19,8 +20,11 @@
 
   interface Props {
     onRefresh?: () => void;
+    /** HEAD's row can't be seen in the graph. */
+    headAway?: boolean;
+    onGoToHead?: () => void;
   }
-  let { onRefresh = () => {} }: Props = $props();
+  let { onRefresh = () => {}, headAway = false, onGoToHead = () => {} }: Props = $props();
 
   onMount(() => onHostMessage(msg => {
     if (uiStore.operating && endsOperating(uiStore.operating, msg)) uiStore.operating = null;
@@ -40,6 +44,14 @@
     shortHash(branchStore.head.hash) || t('toolbar.detachedHead'),
   );
 
+  const headName = $derived(isDetached ? detachedSha : branchStore.currentBranch?.name);
+  // One folded away (#95) or not loaded yet still counts: the jump brings it in.
+  const hasHead = $derived(commitStore.headHash !== null || branchStore.head.hash !== '');
+  const goToHeadTip = (node: HTMLElement) => {
+    const full = isDetached ? branchStore.head.hash : ifCut(headName ?? '')(node);
+    return [hasHead && t('toolbar.jumpToHead'), full].filter(Boolean).join('\n') || undefined;
+  };
+
   const VIEWS = [
     { mode: 'graph', icon: 'git-commit', label: 'toolbar.history' },
     { mode: 'pipelines', icon: 'play-circle', label: 'toolbar.pipelines' },
@@ -50,22 +62,24 @@
 
 <div class="toolbar">
   <div class="toolbar-left">
-    <RepoPicker />
-    <!-- Known sooner than the repository, which would push it aside: they show together.
-         After a switch, not the branch of the repository before. -->
-    {#if uiStore.activeRepo && !branchStore.outdated}
-      {#if isDetached}
-        <span class="current-branch motion-content" use:tooltip={branchStore.head.hash || detachedSha}>
-          <i class="codicon codicon-git-commit branch-icon"></i>
-          <span class="branch-name">{detachedSha}</span>
-        </span>
-      {:else if branchStore.currentBranch}
-        <span class="current-branch motion-content" use:tooltip={ifCut(branchStore.currentBranch.name)}>
-          <i class="codicon codicon-git-branch branch-icon"></i>
-          <span class="branch-name">{branchStore.currentBranch.name}</span>
-        </span>
+    <div class="place">
+      <RepoPicker />
+      <!-- Known sooner than the repository, which would push it aside: they show together.
+           After a switch, not the branch of the repository before. -->
+      {#if uiStore.activeRepo && !branchStore.outdated && headName}
+        <button
+          class="current-branch motion-content"
+          class:away={headAway}
+          onclick={() => onGoToHead()}
+          disabled={!hasHead}
+          aria-label="{headName} - {t('toolbar.jumpToHead')}"
+          use:tooltip={goToHeadTip}
+        >
+          <i class="codicon codicon-{isDetached ? 'git-commit' : 'git-branch'} branch-icon"></i>
+          <span class="branch-name">{headName}</span>
+        </button>
       {/if}
-    {/if}
+    </div>
   </div>
 
   <div class="toolbar-center underline-tabs" use:slideMark={uiStore.viewMode}>
@@ -122,10 +136,26 @@
 
   .toolbar-left {
     display: flex;
-    align-items: center;
     min-width: 0;
-    /* The icon of the repository, not its button, is in line with what is below. */
-    margin-left: -0.7rem;
+  }
+
+  /* Where you are, in one box: the repository, then what is checked out. */
+  .place {
+    display: flex;
+    min-width: 0;
+    height: var(--control-height);
+    border-radius: var(--radius-control);
+  }
+
+  /* Not while it is empty: before the repository is known. */
+  .place:has(> :global(*)) {
+    background: var(--fill-soft);
+    border: 1px solid var(--fill);
+  }
+
+  .place > :global(.repo-pill-wrapper:not(:last-child) .repo-pill) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
   }
 
   .current-branch {
@@ -134,23 +164,34 @@
     gap: 0.5rem;
     min-width: 0;
     max-width: 22rem;
-    padding: 0 0.6rem;
+    padding: 0 0.9rem;
+    background: transparent;
+    color: var(--text-primary);
     font-weight: 600;
+    border-left: 1px solid var(--fill);
+    border-radius: var(--radius-control);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    cursor: pointer;
+    transition: background var(--motion-tint), color var(--motion-tint);
   }
 
-  /* Where you are, read as a path: repository / branch. */
-  :global(.toolbar-left > .repo-pill-wrapper + .current-branch)::before {
-    content: '/';
-    margin-right: 0.5rem;
-    font-weight: normal;
-    color: var(--text-secondary);
-    opacity: 0.6;
+  .current-branch:hover:not(:disabled) {
+    background: var(--fill);
+    transition-duration: var(--motion-hover);
   }
+  .current-branch:disabled { cursor: default; }
+
+  .current-branch.away {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .current-branch.away:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 
   .branch-icon {
     flex-shrink: 0;
     font-weight: normal;
-    color: var(--text-secondary);
   }
 
   .branch-name {

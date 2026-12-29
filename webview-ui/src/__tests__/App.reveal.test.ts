@@ -128,12 +128,12 @@ describe('App — reflog Show in Graph', () => {
 
   it('jump to HEAD while HEAD is folded (#95) unhides it first', async () => {
     const { container } = render(App);
-    branchStore.head = { detached: false, hash: 'bbbbbbb2' };
+    uiStore.activeRepo = '/repo';
+    branchStore.head = { detached: true, hash: 'bbbbbbb2' };
     postFromHost('logData', { commits: [commitRow('aaaaaaa1')], hasMore: false, currentLimit: 100, hiddenHashes: ['bbbbbbb2'] });
     const btn = await waitFor(() => {
-      const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
-      expect(b).not.toBeNull();
-      expect(b!.disabled).toBe(false);
+      const b = container.querySelector<HTMLButtonElement>('.current-branch');
+      expect(b?.disabled).toBe(false);
       return b!;
     });
     globalThis.__postedMessages = [];
@@ -143,13 +143,15 @@ describe('App — reflog Show in Graph', () => {
 
   it('jump to a HEAD that is not loaded asks for it, then goes to it without selecting it', async () => {
     const { container } = render(App);
-    branchStore.head = { detached: false, hash: 'bbbbbbb2' };
+    uiStore.activeRepo = '/repo';
+    branchStore.head = { detached: true, hash: 'bbbbbbb2' };
     postFromHost('logData', { commits: [commitRow('aaaaaaa1')], hasMore: true, currentLimit: 100 });
     const btn = await waitFor(() => {
-      const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
-      expect(b!.disabled).toBe(false);
+      const b = container.querySelector<HTMLButtonElement>('.current-branch');
+      expect(b?.disabled).toBe(false);
       return b!;
     });
+    expect(btn.classList).toContain('away');
     globalThis.__postedMessages = [];
     await fireEvent.click(btn);
     expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual(
@@ -163,16 +165,32 @@ describe('App — reflog Show in Graph', () => {
   it('jump to a visible HEAD does not ask to unhide anything', async () => {
     const { container } = render(App);
     const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head' as const, name: 'main' }] };
-    branchStore.head = { detached: false, hash: 'aaaaaaa1' };
+    uiStore.activeRepo = '/repo';
+    branchStore.head = { detached: true, hash: 'aaaaaaa1' };
     postFromHost('logData', { commits: [head], hasMore: false, currentLimit: 100 });
     const btn = await waitFor(() => {
-      const b = container.querySelector<HTMLButtonElement>('.head-btn:not(.reflog-btn):not(.simplify-btn)');
-      expect(b!.disabled).toBe(false);
+      const b = container.querySelector<HTMLButtonElement>('.current-branch');
+      expect(b?.disabled).toBe(false);
       return b!;
     });
     globalThis.__postedMessages = [];
     await fireEvent.click(btn);
     expect(revealHiddenMessages()).toEqual([]);
+  });
+
+  it('goes to HEAD from another view: back to the graph, and to its row there', async () => {
+    const { container } = render(App);
+    const head = { ...commitRow('aaaaaaa1'), refs: [{ type: 'head' as const, name: 'main' }] };
+    uiStore.activeRepo = '/repo';
+    branchStore.head = { detached: true, hash: 'aaaaaaa1' };
+    postFromHost('logData', { commits: [head], hasMore: false, currentLimit: 100 });
+    await waitFor(() => expect(commitStore.headHash).toBe('aaaaaaa1'));
+    uiStore.viewMode = 'stats';
+    await settle();
+    await fireEvent.click(container.querySelector('.current-branch')!);
+    expect(uiStore.viewMode).toBe('graph');
+    expect(uiStore.revealRequest?.hash).toBe('aaaaaaa1');
+    expect(uiStore.selectedCommitHash).toBeNull();
   });
 
   it('logData with a pinned commit stores the pin, selects the commit, and shows the banner', async () => {

@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
-import { branchStore } from '../../../lib/stores/branches.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { replyToLatest } from '../../../__tests__/host-reply';
 import type { Commit, BranchInfo } from '../../../lib/types';
@@ -533,42 +532,6 @@ describe('SearchBar — branch filter', () => {
     const items = container.querySelectorAll<HTMLButtonElement>('.dd-item');
     await fireEvent.click(items[0]);
     expect(onBranchFilterChange).toHaveBeenCalledWith([]);
-  });
-});
-
-describe('SearchBar — jump to HEAD button', () => {
-  it('is enabled and marked while HEAD is not among the loaded commits', () => {
-    setCommits([commit({ hash: 'h1' })]);
-    branchStore.head = { detached: false, hash: 'far' };
-    const { container } = render(SearchBar, { ...baseProps });
-    const btn = container.querySelector<HTMLButtonElement>('.head-btn')!;
-    expect(btn.disabled).toBe(false);
-    expect(btn.classList.contains('active')).toBe(true);
-  });
-
-  it('is disabled when no commit is HEAD', () => {
-    setCommits([commit({ hash: 'h1' })]);
-    const { container } = render(SearchBar, { ...baseProps });
-    const btn = container.querySelector<HTMLButtonElement>('.head-btn')!;
-    expect(btn).toBeTruthy();
-    expect(btn.disabled).toBe(true);
-  });
-
-  it('is enabled and calls onJumpToHead when clicked', async () => {
-    setCommits([commit({ hash: 'h1', refs: [{ type: 'head', name: 'HEAD' }] })]);
-    const onJumpToHead = vi.fn();
-    const { container } = render(SearchBar, { ...baseProps, onJumpToHead });
-    const btn = container.querySelector<HTMLButtonElement>('.head-btn')!;
-    expect(btn.disabled).toBe(false);
-    await fireEvent.click(btn);
-    expect(onJumpToHead).toHaveBeenCalled();
-  });
-
-  it('has the active class when headOffscreen is true', () => {
-    setCommits([commit({ hash: 'h1', refs: [{ type: 'head', name: 'HEAD' }] })]);
-    const { container } = render(SearchBar, { ...baseProps, headOffscreen: true });
-    const btn = container.querySelector<HTMLButtonElement>('.head-btn')!;
-    expect(btn.classList.contains('active')).toBe(true);
   });
 });
 

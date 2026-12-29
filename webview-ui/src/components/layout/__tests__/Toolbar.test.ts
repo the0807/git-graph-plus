@@ -324,6 +324,29 @@ describe('Toolbar — branch badges', () => {
     expect(container.querySelector('.branch-icon')?.classList).toContain('codicon-git-commit');
     expect(container.querySelector('.unpublished-icon')).toBeNull();
   });
+
+  it('goes to HEAD from the branch, which stands out while HEAD is out of view', async () => {
+    uiStore.activeRepo = '/r/app';
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }];
+    branchStore.head = { detached: false, hash: 'h' };
+    const onGoToHead = vi.fn();
+    const { container, rerender } = render(Toolbar, { onGoToHead });
+    const button = container.querySelector<HTMLButtonElement>('.current-branch')!;
+    expect(button.getAttribute('aria-label')).toBe('main - Jump to HEAD');
+    await fireEvent.click(button);
+    expect(onGoToHead).toHaveBeenCalledTimes(1);
+    expect(button.classList).not.toContain('away');
+    await rerender({ onGoToHead, headAway: true });
+    expect(button.classList).toContain('away');
+  });
+
+  it('has nowhere to go in a repository without commits', () => {
+    uiStore.activeRepo = '/r/app';
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: '' }];
+    branchStore.head = { detached: false, hash: '' };
+    const { container } = render(Toolbar);
+    expect(container.querySelector<HTMLButtonElement>('.current-branch')!.disabled).toBe(true);
+  });
 });
 
 describe('Toolbar — repo dropdown', () => {

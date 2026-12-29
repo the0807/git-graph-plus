@@ -104,7 +104,7 @@
         activeRepoInfo.type === 'submodule' ? 'codicon-archive' : 
         activeRepoInfo.type === 'nested' ? 'codicon-folder-library' : 
         'codicon-repo'
-      } repo-icon"></i>
+      }"></i>
       <span class="repo-name">
         {activeRepoInfo.name}
       </span>
@@ -166,9 +166,9 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    height: var(--control-height);
+    height: 100%;
     max-width: min(20rem, 100%);
-    padding: 0 0.7rem;
+    padding: 0 0.9rem;
     background: transparent;
     color: var(--text-primary);
     border-radius: var(--radius-control);
@@ -183,10 +183,6 @@
     background: var(--fill);
   }
 
-  .repo-icon {
-    opacity: 0.7;
-  }
-
   .repo-name {
     flex: 1;
     min-width: 0;
@@ -197,7 +193,7 @@
 
   .repo-chevron {
     font-size: 1.2rem;
-    opacity: 0.6;
+    color: var(--text-secondary);
     margin-left: -0.2rem;
     /* The glyph is box-centred, but next to lowercase text the eye centres on
        the x-height, which sits lower, so the chevron reads as floating high.

@@ -54,7 +54,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too |
 | **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from the remote, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
-| **Search**              | Find commits by message, author, hash, branch, tag, or `HEAD`, in the whole history and not just the loaded commits - with result highlighting and Enter / Shift+Enter navigation. The button beside the search box jumps to HEAD |
+| **Search**              | Find commits by message, author, hash, branch, tag, or `HEAD`, in the whole history and not just the loaded commits - with result highlighting and Enter / Shift+Enter navigation. Click the current branch at the top left to jump to HEAD |
 | **File History**        | Right-click a changed file to mark the commits that changed it in the graph, across renames, and step through what each one did to it |
 | **Keyboard Navigation** | Move the graph selection with arrow keys; Ctrl/Cmd jumps to the first parent or newest child, remembering the path back. Ctrl/Cmd+1/2/3/4 switch views, Ctrl/Cmd+F searches, Ctrl/Cmd+R refreshes |
 | **Branch Filter**       | Show only commits reachable from the current branch or one or more selected ones, or filter by local/remote source                     |

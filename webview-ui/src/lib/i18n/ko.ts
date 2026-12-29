@@ -17,6 +17,7 @@ export const ko: Record<I18nKey, string> = {
   'toolbar.noRemotes': '설정된 리모트가 없습니다. 먼저 리모트를 추가하세요.',
   'toolbar.addRemote': '리모트 추가',
   'toolbar.detachedHead': '(Detached HEAD)',
+  'toolbar.jumpToHead': 'HEAD로 이동',
   'toolbar.filterRepos': '레포지토리 검색',
   'toolbar.noMatchingRepos': '일치하는 레포지토리 없음',
 
@@ -312,7 +313,6 @@ export const ko: Record<I18nKey, string> = {
   'search.historyFailed': '전체 기록을 검색하지 못해 불러온 commit의 결과만 표시합니다',
   'search.prev': '이전 결과 (Shift+Enter)',
   'search.next': '다음 결과 (Enter)',
-  'search.jumpToHead': 'HEAD로 이동',
   'search.showReflogCommits': 'Reflog commit 보기',
   'search.hideReflogCommits': 'Reflog commit 숨기기',
   'search.simplifyGraph': '그래프 단순화',

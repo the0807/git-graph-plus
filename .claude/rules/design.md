@@ -38,7 +38,7 @@ The look is settled: extend it, don't restyle. The values are in `styles/tokens.
 
 ## Buttons and fields
 
-- One `primary` per view or modal: the filled button color is for that alone. What is picked or switched on takes `--accent`.
+- One `primary` per view or modal: the filled button color is for that alone. What is picked or switched on takes `--accent`, and so does the branch in the toolbar while HEAD is out of view, as a click then has somewhere to go.
 - To pick one: `.underline-tabs` for the parts of a view, `.segmented` for the ways to show the same thing. Both move their mark with `slideMark`.
 - What deletes or can't be undone is a `danger-btn` (`--button-danger-bg`, not the theme's red, which is for text), and Enter doesn't press it.
 - What is only an icon is an `.icon-btn` with an `aria-label` and a tooltip. A toggle has `aria-pressed`, and a button with a menu `aria-haspopup` and `aria-expanded`.
