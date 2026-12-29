@@ -107,6 +107,7 @@
   "config.interactiveRebase.mode.enum.ui": "打开内置的图形化 interactive rebase 编辑器",
   "config.interactiveRebase.mode.enum.classic": "在集成终端中使用你配置的 Git 编辑器运行 git rebase -i",
   "config.renderMarkdownInGraph": "在图表的 commit 标题中渲染行内 Markdown（`` `code` ``、`**bold**`、`_italic_`、`~~strikethrough~~`、`[links](https://...)`）。无论此设置如何，Commit 详情面板都会将完整消息渲染为 Markdown。",
+  "config.showCommitBody": "在图表的 commit 标题后以淡色显示消息正文的开头，仅占用该行的剩余空间。正文中的行内 Markdown 遵循 `#gitGraphPlus.renderMarkdownInGraph#` 设置。",
   "config.defaults.push.force": "⚠️ `with-lease`/`force` 会预先勾选 force push，可能覆盖远程历史。",
   "config.defaults.push.setUpstream": "尚无 upstream 时，将 push 的分支设为 upstream（`-u`）。",
   "config.defaults.push.allTags": "同时 push 所有标签（`--tags`）。",

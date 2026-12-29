@@ -103,6 +103,8 @@ class UiStore {
   animations = $state(true);
   // Issue #133: mirrors gitGraphPlus.renderMarkdownInGraph (default on).
   renderMarkdownInGraph = $state(true);
+  /** Mirrors gitGraphPlus.showCommitBody: the start of the body after a subject in the graph. */
+  showCommitBody = $state(false);
   // Issue #134: mirror gitGraphPlus.doubleClickCheckout.{commitRow,refBadge} (default on).
   dblClickCheckoutCommitRow = $state(true);
   dblClickCheckoutRefBadge = $state(true);

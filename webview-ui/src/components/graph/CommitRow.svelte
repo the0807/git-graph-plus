@@ -2,6 +2,7 @@
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { tildePath } from '../../../../src/utils/path';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
+  import { bodyPreview } from '../../lib/body-preview';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { hiddenCommits } from '../../lib/graph-fold';
   import type { rowStateClasses } from '../../lib/graph-row-state';
@@ -50,6 +51,7 @@
     tabStop, horizontalScroll, metaWidth, statusWidth, clicks, focus, drag, onContextMenu,
   }: Props = $props();
 
+  const body = $derived(uiStore.showCommitBody && !commit.uncommitted ? bodyPreview(commit.body, uiStore.renderMarkdownInGraph) : []);
   const hidden = $derived(hiddenCommits(commit.hash));
   const worktree = $derived(commit.uncommitted?.worktree);
   const tip = $derived(worktree ? tildePath(worktree.path, uiStore.homeDir) : commit.hash === UNCOMMITTED_HASH ? t('graph.clickToOpenScm') : '');
@@ -87,6 +89,7 @@
       </span>
     {:else}
       <span class="commit-subject truncate" use:tooltip={ifCut(commit.subject)}>{#if uiStore.renderMarkdownInGraph}<InlineMarkdown nodes={parseInlineMarkdown(commit.subject)} />{:else}<LinkifiedText text={commit.subject} />{/if}</span>
+      {#if body.length > 0}<span class="commit-body truncate"><InlineMarkdown nodes={body} plain /></span>{/if}
       {#if hidden.count > 0}
         <span class="fold-count count-pill" aria-label={hidden.label} use:tooltip={hidden.label}>+{hidden.count}</span>
       {/if}
@@ -227,6 +230,27 @@
   .commit-subject {
     flex: 1;
     min-width: 0;
+  }
+
+  /* Only takes what the subject leaves. */
+  .commit-subject:has(+ .commit-body) { flex: 0 1 auto; }
+
+  .commit-body {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: 0.4rem;
+    color: var(--text-secondary);
+    font-size: 0.9em;
+    opacity: 0.75;
+  }
+
+  .commit-row.selected .commit-body { color: inherit; }
+
+  .commit-row.other-branch .commit-body { opacity: 0.5; }
+
+  .commit-row.unreachable .commit-body {
+    opacity: 0.35;
+    font-style: italic;
   }
 
   .worktree-icon {

@@ -269,7 +269,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
 | **Colors and icons** | The interface follows your Orca theme, and diffs the font of Orca's editor; syntax colors and file icons are built in |
-| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `showWorktreeChanges` is not among them: the changes of other worktrees always show. |
+| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `showWorktreeChanges` and `showCommitBody` are not among them: the changes of other worktrees always show, and the message body never does in the graph. |
 
 ---
 
@@ -304,6 +304,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.showPipelineStatus`      | `true`        | Show the CI status of commits in the graph. Asks the API of the remote's own GitHub or GitLab host; when off, only the Pipelines view does |
 | `gitGraphPlus.animations`              | `true`        | Animate the graph, menus, dialogs and panels as they open, close or change. Also off with the system's reduced motion setting |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | Render inline Markdown (`code`, bold, italic, strikethrough, links) in graph commit subjects |
+| `gitGraphPlus.showCommitBody`          | `false`       | Show the start of the message body after the subject in the graph, dimmed, where the row has room |
 | `gitGraphPlus.commitMessageLinks`      | `[]`          | Custom `{ pattern, url }` regex rules that turn commit-message text into clickable links |
 | `gitGraphPlus.autoDetectRepoLinks`     | `true`        | Auto-link `#123` and `!123` to issues and pull/merge requests of the remote in `repoLinkRemote` (GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Gitee, hosts containing `gitlab`, `gitea` or `forgejo`, or `repoLinkHosts`) |
 | `gitGraphPlus.repoLinkHosts`           | `{}`          | Map self-hosted hosts to `github`, `gitlab`, `gitea` (also for Forgejo) or `bitbucket` (Data Center) so `#123` is auto-linked there, e.g. `{ "lab.company.com": "gitlab" }` |

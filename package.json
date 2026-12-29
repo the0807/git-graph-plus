@@ -1136,6 +1136,12 @@
             "default": true,
             "markdownDescription": "%config.renderMarkdownInGraph%",
             "order": 8
+          },
+          "gitGraphPlus.showCommitBody": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%config.showCommitBody%",
+            "order": 9
           }
         }
       },

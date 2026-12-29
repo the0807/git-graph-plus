@@ -294,6 +294,7 @@ export type ExtensionMessage =
   | { type: 'setShowSignatureStatus'; payload: { enabled: boolean } }
   | { type: 'setAnimations'; payload: { enabled: boolean } }
   | { type: 'setRenderMarkdownInGraph'; payload: { enabled: boolean } }
+  | { type: 'setShowCommitBody'; payload: { enabled: boolean } }
   | { type: 'setDoubleClickCheckout'; payload: { commitRow: boolean; refBadge: boolean } }
   | { type: 'setAvatarMode'; payload: { mode: AvatarMode } }
   | { type: 'setDateFormat'; payload: DateFormatSettings }

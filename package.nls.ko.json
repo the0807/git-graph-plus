@@ -107,6 +107,7 @@
   "config.interactiveRebase.mode.enum.ui": "내장 그래픽 interactive rebase 에디터를 엽니다",
   "config.interactiveRebase.mode.enum.classic": "설정된 Git 에디터로 통합 터미널에서 git rebase -i를 실행합니다",
   "config.renderMarkdownInGraph": "그래프의 commit 제목에서 인라인 Markdown(`` `code` ``, `**bold**`, `_italic_`, `~~strikethrough~~`, `[links](https://...)`)을 렌더링합니다. Commit 상세 패널은 이 설정과 관계없이 전체 메시지를 Markdown으로 렌더링합니다.",
+  "config.showCommitBody": "그래프에서 commit 제목 뒤에 메시지 본문의 앞부분을 흐리게 표시합니다. 행에 남는 자리만큼만 보여줍니다. 본문의 인라인 Markdown은 `#gitGraphPlus.renderMarkdownInGraph#` 설정을 따릅니다.",
   "config.defaults.push.force": "⚠️ `with-lease`/`force`는 리모트 히스토리를 덮어쓸 수 있는 force push를 미리 선택합니다.",
   "config.defaults.push.setUpstream": "아직 upstream이 없으면 push한 브랜치를 upstream으로 설정합니다(`-u`).",
   "config.defaults.push.allTags": "모든 태그도 push합니다 (`--tags`).",

@@ -656,6 +656,21 @@ describe('CommitGraph avatars', () => {
   });
 });
 
+describe('CommitGraph message body', () => {
+  afterEach(() => { uiStore.showCommitBody = false; });
+
+  it('follows the subject only with its setting on, and only where there is one', async () => {
+    commitStore.setData(makeGraphData([{ ...makeCommit('h1', 'first'), body: 'Why it is **so**.' }, makeCommit('h2', 'second')]));
+    const { container } = renderCommitGraph();
+    await tick();
+    const bodies = () => [...container.querySelectorAll('.commit-subject + .commit-body')].map(b => b.textContent);
+    expect(bodies()).toEqual([]);
+    uiStore.showCommitBody = true;
+    await tick();
+    expect(bodies()).toEqual(['Why it is so.']);
+  });
+});
+
 describe('CommitGraph ref badges', () => {
   afterEach(() => { branchStore.branches = []; branchStore.remotes = []; });
 

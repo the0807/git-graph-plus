@@ -51,6 +51,9 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
     case 'setRenderMarkdownInGraph':
       uiStore.renderMarkdownInGraph = msg.payload.enabled;
       return true;
+    case 'setShowCommitBody':
+      uiStore.showCommitBody = msg.payload.enabled;
+      return true;
     case 'setAnimations':
       uiStore.animations = msg.payload.enabled;
       return true;

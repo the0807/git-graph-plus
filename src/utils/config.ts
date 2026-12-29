@@ -90,6 +90,11 @@ export function readRenderMarkdownInGraph(): boolean {
   return cfg().get<boolean>('renderMarkdownInGraph', true) !== false;
 }
 
+/** gitGraphPlus.showCommitBody: the start of the message body after graph subjects (default off). */
+export function readShowCommitBody(): boolean {
+  return cfg().get<boolean>('showCommitBody', false) === true;
+}
+
 /** gitGraphPlus.showSignatureStatus: show signature icons in the graph (default on). */
 export function readShowSignatureStatus(): boolean {
   return cfg().get<boolean>('showSignatureStatus', true) !== false;
