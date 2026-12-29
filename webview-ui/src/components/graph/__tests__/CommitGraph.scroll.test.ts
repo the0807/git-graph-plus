@@ -350,7 +350,7 @@ describe('CommitGraph while its rows change', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       return new DOMRect(0, this.matches('.scroll-content') ? -graph.scrollTop : 0, 0, 0);
     });
-    const dots = () => pinned()!.querySelectorAll('circle').length;
+    const dots = () => pinned()!.querySelectorAll('.graph-node').length;
     graph.scrollTop = 1215;
     await fireEvent.scroll(graph);
     await new Promise<void>(r => requestAnimationFrame(() => r()));

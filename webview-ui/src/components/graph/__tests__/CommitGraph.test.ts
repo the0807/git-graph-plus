@@ -298,6 +298,34 @@ describe('CommitGraph smoke', () => {
 });
 
 describe('CommitGraph graph line style', () => {
+  it('leaves a visible gap between every kind of node and the connecting lines', async () => {
+    const commits = ['default', 'head', 'merge', 'fold', 'unreachable', 'uncommitted'].map((kind, i) => makeCommit(`h${i}`, kind));
+    const data = makeGraphData(commits);
+    commitStore.setData({
+      ...data,
+      dots: [
+        { ...data.dots![0], type: 'default' },
+        { ...data.dots![1], type: 'head' },
+        { ...data.dots![2], type: 'merge' },
+        { ...data.dots![3], type: 'merge', fold: 'expanded' },
+        { ...data.dots![4], unreachable: true },
+        { ...data.dots![5], uncommitted: true },
+      ],
+    });
+    const { container } = renderCommitGraph();
+    await tick();
+
+    const halos = [...container.querySelectorAll<SVGCircleElement>('.graph-lines .node-halo')];
+    const nodes = [...container.querySelectorAll<SVGCircleElement>('.graph-lines .graph-node')];
+    expect(halos).toHaveLength(commits.length);
+    expect(nodes).toHaveLength(commits.length);
+    halos.forEach((halo, i) => {
+      expect(halo.getAttribute('fill')).toBe('var(--bg-primary, #1e1e1e)');
+      expect(Number(halo.getAttribute('r'))).toBeGreaterThan(Number(nodes[i].getAttribute('r')));
+      expect(halo.nextElementSibling).toBe(nodes[i]);
+    });
+  });
+
   it('renders straight right-angled elbows (L only, no Q/C) when graphStyle is angular', async () => {
     uiStore.graphStyle = 'angular';
     commitStore.setData(makeStyledGraphData());

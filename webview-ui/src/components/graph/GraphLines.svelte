@@ -85,11 +85,17 @@
     {@const dotColor = dot.unreachable ? UNREACHABLE_COLOR : resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
     {@const dx = laneX(dot.center.x)}
     {@const dy = dot.center.y * rowHeight}
+    {@const nodeRadius = dot.fold ? 6.25
+      : dot.uncommitted || dot.unreachable ? 5.75
+      : dot.type === 'head' ? 6
+      : dot.type === 'merge' ? 4.75
+      : 4}
+    <circle class="node-halo" cx={dx} cy={dy} r={scaled(nodeRadius + 1.5)} fill="var(--bg-primary, #1e1e1e)" />
     {#if dot.uncommitted}
-      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
+      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
     {:else if dot.fold}
       <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->
-      <circle cx={dx} cy={dy} r={scaled(5.5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
+      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5.5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
       <path
         class="fold-chevron"
         d={dot.fold === 'collapsed'
@@ -99,14 +105,14 @@
       />
     {:else if dot.unreachable}
       <!-- Reflog-only commit (#64): same dashed gray ring as the uncommitted node -->
-      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
+      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
     {:else if dot.type === 'head'}
-      <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(2)} />
+      <circle class="graph-node" cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(2)} />
     {:else if dot.type === 'merge'}
-      <circle cx={dx} cy={dy} r={scaled(4)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
+      <circle class="graph-node" cx={dx} cy={dy} r={scaled(4)} fill="var(--bg-primary, #1e1e1e)" stroke={dotColor} stroke-width={scaled(1.5)} />
       <circle cx={dx} cy={dy} r={scaled(2)} fill={dotColor} />
     {:else}
-      <circle cx={dx} cy={dy} r={scaled(4)} fill={dotColor} />
+      <circle class="graph-node" cx={dx} cy={dy} r={scaled(4)} fill={dotColor} />
     {/if}
     {#if dot.pinned}
       <!-- Above the node, whose own shape says HEAD, merge or fold -->
