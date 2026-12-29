@@ -42,11 +42,11 @@ export interface CommitMenuContext {
   setMergeCollapsed(hash: string, collapsed: boolean): void;
 }
 
-/** "Compare to Local": show `hash` against the working tree, leaving any
+/** "Compare with Working Tree": show `hash` against the working tree, leaving any
  *  selection or comparison that was showing. */
-function compareToLocalItem(hash: string): MenuAction {
+function compareToWorkingItem(hash: string): MenuAction {
   return {
-    label: t('graph.compareToLocal'),
+    label: t('graph.compareToWorking'),
     action: () => {
       uiStore.exitMultiSelect();
       uiStore.comparing = true;
@@ -198,7 +198,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     if (modifyOps.length > 0) groups.push(modifyOps);
 
     // ── Compare / Multi-select ──
-    const compareGroup: MenuAction[] = [compareToLocalItem(commit.hash)];
+    const compareGroup: MenuAction[] = [compareToWorkingItem(commit.hash)];
     // Multi-select is driven by Shift/Cmd-click in the graph; while armed, the
     // single-commit menu still offers adding this commit or clearing the set.
     if (uiStore.multiSelectArmed) {
@@ -226,7 +226,7 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     groups.push(compareGroup);
   } else {
     // ── Stash: compare to working ──
-    groups.push([compareToLocalItem(commit.hash)]);
+    groups.push([compareToWorkingItem(commit.hash)]);
   }
 
   // ── Merge folding (#95) ── this merge, then all merges. A pinned

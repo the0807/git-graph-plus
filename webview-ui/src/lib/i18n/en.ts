@@ -172,7 +172,7 @@ export const en = {
   'graph.commitSquash': 'Create Squash Commit',
   'graph.commitAmendFixup': 'Create Amend Commit',
   'graph.savePatch': 'Save as Patch',
-  'graph.compareToLocal': 'Compare to Local Changes',
+  'graph.compareToWorking': 'Compare with Working Tree',
   'graph.viewChanges': 'View Changes',
   'graph.hideChanges': 'Hide Changes',
   'graph.copy': 'Copy',

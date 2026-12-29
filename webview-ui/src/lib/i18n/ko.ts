@@ -174,7 +174,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.commitSquash': 'Squash Commit 생성',
   'graph.commitAmendFixup': 'Amend Commit 생성',
   'graph.savePatch': 'Patch로 저장',
-  'graph.compareToLocal': '로컬 변경 사항과 비교',
+  'graph.compareToWorking': 'Working Tree와 비교',
   'graph.viewChanges': '변경 사항 보기',
   'graph.hideChanges': '변경 사항 닫기',
   'graph.copy': '복사',

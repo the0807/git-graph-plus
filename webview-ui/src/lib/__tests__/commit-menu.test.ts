@@ -129,7 +129,7 @@ describe('buildCommitMenuGroups', () => {
       'Checkout', 'Cherry-pick',
       "Rebase 'main' to Here",
       "Reset 'main' to Here",
-      'Compare to Local Changes',
+      'Compare with Working Tree',
       'Save as Patch', 'Copy',
     ]);
     expect(under(commit({ unreachable: true }), ctx(), 'Copy')).toEqual(['Copy Commit SHA', 'Copy Short SHA', 'Copy Commit Info']);
@@ -153,7 +153,7 @@ describe('buildCommitMenuGroups', () => {
 
   it('gives a stash only compare and copy items', () => {
     const l = labels(commit({ refs: [{ type: 'stash', name: 'stash@{0}' }] }), ctx());
-    expect(l[0]).toBe('Compare to Local Changes');
+    expect(l[0]).toBe('Compare with Working Tree');
     expect(l).not.toContain('Save as Patch');
     expect(l).not.toContain('Checkout');
   });
@@ -161,7 +161,7 @@ describe('buildCommitMenuGroups', () => {
   it('leaves a multi-selection when a stash is compared to local, as a commit does', () => {
     uiStore.selectCommit('c9');
     uiStore.modifierSelect('c8', { range: false, orderedHashes: ['c9', 'c8'] });
-    item(commit({ refs: [{ type: 'stash', name: 'stash@{0}' }] }), ctx(), 'Compare to Local Changes').action();
+    item(commit({ refs: [{ type: 'stash', name: 'stash@{0}' }] }), ctx(), 'Compare with Working Tree').action();
     expect(uiStore.multiSelectArmed).toBe(false);
     expect(uiStore.selectedCommitHashes).toEqual([]);
     expect(uiStore).toMatchObject({ comparing: true, compareRef1: 'c1', compareRef2: null });

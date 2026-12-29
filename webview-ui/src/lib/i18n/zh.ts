@@ -174,7 +174,7 @@ export const zh: Record<I18nKey, string> = {
   'graph.commitSquash': '创建 squash commit',
   'graph.commitAmendFixup': '创建 amend commit',
   'graph.savePatch': '另存为 Patch',
-  'graph.compareToLocal': '与本地更改比较',
+  'graph.compareToWorking': '与工作区比较',
   'graph.viewChanges': '查看更改',
   'graph.hideChanges': '关闭更改',
   'graph.copy': '复制',
