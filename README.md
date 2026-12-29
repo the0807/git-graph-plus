@@ -59,6 +59,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Keyboard Navigation** | Move the graph selection with arrow keys; Ctrl/Cmd jumps to the first parent or newest child, remembering the path back. Ctrl/Cmd+1/2/3/4 switch views, Ctrl/Cmd+F searches, Ctrl/Cmd+R refreshes |
 | **Branch Filter**       | Show only commits reachable from the current branch or one or more selected ones, or filter by local/remote source                     |
 | **Uncommitted Changes** | Shows pending uncommitted changes as a virtual node. Clicking it opens the VS Code SCM view for staging/committing. |
+| **Changes in Worktrees** | Shows the uncommitted changes of the other worktrees above the commit each has checked out. Click to see the files and their diffs, double-click to open the worktree. |
 | **Push Status**         | Blue dot for local-only commits (not pushed), gray dot for remote-only commits (remote ahead)                         |
 
 ### Branch & Tag Management
@@ -285,6 +286,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.initialCommitCount`      | `200`         | Commits loaded on first render / refresh (lower = faster in huge repos) |
 | `gitGraphPlus.autoLoadHistory`         | `true`        | Load more commits or pipelines automatically when scrolling near the bottom of the graph, the Pipelines list or the commits in a dialog |
 | `gitGraphPlus.showReflogCommits`       | `false`       | Also show reflog-only commits (e.g. pre-rebase originals), dimmed; also toggled from the graph search bar |
+| `gitGraphPlus.showWorktreeChanges`     | `true`        | Show the uncommitted changes of other worktrees in the graph, read every 5 seconds while it is in view |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | Write/refresh the repo's commit-graph file in the background (the index `git gc` writes) so large histories load ~10x faster; Git 2.37.2+, skips shallow clones and repos that opt out |
 | `gitGraphPlus.commitDetails.defaultTab` | `commit`     | Tab the commit details panel opens on; selecting another commit keeps the tab you are on (`commit`, `changes`) |
 | `gitGraphPlus.commitDetails.layout`    | `tabs`       | Commit details layout: `tabs`, or `combined` to show the details beside the changed files and open a diff in the editor on click |

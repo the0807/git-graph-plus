@@ -9,6 +9,9 @@ import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { stashRef } from '../../git/ref-names';
 import { hostActions } from '../../host/host-actions';
+import { isWorktreeRow, rowOfIndexRef } from '../../git/uncommitted';
+import type { PanelContext } from './context';
+import type { EditorHost } from '../open-in-editor';
 
 /** The commit details panel: file lists, diffs, opening files and diffs in the editor, patches, signatures. */
 /** Tell the view that waits for this read when it fails. The error is still
@@ -22,16 +25,24 @@ async function orElse<T>(read: Promise<T>, onFail: () => void): Promise<T> {
   }
 }
 
+/** Where the files of `row` are: another worktree, or the open one without a row. */
+const placeOf = (ctx: PanelContext, row: string | undefined): EditorHost =>
+  row !== undefined && isWorktreeRow(row) ? ctx.worktreeChanges.place(row) : ctx;
+
 export const detailsHandlers = {
   getCommitDiff: async (ctx, message) => {
     // Guard against rapid clicks on different commits: only the most
     // recently requested file list is delivered to the webview.
     const ticket = ctx.sequences.commitFiles.issue();
-    const commitFiles = await ctx.gitService.showCommitFiles(message.payload.hash);
+    const { hash } = message.payload;
+    ctx.worktreeChanges.onViewed(hash);
+    const commitFiles = isWorktreeRow(hash)
+      ? (await ctx.worktreeChanges.place(hash).gitService.uncommittedChanges()).files
+      : await ctx.gitService.showCommitFiles(hash);
     if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({
       type: 'commitDiffData',
-      payload: { hash: message.payload.hash, files: commitFiles },
+      payload: { hash, files: commitFiles },
     });
   },
 
@@ -41,12 +52,15 @@ export const detailsHandlers = {
 
   getFileDiff: async (ctx, message) => {
     const ticket = ctx.sequences.fileDiff.issue();
-    const { hash, file, oldPath } = message.payload;
-    const diffs = await orElse(ctx.gitService.showCommitDiff(hash, file, oldPath), () => {
-      if (ctx.sequences.fileDiff.isCurrent(ticket)) ctx.post({ type: 'fileDiffData', payload: { hash, file, diff: null, failed: true } });
+    const { hash, file, oldPath, staged } = message.payload;
+    const read = isWorktreeRow(hash)
+      ? ctx.worktreeChanges.place(hash).gitService.uncommittedFileDiff(file, staged === true, oldPath)
+      : ctx.gitService.showCommitDiff(hash, file, oldPath);
+    const diffs = await orElse(read, () => {
+      if (ctx.sequences.fileDiff.isCurrent(ticket)) ctx.post({ type: 'fileDiffData', payload: { hash, file, staged, diff: null, failed: true } });
     });
     if (!ctx.sequences.fileDiff.isCurrent(ticket)) return;
-    ctx.post({ type: 'fileDiffData', payload: { hash, file, diff: diffForFile(diffs, file) } });
+    ctx.post({ type: 'fileDiffData', payload: { hash, file, staged, diff: diffForFile(diffs, file) } });
   },
 
   // A 3+ commit selection: the file list now, each file's per-commit
@@ -78,8 +92,9 @@ export const detailsHandlers = {
   },
 
   openDiff: async (ctx, message) => {
-    const { file, oldPath, ref1, ref2, commitHash } = message.payload;
-    if (ref1 && ref2) await hostActions().openDiff(ctx, { file, oldPath, from: ref1, to: ref2 });
+    const { file, oldPath, staged, ref1, ref2, commitHash } = message.payload;
+    if (commitHash && isWorktreeRow(commitHash)) await hostActions().openDiff(ctx, { file, oldPath, worktree: ctx.worktreeChanges.place(commitHash), staged: staged === true });
+    else if (ref1 && ref2) await hostActions().openDiff(ctx, { file, oldPath, from: ref1, to: ref2 });
     else if (commitHash) await hostActions().openDiff(ctx, { file, oldPath, commitHash });
   },
 
@@ -90,10 +105,12 @@ export const detailsHandlers = {
     // with no difftool configured, or only a terminal one, it launches nothing.
     try {
       const file = ctx.assertSafeArgPath(message.payload.file, 'openExternalDiff');
-      ctx.resolveRepoRelativePath(file, 'openExternalDiff');
       const { target, oldPath } = message.payload;
-      if (oldPath) ctx.resolveRepoRelativePath(oldPath, 'openExternalDiff');
-      const outcome = await ctx.gitService.openExternalDiff(target, file, oldPath);
+      const inWorktree = 'hash' in target && isWorktreeRow(target.hash);
+      const place = placeOf(ctx, inWorktree ? target.hash : undefined);
+      place.resolveRepoRelativePath(file, 'openExternalDiff');
+      if (oldPath) place.resolveRepoRelativePath(oldPath, 'openExternalDiff');
+      const outcome = await place.gitService.openExternalDiff(inWorktree ? { staged: message.payload.staged === true } : target, file, oldPath);
       if (outcome === 'none') {
         void vscode.window.showWarningMessage(t('externalDiffToolNotConfigured'));
       } else if (outcome === 'terminal') {
@@ -111,7 +128,9 @@ export const detailsHandlers = {
   },
 
   openFile: async (ctx, message) => {
-    await hostActions().openFile(ctx, message.payload.file, message.payload.ref);
+    const { file, ref } = message.payload;
+    if (ref !== undefined && isWorktreeRow(ref)) await hostActions().openFile(ctx.worktreeChanges.place(ref), file);
+    else await hostActions().openFile(ctx, file, ref);
   },
 
   openPreview: async (ctx, message) => {
@@ -119,7 +138,7 @@ export const detailsHandlers = {
   },
 
   revealInExplorer: async (ctx, message) => {
-    const fullPath = ctx.resolveRepoRelativePath(message.payload.file, 'revealInExplorer');
+    const fullPath = placeOf(ctx, message.payload.row).resolveRepoRelativePath(message.payload.file, 'revealInExplorer');
     // The file managers do nothing for a path that isn't there, such as a file of another branch.
     if (!await currentRepoHost().exists(fullPath)) {
       void vscode.window.showWarningMessage(t('fileNotInWorkingTree', message.payload.file));
@@ -129,7 +148,7 @@ export const detailsHandlers = {
   },
 
   copyFilePath: async (ctx, message) => {
-    const fullPath = ctx.resolveRepoRelativePath(message.payload.file, 'copyFilePath');
+    const fullPath = placeOf(ctx, message.payload.row).resolveRepoRelativePath(message.payload.file, 'copyFilePath');
     await vscode.env.clipboard.writeText(fullPath);
     ctx.postOperationComplete('copied');
     // Still of use, but nothing is there to open.
@@ -239,8 +258,11 @@ export const detailsHandlers = {
 
     try {
       let base64: string;
-      if (ref === 'working') {
-        const fullPath = ctx.resolveRepoRelativePath(filePath, 'getImageAtRef');
+      const indexOf = rowOfIndexRef(ref);
+      if (indexOf !== null) {
+        base64 = await ctx.worktreeChanges.place(indexOf).gitService.getImageBase64('', filePath);
+      } else if (ref === 'working' || isWorktreeRow(ref)) {
+        const fullPath = placeOf(ctx, ref).resolveRepoRelativePath(filePath, 'getImageAtRef');
         // Same cap as an image read from git: a huge file isn't shipped to the webview.
         const { repoHost } = ctx.gitService;
         const size = (await repoHost.stat(fullPath))?.size;

@@ -9,12 +9,25 @@ import { uiStore } from './stores/ui.svelte';
 import { getVsCodeApi } from './vscode-api';
 
 /** Reveal and copy-path items that end every file menu. */
-function pathMenuItems(path: string): MenuAction[] {
+function pathMenuItems(path: string, row?: string): MenuAction[] {
   const vscode = getVsCodeApi();
   return [
-    { label: t('file.revealInExplorer'), action: () => vscode.postMessage({ type: 'revealInExplorer', payload: { file: path } }) },
-    { label: t('file.copyPath'), action: () => vscode.postMessage({ type: 'copyFilePath', payload: { file: path } }) },
+    { label: t('file.revealInExplorer'), action: () => vscode.postMessage({ type: 'revealInExplorer', payload: { file: path, row } }) },
+    { label: t('file.copyPath'), action: () => vscode.postMessage({ type: 'copyFilePath', payload: { file: path, row } }) },
     { label: t('file.copyRelativePath'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: path } }) },
+  ];
+}
+
+/** The menu of a file changed in another worktree, whose row in the graph is
+ *  `row`: what reads it there. */
+export function buildWorktreeFileMenu(path: string, { row, oldPath, staged, openDiff }: { row: string; oldPath?: string; staged?: boolean; openDiff: () => void }): MenuItem[] {
+  const vscode = getVsCodeApi();
+  return [
+    { label: t('file.open'), action: () => vscode.postMessage({ type: 'openFile', payload: { file: path, ref: row } }) },
+    { label: t('file.openChanges'), action: openDiff },
+    { label: t('file.openExternalDiff'), action: () => vscode.postMessage({ type: 'openExternalDiff', payload: { file: path, oldPath, staged, target: { hash: row } } }) },
+    MENU_SEPARATOR,
+    ...pathMenuItems(path, row),
   ];
 }
 

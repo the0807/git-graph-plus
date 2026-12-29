@@ -3,7 +3,7 @@
   import { slideMark } from '../../lib/actions/slide-mark';
   import { tooltip } from '../../lib/actions/tooltip';
   import { buildDiffLineMenu, type ReverseTarget } from '../../lib/diff-line-menu';
-  import { buildCommitFileMenu, buildCommitFolderMenu } from '../../lib/file-menu';
+  import { buildCommitFileMenu, buildCommitFolderMenu, buildWorktreeFileMenu } from '../../lib/file-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { fileHistoryStore } from '../../lib/stores/file-history.svelte';
@@ -18,6 +18,7 @@
   import { heldValue } from '../../lib/utils/held-value.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { getVsCodeApi } from '../../lib/vscode-api';
+  import { fileKey, STAGED_PREFIX } from '../../../../src/git/uncommitted';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import CommitFilesPanel from './CommitFilesPanel.svelte';
@@ -36,11 +37,17 @@
 
   const vscode = getVsCodeApi();
 
+  /** The other worktree whose changes are shown, where `commit` is its row and no commit. */
+  const worktree = $derived(commit?.uncommitted?.worktree ?? null);
+
   const changes = new CommitChanges(() => commit);
   /** The files as listed: those of the commit before until this one's are read. */
   const listed = heldValue(() => (changes.loaded ? changes.files : null));
-  const tree = new FileTreeState(() => listed.current ?? []);
-  const selection = new CommitFileSelection({ multiple: () => !!commit, order: () => tree.shownFiles(), opensInEditor: () => combined, open: openFileDiff });
+  const tree = new FileTreeState(() => (listed.current ?? []).filter(f => !f.staged));
+  // Only what isn't committed can be staged.
+  const stagedTree = new FileTreeState(() => (listed.current ?? []).filter(f => f.staged), STAGED_PREFIX);
+  const trees = $derived(worktree ? [{ title: t('details.staged'), tree: stagedTree }, { title: t('details.unstaged'), tree }] : [{ tree }]);
+  const selection = new CommitFileSelection({ multiple: () => !!commit && !worktree, order: () => trees.flatMap(each => each.tree.shownFiles()), opensInEditor: () => combined, open: openFileDiff });
   const preview = new CommitPreview();
 
   /** The open context menu; `row` is the file or folder it is about. */
@@ -57,16 +64,17 @@
   // Reversing against the working tree is offered only for a real commit that
   // isn't a stash (stashes offer "restore" instead). Gates every reverse callback
   // passed to FileDiffView and the tree's "Reverse File" action.
-  const canReverse = $derived(!!commit && stashIndex === null);
+  const canReverse = $derived(!!commit && stashIndex === null && !worktree);
 
   const FILES_PANEL_WIDTH = { initial: 300, min: 120, max: 480 };
   let filesPanelWidth = $state(FILES_PANEL_WIDTH.initial);
   // svelte-ignore state_referenced_locally
-  let activeTab = $state<CommitDetailsTab>(commit && stashIndex === null ? uiStore.commitDetailsDefaultTab : 'changes');
+  let activeTab = $state<CommitDetailsTab>(commit && stashIndex === null && !worktree ? uiStore.commitDetailsDefaultTab : 'changes');
   // gitGraphPlus.commitDetails.layout 'combined' (#135): a commit's details sit
   // beside its files with no tabs, and a click opens the file's diff in the
-  // editor. A comparison has no details to show, so it keeps the tabbed view.
-  const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit && !(uiStore.commitDetailFullscreen && uiStore.fullscreenForDiff));
+  // editor. A comparison and the changes of a worktree have no details to
+  // show, so they keep the tabbed view.
+  const combined = $derived(uiStore.commitDetailsLayout === 'combined' && !!commit && !worktree && !(uiStore.commitDetailFullscreen && uiStore.fullscreenForDiff));
 
   const selectedDiff = $derived(changes.diffOf(selection.current));
   const selectedSections = $derived(changes.sectionsOf(selection.current));
@@ -100,7 +108,7 @@
         if (req && sameCommit(req.hash, hash)) {
           activeTab = req.tab;
           uiStore.detailsTabRequest = null;
-        } else if (untrack(() => stashIndex) !== null) {
+        } else if (untrack(() => stashIndex !== null || worktree)) {
           activeTab = 'changes';
         }
       }
@@ -122,13 +130,13 @@
     const file = uiStore.fileDiffRequest;
     if (file === null) return;
     uiStore.fileDiffRequest = null;
-    if (changes.files.some(f => f.path === file)) showDiffOf(file);
+    if (changes.has(file)) showDiffOf(file);
   });
 
   // Opened for its diff, but of no file in particular (a stash).
   $effect(() => {
     if (!uiStore.commitDetailFullscreen || !uiStore.fullscreenForDiff || changes.files.length === 0) return;
-    untrack(() => { if (selection.current === null) showDiffOf(changes.files[0].path); });
+    untrack(() => { if (selection.current === null) showDiffOf(fileKey(changes.files[0])); });
   });
 
   /** The file whose history the graph marks, as the commit shown calls it. */
@@ -137,7 +145,7 @@
   // Stepping through a file's history shows what each commit did to it.
   $effect(() => {
     const file = historyFile;
-    if (file === null || !changes.files.some(f => f.path === file)) return;
+    if (file === null || !changes.has(file)) return;
     untrack(() => showDiffOf(file));
   });
 
@@ -172,6 +180,13 @@
   $effect(() => { if (selection.current) changes.requestCompareDiff(selection.current); });
   $effect(() => { if (selection.current) changes.requestSections(selection.current); });
 
+  // A file of a worktree can be put back or committed there meanwhile. It is
+  // shown until the user asks for the new state (changes.outdated).
+  $effect(() => {
+    const file = selection.current;
+    if (worktree && file && changes.loaded && !changes.diffOf(file) && !changes.has(file)) selection.select(null);
+  });
+
   // Mirror the local file selection into the store so the global Esc handler can
   // tell whether a file is selected. Cleared on unmount so a closed panel never
   // leaves the flag stuck on. The file whose history is shown counts as none:
@@ -200,15 +215,17 @@
 
   // Auto-expand all directories when files change
   $effect(() => {
-    if (changes.files.length > 0) tree.expandAll();
+    if (changes.files.length === 0) return;
+    tree.expandAll();
+    stagedTree.expandAll();
   });
 
   /** Open a changed file's diff in the editor, for whatever this view shows:
    *  a commit, a comparison of two refs, a ref against the working tree. */
-  function openFileDiff(path: string) {
-    const oldPath = changes.oldPathOf(path);
+  function openFileDiff(key: string) {
+    const { path, oldPath, staged } = changes.fileOf(key);
     if (commit) {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, commitHash: commit.hash } });
+      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, staged, commitHash: commit.hash } });
     } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
       vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } });
     } else if (uiStore.comparing && uiStore.compareRef1) {
@@ -251,9 +268,10 @@
     };
   }
 
-  function openFileMenu(e: MouseEvent, path: string) {
+  function openFileMenu(e: MouseEvent, key: string) {
     e.preventDefault();
-    const items = buildCommitFileMenu(path, {
+    const { path, oldPath, staged } = changes.fileOf(key);
+    const items = commit && worktree ? buildWorktreeFileMenu(path, { row: commit.hash, oldPath, staged, openDiff: () => openFileDiff(key) }) : buildCommitFileMenu(path, {
       commit,
       stashIndex,
       canReverse,
@@ -264,12 +282,12 @@
       openDiff: openFileDiff,
       reverseFile: (hash, file) => postReverse({ commitHash: hash, file }),
     });
-    menu = { x: e.clientX, y: e.clientY, items, row: path };
+    menu = { x: e.clientX, y: e.clientY, items, row: key };
   }
 
   function openFolderMenu(e: MouseEvent, node: FileTreeNode) {
     e.preventDefault();
-    if (!commit) return;
+    if (!commit || worktree) return;
     menu = { x: e.clientX, y: e.clientY, items: buildCommitFolderMenu(node.path, commit, stashIndex), row: node.path };
   }
 </script>
@@ -278,11 +296,11 @@
   <CommitFilesPanel
     {changes}
     files={listed.current}
-    {tree}
+    {trees}
     {selection}
     width={filesPanelWidth}
     {combined}
-    canSelectFolders={!!commit}
+    canSelectFolders={!!commit && !worktree}
     menuRow={menu?.row ?? null}
     onOpenDiff={openFileDiff}
     onSortMenu={openSortMenu}
@@ -297,7 +315,7 @@
     {#if combined}
       <span class="top-title">{t('details.commit')}</span>
     {:else}
-      {#if commit}
+      {#if commit && !worktree}
         <button class="top-tab" class:active={activeTab === 'commit'} aria-pressed={activeTab === 'commit'} onclick={() => { activeTab = 'commit'; }}>
           {t('details.commit')}
         </button>
@@ -307,6 +325,11 @@
       </button>
     {/if}
     <div class="tabs-actions">
+      {#if worktree}
+        <button class="tab-action-btn icon-btn" aria-label={t('graph.openWorktree')} use:tooltip={t('graph.openWorktree')} onclick={() => vscode.postMessage({ type: 'openWorktreeInNewWindow', payload: { path: worktree.path } })}>
+          <i class="codicon codicon-folder-opened"></i>
+        </button>
+      {/if}
       <button class="tab-action-btn icon-btn" aria-label={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} use:tooltip={uiStore.commitDetailFullscreen ? t('details.restore') : t('details.fullscreen')} onclick={() => { uiStore.commitDetailFullscreen = !uiStore.commitDetailFullscreen; uiStore.fullscreenForDiff = false; }}>
         <i class="codicon {uiStore.commitDetailFullscreen ? 'codicon-chevron-down' : 'codicon-chevron-up'}"></i>
       </button>
@@ -327,7 +350,7 @@
     </div>
 
   <!-- Commit tab -->
-  {:else if activeTab === 'commit' && commit}
+  {:else if activeTab === 'commit' && commit && !worktree}
     {@const c = commit}
     <div class="commit-tab-content motion-content">
       <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
@@ -356,7 +379,8 @@
       {:else if selectedDiff}
         <FileDiffView
           diff={selectedDiff}
-          commitHash={commit?.hash}
+          commitHash={worktree ? undefined : commit?.hash}
+          worktree={commit && worktree ? { head: worktree.head, row: commit.hash, staged: !!changes.fileOf(selection.current ?? '').staged } : undefined}
           compare={!commit && uiStore.comparing && uiStore.compareRef1 ? { ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } : undefined}
           onReverse={canReverse ? openLineMenu : undefined}
           onReverseHunk={canReverse ? postReverse : undefined}

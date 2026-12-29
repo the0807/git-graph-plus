@@ -1,6 +1,7 @@
 import type { GitService } from '../git/git-service';
 import { windowLog } from '../git/log-window';
 import { moveHead } from '../git/move-head';
+import { changedWorktreeRows } from '../git/worktree-rows';
 import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
 import { logWarning } from '../utils/log';
 import type { ExtensionMessage } from '../utils/message-bus';
@@ -47,6 +48,8 @@ export class GraphLog {
   collapsedMerges = new Set<string>();
   /** Last normal (unpinned) log, so view toggles re-render without git log. */
   rawLog: RawLog | null = null;
+  /** The uncommitted changes of other worktrees, shown among its commits. */
+  private worktreeRows: readonly Commit[] = [];
   /** Layout of the unfiltered rawLog, reused when every view filter is off. */
   private layout: LayoutCache | null = null;
 
@@ -63,6 +66,7 @@ export class GraphLog {
     this.collapsedMerges.clear();
     this.rawLog = null;
     this.layout = null;
+    this.worktreeRows = [];
   }
 
   /** The filters and view state, for the next panel. */
@@ -176,7 +180,7 @@ export class GraphLog {
   }
 
   private view(): GraphView {
-    return { collapsed: this.collapsedMerges, simplify: this.simplify, pinnedBranches: this.host.pinnedBranches };
+    return { collapsed: this.collapsedMerges, simplify: this.simplify, pinnedBranches: this.host.pinnedBranches, worktreeRows: this.worktreeRows };
   }
 
   /** Re-render the last log with the current view state (no git call). */
@@ -187,6 +191,25 @@ export class GraphLog {
       type: 'logData',
       payload: this.payload(raw.commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit, true),
     });
+  }
+
+  /** Take the rows of other worktrees, for the next log that is posted. */
+  setWorktreeRows(rows: readonly Commit[]): void {
+    this.worktreeRows = rows;
+  }
+
+  /** Show what changed in the rows of other worktrees. */
+  showWorktreeRows(rows: readonly Commit[]): void {
+    const changed = changedWorktreeRows(this.worktreeRows, rows);
+    this.worktreeRows = rows;
+    const raw = this.rawLog;
+    if (!raw) return;
+    if (changed) {
+      for (const row of changed) this.host.post({ type: 'uncommittedRow', payload: { row } });
+      return;
+    }
+    const logData = this.payload(raw.commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit, true);
+    this.host.post({ type: 'worktreeRows', payload: { logData } });
   }
 
   /** Show a checkout of `ref` in the loaded log at once, where that is all it

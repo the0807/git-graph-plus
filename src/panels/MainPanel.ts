@@ -30,6 +30,7 @@ import { PanelRepos } from './panel-repos';
 import { WaitingRequests, type PanelRequests, type RevealRequest } from './panel-requests';
 import { panelStorage } from './panel-storage';
 import { PanelAppearance } from './panel-appearance';
+import { PanelWorktreeChanges } from './panel-worktree-changes';
 import { t } from '../utils/l10n';
 import { HOST_FEATURES, WEBVIEW_SETTINGS, changedWebviewSettings } from './webview-settings';
 import { runInBackground } from '../utils/background';
@@ -83,6 +84,7 @@ export class MainPanel {
   readonly conflicts: ConflictView;
   readonly predictions: ConflictPredictions;
   readonly pipelines: PanelPipelines;
+  readonly worktreeChanges: PanelWorktreeChanges;
   private readonly refresh: PanelRefresh;
   private readonly linkRules: PanelLinkRules;
   /** The files of the conflict on screen. Set here rather than in `conflicts`,
@@ -139,7 +141,7 @@ export class MainPanel {
     return assertSafeArgPathUtil(p, op);
   }
 
-  private createGitService(repoPath: string): GitService {
+  createGitService(repoPath: string): GitService {
     const svc = createGitService(repoPath);
     svc.setWarningHandler(() => {
       // A non-fatal git failure (stash log, uncommitted status, remote list...)
@@ -193,7 +195,11 @@ export class MainPanel {
     this.refresh = new PanelRefresh(this);
     this.linkRules = new PanelLinkRules(this);
     this.pipelines = new PanelPipelines(this);
-    this.disposables.push(this.pipelines, panel.onDidChangeViewState(() => this.pipelines.onVisibility()));
+    this.worktreeChanges = new PanelWorktreeChanges(this);
+    this.disposables.push(this.pipelines, this.worktreeChanges, panel.onDidChangeViewState(() => {
+      this.pipelines.onVisibility();
+      this.worktreeChanges.onVisibility();
+    }));
 
     this.repoWatcher = this.createRepoWatcher(repoPath);
     this.disposables.push(this.repoWatcher);
@@ -238,17 +244,18 @@ export class MainPanel {
     }
     for (const reaction of configReactions(key => e.affectsConfiguration(key))) {
       switch (reaction) {
-        case 'autoRefresh': this.repoWatcher.enabled = readAutoRefresh(); break;
+        case 'autoRefresh': this.repoWatcher.enabled = readAutoRefresh(); this.worktreeChanges.onSettingChanged(); break;
         case 'locale': this.post({ type: 'setLocale', payload: { locale: resolveLocale() } }); break;
         case 'refresh': runInBackground(this.refreshAll(), 'refresh'); break;
         case 'commitLinkRules': runInBackground(this.linkRules.post(), 'commit link rules'); break;
         case 'pipelines': this.pipelines.onSettingChanged(); break;
+        case 'worktreeChanges': this.worktreeChanges.onSettingChanged(); break;
         case 'treeSettings': this.appearance.postTreeSettings(); break;
         case 'syntaxTheme': runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load'); break;
         case 'fileIconTheme': runInBackground(this.appearance.postFileIconTheme(), 'file icon theme load'); break;
-        case 'timeout': this.gitService.setDefaultTimeout(readTimeoutMs()); break;
+        case 'timeout': this.gitService.setDefaultTimeout(readTimeoutMs()); this.worktreeChanges.forgetServices(); break;
         // Applies to the next diff the user opens.
-        case 'diffEncoding': this.gitService.setFallbackEncoding(readDiffEncoding(this.repoPath)); break;
+        case 'diffEncoding': this.gitService.setFallbackEncoding(readDiffEncoding(this.repoPath)); this.worktreeChanges.forgetServices(); break;
       }
     }
   }
@@ -359,6 +366,7 @@ export class MainPanel {
     this.conflicts.reset();
     this.graph.reset();
     this.pipelines.reset();
+    this.worktreeChanges.reset();
 
     const oldWatcher = this.repoWatcher;
     oldWatcher.dispose();

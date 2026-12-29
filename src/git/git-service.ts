@@ -298,6 +298,7 @@ export class GitService {
   ignoredPaths(...args: Parameters<GitStatus['ignoredPaths']>): ReturnType<GitStatus['ignoredPaths']> { return this.status.ignoredPaths(...args); }
   isDirty(...args: Parameters<GitStatus['isDirty']>): ReturnType<GitStatus['isDirty']> { return this.status.isDirty(...args); }
   getUncommittedDiff(...args: Parameters<GitStatus['uncommitted']>): ReturnType<GitStatus['uncommitted']> { return this.status.uncommitted(...args); }
+  uncommittedChanges(...args: Parameters<GitStatus['uncommittedChanges']>): ReturnType<GitStatus['uncommittedChanges']> { return this.status.uncommittedChanges(...args); }
   /** Stop sharing the ref reads already in flight (see SharedReads). */
   invalidateReads(): void { this.sharedReads.invalidate(); }
 
@@ -366,8 +367,10 @@ export class GitService {
   multiCommitFiles(...args: Parameters<MultiCommitDiff['multiCommitFiles']>): ReturnType<MultiCommitDiff['multiCommitFiles']> { return this.diffs.multi.multiCommitFiles(...args); }
   multiCommitFileSections(...args: Parameters<MultiCommitDiff['multiCommitFileSections']>): ReturnType<MultiCommitDiff['multiCommitFileSections']> { return this.diffs.multi.multiCommitFileSections(...args); }
   diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
+  uncommittedFileDiff(...args: Parameters<GitDiff['uncommittedFileDiff']>): ReturnType<GitDiff['uncommittedFileDiff']> { return this.diffs.uncommittedFileDiff(...args); }
 
   // --- Objects at refs (see GitObjects) ---
+  indexTreeOf(...args: Parameters<GitObjects['indexTreeOf']>): ReturnType<GitObjects['indexTreeOf']> { return this.objects.indexTreeOf(...args); }
   resolveDiffBaseRef(...args: Parameters<GitObjects['resolveDiffBaseRef']>): ReturnType<GitObjects['resolveDiffBaseRef']> { return this.objects.resolveDiffBaseRef(...args); }
   getEmptyTreeRef(...args: Parameters<GitObjects['getEmptyTreeRef']>): ReturnType<GitObjects['getEmptyTreeRef']> { return this.objects.getEmptyTreeRef(...args); }
   fileExistsAtRef(...args: Parameters<GitObjects['fileExistsAtRef']>): ReturnType<GitObjects['fileExistsAtRef']> { return this.objects.fileExistsAtRef(...args); }

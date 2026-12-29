@@ -14,14 +14,12 @@
     links: GraphLinkData[];
     /** On-screen dots, one per rendered row in order. */
     dots: GraphDotData[];
-    /** Index in `dots` of the Uncommitted row's dot, -1 when it isn't rendered. */
-    uncommittedDot: number;
     width: number;
     height: number;
     rowHeight: number;
   }
 
-  let { paths, links, dots, uncommittedDot, width, height, rowHeight }: Props = $props();
+  let { paths, links, dots, width, height, rowHeight }: Props = $props();
 
   // Reflog-only commits (#64): gray rails and the uncommitted node's dashed
   // gray ring, so they read as history no ref holds any more.
@@ -83,11 +81,11 @@
   {/each}
 
   <!-- Dots: commit nodes -->
-  {#each dots as dot, i}
+  {#each dots as dot}
     {@const dotColor = dot.unreachable ? UNREACHABLE_COLOR : resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride)}
     {@const dx = laneX(dot.center.x)}
     {@const dy = dot.center.y * rowHeight}
-    {#if i === uncommittedDot}
+    {#if dot.uncommitted}
       <circle cx={dx} cy={dy} r={scaled(5)} fill="var(--bg-primary, #1e1e1e)" stroke={UNREACHABLE_COLOR} stroke-width={scaled(1.5)} stroke-dasharray={unreachableDash} />
     {:else if dot.fold}
       <!-- Foldable merge (#95): chevron in the circle, › collapsed / ⌄ expanded -->

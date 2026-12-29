@@ -1,6 +1,6 @@
 import type { GitService } from '../git/git-service';
 import { swapUncommittedRow } from '../git/log-window';
-import type { BranchData, BranchInfo, Commit } from '../git/types';
+import type { BranchData, BranchInfo, Commit, WorktreeInfo } from '../git/types';
 import { runInBackground } from '../utils/background';
 import { readInitialCommitCount } from '../utils/config';
 import { logWarning } from '../utils/log';
@@ -20,6 +20,8 @@ export interface RefreshHost {
   suppressWatcher(): void;
   /** The refs a full refresh read, for the sidebar. */
   onRefsRead(data: BranchData): void;
+  /** Their changes are among the rows of the graph. */
+  readonly worktreeChanges: { onWorktrees(worktrees: readonly WorktreeInfo[]): Promise<void> };
 }
 
 /** Reloads the graph and the refs, one pass at a time. */
@@ -108,6 +110,8 @@ export class PanelRefresh {
         const read = await graph.readLog(refreshLimit, remoteFilter, branchFilter,
           () => Promise.all([fetchBranchData(this.host.gitService), readBisectState(this.host.gitService)]));
         const [branchData, bisect] = read.alongside;
+        if (repoGeneration !== this.host.repoToken) return;
+        await this.host.worktreeChanges.onWorktrees(branchData.worktrees);
         if (repoGeneration !== this.host.repoToken) return;
         if (read.current) {
           // Send as single combined message to ensure atomic update

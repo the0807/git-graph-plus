@@ -143,7 +143,7 @@ export function parseRefs(refStr: string, remoteNames?: string[]): Ref[] {
 
 /** One entry of `git status --porcelain -z`: index (x) and work-tree (y)
  *  state letters, the path, and for renames/copies the original path. */
-interface StatusEntry { x: string; y: string; path: string; origPath?: string }
+export interface StatusEntry { x: string; y: string; path: string; origPath?: string }
 
 /**
  * Parse `git status --porcelain -z`. NUL-separated records keep every path
@@ -184,6 +184,22 @@ export function splitStatus(entries: StatusEntry[]): { staged: ChangedFile[]; un
     if (x === '?' && y === '?') unstaged.push({ path, status: isNestedRepo ? 'N' : 'U' });
   }
   return { staged, unstaged };
+}
+
+/**
+ * splitStatus() as one list, the staged files first and marked so. A file with
+ * both kinds of changes is in it twice. A new file counts as added, tracked or
+ * not, and a renamed one says from where.
+ */
+export function uncommittedFiles(entries: readonly StatusEntry[]): ChangedFile[] {
+  const side = (staged: boolean) => entries.flatMap((entry): ChangedFile[] => {
+    const lists = splitStatus([entry]);
+    const letter = staged ? entry.x : entry.y;
+    const renamed = letter === 'R' || letter === 'C' ? { oldPath: entry.origPath } : {};
+    return (staged ? lists.staged : lists.unstaged).map(({ path, status }) =>
+      ({ path, status: letter === '?' && status === 'U' ? 'A' : status, staged, ...renamed }));
+  });
+  return [...side(true), ...side(false)];
 }
 
 /**

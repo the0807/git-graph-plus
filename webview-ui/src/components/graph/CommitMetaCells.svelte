@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+  import { isUncommittedRow } from '../../../../src/git/uncommitted';
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { tooltip } from '../../lib/actions/tooltip';
   import { arrivalFade } from '../../lib/arrival-fade';
@@ -25,13 +25,15 @@
   }
 
   let { commit, statusWidth, tabStop }: Props = $props();
+
+  const isCommit = $derived(!isUncommittedRow(commit.hash));
 </script>
 
 {#if statusWidth > 0}
   <div class="col-status" role="gridcell" style="width: {statusWidth}px;"><GraphPipelineStatus hash={commit.hash} committedAt={commit.committer.date} {tabStop} /></div>
 {/if}
 <div class="col-author" role="gridcell">
-  {#if commit.hash !== UNCOMMITTED_HASH}
+  {#if isCommit}
     <span class="author-id" use:tooltip={personTooltip(commit.author.name, commit.author.email)}>
       {#if avatarStore.enabled}
         <img class="avatar-sm" src={avatarStore.url(commit.author.email)} alt="" use:fadeOnChange={avatarStore.has(commit.author.email)} />
@@ -50,8 +52,8 @@
     {/if}
   {/if}
 </div>
-<div class="col-hash" role="gridcell" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? commit.hash : ''}>{commit.hash !== UNCOMMITTED_HASH ? commit.abbreviatedHash : ''}</div>
-<div class="col-date" role="gridcell" use:tooltip={commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.tooltip(commit.author.date) : ''}>{commit.hash !== UNCOMMITTED_HASH ? dateFormatStore.short(commit.author.date) : ''}</div>
+<div class="col-hash" role="gridcell" use:tooltip={isCommit ? commit.hash : ''}>{isCommit ? commit.abbreviatedHash : ''}</div>
+<div class="col-date" role="gridcell" use:tooltip={isCommit ? dateFormatStore.tooltip(commit.author.date) : ''}>{isCommit ? dateFormatStore.short(commit.author.date) : ''}</div>
 
 <style>
   .col-status { flex-shrink: 0; }

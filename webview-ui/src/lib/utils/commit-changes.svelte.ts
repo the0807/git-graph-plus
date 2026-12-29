@@ -1,9 +1,12 @@
 import { untrack } from 'svelte';
+import { fileKey, isWorktreeRow, STAGED_PREFIX } from '../../../../src/git/uncommitted';
 import type { ChangedFile, Commit, CommitSignature, DiffData, LfsFile, LfsLock, MultiCommitFileCommit } from '../types';
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
 import { shortHash } from './hash-abbrev.svelte';
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 const commitKey = (commits: MultiCommitFileCommit[]): string => commits.map(c => `${c.commit}:${c.oldPath ?? ''}`).join(',');
 
@@ -17,13 +20,23 @@ export class CommitChanges {
   files = $state.raw<ChangedFile[]>([]);
   /** Whether `files` has come; until then, none doesn't mean nothing changed. */
   loaded = $state(false);
-  private diffs = $state.raw<DiffData[]>([]);
+  /** By fileKey, as all here that names a file: the path, but for the changes of a worktree. */
+  private diffs = $state.raw<ReadonlyMap<string, DiffData>>(new Map());
   // A 3+ commit selection: which selected commits changed each file (null
   // outside that mode), and the per-commit diffs of the files opened so far.
   private multiFileCommits = $state.raw<Map<string, MultiCommitFileCommit[]> | null>(null);
   private sectionCache = $state.raw(new Map<string, Array<{ commit: string; diff: DiffData }>>());
   /** The files asked for that got no diff, and whether that was a failure. */
   private withoutDiff = $state.raw<ReadonlyMap<string, { failed: boolean }>>(new Map());
+  /** The files in another worktree go on changing, and the host sends them
+   *  again and again: which time this is, and the one each diff was asked at. */
+  private round = $state(0);
+  private askedAt = new Map<string, number>();
+  /** What is new there: the files, and the open file's diff (null if it has no
+   *  change any more). Both wait for showUpdate(), so that what is being read
+   *  isn't pulled away and the list fits the diff beside it. */
+  private newFiles = $state.raw<ChangedFile[] | null>(null);
+  private newDiff = $state.raw<{ file: string; diff: DiffData | null } | null>(null);
   private lfsFiles = $state.raw<LfsFile[]>([]);
   private lfsLocks = $state.raw<LfsLock[]>([]);
   /** On-demand signature for the selected commit, fetched independently of the
@@ -39,7 +52,10 @@ export class CommitChanges {
     this.files = [];
     this.loaded = false;
     this.withoutDiff = new Map();
-    this.diffs = [];
+    this.diffs = new Map();
+    this.askedAt.clear();
+    this.newFiles = null;
+    this.newDiff = null;
     this.resetMultiCommit();
   }
 
@@ -56,6 +72,8 @@ export class CommitChanges {
     if (!hash) return;
     const vscode = getVsCodeApi();
     vscode.postMessage({ type: 'getCommitDiff', payload: { hash } });
+    // No commit, so there is nothing more to ask.
+    if (isWorktreeRow(hash)) return;
     vscode.postMessage({ type: 'getLfsFiles' });
     vscode.postMessage({ type: 'getCommitSignature', payload: { hash } });
   }
@@ -64,11 +82,53 @@ export class CommitChanges {
    *  rename only when it is given both paths; with the new one alone the file
    *  reads as wholly added. */
   oldPathOf(file: string): string | undefined {
-    return this.files.find(f => f.path === file)?.oldPath;
+    return this.find(file)?.oldPath;
+  }
+
+  private find(key: string): ChangedFile | undefined {
+    return this.files.find(f => fileKey(f) === key);
+  }
+
+  has(key: string): boolean {
+    return this.find(key) !== undefined;
+  }
+
+  /** The file of a key; also one that isn't listed any more. */
+  fileOf(key: string): { path: string; oldPath?: string; staged?: boolean } {
+    const staged = key.startsWith(STAGED_PREFIX) && isWorktreeRow(this.hash);
+    return this.find(key) ?? (staged ? { path: key.slice(STAGED_PREFIX.length), staged } : { path: key });
   }
 
   diffOf(file: string | null): DiffData | null {
-    return this.diffs.find(d => d.file === file) ?? null;
+    return (file !== null && this.diffs.get(file)) || null;
+  }
+
+  /** Whether the worktree has other changes by now than those shown. */
+  get outdated(): boolean {
+    return this.newFiles !== null || this.newDiff !== null;
+  }
+
+  /** Show the worktree as it is now. */
+  showUpdate(): void {
+    const { newFiles, newDiff } = this;
+    this.newFiles = null;
+    this.newDiff = null;
+    if (newFiles) this.files = newFiles;
+    const listed = new Set(this.files.map(fileKey));
+    const diffs = new Map([...this.diffs].filter(([key]) => listed.has(key) && key !== newDiff?.file));
+    if (newDiff?.diff) diffs.set(newDiff.file, newDiff.diff);
+    this.diffs = diffs;
+    if (newDiff && !newDiff.diff) this.setWithoutDiff(newDiff.file, { failed: false });
+  }
+
+  /** Another file of a worktree was opened: the ones before it are read anew
+   *  when they are opened again. */
+  private forgetOthers(file: string): void {
+    const others = [...this.askedAt.keys()].filter(asked => asked !== file);
+    if (others.length === 0) return;
+    for (const other of others) this.askedAt.delete(other);
+    this.diffs = new Map([...this.diffs].filter(([key]) => key === file));
+    if (this.newDiff?.file !== file) this.newDiff = null;
   }
 
   /** What to show in place of a file's diff that isn't there. */
@@ -95,9 +155,19 @@ export class CommitChanges {
 
   /** Ask for a file's diff in the commit, unless it is here already. */
   requestDiff(file: string): void {
-    if (!this.hash || this.diffOf(file)) return;
-    this.setWithoutDiff(file, null);
-    getVsCodeApi().postMessage({ type: 'getFileDiff', payload: { hash: this.hash, file, oldPath: this.oldPathOf(file) } });
+    const { round } = this;
+    if (isWorktreeRow(this.hash)) {
+      untrack(() => this.forgetOthers(file));
+      // Once a look, whatever the answer was: the next one asks again.
+      if (this.askedAt.get(file) === round) return;
+    }
+    const again = this.askedAt.has(file);
+    if (!this.hash || (this.diffOf(file) && this.askedAt.get(file) === round)) return;
+    this.askedAt.set(file, round);
+    // One that is read again stays until the new one is here.
+    if (!again) this.setWithoutDiff(file, null);
+    const { path, oldPath, staged } = untrack(() => this.fileOf(file));
+    getVsCodeApi().postMessage({ type: 'getFileDiff', payload: { hash: this.hash, file: path, oldPath, staged } });
   }
 
   /** Compare mode (two commits, or a commit vs the working tree) gets only the
@@ -124,7 +194,7 @@ export class CommitChanges {
         if (this.commit() || !uiStore.comparing) return; // only valid in compare mode
         this.files = msg.payload.files.map(({ commits: _commits, ...f }) => f);
         this.loaded = true;
-        this.diffs = [];
+        this.diffs = new Map();
         this.multiFileCommits = new Map(msg.payload.files.map(f => [f.path, f.commits]));
         this.sectionCache = new Map();
         break;
@@ -140,16 +210,32 @@ export class CommitChanges {
       case 'commitDiffData':
         // Discard stale responses from previous commit selections
         if (msg.payload.hash !== this.hash) return;
+        // Of a commit it comes once.
+        if (this.loaded && isWorktreeRow(this.hash)) {
+          this.round++;
+          this.newFiles = same(this.files, msg.payload.files) ? null : msg.payload.files;
+          return;
+        }
         this.files = msg.payload.files;
         this.loaded = true;
         this.resetMultiCommit();
         break;
       case 'fileDiffData': {
-        const { hash, file, diff, failed, compare } = msg.payload;
+        const { hash, diff, failed, compare } = msg.payload;
+        const file = fileKey({ path: msg.payload.file, staged: msg.payload.staged });
         if (hash !== this.hash) return;
         // A compare diff for a comparison the user has since left.
         if (compare && (this.commit() || !uiStore.comparing || compare.ref1 !== uiStore.compareRef1 || compare.ref2 !== uiStore.compareRef2)) return;
-        if (diff) this.diffs = [...this.diffs.filter(d => d.file !== file), diff];
+        if (isWorktreeRow(hash)) {
+          // Of a file that was left meanwhile.
+          if (!this.askedAt.has(file)) return;
+          const shown = this.diffOf(file);
+          if (shown) {
+            if (!failed) this.newDiff = same(shown, diff) ? null : { file, diff };
+            return;
+          }
+        }
+        if (diff) this.diffs = new Map(this.diffs).set(file, diff);
         else this.setWithoutDiff(file, { failed: !!failed });
         break;
       }

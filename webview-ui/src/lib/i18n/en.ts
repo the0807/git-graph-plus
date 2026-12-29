@@ -118,6 +118,7 @@ export const en = {
 
   // Graph
   'graph.uncommitted': 'Uncommitted ({staged} staged, {unstaged} unstaged)',
+  'graph.otherWorktree': 'Worktree {name}',
   'graph.clickToOpenScm': 'Open Source Control',
   'graph.openLink': 'Open Link',
   'graph.noCommits': 'No commits found',
@@ -292,6 +293,10 @@ export const en = {
   'details.statusDeleted': 'Deleted',
   'details.statusRenamed': 'Renamed',
   'details.statusCopied': 'Copied',
+  'details.changedRefresh': 'Changed - Refresh',
+  'details.staged': 'Staged',
+  'details.unstaged': 'Unstaged',
+  'details.statusConflicted': 'Conflicted',
   'details.statusTypeChanged': 'Type changed',
   'details.fullscreen': 'Expand Panel',
   'details.restore': 'Restore Panel',

@@ -1,4 +1,4 @@
-import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+import { isUncommittedRow } from '../../../../src/git/uncommitted';
 import { getVsCodeApi } from '../vscode-api';
 
 /** Picking the two ends of a bisect in the graph: the bad commit from its
@@ -15,7 +15,7 @@ export class BisectPick {
    *  pick stays open. */
   pickGood(hash: string): boolean {
     if (!this.bad || this.bad === hash) return false;
-    if (hash !== UNCOMMITTED_HASH) this.start(this.bad, hash);
+    if (!isUncommittedRow(hash)) this.start(this.bad, hash);
     return true;
   }
 

@@ -1,5 +1,5 @@
 import { buildSearchHaystacks, carryCurrentResult, matchSearch, type SearchHaystack } from '../commit-search';
-import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+import { isUncommittedRow } from '../../../../src/git/uncommitted';
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { Commit } from '../types';
@@ -13,10 +13,8 @@ export interface SearchResultsOptions {
 }
 
 /** Tells two loaded histories apart, not two states of the working tree. */
-const historyKey = (list: readonly Commit[], length = list.length) => {
-  const start = list[0]?.hash === UNCOMMITTED_HASH ? 1 : 0;
-  return `${length - start}|${list[start]?.hash}|${list[length - 1]?.hash}`;
-};
+const historyKey = (history: readonly Commit[], length = history.length) => `${length}|${history[0]?.hash}|${history[length - 1]?.hash}`;
+const historyOf = (list: readonly Commit[]) => list.filter(c => !isUncommittedRow(c.hash));
 
 /** The graph search: its text, the commits found and the current one. The
  *  loaded commits are searched at once; what the host finds in the rest of the
@@ -43,9 +41,9 @@ export class SearchResults {
 
   constructor(private readonly options: SearchResultsOptions) {}
 
-  private setList(list: readonly Commit[]): void {
-    this.listKey = historyKey(list);
-    this.listLength = list.length;
+  private setList(history: readonly Commit[]): void {
+    this.listKey = historyKey(history);
+    this.listLength = history.length;
   }
 
   private haystacksFor(list: readonly Commit[]) {
@@ -80,7 +78,7 @@ export class SearchResults {
     }
 
     this.history.search(q, now);
-    this.setList(commitStore.commits);
+    this.setList(historyOf(commitStore.commits));
     const matched = this.matchesIn(commitStore.commits, q);
     this.searchedQuery = q;
     this.matchedHashes = matched;
@@ -97,10 +95,11 @@ export class SearchResults {
    *  the count went stale and newly loaded matches were never found. */
   searchAgain(list: readonly Commit[]): void {
     if (!this.searchedQuery) return;
-    if (!uiStore.slice && historyKey(list) !== this.listKey) {
+    const history = historyOf(list);
+    if (!uiStore.slice && historyKey(history) !== this.listKey) {
       // More of the same history loaded: what was found in all of it stands.
-      const grown = list.length > this.listLength && historyKey(list, this.listLength) === this.listKey;
-      this.setList(list);
+      const grown = history.length > this.listLength && historyKey(history, this.listLength) === this.listKey;
+      this.setList(history);
       if (!grown) this.history.refresh();
     }
     const matched = this.matchesIn(list, this.searchedQuery);

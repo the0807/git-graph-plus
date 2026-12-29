@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { currentRepoHost } from '../../src/git/current-host';
+import { fileKey } from '../../src/git/uncommitted';
 import type { HostActions } from '../../src/host/host-actions';
 import { MainPanel } from '../../src/panels/MainPanel';
 import { t } from '../../src/utils/l10n';
@@ -59,7 +60,7 @@ export function orcaHostActions(orca: Pick<OrcaWorkerApi, 'host'>, workspaces: W
     },
 
     // Orca has no diff tab for commits: the panel's own diff, made large.
-    openDiff: async (host, { file }) => host.post({ type: 'showFileDiff', payload: { file } }),
+    openDiff: async (host, target) => host.post({ type: 'showFileDiff', payload: { file: fileKey({ path: target.file, staged: 'staged' in target && target.staged }) } }),
 
     openStashDiff: async (git, { hash }) => {
       MainPanel.revealInGraph(vscode.Uri.file('/'), git.rootPath, hash, { fullscreen: true });

@@ -46,6 +46,8 @@ export interface ChangedFile {
   path: string;
   status: string;
   oldPath?: string;
+  /** Set only on uncommitted changes. */
+  staged?: boolean;
 }
 
 /** One changed file of a multi-commit selection, with the selected commits
@@ -75,9 +77,30 @@ export interface Commit {
   /** Set only when the log pulled in reflog commits (`includeReflog`): no
    *  branch, remote branch, tag, HEAD or stash reaches this commit. */
   unreachable?: boolean;
-  /** Set only on the Uncommitted changes row (`UNCOMMITTED_HASH`): how many
-   *  files have staged and unstaged (untracked included) changes. */
-  uncommitted?: { staged: number; unstaged: number };
+  /** Set only on a row of uncommitted changes (`isUncommittedRow`): how many
+   *  files have staged and unstaged (untracked included) changes, and for
+   *  those of another worktree, which one. */
+  uncommitted?: { staged: number; unstaged: number; worktree?: WorktreeRow };
+}
+
+/** The other worktree a row of uncommitted changes is about. */
+export interface WorktreeRow {
+  path: string;
+  isMain: boolean;
+  /** The commit it has checked out. */
+  head: string;
+  /** Its branch, or its folder without one. */
+  name: string;
+  /** The commit alone doesn't tell which worktree this is. */
+  ambiguous: boolean;
+}
+
+/** What a worktree has that isn't committed. */
+export interface UncommittedChanges {
+  staged: number;
+  unstaged: number;
+  /** Each says whether it is staged; one with both kinds of changes is here twice. */
+  files: ChangedFile[];
 }
 
 /** Simplified 3-state mapping of git's `%G?` verification codes. */
@@ -153,6 +176,8 @@ export interface GraphDotData {
   unreachable?: boolean;
   /** A branch pinned to the left points here. */
   pinned?: boolean;
+  /** Uncommitted changes: a dashed hollow gray node. */
+  uncommitted?: boolean;
 }
 
 /** Which commits a search found, newest first. */
@@ -565,6 +590,6 @@ export interface RepoInfo {
   type: RepoType;
 }
 
-/** What an external diff shows: a commit against its first parent, or two refs
- *  compared (`ref2` null for the working tree). */
-export type ExternalDiffTarget = { hash: string } | { ref1: string; ref2: string | null };
+/** What an external diff shows: a commit against its first parent, two refs
+ *  compared (`ref2` null for the working tree), or what is staged or isn't. */
+export type ExternalDiffTarget = { hash: string } | { ref1: string; ref2: string | null } | { staged: boolean };

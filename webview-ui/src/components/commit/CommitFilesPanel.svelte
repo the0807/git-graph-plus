@@ -24,7 +24,8 @@
     /** The files listed, which can still be those of the commit before
      *  (`changes.loaded` says so); null while there are none to list. */
     files: readonly ChangedFile[] | null;
-    tree: FileTreeState;
+    /** One, or the staged files above the others, each then with a title. */
+    trees: ReadonlyArray<{ title?: string; tree: FileTreeState }>;
     selection: CommitFileSelection;
     width: number;
     /** The combined layout: a click opens the diff in the editor. */
@@ -33,13 +34,15 @@
     canSelectFolders: boolean;
     /** The row a context menu is open on, outlined until the menu closes. */
     menuRow: string | null;
-    onOpenDiff: (path: string) => void;
+    onOpenDiff: (key: string) => void;
     onSortMenu: (e: MouseEvent) => void;
-    onFileMenu: (e: MouseEvent, path: string) => void;
+    onFileMenu: (e: MouseEvent, key: string) => void;
     onFolderMenu: (e: MouseEvent, node: FileTreeNode) => void;
   }
 
-  let { changes, files, tree, selection, width, combined, canSelectFolders, menuRow, onOpenDiff, onSortMenu, onFileMenu, onFolderMenu }: Props = $props();
+  let { changes, files, trees, selection, width, combined, canSelectFolders, menuRow, onOpenDiff, onSortMenu, onFileMenu, onFolderMenu }: Props = $props();
+
+  const isList = $derived(uiPrefs.fileViewMode === 'list');
 
   // Parent folder of the selected file: its children's guide at that level is
   // drawn highlighted, as in VS Code trees.
@@ -51,15 +54,21 @@
 
   // Another commit's files can have other folders open: those don't slide.
   let folding = false;
-  function toggleFolder(path: string) {
+  function toggleFolder(tree: FileTreeState, path: string) {
     folding = true;
     tree.toggle(path);
     afterTick(() => { folding = false; });
   }
 
-  function clickFolder(e: MouseEvent, node: FileTreeNode) {
+  function toggleGroup(tree: FileTreeState) {
+    folding = true;
+    tree.closed = !tree.closed;
+    afterTick(() => { folding = false; });
+  }
+
+  function clickFolder(e: MouseEvent, tree: FileTreeState, node: FileTreeNode) {
     if ((e.ctrlKey || e.metaKey) && canSelectFolders) selection.toggleFolder(node);
-    else toggleFolder(node.path);
+    else toggleFolder(tree, node.path);
   }
 
   /** What a click does, below the whole path of a file whose name is cut. */
@@ -67,6 +76,10 @@
     const action = combined ? t('details.clickToOpen') : t('details.dblClickToOpen');
     return ifCut(path)(row) ? `${path}\n${action}` : action;
   };
+
+  /** Only while the panel is too narrow for the label. */
+  const updateTip = (button: HTMLElement): string =>
+    button.querySelector<HTMLElement>('.update-label')?.offsetWidth ? '' : t('details.changedRefresh');
 
   // Keyboard navigation while a file is selected (CommitGraph leaves plain arrows
   // alone while uiStore.commitFileSelected is set):
@@ -86,13 +99,19 @@
     if (modalStore.anyOpen || uiStore.multiSelectArmed || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (isTypingInField()) return;
 
-    const ancestors = tree.isList ? [] : folderKeysAbove(tree.tree, selection.current);
+    const { current } = selection;
+    const tree = trees.find(each => each.tree.prefix && current.startsWith(each.tree.prefix))?.tree ?? trees[trees.length - 1].tree;
+    const ancestors = isList ? [] : folderKeysAbove(tree.tree, current.slice(tree.prefix.length));
     const firstCollapsed = ancestors.findIndex(k => !tree.expanded.has(k));
 
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
+      if (tree.closed) {
+        if (e.key === 'ArrowRight') toggleGroup(tree);
+        return;
+      }
       const dir = folderToToggle(ancestors, tree.expanded, e.key === 'ArrowRight' ? 'expand' : 'collapse');
-      if (dir) toggleFolder(dir);
+      if (dir) toggleFolder(tree, dir);
       return;
     }
 
@@ -103,7 +122,7 @@
       .filter(r => !r.closest('[inert]'));
     let idx = rows.findIndex(r => r.dataset.fileKey === selection.current);
     if (idx < 0 && firstCollapsed >= 0) {
-      idx = rows.findIndex(r => r.dataset.dirKey === ancestors[firstCollapsed]);
+      idx = rows.findIndex(r => r.dataset.dirKey === tree.prefix + ancestors[firstCollapsed]);
     }
     e.preventDefault();
     const step = e.key === 'ArrowDown' ? 1 : -1;
@@ -124,7 +143,12 @@
 <div class="files-panel" style="width: {rem(width)}">
   <div class="files-header">
     <span class="files-header-label">{t('details.files')}{#if combined && files}<span class="tab-count count-pill motion-content">{files.length}</span>{/if}</span>
-    {#if tree.isList}
+    {#if changes.outdated}
+      <button class="update-btn motion-content" aria-label={t('details.changedRefresh')} use:tooltip={updateTip} onclick={() => changes.showUpdate()}>
+        <i class="codicon codicon-refresh" aria-hidden="true"></i><span class="update-label">{t('details.changedRefresh')}</span>
+      </button>
+    {/if}
+    {#if isList}
       <button
         class="files-header-btn files-sort-btn icon-btn"
         aria-label={t('details.sortBy')}
@@ -136,11 +160,11 @@
     {/if}
     <button
       class="files-header-btn icon-btn"
-      aria-label={tree.isList ? t('details.viewAsTree') : t('details.viewAsList')}
-      use:tooltip={tree.isList ? t('details.viewAsTree') : t('details.viewAsList')}
-      onclick={() => uiPrefs.setFileViewMode(tree.isList ? 'tree' : 'list')}
+      aria-label={isList ? t('details.viewAsTree') : t('details.viewAsList')}
+      use:tooltip={isList ? t('details.viewAsTree') : t('details.viewAsList')}
+      onclick={() => uiPrefs.setFileViewMode(isList ? 'tree' : 'list')}
     >
-      <i class="codicon" class:codicon-list-flat={!tree.isList} class:codicon-list-tree={tree.isList}></i>
+      <i class="codicon" class:codicon-list-flat={!isList} class:codicon-list-tree={isList}></i>
     </button>
   </div>
   <div
@@ -155,26 +179,27 @@
          that row's chevron (twistie box center = 8 + level * indent + 8; the chevron is nudged 3px right, as in VS Code).
          `ancestors` holds the paths of the folder rows above, not path
          segments: a compacted chain (a/b/c) is one row, so one guide. -->
-    {#snippet indentGuides(ancestors: string[])}
-      {#if !tree.isList && uiStore.treeIndentGuides !== 'none'}
+    {#snippet indentGuides(tree: FileTreeState, ancestors: string[])}
+      {#if !isList && uiStore.treeIndentGuides !== 'none'}
         {#each ancestors as dir, i (dir)}
-          <span class="indent-guide" class:active={dir === activeGuideDir} style="left: {rem(16 + i * uiStore.treeIndent)};" aria-hidden="true"></span>
+          <span class="indent-guide" class:active={tree.prefix + dir === activeGuideDir} style="left: {rem(16 + i * uiStore.treeIndent)};" aria-hidden="true"></span>
         {/each}
       {/if}
     {/snippet}
-    {#snippet commitFileRow(node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
+    {#snippet commitFileRow(tree: FileTreeState, node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
+      {@const key = tree.prefix + node.path}
       <button
         class="file-item"
-        data-file-key={node.path}
-        class:selected={selection.paths.has(node.path)}
-        class:context-active={menuRow === node.path}
+        data-file-key={key}
+        class:selected={selection.paths.has(key)}
+        class:context-active={menuRow === key}
         style="padding-left: {rem(8 + ancestors.length * uiStore.treeIndent)};"
-        onclick={(e) => selection.clickFile(e, node.path)}
-        ondblclick={() => { if (combined) return; selection.cancelCollapse(); onOpenDiff(node.path); }}
+        onclick={(e) => selection.clickFile(e, key)}
+        ondblclick={() => { if (combined) return; selection.cancelCollapse(); onOpenDiff(key); }}
         use:tooltip={rowTip(node.path)}
-        oncontextmenu={(e) => onFileMenu(e, node.path)}
+        oncontextmenu={(e) => onFileMenu(e, key)}
       >
-        {@render indentGuides(ancestors)}
+        {@render indentGuides(tree, ancestors)}
           <span class="twistie"></span>
           <FileIcon path={node.path} />
         <span class="file-name truncate">{node.name}</span>
@@ -192,28 +217,28 @@
         {/if}
       </button>
     {/snippet}
-    {#snippet renderTree(nodes: FileTreeNode[], ancestors: string[])}
+    {#snippet renderTree(tree: FileTreeState, nodes: FileTreeNode[], ancestors: string[])}
       {#each nodes as node}
         {#if node.isFile}
-          {@render commitFileRow(node, ancestors, null)}
+          {@render commitFileRow(tree, node, ancestors, null)}
         {:else}
           <button
             class="dir-item"
-            data-dir-key={node.path}
+            data-dir-key={tree.prefix + node.path}
             class:selected={tree.isFolderSelected(node, selection.paths)}
-            class:context-active={menuRow === node.path}
+            class:context-active={menuRow === tree.prefix + node.path}
             style="padding-left: {rem(8 + ancestors.length * uiStore.treeIndent)};"
-            onclick={(e) => clickFolder(e, node)}
+            onclick={(e) => clickFolder(e, tree, node)}
             oncontextmenu={(e) => onFolderMenu(e, node)}
           >
-            {@render indentGuides(ancestors)}
+            {@render indentGuides(tree, ancestors)}
             <span class="twistie"><i class="codicon codicon-chevron-right motion-chevron" class:open={tree.expanded.has(node.path)}></i></span>
             <FileIcon path={node.path} folder expanded={tree.expanded.has(node.path)} />
             <span class="dir-name" use:tooltip={node.name.includes('/') ? node.path : undefined}>{node.name}</span>
           </button>
           {#if tree.expanded.has(node.path)}
             <div transition:foldSlide={{ on: () => folding }}>
-              {@render renderTree(node.children, [...ancestors, node.path])}
+              {@render renderTree(tree, node.children, [...ancestors, node.path])}
             </div>
           {/if}
         {/if}
@@ -223,12 +248,26 @@
       <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
     {:else if files.length === 0}
       <div class="empty-state">{t('details.noFiles')}</div>
-    {:else if tree.isList}
-      {#each tree.list as f (f.path)}
-        {@render commitFileRow(f, [], f.dir)}
-      {/each}
     {:else}
-      {@render renderTree(tree.tree, [])}
+      {#each trees as { title, tree } (tree)}
+        {#if title && tree.count > 0}
+          <button class="files-group" aria-expanded={!tree.closed} onclick={() => toggleGroup(tree)}>
+            <span class="twistie"><i class="codicon codicon-chevron-right motion-chevron" class:open={!tree.closed}></i></span>
+            {title}<span class="count-pill">{tree.count}</span>
+          </button>
+        {/if}
+        {#if !tree.closed}
+          <div transition:foldSlide={{ on: () => folding }}>
+            {#if isList}
+              {#each tree.list as f (f.path)}
+                {@render commitFileRow(tree, f, [], f.dir)}
+              {/each}
+            {:else}
+              {@render renderTree(tree, tree.tree, [])}
+            {/if}
+          </div>
+        {/if}
+      {/each}
     {/if}
   </div>
 </div>
@@ -244,6 +283,7 @@
   }
 
   .files-header {
+    container: files-header / inline-size;
     display: flex;
     align-items: center;
     flex-shrink: 0;
@@ -258,6 +298,51 @@
     font-weight: 600;
     color: var(--text-secondary);
   }
+
+  /* The files there have changed since: a look is due. */
+  .update-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+    height: 2.2rem;
+    padding: 0 0.6rem;
+    border: none;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--status-warning);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--motion-hover);
+  }
+
+  .update-btn:hover { background: var(--fill); }
+
+  .update-btn:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  @container files-header (max-width: 23rem) {
+    .update-label { display: none; }
+  }
+
+  .files-group {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.3rem 1.2rem 0.3rem 0.8rem;
+    border: none;
+    background: transparent;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .files-group:hover { background: var(--bg-hover); }
 
   .files-list {
     overflow-y: auto;
@@ -292,7 +377,7 @@
   }
 
   /* Inside the row, as the list cuts what is around it; after the selection's. */
-  :is(.file-item, .dir-item):focus-visible {
+  :is(.file-item, .dir-item, .files-group):focus-visible {
     outline: 1px solid var(--accent);
     outline-offset: -1px;
   }

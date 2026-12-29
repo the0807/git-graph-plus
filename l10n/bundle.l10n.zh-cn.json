@@ -123,6 +123,8 @@
   "worktreeBranch": "分支：{0}",
   "worktreeLocked": "已锁定",
   "worktreePrunable": "可 prune",
+  "diffStaged": "{0}（staged，相对于 {1}）",
+  "diffUnstaged": "{0}（unstaged）",
   "diffAgainstWorkingTree": "{0} ({1} ↔ 工作区)",
   "patchFiles": "Patch 文件",
   "gitFailedSilently": "git {0} 失败（退出码 {1}），未输出原因",

@@ -56,7 +56,7 @@ export class GitDifftool {
    * Spawn failures reject so the caller can report them.
    */
   async openExternalDiff(target: ExternalDiffTarget, file: string, oldPath?: string): Promise<ExternalDiffOutcome> {
-    for (const ref of 'hash' in target ? [target.hash] : [target.ref1, target.ref2]) {
+    for (const ref of 'staged' in target ? [] : 'hash' in target ? [target.hash] : [target.ref1, target.ref2]) {
       if (ref !== null) this.git.assertSafeRef(ref, 'openExternalDiff');
     }
     this.git.assertSafePath(file, 'openExternalDiff');
@@ -103,6 +103,9 @@ export class GitDifftool {
 
   /** The arguments naming the two sides of the diff. */
   private async diffSides(target: ExternalDiffTarget, file: string, oldPath: string | undefined): Promise<string[]> {
+    if ('staged' in target) {
+      return [...(target.staged ? ['--cached'] : []), '--', ...literalPaths(oldPath ? [oldPath, file] : [file])];
+    }
     const [base, to] = 'hash' in target
       ? [await this.git.resolveDiffBaseRef(target.hash), target.hash]
       : [await resolveCompareBase(this.git, target.ref1), target.ref2];

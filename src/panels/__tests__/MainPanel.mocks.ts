@@ -66,6 +66,7 @@ function makeH() {
     lfsUnlock: vi.fn(async () => ''),
     resetLfsLocksBackoff: vi.fn(),
     uncommittedRow: vi.fn(async () => null),
+    uncommittedChanges: vi.fn(async () => ({ staged: 0, unstaged: 0, files: [] })),
     invalidateReads: vi.fn(),
     diffFiles: vi.fn(async () => []),
     diffCommits: vi.fn(async () => []),

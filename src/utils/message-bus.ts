@@ -90,7 +90,7 @@ export type WebviewMessage =
   | { type: 'cancelConflictPrediction'; payload: { requestId: string } }
   | { type: 'checkout'; payload: { ref: string; pullAfter?: boolean; localChanges?: LocalChangesChoice } }
   | { type: 'getCommitDiff'; payload: { hash: string } }
-  | { type: 'getFileDiff'; payload: { hash: string; file: string; oldPath?: string } }
+  | { type: 'getFileDiff'; payload: { hash: string; file: string; oldPath?: string; staged?: boolean } }
   | { type: 'getGrammar'; payload: { requestId: string; languageId: string } }
   | { type: 'getCommitData'; payload: { hash: string } }
   | { type: 'getCommitSignature'; payload: { hash: string } }
@@ -139,12 +139,13 @@ export type WebviewMessage =
   | { type: 'addRemote'; payload: { name: string; url: string } }
   | { type: 'removeRemote'; payload: { name: string } }
   | { type: 'setRemoteUrl'; payload: { name: string; url: string } }
-  | { type: 'openDiff'; payload: { file: string; oldPath?: string; commitHash?: string; ref1?: string; ref2?: string } }
-  | { type: 'openExternalDiff'; payload: { file: string; oldPath?: string; target: ExternalDiffTarget } }
+  | { type: 'openDiff'; payload: { file: string; oldPath?: string; staged?: boolean; commitHash?: string; ref1?: string; ref2?: string } }
+  | { type: 'openExternalDiff'; payload: { file: string; oldPath?: string; staged?: boolean; target: ExternalDiffTarget } }
   | { type: 'openFile'; payload: { file: string; ref?: string } }
   | { type: 'openPreview'; payload: { file: string; ref?: string } }
-  | { type: 'revealInExplorer'; payload: { file: string } }
-  | { type: 'copyFilePath'; payload: { file: string } }
+  /** `row`: of another worktree, by the hash of its row in the graph. */
+  | { type: 'revealInExplorer'; payload: { file: string; row?: string } }
+  | { type: 'copyFilePath'; payload: { file: string; row?: string } }
   | { type: 'openScmView'; payload?: { returnFocus?: boolean } }
   | { type: 'amendCommit'; payload: { message?: string; keepMessage?: boolean; resetDate?: boolean; resetAuthor?: boolean; only?: boolean; pushAfter?: boolean } }
   | { type: 'stashDrop'; payload: { hash: string } }
@@ -245,13 +246,15 @@ export type ExtensionMessage =
   /** The "Uncommitted changes" row's new count, when the row stays on screen:
    *  the graph is unchanged, so only that row is sent, not the whole log. */
   | { type: 'uncommittedRow'; payload: { row: Commit } }
+  /** The same log, with other rows for the changes of other worktrees. */
+  | { type: 'worktreeRows'; payload: { logData: CommitGraphData } }
   | { type: 'branchData'; payload: BranchData }
   | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; showHead?: ShowHead } }
   /** A checkout moved HEAD in the loaded graph: shown at once, ahead of the
    *  `fullRefresh` that follows. */
   | { type: 'headMoved'; payload: { logData: CommitGraphData; branches: BranchInfo[]; head: HeadInfo } }
   | { type: 'commitDiffData'; payload: { hash?: string; files: ChangedFile[] } }
-  | { type: 'fileDiffData'; payload: { hash: string; file: string; diff: DiffData | null; failed?: boolean; compare?: { ref1: string; ref2: string | null } } }
+  | { type: 'fileDiffData'; payload: { hash: string; file: string; staged?: boolean; diff: DiffData | null; failed?: boolean; compare?: { ref1: string; ref2: string | null } } }
   | { type: 'commitSignatureData'; payload: { hash: string; signature: CommitSignature } }
   | { type: 'signatureStatuses'; payload: { statuses: Record<string, SignatureStatus>; requested: string[] } }
   | { type: 'rebaseCommitsData'; payload: { requestId: string; commits: Commit[]; failed?: boolean } }
@@ -311,6 +314,7 @@ export type ExtensionMessage =
   | { type: 'grammarData'; payload: { requestId: string; languageId: string; registrations: import('./grammars').GrammarRegistration[] | null } }
   | { type: 'revealCommit'; payload: { hash: string; detailsTab?: CommitDetailsTab; fullscreen?: boolean } }
   /** Show the diff of a file the details panel lists, over the whole view. */
+  /** `file` by its key in the list (fileKey in git/uncommitted.ts). */
   | { type: 'showFileDiff'; payload: { file: string } }
   | { type: 'setHostFeatures'; payload: { pickFolder: boolean; previewExtensions: string[] } }
   | { type: 'setUiPrefs'; payload: SavedUiPrefs }

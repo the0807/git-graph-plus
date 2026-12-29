@@ -34,6 +34,7 @@ export type PanelContext = Pick<MainPanel,
   | 'saveUiPrefs'
   | 'sequences'
   | 'switchRepo'
+  | 'worktreeChanges'
 >;
 
 export type MessageOf<T extends WebviewMessage['type']> = Extract<WebviewMessage, { type: T }>;

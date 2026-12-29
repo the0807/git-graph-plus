@@ -34,7 +34,6 @@
     paths={[]}
     links={[]}
     dots={dot ? [dot] : []}
-    uncommittedDot={0}
     width={graphWidth}
     height={rowHeight()}
     rowHeight={rowHeight()}

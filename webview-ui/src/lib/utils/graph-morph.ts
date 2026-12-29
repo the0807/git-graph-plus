@@ -1,4 +1,4 @@
-import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+import { isUncommittedRow } from '../../../../src/git/uncommitted';
 import { rowHeight } from '../graph-viewport';
 import { motionOff } from '../motion.svelte';
 import { clipPath, overtaken, pathWith, rowMorph } from '../row-morph';
@@ -87,7 +87,7 @@ export class GraphMorph {
     if (Math.abs(container.scrollTop - place) > container.clientHeight) return;
     const morph = rowMorph(before, after);
     // Another repository: nothing moves from the one to the other.
-    if (![...morph.kept].some(hash => hash !== UNCOMMITTED_HASH)) {
+    if (![...morph.kept].some(hash => !isUncommittedRow(hash))) {
       this.animate(content, [{ opacity: 0 }, { opacity: 1 }]).onfinish = () => this.end();
       return;
     }

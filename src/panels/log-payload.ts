@@ -1,6 +1,7 @@
 import { buildFullGraph, emptyGraph, type FullGraphData } from '../git/git-graph-builder';
 import { branchPairs } from '../git/branch-pairs';
 import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
+import { insertWorktreeRows, worktreeRowsKey } from '../git/worktree-rows';
 import type { PinnedBranch } from '../git/pinned-lanes';
 import type { BranchInfo, Commit, CommitGraphData } from '../git/types';
 
@@ -38,6 +39,8 @@ export interface GraphView {
   collapsed: Set<string>;
   simplify: boolean;
   pinnedBranches: readonly string[];
+  /** The uncommitted changes of other worktrees (git/worktree-rows.ts). */
+  worktreeRows: readonly Commit[];
 }
 
 /** Layout of an unfiltered log, reused while every view filter is off. */
@@ -45,6 +48,8 @@ export interface LayoutCache {
   raw: Commit[];
   /** The pinned branches and their pairs, joined. */
   pins: string;
+  /** The rows of other worktrees in it (worktreeRowsKey). */
+  worktrees: string;
   data: FullGraphData;
 }
 
@@ -66,24 +71,27 @@ export function buildLogPayload(
   const pinned = pinnedBranches.map((ref): PinnedBranch => [ref, pairs?.get(ref)]);
   const pins = pinned.flat().join(' ');
   const filtered = applyGraphFilters(commits, view);
+  // Added last, so no filter has to know them. A hidden commit hides its row.
+  const rows = insertWorktreeRows(filtered.commits, view.worktreeRows);
+  const worktrees = worktreeRowsKey(view.worktreeRows);
   let layout: FullGraphData;
-  if (filtered.commits.length === 0) {
+  if (rows.length === 0) {
     layout = emptyGraph();
-  } else if (filtered.commits === commits && cache?.raw === commits && cache.pins === pins) {
+  } else if (filtered.commits === commits && cache?.raw === commits && cache.pins === pins && cache.worktrees === worktrees) {
     layout = cache.data;
   } else {
-    layout = buildFullGraph(filtered.commits, branchColor, { foldState: filtered.foldState, pinnedBranches: pinned });
-    if (filtered.commits === commits) cache = { raw: commits, pins, data: layout };
+    layout = buildFullGraph(rows, branchColor, { foldState: filtered.foldState, pinnedBranches: pinned });
+    if (filtered.commits === commits) cache = { raw: commits, pins, worktrees, data: layout };
   }
   // The graph is laid out from the rewired parents, but the webview gets
   // every commit's real parents (squash, rebase base and details rely on
   // them); the rewired ones go separately for topology walks.
-  let visibleCommits = filtered.commits;
+  let visibleCommits = rows;
   let graphParents: Record<string, string[]> | undefined;
   if (filtered.commits !== commits) {
     const rawByHash = new Map(commits.map(c => [c.hash, c] as const));
-    visibleCommits = filtered.commits.map(c => {
-      const real = rawByHash.get(c.hash)!;
+    visibleCommits = rows.map(c => {
+      const real = rawByHash.get(c.hash) ?? c;
       if (real !== c) (graphParents ??= {})[c.hash] = c.parents;
       return real;
     });

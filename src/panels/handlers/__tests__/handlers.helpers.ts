@@ -37,6 +37,7 @@ function makeCtx() {
     refreshAll: vi.fn(async () => {}),
     onPushed: vi.fn(),
     pipelines: { onRefs: vi.fn(), onGraphShown: vi.fn(), setInView: vi.fn(), onWebviewReady: vi.fn(), load: vi.fn(), reconnect: vi.fn(), jobs: vi.fn(), log: vi.fn(), rerun: vi.fn(), cancel: vi.fn(), changeJob: vi.fn(), missing: null as PanelContext['pipelines']['missing'] },
+    worktreeChanges: { onWorktrees: vi.fn(async () => {}), onViewed: vi.fn(), place: vi.fn() },
     maybeWriteCommitGraph: vi.fn(),
     postLfsData: vi.fn(async () => {}),
     makeBranchColorResolver: () => () => undefined,

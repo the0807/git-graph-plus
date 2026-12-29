@@ -120,6 +120,7 @@ export const zh: Record<I18nKey, string> = {
 
   // Graph
   'graph.uncommitted': '未 commit（{staged} 个 staged，{unstaged} 个 unstaged）',
+  'graph.otherWorktree': 'Worktree {name}',
   'graph.clickToOpenScm': '打开源代码管理',
   'graph.openLink': '打开链接',
   'graph.noCommits': '未找到 commit',
@@ -294,6 +295,10 @@ export const zh: Record<I18nKey, string> = {
   'details.statusDeleted': '已删除',
   'details.statusRenamed': '已重命名',
   'details.statusCopied': '已复制',
+  'details.changedRefresh': '已更改 - 刷新',
+  'details.staged': 'Staged',
+  'details.unstaged': 'Unstaged',
+  'details.statusConflicted': '冲突',
   'details.statusTypeChanged': '类型已更改',
   'details.fullscreen': '展开面板',
   'details.restore': '恢复面板',

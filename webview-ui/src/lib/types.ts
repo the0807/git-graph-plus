@@ -31,6 +31,7 @@ export type {
   HeadInfo,
   BranchData,
   WorktreeInfo,
+  WorktreeRow,
   GraphStyle,
   InteractiveRebaseMode,
   FlowBranchRole,

@@ -66,6 +66,7 @@
   "config.graphSortOrder.enum.date": "按提交者日期排序 (--date-order)",
   "config.graphSortOrder.enum.topological": "按拓扑排序，父 commit 排在子 commit 之后 (--topo-order)",
   "config.showReflogCommits": "在图表中以淡色显示仅被 reflog 记住的 commit（例如 rebase、amend 或 reset 后留下的原始 commit）。范围为 `HEAD` 和本地分支的 reflog，仅在未启用来源或分支过滤时生效。也可以在图表的搜索栏中切换。",
+  "config.showWorktreeChanges": "在图表中显示仓库其他 worktree 的未 commit 更改，位于该 worktree 所 checkout 的 commit 上方。图表可见时每 5 秒读取一次；`#gitGraphPlus.autoRefresh#` 关闭时仅在刷新时读取。",
   "config.autoWriteCommitGraph": "在打开图表时以及 fetch 或 pull 之后，于后台写入仓库的 commit-graph 文件（`git commit-graph write --reachable`），并每天刷新一次。它与 `git gc` 默认写入的索引文件相同，只会加快历史加载（在非常大的仓库中约 10 倍），绝不会改变历史。需要 Git 2.37.2 或更新版本。对于 shallow clone、`core.commitGraph` 或 `gc.writeCommitGraph` 为 `false`、或已存在拆分的 commit-graph 链（例如来自 `git maintenance`）的情况会跳过。",
   "config.graphStyle": "commit 图表的线条样式：`rounded` 绘制平滑的 `Q`/`C` 贝塞尔曲线，`angular` 绘制带直角拐角的直线。",
   "config.graphStyle.enum.rounded": "用平滑的圆角曲线绘制图表线条（默认）",

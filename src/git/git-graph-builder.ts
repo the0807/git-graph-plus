@@ -430,6 +430,7 @@ export function buildFullGraph(
     if (fold) dot.fold = fold;
     if (pinned.marked.has(commit.hash)) dot.pinned = true;
     if (commit.unreachable) dot.unreachable = true;
+    if (commit.uncommitted) dot.uncommitted = true;
     result.dots.push(dot);
     dotPaths.push(major);
 

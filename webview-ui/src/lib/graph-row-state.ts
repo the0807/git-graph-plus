@@ -1,4 +1,4 @@
-import { UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
+import { isUncommittedRow, UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
 
 /** What a graph row's state classes depend on, read once per render. */
 export interface RowStateContext {
@@ -50,7 +50,7 @@ export function rowStateClasses(commit: { hash: string; unreachable?: boolean },
     'compare-mode': ctx.multiSelectArmed && !inSelection,
     'compare-base': ctx.multiSelectArmed && inSelection,
     'compare-active': ctx.comparing && (ctx.compareRef1 === hash || ctx.compareRef2 === hash),
-    'bisect-mode': ctx.bisectBadCommit !== null && ctx.bisectBadCommit !== hash && hash !== UNCOMMITTED_HASH,
+    'bisect-mode': ctx.bisectBadCommit !== null && ctx.bisectBadCommit !== hash && !isUncommittedRow(hash),
     'bisect-bad': ctx.bisectBadCommit === hash,
     'bisect-start-bad': ctx.bisectActive && ctx.bisectStartBad === hash,
     'bisect-start-good': ctx.bisectActive && ctx.bisectStartGood === hash,

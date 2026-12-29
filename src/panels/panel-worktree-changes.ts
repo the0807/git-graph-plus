@@ -1,0 +1,221 @@
+import type { GitService } from '../git/git-service';
+import type { Commit, WorktreeInfo } from '../git/types';
+import { worktreeRowHash } from '../git/uncommitted';
+import { worktreeRows, type WorktreeChanges } from '../git/worktree-rows';
+import { runInBackground } from '../utils/background';
+import { readAutoRefresh, readShowWorktreeChanges } from '../utils/config';
+import { logWarning } from '../utils/log';
+import type { ExtensionMessage } from '../utils/message-bus';
+import { samePath } from '../utils/path';
+import { resolveRepoRelativePath } from '../utils/path-validation';
+import type { EditorHost } from './open-in-editor';
+
+export interface WorktreeChangesHost {
+  readonly gitService: GitService;
+  readonly panel: { readonly visible: boolean };
+  readonly graph: { setWorktreeRows(rows: readonly Commit[]): void; showWorktreeRows(rows: readonly Commit[]): void };
+  createGitService(repoPath: string): GitService;
+  abbrev(ref: string): Promise<string>;
+  post(msg: ExtensionMessage): void;
+}
+
+/** Another worktree, as a place to read and open files. */
+export interface WorktreePlace extends EditorHost {
+  readonly worktree: WorktreeInfo;
+}
+
+/** Between two looks at the files of other worktrees, which nothing watches:
+ *  each can hold a `node_modules` of its own. */
+export const LOOK_MS = 5_000;
+/** A look that takes long is followed by a break this many times as long. */
+const REST_FACTOR = 10;
+const LONGEST_REST_MS = 300_000;
+
+/** What belongs to one repository; replaced as a whole on a switch. */
+interface RepoState {
+  /** The open worktree's real path, once it was needed. */
+  here: Promise<string> | null;
+  others: WorktreeInfo[];
+  changes: WorktreeChanges[];
+  services: Map<string, GitService>;
+  /** Those that can't be read, which is logged once. */
+  unreadable: Set<string>;
+  /** The row whose files the details panel asked for last. */
+  viewed: string | null;
+}
+
+const newState = (): RepoState => ({ here: null, others: [], changes: [], services: new Map(), unreadable: new Set(), viewed: null });
+
+/** Follows the uncommitted changes of the repository's other worktrees, while
+ *  the graph is in view. */
+export class PanelWorktreeChanges {
+  private state = newState();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private looking = false;
+  /** Asked for while a look was going on, which may have read too early. */
+  private lookAgain = false;
+  private disposed = false;
+
+  constructor(private readonly host: WorktreeChangesHost) {}
+
+  /** The worktrees as just read. The rows go along with the log that was read
+   *  with them: call before that is posted. */
+  async onWorktrees(worktrees: readonly WorktreeInfo[]): Promise<void> {
+    const { state } = this;
+    const others = await this.othersOf(state, worktrees);
+    if (state !== this.state) return;
+    state.others = others;
+    // What isn't committed stays so when its worktree moves to another commit;
+    // the look that follows says what a commit took.
+    state.changes = state.changes.flatMap(({ worktree, changes }) => {
+      const now = others.find(({ path }) => path === worktree.path);
+      return now ? [{ worktree: now, changes }] : [];
+    });
+    this.host.graph.setWorktreeRows(this.rows(state));
+    this.look();
+  }
+
+  onVisibility(): void {
+    if (this.host.panel.visible) this.look();
+    else this.stopTimer();
+  }
+
+  onSettingChanged(): void {
+    if (readShowWorktreeChanges()) this.look();
+    else {
+      this.stopTimer();
+      this.state.changes = [];
+      this.host.graph.showWorktreeRows([]);
+    }
+  }
+
+  /** Start over for another repository. */
+  reset(): void {
+    this.state = newState();
+    this.stopTimer();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.reset();
+  }
+
+  /** The worktree a row is about. Only one that git listed: a path from the
+   *  webview could be any folder. */
+  place(rowHash: string): WorktreePlace {
+    const worktree = this.state.others.find(({ path }) => worktreeRowHash(path) === rowHash);
+    if (!worktree) throw new Error('The worktree no longer exists');
+    return {
+      worktree,
+      gitService: this.serviceOf(this.state, worktree.path),
+      resolveRepoRelativePath: (rel, op) => resolveRepoRelativePath(worktree.path, rel, op),
+      abbrev: ref => this.host.abbrev(ref),
+      post: msg => this.host.post(msg),
+    };
+  }
+
+  /** A setting of git's changed: the next look makes them anew. */
+  forgetServices(): void {
+    this.state.services.clear();
+  }
+
+  /** The details panel shows this commit or row now. */
+  onViewed(hash: string): void {
+    this.state.viewed = this.state.others.some(({ path }) => worktreeRowHash(path) === hash) ? hash : null;
+  }
+
+  private rows(state: RepoState): Commit[] {
+    return readShowWorktreeChanges() ? worktreeRows(state.changes, state.others) : [];
+  }
+
+  /** Without the open one. Git lists real paths, and the open folder's can go
+   *  through a link. */
+  private async othersOf(state: RepoState, worktrees: readonly WorktreeInfo[]): Promise<WorktreeInfo[]> {
+    if (worktrees.length < 2) return [];
+    const { rootPath, repoHost } = this.host.gitService;
+    // A folder that can't be resolved is compared as it is.
+    const here = await (state.here ??= repoHost.realPath(rootPath).catch(() => rootPath));
+    return worktrees.filter(({ path, prunable, hash }) => !prunable && hash !== '' && !samePath(path, here) && !samePath(path, rootPath));
+  }
+
+  private serviceOf(state: RepoState, path: string): GitService {
+    let service = state.services.get(path);
+    if (!service) state.services.set(path, service = this.host.createGitService(path));
+    return service;
+  }
+
+  private stopTimer(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  private get wanted(): boolean {
+    return !this.disposed && this.host.panel.visible && this.state.others.length > 0 && readShowWorktreeChanges();
+  }
+
+  private look(): void {
+    this.stopTimer();
+    if (!this.wanted) return;
+    if (this.looking) {
+      this.lookAgain = true;
+      return;
+    }
+    runInBackground(this.read(), 'reading the changes of other worktrees');
+  }
+
+  private async read(): Promise<void> {
+    this.looking = true;
+    this.lookAgain = false;
+    const { state } = this;
+    const startedAt = Date.now();
+    try {
+      const found = new Map<string, { head: string; changes: WorktreeChanges['changes'] | null }>();
+      // One after the other: they share a disk, or a connection.
+      for (const worktree of state.others) {
+        const changes = await this.changesIn(state, worktree);
+        if (state !== this.state) return;
+        found.set(worktree.path, { head: worktree.hash, changes });
+      }
+      if (this.disposed) return;
+      state.changes = state.others.flatMap((worktree) => {
+        const read = found.get(worktree.path);
+        // It moved on since: the look that was asked for with that says more.
+        if (!read || read.head !== worktree.hash) return state.changes.filter(known => known.worktree.path === worktree.path);
+        return read.changes ? [{ worktree, changes: read.changes }] : [];
+      });
+      this.host.graph.showWorktreeRows(this.rows(state));
+      this.updateDetails(state);
+    } finally {
+      this.looking = false;
+      if (this.lookAgain) this.look();
+      else this.schedule(Date.now() - startedAt);
+    }
+  }
+
+  private async changesIn(state: RepoState, { path }: WorktreeInfo): Promise<WorktreeChanges['changes'] | null> {
+    try {
+      const changes = await this.serviceOf(state, path).uncommittedChanges();
+      state.unreadable.delete(path);
+      return changes;
+    } catch (err) {
+      // A bare repository, or a folder on a drive that isn't there: no row.
+      if (!state.unreadable.has(path)) logWarning(`reading the changes in ${path} failed`, err);
+      state.unreadable.add(path);
+      return null;
+    }
+  }
+
+  /** The files in the details panel, also when the row says the same: a file
+   *  that was changed already may have changed again. */
+  private updateDetails(state: RepoState): void {
+    const viewed = state.changes.find(({ worktree }) => worktreeRowHash(worktree.path) === state.viewed);
+    if (viewed) this.host.post({ type: 'commitDiffData', payload: { hash: state.viewed!, files: viewed.changes.files } });
+  }
+
+  private schedule(tookMs: number): void {
+    this.stopTimer();
+    if (!this.wanted || !readAutoRefresh()) return;
+    const rest = Math.min(LONGEST_REST_MS, Math.max(LOOK_MS, tookMs * REST_FACTOR));
+    this.timer = setTimeout(() => this.look(), rest);
+  }
+}

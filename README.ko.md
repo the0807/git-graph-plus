@@ -59,6 +59,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **키보드 탐색**   | 방향키로 그래프 선택 이동, Ctrl/Cmd로 첫 부모 또는 최신 자식으로 점프하며 돌아올 경로 기억. Ctrl/Cmd+1/2/3/4 뷰 전환, Ctrl/Cmd+F 검색, Ctrl/Cmd+R 새로고침 |
 | **브랜치 필터**   | 현재 브랜치 또는 선택한 하나 이상의 브랜치에서 도달 가능한 커밋만 표시하거나, 로컬/리모트 소스로 필터링     |
 | **미커밋 변경사항** | 미커밋 변경사항을 가상 노드로 표시합니다. 클릭 시 VS Code SCM 뷰를 열어 스테이징 및 커밋이 가능합니다. |
+| **Worktree의 변경**      | 다른 worktree의 commit되지 않은 변경을 그 worktree가 checkout한 commit 위에 표시. 클릭하면 바뀐 파일과 diff를 보고, 더블클릭하면 worktree를 열기 |
 | **Push 상태**     | 로컬 전용 커밋은 파란 점 (push 안 됨), 리모트 전용 커밋은 회색 점 (리모트가 앞서감)       |
 
 ### 브랜치 & 태그 관리
@@ -285,6 +286,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.initialCommitCount`      | `200`         | 첫 렌더링/새로고침 시 로드할 커밋 수 (큰 리포지토리는 낮추면 빨라짐) |
 | `gitGraphPlus.autoLoadHistory`         | `true`        | 그래프, Pipelines 목록, 대화 상자의 커밋 목록에서 하단 근처로 스크롤하면 커밋이나 pipeline을 자동으로 더 불러오기 |
 | `gitGraphPlus.showReflogCommits`       | `false`       | reflog에만 남은 커밋(rebase 전 원본 등)도 흐리게 표시, 그래프 검색바에서도 전환 가능 |
+| `gitGraphPlus.showWorktreeChanges`     | `true`        | 다른 worktree의 commit되지 않은 변경을 그래프에 표시, 그래프가 보이는 동안 5초마다 읽음 |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | 저장소의 commit-graph 색인(`git gc`가 만드는 파일)을 백그라운드에서 생성/갱신해 큰 히스토리를 약 10배 빠르게 로딩, Git 2.37.2 이상, shallow clone과 비활성화한 저장소는 제외 |
 | `gitGraphPlus.commitDetails.defaultTab` | `commit`     | 커밋 상세 패널을 열 때 처음 보여줄 탭. 다른 커밋을 선택하면 보던 탭 유지 (`commit`, `changes`) |
 | `gitGraphPlus.commitDetails.layout`    | `tabs`       | 커밋 상세 레이아웃: `tabs`, 또는 상세 정보와 변경 파일을 나란히 보여주고 클릭하면 에디터에서 diff를 여는 `combined` |

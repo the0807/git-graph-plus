@@ -1,3 +1,5 @@
+import { literalPaths } from './pathspec';
+
 /** Largest image the diff view loads, from git or the working tree. */
 export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 const IMAGE_TIMEOUT_MS = 30_000;
@@ -11,7 +13,7 @@ const EMPTY_TREE: Record<string, string> = {
 
 /** The git access GitObjects needs, provided by GitService. */
 export interface ObjectsGitHost {
-  exec(args: string[], options?: { decode?: 'base64'; maxBufferBytes?: number; timeout?: number }): Promise<string>;
+  exec(args: string[], options?: { stdin?: string; decode?: 'base64'; maxBufferBytes?: number; timeout?: number }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(path: string, context: string): void;
 }
@@ -60,6 +62,26 @@ export class GitObjects {
   }
 
   /**
+   * A tree with just `file` as it is in the index, or the empty tree when it
+   * isn't there. It names what another worktree has staged in a way the open
+   * repository can read too, as they share their objects. Unlike `write-tree`
+   * it doesn't lock the index, which someone may be committing from.
+   */
+  async indexTreeOf(file: string): Promise<string> {
+    this.git.assertSafePath(file, 'indexTreeOf');
+    const raw = await this.git.exec(['ls-files', '--stage', '-z', '--', ...literalPaths([file])]);
+    const entry = raw.split('\0').map(line => /^(\d+) ([0-9a-f]+) 0\t([^]*)$/.exec(line)).find(match => match?.[3] === file);
+    if (!entry) return this.getEmptyTreeRef();
+    let [, mode, object] = entry;
+    for (const name of file.split('/').reverse()) {
+      const type = mode === '040000' ? 'tree' : mode === '160000' ? 'commit' : 'blob';
+      object = (await this.git.exec(['mktree', '-z'], { stdin: `${mode} ${type} ${object}\t${name}\0` })).trim();
+      mode = '040000';
+    }
+    return object;
+  }
+
+  /**
    * Whether `file` exists at `ref` (`ref === ''` checks the index, `:<path>`).
    * Used to pick a diff side's base: a file that's absent at a ref — added or
    * deleted across the diff — must fall back to the empty tree, the only ref
@@ -78,8 +100,9 @@ export class GitObjects {
     }
   }
 
+  /** An image at `ref`, or in the index for ''. */
   async getImageBase64(ref: string, filePath: string): Promise<string> {
-    this.git.assertSafeRef(ref, 'show');
+    if (ref !== '') this.git.assertSafeRef(ref, 'show');
     this.git.assertSafePath(filePath, 'show');
     return this.git.exec(['show', `${ref}:${filePath}`], {
       decode: 'base64',

@@ -5,6 +5,9 @@ import ownSettings from './own-settings.json' with { type: 'json' };
 /** The most settings Orca takes from one plugin. */
 const MAX_SETTINGS = 64;
 
+/** Left at their default in Orca, as there is no room for more. */
+export const LEFT_OUT = ['showWorktreeChanges'];
+
 const PREFIX = 'gitGraphPlus.';
 
 /** Descriptions that explain VS Code's own ways. */
@@ -71,7 +74,7 @@ const plain = markdown => markdown
 export function createSettings(pkg, nls) {
   const settings = pkg.contributes.configuration.flatMap(group => (
     Object.entries(group.properties).sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
-  )).map(([name, schema]) => {
+  )).filter(([name]) => !LEFT_OUT.includes(name.slice(PREFIX.length))).map(([name, schema]) => {
     const key = name.slice(PREFIX.length);
     const isJson = schema.type === 'array' || schema.type === 'object';
     const text = (/** @type {string} */ id) => plain(nls[id.slice(1, -1)]);

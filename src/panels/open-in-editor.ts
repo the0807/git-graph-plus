@@ -5,6 +5,7 @@ import { openPreview } from '../host/file-previews';
 import { t } from '../utils/l10n';
 import { toGitUri } from '../utils/git-uri';
 import type { PanelContext } from './handlers/context';
+import type { WorktreePlace } from './panel-worktree-changes';
 
 /** What opening files and diffs in the editor needs from the panel. */
 export type EditorHost = Pick<PanelContext, 'gitService' | 'resolveRepoRelativePath' | 'abbrev' | 'post'>;
@@ -128,4 +129,27 @@ export async function openCompareDiffInEditor(host: EditorHost, file: string, re
     ]);
     await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (${label1} ↔ ${label2})`);
   }
+}
+
+/**
+ * Open the staged or the other changes of a file in another worktree. What git
+ * has comes from the open repository, which has the same objects: VS Code's own
+ * git extension shows an empty file for a folder it doesn't have open.
+ */
+export async function openWorktreeDiffInEditor(
+  host: EditorHost,
+  { worktree, gitService, resolveRepoRelativePath }: WorktreePlace,
+  { file, oldPath, staged }: { file: string; oldPath?: string; staged: boolean },
+): Promise<void> {
+  const fullPath = host.resolveRepoRelativePath(file, 'openDiff');
+  const left = oldSide(host, file, oldPath, 'openDiff');
+  const indexed = async (path: string) => gitService.indexTreeOf(path);
+  const [before, after, label] = await Promise.all([
+    toGitDiffUri(host.gitService, left.fullPath, left.file, staged ? worktree.hash : await indexed(left.file)),
+    staged
+      ? toGitDiffUri(host.gitService, fullPath, file, await indexed(file))
+      : workingTreeUri(resolveRepoRelativePath(file, 'openDiff')).then(async uri => uri ?? toGitUri(fullPath, await host.gitService.getEmptyTreeRef())),
+    host.abbrev(worktree.hash),
+  ]);
+  await vscode.commands.executeCommand('vscode.diff', before, after, staged ? t('diffStaged', file, label) : t('diffUnstaged', file));
 }

@@ -96,12 +96,15 @@ class CommitStore {
     return this.commits[0]?.hash === UNCOMMITTED_HASH;
   }
 
-  /** Swap in a new "Uncommitted changes" row (its count changed) without
+  /** Swap in a new row of uncommitted changes (its count changed) without
    *  touching the graph. A no-op when the shown log has no such row, e.g. a
    *  pinned "Show in Graph" slice. */
   replaceUncommittedRow(row: Commit) {
-    if (!this.hasUncommitted) return;
-    this.commits = [row, ...this.commits.slice(1)];
+    const at = this.indexByHash.get(row.hash);
+    if (at === undefined) return;
+    const commits = [...this.commits];
+    commits[at] = row;
+    this.commits = commits;
   }
 
   // A jump whose target is hidden by Simplify or a collapsed merge (#95): the

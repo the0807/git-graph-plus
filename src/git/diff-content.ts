@@ -22,6 +22,7 @@ const DIFF_CONTENT_CONCURRENCY = 8;
 export type FileContentSource =
   | { kind: 'empty' }
   | { kind: 'ref'; ref: string }
+  | { kind: 'index' }
   | { kind: 'working' };
 
 /** Reads both sides' full text of a diff, for highlighting whole files. */
@@ -31,6 +32,7 @@ export class DiffContent {
   /** The object name `git cat-file`/`git show` reads one side from; null for a side not in git. */
   private blobSpec(source: FileContentSource, file: string): string | null {
     if (source.kind === 'ref') return `${source.ref}:${file}`;
+    if (source.kind === 'index') return `:${file}`;
     return null;
   }
 

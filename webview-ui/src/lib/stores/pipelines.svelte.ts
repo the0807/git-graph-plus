@@ -1,5 +1,5 @@
 import { commitState } from '../../../../src/pipelines/status';
-import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+import { isUncommittedRow } from '../../../../src/git/uncommitted';
 import type { PipelineRun, PipelinesData, PipelineState } from '../../../../src/pipelines/types';
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import { CommitRuns } from './commit-runs.svelte';
@@ -62,7 +62,7 @@ class PipelineStore {
    *  may have older runs too. */
   searches(hash: string): string | null {
     const { data } = this;
-    if (data?.state !== 'ready' || !data.hasMore || data.login || hash === UNCOMMITTED_HASH) return null;
+    if (data?.state !== 'ready' || !data.hasMore || data.login || isUncommittedRow(hash)) return null;
     return data.remote;
   }
 

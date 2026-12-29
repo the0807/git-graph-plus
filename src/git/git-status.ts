@@ -1,7 +1,7 @@
 import { GitError } from './git-error';
 import type { GitHost } from './git-host';
-import { parseStatusPorcelainZ, splitStatus } from './git-parser';
-import type { ChangedFile } from './types';
+import { parseStatusPorcelainZ, splitStatus, uncommittedFiles } from './git-parser';
+import type { ChangedFile, UncommittedChanges } from './types';
 
 /** The working tree: what changed and what is ignored. */
 export class GitStatus {
@@ -33,5 +33,12 @@ export class GitStatus {
   async uncommitted(): Promise<{ staged: ChangedFile[]; unstaged: ChangedFile[] }> {
     const raw = await this.git.exec(['status', '--porcelain', '-z', '-uall']);
     return splitStatus(parseStatusPorcelainZ(raw));
+  }
+
+  /** uncommitted(), as one list with the counts. */
+  async uncommittedChanges(): Promise<UncommittedChanges> {
+    const files = uncommittedFiles(parseStatusPorcelainZ(await this.git.exec(['status', '--porcelain', '-z', '-uall'])));
+    const staged = files.filter(f => f.staged).length;
+    return { staged, unstaged: files.length - staged, files };
   }
 }

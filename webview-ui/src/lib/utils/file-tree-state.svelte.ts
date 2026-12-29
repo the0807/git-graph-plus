@@ -5,6 +5,8 @@ import { allFolderPaths, buildFileTree, collectFilePaths, type FileTreeNode } fr
 
 /** The changed files as the list shows them, and which folders are open. */
 export class FileTreeState {
+  /** Under a title: whether only that is shown. */
+  closed = $state(false);
   expanded = $state.raw<ReadonlySet<string>>(new Set());
   readonly tree = $derived.by(() => buildFileTree(this.files()));
   // Flat list view (issue #60). Derived alongside the tree so toggling is instant.
@@ -25,13 +27,19 @@ export class FileTreeState {
     return out;
   });
 
-  constructor(private readonly files: () => readonly ChangedFile[]) {}
+  /** `prefix` starts the keys of its files, where another tree stands beside it. */
+  constructor(private readonly files: () => readonly ChangedFile[], readonly prefix = '') {}
 
-  /** The files listed, from top to bottom; not those in a closed folder. */
+  get count(): number {
+    return this.files().length;
+  }
+
+  /** The keys of the files listed, from top to bottom; not those in a closed folder. */
   shownFiles(): string[] {
-    if (this.isList) return this.list.map(f => f.path);
+    if (this.closed) return [];
+    if (this.isList) return this.list.map(f => this.prefix + f.path);
     const visit = (nodes: readonly FileTreeNode[]): string[] =>
-      nodes.flatMap(node => (node.isFile ? [node.path] : this.expanded.has(node.path) ? visit(node.children) : []));
+      nodes.flatMap(node => (node.isFile ? [this.prefix + node.path] : this.expanded.has(node.path) ? visit(node.children) : []));
     return visit(this.tree);
   }
 
@@ -52,6 +60,6 @@ export class FileTreeState {
   isFolderSelected(node: FileTreeNode, selected: ReadonlySet<string>): boolean {
     if (selected.size === 0 || this.expanded.has(node.path)) return false;
     const filesUnder = this.filesUnder.get(node.path) ?? [];
-    return filesUnder.length > 0 && filesUnder.every(p => selected.has(p));
+    return filesUnder.length > 0 && filesUnder.every(p => selected.has(this.prefix + p));
   }
 }

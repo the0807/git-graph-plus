@@ -383,4 +383,35 @@ export class GitDiff {
     const raw = await this.git.exec(args, { decode: 'content' });
     return this.content.attach(parseDiff(raw), { kind: 'ref', ref: hash }, { kind: 'working' });
   }
+
+  /** One file's staged change (HEAD to the index), or the one that isn't
+   *  staged (the index to the working tree). */
+  async uncommittedFileDiff(file: string, staged: boolean, oldPath?: string): Promise<DiffData[]> {
+    const paths = renamePaths(file, oldPath);
+    for (const p of paths) this.git.assertSafePath(p, 'diff');
+    const read = (args: string[]) => this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, ...args, '--', ...literalPaths(paths)], { decode: 'content' });
+    // The index has no one version of a file in conflict.
+    if (await this.git.exec(['ls-files', '--unmerged', '-z', '--', ...literalPaths([file])])) {
+      return this.content.attach(parseDiff(await read(['HEAD'])), { kind: 'ref', ref: 'HEAD' }, { kind: 'working' });
+    }
+    const index: FileContentSource = { kind: 'index' };
+    if (staged) return this.content.attach(parseDiff(await read(['--cached'])), { kind: 'ref', ref: 'HEAD' }, index);
+    const tracked = parseDiff(await read([]));
+    return tracked.length > 0 ? this.content.attach(tracked, index, { kind: 'working' }) : this.untrackedDiff(file);
+  }
+
+  /** A file git doesn't track, as wholly added. */
+  private async untrackedDiff(file: string): Promise<DiffData[]> {
+    const listed = await this.git.exec(['ls-files', '--others', '-z', '--', ...literalPaths([file])]);
+    if (!listed.split('\0').includes(file)) return [];
+    let raw: string;
+    try {
+      raw = await this.git.exec(['diff', '--no-index', ...DIFF_OUTPUT_FLAGS, '--', '/dev/null', file], { decode: 'content' });
+    } catch (err) {
+      // Exit 1 just says that the two differ.
+      if (!(err instanceof GitError) || err.exitCode !== 1) throw err;
+      raw = err.stdout;
+    }
+    return this.content.attach(parseDiff(raw), { kind: 'empty' }, { kind: 'working' });
+  }
 }

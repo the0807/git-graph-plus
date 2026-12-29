@@ -1,4 +1,4 @@
-import { UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
+import { isUncommittedRow, UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
 import { checkoutBranch, checkoutDetached, checkoutRefBadge, checkoutRemoteBranch } from './checkout-flow';
 import { isRemoteHead, refLabel } from './ref-badge';
 import { commitStore } from './stores/commits.svelte';
@@ -31,11 +31,15 @@ export class GraphClicks {
       return;
     }
 
+    const { worktree } = commit.uncommitted ?? {};
+    // No commit either, so it joins no selection of them.
+    if (worktree && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
+
     // In multi-select mode, only modifier clicks change the set. Shift extends
     // the range, Ctrl/Cmd toggles membership. A plain click falls through to the
     // single-select below, which exits the mode and selects just this row.
     if (uiStore.multiSelectArmed && e.shiftKey) {
-      uiStore.selectRange(commit.hash, commitStore.commits.map(c => c.hash));
+      uiStore.selectRange(commit.hash, this.commitHashes());
       return;
     }
     if (uiStore.multiSelectArmed && (e.ctrlKey || e.metaKey)) {
@@ -44,7 +48,7 @@ export class GraphClicks {
     }
     // Not armed: Ctrl/Cmd or Shift click promotes to multi-select directly.
     if (e.ctrlKey || e.metaKey || e.shiftKey) {
-      uiStore.modifierSelect(commit.hash, { range: e.shiftKey, orderedHashes: commitStore.commits.map(c => c.hash), fallbackAnchor: commitStore.headHash });
+      uiStore.modifierSelect(commit.hash, { range: e.shiftKey, orderedHashes: this.commitHashes(), fallbackAnchor: commitStore.headHash });
       return;
     }
     // Plain click single-selects at once. The second click of a double-click
@@ -66,6 +70,11 @@ export class GraphClicks {
     this.dblClickHash = null;
     // The first click toggled an already-selected row off; select it back.
     if (uiStore.selectedCommitHash !== commit.hash) this.options.select(commit.hash);
+    const { worktree } = commit.uncommitted ?? {};
+    if (worktree) {
+      getVsCodeApi().postMessage({ type: 'openWorktreeInNewWindow', payload: { path: worktree.path } });
+      return;
+    }
     // A stash is not a place to check out: detaching HEAD onto its commit
     // leaves the graph on a stash's internal merge.
     if (!checkout || commit.refs.some(r => r.type === 'stash')) return;
@@ -127,6 +136,11 @@ export class GraphClicks {
       e.stopPropagation();
       e.preventDefault();
     }
+  }
+
+  /** What a range is picked from. */
+  private commitHashes(): string[] {
+    return commitStore.commits.map(c => c.hash).filter(hash => !isUncommittedRow(hash));
   }
 
   /** The uncommitted-changes row opens VS Code's Source Control view (where

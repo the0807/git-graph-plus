@@ -123,6 +123,8 @@
   "worktreeBranch": "Branch: {0}",
   "worktreeLocked": "Locked",
   "worktreePrunable": "Can be pruned",
+  "diffStaged": "{0} (staged, against {1})",
+  "diffUnstaged": "{0} (unstaged)",
   "diffAgainstWorkingTree": "{0} ({1} ↔ Working Tree)",
   "patchFiles": "Patch files",
   "gitFailedSilently": "git {0} failed (exit code {1}) without printing a reason",

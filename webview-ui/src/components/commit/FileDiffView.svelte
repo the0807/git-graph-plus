@@ -24,6 +24,8 @@
     // A comparison's refs (ref2 null = the working tree), for a diff that
     // belongs to no single commit. Drives which images an image diff shows.
     compare?: { ref1: string; ref2: string | null };
+    /** The other worktree whose changes these are: its commit, its row in the graph, and which of the two kinds. */
+    worktree?: { head: string; row: string; staged: boolean };
     stacked?: boolean;
     // Optional commit label shown in the toolbar (used by stacked per-commit sections).
     heading?: { hash: string; subject: string };
@@ -38,12 +40,13 @@
     onReverseLines?: (target: { commitHash: string; file: string; hunkIndex: number; lineIndices: number[] }) => void;
   }
 
-  let { diff, commitHash, compare, stacked = false, heading, onReverse, onReverseHunk, onReverseLines }: Props = $props();
+  let { diff, commitHash, compare, worktree, stacked = false, heading, onReverse, onReverseHunk, onReverseLines }: Props = $props();
 
   const imageSides = $derived(
     commitHash ? imageDiffSides({ kind: 'commit', hash: commitHash }, diff.file, diff.oldFile)
       : compare ? imageDiffSides({ kind: 'compare', ...compare }, diff.file, diff.oldFile)
-        : null,
+        : worktree ? imageDiffSides({ kind: 'worktree', ...worktree }, diff.file, diff.oldFile)
+          : null,
   );
   // Whether this diff supports reversing (committed view). Drives both the
   // right-click menu and the per-hunk header reverse affordance. Whole-file

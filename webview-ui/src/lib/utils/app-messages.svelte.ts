@@ -60,6 +60,11 @@ export class AppMessages {
       case 'branchData':
         branchStore.setData(msg.payload);
         break;
+      case 'worktreeRows':
+        // The log that is on its way has them too, and so has the graph once a slice is left.
+        if (uiStore.slice || commitStore.loading || commitStore.loadingMore) break;
+        applyLog(msg.payload.logData);
+        break;
       case 'headMoved':
         // Another log is on its way or on screen: the refresh that follows shows it.
         if (uiStore.slice || commitStore.loading || commitStore.loadingMore) break;

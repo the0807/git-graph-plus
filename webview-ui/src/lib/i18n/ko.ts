@@ -120,6 +120,7 @@ export const ko: Record<I18nKey, string> = {
 
   // Graph
   'graph.uncommitted': 'Commit되지 않은 변경 (staged {staged}, unstaged {unstaged})',
+  'graph.otherWorktree': 'Worktree {name}',
   'graph.clickToOpenScm': '소스 제어 열기',
   'graph.openLink': '링크 열기',
   'graph.noCommits': 'Commit을 찾을 수 없습니다',
@@ -294,6 +295,10 @@ export const ko: Record<I18nKey, string> = {
   'details.statusDeleted': '삭제됨',
   'details.statusRenamed': '이름 변경됨',
   'details.statusCopied': '복사됨',
+  'details.changedRefresh': '변경됨 - 새로고침',
+  'details.staged': 'Staged',
+  'details.unstaged': 'Unstaged',
+  'details.statusConflicted': '충돌',
   'details.statusTypeChanged': '종류 변경됨',
   'details.fullscreen': '패널 확장',
   'details.restore': '패널 복원',

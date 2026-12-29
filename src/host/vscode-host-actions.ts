@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { openCompareDiffInEditor, openDiffInEditor, openFileInEditor, previewFileInEditor } from '../panels/open-in-editor';
+import { openCompareDiffInEditor, openDiffInEditor, openFileInEditor, openWorktreeDiffInEditor, previewFileInEditor } from '../panels/open-in-editor';
 import { repoTerminal } from '../panels/repo-terminal';
 import { t } from '../utils/l10n';
 import { openStashInMultiDiff } from '../utils/stash-multi-diff';
@@ -16,9 +16,12 @@ export const vscodeHostActions: HostActions = {
     open: previewFileInEditor,
   },
 
-  openDiff: (host, target) => 'commitHash' in target
-    ? openDiffInEditor(host, target.file, target.commitHash, target.oldPath)
-    : openCompareDiffInEditor(host, target.file, target.from, target.to, target.oldPath),
+  openDiff: (host, target) => {
+    if ('worktree' in target) return openWorktreeDiffInEditor(host, target.worktree, target);
+    return 'commitHash' in target
+      ? openDiffInEditor(host, target.file, target.commitHash, target.oldPath)
+      : openCompareDiffInEditor(host, target.file, target.from, target.to, target.oldPath);
+  },
 
   openStashDiff: openStashInMultiDiff,
 

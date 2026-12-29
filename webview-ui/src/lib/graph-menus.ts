@@ -1,6 +1,7 @@
 import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
-import { UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
-import type { Commit } from './types';
+import { isUncommittedRow } from '../../../src/git/uncommitted';
+import type { Commit, WorktreeRow } from './types';
+import { getVsCodeApi } from './vscode-api';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
 import { branchStore } from './stores/branches.svelte';
@@ -75,7 +76,7 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
     // Oldest→newest (display order is newest-first), without the synthetic
     // uncommitted-changes row.
     const orderedOldestFirst = ctx.displayCommits
-      .filter(c => c.hash !== UNCOMMITTED_HASH && selected.has(c.hash))
+      .filter(c => !isUncommittedRow(c.hash) && selected.has(c.hash))
       .map(c => c.hash)
       .reverse();
     // Counted from what will be picked: the uncommitted row and a hash a
@@ -94,6 +95,15 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
   });
 
   return items;
+}
+
+/** The menu of the row of another worktree's changes. */
+export function buildWorktreeRowMenu({ path }: WorktreeRow): MenuAction[] {
+  const vscode = getVsCodeApi();
+  return [
+    { label: t('graph.openWorktree'), action: () => vscode.postMessage({ type: 'openWorktreeInNewWindow', payload: { path } }) },
+    { label: t('file.copyPath'), action: () => vscode.postMessage({ type: 'copyToClipboard', payload: { text: path } }) },
+  ];
 }
 
 /**

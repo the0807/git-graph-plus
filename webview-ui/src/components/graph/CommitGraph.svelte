@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+  import { isUncommittedRow, UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { branchDropMenu, commitContextMenu } from '../../lib/commit-context-menu';
   import { GraphClicks } from '../../lib/graph-clicks';
   import { mergeFoldState, type Fold } from '../../lib/graph-fold';
-  import { buildUncommittedMenu } from '../../lib/graph-menus';
+  import { buildUncommittedMenu, buildWorktreeRowMenu } from '../../lib/graph-menus';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
   import { graphColumns, rowHeight, type GraphColumns } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
@@ -189,12 +189,11 @@
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present. Keyed on the commits
-  // themselves, not the array: saving a file replaces only the uncommitted
-  // row (a new array), which must not end the jump exploration.
+  // themselves, not the array: saving a file replaces only a row of
+  // uncommitted changes (a new array), which must not end the jump exploration.
   const commitSetKey = $derived.by(() => {
-    const list = commitStore.commits;
-    const first = list[0]?.hash === UNCOMMITTED_HASH ? 1 : 0;
-    return `${uiStore.activeRepo}\0${list.length - first}\0${list[first]?.hash ?? ''}\0${list.at(-1)?.hash ?? ''}`;
+    const list = commitStore.commits.filter(c => !isUncommittedRow(c.hash));
+    return `${uiStore.activeRepo}\0${list.length}\0${list[0]?.hash ?? ''}\0${list.at(-1)?.hash ?? ''}`;
   });
   $effect(() => {
     void commitSetKey;
@@ -348,6 +347,9 @@
     let items: MenuItem[];
     if (commit.hash === UNCOMMITTED_HASH) {
       items = buildUncommittedMenu(() => { contextMenu = null; });
+    } else if (commit.uncommitted?.worktree) {
+      contextMenuHash = commit.hash;
+      items = buildWorktreeRowMenu(commit.uncommitted.worktree);
     } else {
       contextMenuHash = commit.hash;
       items = commitContextMenu(commit, {
@@ -425,7 +427,6 @@
         paths={drawing.paths}
         links={drawing.links}
         dots={drawing.dots}
-        uncommittedDot={range.start === 0 && pinnedCommit ? 0 : -1}
         width={columns.graphWidth}
         height={totalHeight}
         rowHeight={rowHeight()}

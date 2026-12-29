@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { buildLogPayload, canSwapUncommittedRow, unhideCommit, type GraphView, type RawLog } from '../log-payload';
 import type { Commit } from '../../git/types';
+import { worktreeRows } from '../../git/worktree-rows';
+import { worktreeRowHash } from '../../git/uncommitted';
 import { commit as c } from '../../git/__tests__/commit-fixture';
 
 // main: M merges feature (f2 <- f1) that forked at m1.
 const merged = () => [c('M', ['m1', 'f2']), c('f2', ['f1']), c('f1', ['m1']), c('m1')];
 const raw = (commits: Commit[], over: Partial<RawLog> = {}): RawLog =>
   ({ commits, branches: [], hasMore: false, remoteFilter: undefined, branchFilter: undefined, limit: 50, ...over });
-const off = (): GraphView => ({ collapsed: new Set(), simplify: false, pinnedBranches: [] });
+const off = (): GraphView => ({ collapsed: new Set(), simplify: false, pinnedBranches: [], worktreeRows: [] });
 const noColor = () => undefined;
 
 describe('buildLogPayload', () => {
@@ -43,7 +45,7 @@ describe('buildLogPayload', () => {
   it('keeps the unfiltered cache while a fold is on, and sends real parents', () => {
     const commits = merged();
     const { cache } = buildLogPayload(raw(commits), off(), null, noColor);
-    const folded = buildLogPayload(raw(commits), { collapsed: new Set(['M']), simplify: false, pinnedBranches: [] }, cache, noColor);
+    const folded = buildLogPayload(raw(commits), { collapsed: new Set(['M']), simplify: false, pinnedBranches: [], worktreeRows: [] }, cache, noColor);
     expect(folded.cache).toBe(cache);
     expect(folded.payload.commits.map(x => x.hash)).toEqual(['M', 'm1']);
     expect(folded.payload.commits[0]).toBe(commits[0]);
@@ -59,15 +61,15 @@ describe('buildLogPayload', () => {
 
 describe('unhideCommit', () => {
   it('expands the fold that hides the commit', () => {
-    const view: GraphView = { collapsed: new Set(['M']), simplify: false, pinnedBranches: [] };
+    const view: GraphView = { collapsed: new Set(['M']), simplify: false, pinnedBranches: [], worktreeRows: [] };
     unhideCommit(merged(), view, 'f1');
     expect([...view.collapsed]).toEqual([]);
   });
 
   it('leaves the view alone for a visible commit', () => {
-    const view: GraphView = { collapsed: new Set(['M']), simplify: true, pinnedBranches: [] };
+    const view: GraphView = { collapsed: new Set(['M']), simplify: true, pinnedBranches: [], worktreeRows: [] };
     unhideCommit(merged(), view, 'M');
-    expect(view).toEqual({ collapsed: new Set(['M']), simplify: true, pinnedBranches: [] });
+    expect(view).toEqual({ collapsed: new Set(['M']), simplify: true, pinnedBranches: [], worktreeRows: [] });
   });
 });
 
@@ -85,5 +87,34 @@ describe('canSwapUncommittedRow', () => {
     expect(canSwapUncommittedRow(raw([], { limit: 100 }), want)).toBe(false);
     expect(canSwapUncommittedRow(raw([], { remoteFilter: ['origin'] }), want)).toBe(false);
     expect(canSwapUncommittedRow(raw([], { branchFilter: ['a', 'b'] }), { ...want, branchFilter: ['b', 'a'] })).toBe(false);
+  });
+});
+
+describe('the changes of other worktrees', () => {
+  const rowsAt = (hash: string) => {
+    const worktree = { path: '/a', hash, branch: 'a', detached: false, locked: false, prunable: false, isMain: false };
+    return worktreeRows([{ worktree, changes: { staged: 0, unstaged: 1, files: [{ path: 'f', status: 'M' }] } }], [worktree]);
+  };
+  const ROW = worktreeRowHash('/a');
+
+  it('stand above their commit, with a dot of their own', () => {
+    const commits = merged();
+    const { payload } = buildLogPayload(raw(commits), { ...off(), worktreeRows: rowsAt('m1') }, null, noColor);
+    expect(payload.commits.map(row => row.hash)).toEqual(['M', 'f2', 'f1', ROW, 'm1']);
+    expect(payload.dots!.map(dot => !!dot.uncommitted)).toEqual([false, false, false, true, false]);
+    expect(commits).toHaveLength(4);
+  });
+
+  it('lay the graph out again only when a row comes, goes or moves', () => {
+    const commits = merged();
+    const first = buildLogPayload(raw(commits), { ...off(), worktreeRows: rowsAt('m1') }, null, noColor);
+    expect(buildLogPayload(raw(commits), { ...off(), worktreeRows: rowsAt('m1') }, first.cache, noColor).cache).toBe(first.cache);
+    expect(buildLogPayload(raw(commits), { ...off(), worktreeRows: rowsAt('M') }, first.cache, noColor).payload.commits[0].hash).toBe(ROW);
+    expect(buildLogPayload(raw(commits), off(), first.cache, noColor).payload.commits).toHaveLength(4);
+  });
+
+  it('are hidden with their commit', () => {
+    const { payload } = buildLogPayload(raw(merged()), { ...off(), collapsed: new Set(['M']), worktreeRows: rowsAt('f1') }, null, noColor);
+    expect(payload.commits.map(row => row.hash)).toEqual(['M', 'm1']);
   });
 });

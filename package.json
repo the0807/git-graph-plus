@@ -882,11 +882,17 @@
             "markdownDescription": "%config.showReflogCommits%",
             "order": 4
           },
+          "gitGraphPlus.showWorktreeChanges": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.showWorktreeChanges%",
+            "order": 5
+          },
           "gitGraphPlus.autoWriteCommitGraph": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.autoWriteCommitGraph%",
-            "order": 5
+            "order": 6
           }
         }
       },

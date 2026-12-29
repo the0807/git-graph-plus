@@ -6,6 +6,7 @@ vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMoc
 
 import { V } from './handlers.vscode-mock';
 import { REPO, useHandlerHarness } from './handlers.helpers';
+import { worktreeRowHash } from '../../../git/uncommitted';
 import { setHostActions } from '../../../host/host-actions';
 import { vscodeHostActions } from '../../../host/vscode-host-actions';
 
@@ -172,5 +173,38 @@ describe('details handlers', () => {
   it('copyFilePath copies the absolute path inside the repo', async () => {
     await send({ type: 'copyFilePath', payload: { file: 'src/a.ts' } });
     expect(V.writeText).toHaveBeenCalledWith(path.join(REPO, 'src/a.ts'));
+  });
+});
+
+describe('the row of another worktree', () => {
+  const ROW = worktreeRowHash('/wt');
+  const placeIt = () => {
+    const gitService = {
+      uncommittedChanges: vi.fn(async () => ({ staged: 0, unstaged: 1, files: [{ path: 'a.ts', status: 'M' }] })),
+      uncommittedFileDiff: vi.fn(async () => [{ file: 'a.ts', hunks: [] }]),
+      openExternalDiff: vi.fn(async () => ({ opened: true })),
+    };
+    h.ctxMocks.worktreeChanges.place.mockReturnValue({ gitService, resolveRepoRelativePath: (rel: string) => `/wt/${rel}` });
+    return gitService;
+  };
+
+  it('has its files and diffs read in that worktree', async () => {
+    const service = placeIt();
+    await send({ type: 'getCommitDiff', payload: { hash: ROW } });
+    await send({ type: 'getFileDiff', payload: { hash: ROW, file: 'a.ts', staged: true } });
+    await send({ type: 'openExternalDiff', payload: { file: 'a.ts', staged: true, target: { hash: ROW } } });
+    expect(h.ctxMocks.worktreeChanges.onViewed).toHaveBeenCalledWith(ROW);
+    expect(h.posted[0]).toEqual({ type: 'commitDiffData', payload: { hash: ROW, files: [{ path: 'a.ts', status: 'M' }] } });
+    expect(h.posted[1]).toMatchObject({ type: 'fileDiffData', payload: { hash: ROW, file: 'a.ts', staged: true, diff: { file: 'a.ts' } } });
+    expect(service.openExternalDiff).toHaveBeenCalledWith({ staged: true }, 'a.ts', undefined);
+    expect(service.uncommittedFileDiff).toHaveBeenCalledWith('a.ts', true, undefined);
+    expect(h.git.showCommitFiles).toBeUndefined();
+    expect(h.git.showCommitDiff).toBeUndefined();
+  });
+
+  it('is refused when git lists no such worktree', async () => {
+    h.ctxMocks.worktreeChanges.place.mockImplementation(() => { throw new Error('The worktree no longer exists'); });
+    await expect(send({ type: 'getFileDiff', payload: { hash: ROW, file: 'a.ts' } })).rejects.toThrow('no longer exists');
+    await expect(send({ type: 'revealInExplorer', payload: { file: 'a.ts', row: ROW } })).rejects.toThrow('no longer exists');
   });
 });

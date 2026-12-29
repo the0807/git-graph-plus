@@ -100,6 +100,11 @@ export function readShowPipelineStatus(): boolean {
   return cfg().get<boolean>('showPipelineStatus', true) !== false;
 }
 
+/** gitGraphPlus.showWorktreeChanges: show the uncommitted changes of other worktrees in the graph (default on). */
+export function readShowWorktreeChanges(): boolean {
+  return cfg().get<boolean>('showWorktreeChanges', true) !== false;
+}
+
 /** gitGraphPlus.animations: let the graph, menus and dialogs move as they change (default on). */
 export function readAnimations(): boolean {
   return cfg().get<boolean>('animations', true) !== false;
