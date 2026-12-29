@@ -58,7 +58,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **File History**        | Right-click a changed file to mark the commits that changed it in the graph, across renames, and step through what each one did to it |
 | **Keyboard Navigation** | Move the graph selection with arrow keys; Ctrl/Cmd jumps to the first parent or newest child, remembering the path back. Ctrl/Cmd+1/2/3/4 switch views, Ctrl/Cmd+F searches, Ctrl/Cmd+R refreshes |
 | **Branch Filter**       | Show only commits reachable from the current branch or one or more selected ones, or filter by local/remote source                     |
-| **Uncommitted Changes** | Shows pending uncommitted changes as a virtual node. Clicking it opens the VS Code SCM view for staging/committing. |
+| **Uncommitted Changes** | Shows pending uncommitted changes as a virtual node, which stays in view at the top while you scroll. Clicking it opens the VS Code SCM view for staging/committing. |
 | **Changes in Worktrees** | Shows the uncommitted changes of the other worktrees above the commit each has checked out. Click to see the files and their diffs, double-click to open the worktree. |
 | **Push Status**         | Blue dot for local-only commits (not pushed), gray dot for remote-only commits (remote ahead)                         |
 
@@ -148,6 +148,8 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
   <img src="resources/stash.png" alt="The menu of a stash in the graph" width="49%" />
   <img src="resources/worktree.png" alt="Adding a worktree" width="49%" />
 </p>
+
+![The uncommitted changes of another worktree, with the diff of one of its files](resources/worktree_changes.png)
 
 | Feature            | Description                                                                      |
 | ------------------ | -------------------------------------------------------------------------------- |
@@ -267,7 +269,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
 | **Colors and icons** | The interface follows your Orca theme, and diffs the font of Orca's editor; syntax colors and file icons are built in |
-| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. |
+| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `showWorktreeChanges` is not among them: the changes of other worktrees always show. |
 
 ---
 

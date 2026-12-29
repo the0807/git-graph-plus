@@ -58,7 +58,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **파일 기록**     | 변경된 파일 우클릭으로 그 파일을 바꾼 커밋을 그래프에서 강조. 이름이 바뀐 이전 기록까지 이어지고, 커밋을 넘기며 각각의 변경 내용을 확인 |
 | **키보드 탐색**   | 방향키로 그래프 선택 이동, Ctrl/Cmd로 첫 부모 또는 최신 자식으로 점프하며 돌아올 경로 기억. Ctrl/Cmd+1/2/3/4 뷰 전환, Ctrl/Cmd+F 검색, Ctrl/Cmd+R 새로고침 |
 | **브랜치 필터**   | 현재 브랜치 또는 선택한 하나 이상의 브랜치에서 도달 가능한 커밋만 표시하거나, 로컬/리모트 소스로 필터링     |
-| **미커밋 변경사항** | 미커밋 변경사항을 가상 노드로 표시합니다. 클릭 시 VS Code SCM 뷰를 열어 스테이징 및 커밋이 가능합니다. |
+| **미커밋 변경사항** | 미커밋 변경사항을 가상 노드로 표시하며, 스크롤해도 맨 위에 계속 보입니다. 클릭 시 VS Code SCM 뷰를 열어 스테이징 및 커밋이 가능합니다. |
 | **Worktree의 변경**      | 다른 worktree의 commit되지 않은 변경을 그 worktree가 checkout한 commit 위에 표시. 클릭하면 바뀐 파일과 diff를 보고, 더블클릭하면 worktree를 열기 |
 | **Push 상태**     | 로컬 전용 커밋은 파란 점 (push 안 됨), 리모트 전용 커밋은 회색 점 (리모트가 앞서감)       |
 
@@ -148,6 +148,8 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
   <img src="resources/stash.png" alt="그래프에서 stash 메뉴" width="49%" />
   <img src="resources/worktree.png" alt="worktree 추가" width="49%" />
 </p>
+
+![다른 worktree의 미커밋 변경사항과 그중 한 파일의 diff](resources/worktree_changes.png)
 
 | 기능                | 설명                                                                      |
 | ------------------- | ------------------------------------------------------------------------- |
@@ -267,7 +269,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **파일 미리보기** | Orca에는 플러그인이 파일의 미리보기를 여는 방법이 없어 지원하지 않습니다 |
 | **터미널 명령** | classic rebase와 git-flow-next 설치는 명령을 실행하지 않고, 복사할 수 있게 보여 줍니다 |
 | **색과 아이콘** | 화면은 Orca 테마를, diff는 Orca 편집기의 글꼴을 따르고, 구문 강조 색과 파일 아이콘은 내장된 것을 사용합니다 |
-| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. |
+| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. `showWorktreeChanges`는 없으며, 다른 worktree의 변경사항이 항상 표시됩니다. |
 
 ---
 
