@@ -101,7 +101,7 @@
           onclick={(e) => surfaceFailure(nav.enterSubmenu(idx, e.currentTarget as HTMLElement, item.children?.length ?? 0))}
           role="menuitem"
         >
-          {#if item.icon}<i class="codicon codicon-{item.icon} menu-icon"></i>{/if}
+          {#if item.icon}<i class="codicon codicon-{item.icon}"></i>{/if}
           <span class="menu-label">{item.label}</span>
           <i class="codicon codicon-chevron-right submenu-arrow"></i>
         </button>
@@ -119,7 +119,7 @@
                   onclick={() => { child.action(); onClose(); }}
                   role="menuitem"
                 >
-                  {#if child.icon}<i class="codicon codicon-{child.icon} menu-icon"></i>{/if}
+                  {#if child.icon}<i class="codicon codicon-{child.icon}"></i>{/if}
                   {child.label}
                 </button>
               {/if}
@@ -138,7 +138,7 @@
         onclick={() => { item.action(); onClose(); }}
         role="menuitem"
       >
-        {#if item.icon}<i class="codicon codicon-{item.icon} menu-icon"></i>{/if}
+        {#if item.icon}<i class="codicon codicon-{item.icon}"></i>{/if}
         {#if item.detail}
           <!-- Its full text is a title: tooltips are off while a menu is open. -->
           <span class="menu-lines"><span>{item.label}</span> <span class="menu-detail">{item.detail}</span></span>
@@ -186,10 +186,6 @@
     color: var(--vscode-foreground);
   }
 
-  .menu-icon {
-    opacity: 0.75;
-  }
-
   /* The icon belongs to the label. */
   .two-lines { align-items: flex-start; }
 
@@ -224,12 +220,6 @@
 
   .menu-label {
     flex: 1;
-  }
-
-  .submenu-arrow {
-    margin-left: auto;
-    font-size: 1.2rem;
-    opacity: 0.6;
   }
 
   .submenu-active {

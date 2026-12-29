@@ -1,7 +1,7 @@
 <script lang="ts">
   // A filter button over a menu, as in the search bar and the reflog. The
   // owner keeps `open` (to close it on Escape or a repo switch) and fills the
-  // menu with FilterOption entries, other `.dd-item` buttons and `.dd-sep` lines.
+  // menu with FilterOption entries, other `.dd-item` buttons and `.menu-line` between groups.
   import type { Snippet } from 'svelte';
   import { dismissOutside } from '../../lib/actions/dismiss-outside';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
@@ -159,11 +159,5 @@
     max-width: min(42rem, calc(100vw - 2rem));
     max-height: 32rem;
     overflow-y: auto;
-  }
-
-  .dropdown :global(.dd-sep) {
-    height: 1px;
-    background: var(--border-color);
-    margin: 0.4rem 0.6rem;
   }
 </style>

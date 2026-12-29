@@ -414,8 +414,8 @@ body:not(.vscode-high-contrast, .vscode-high-contrast-light) :is(.modal, .menu-s
   align-items: center;
   gap: 0.8rem;
   width: 100%;
-  min-height: 2.2rem;
-  padding: 1px 1rem;
+  min-height: 2.6rem;
+  padding: 0.3rem 1rem;
   border: none;
   border-radius: var(--radius-small);
   background: transparent;
@@ -444,6 +444,12 @@ body:not(.vscode-high-contrast, .vscode-high-contrast-light) :is(.modal, .menu-s
 }
 
 .menu-row .codicon { flex-shrink: 0; }
+
+.menu-row > .submenu-arrow {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  opacity: 0.6;
+}
 
 .menu-line {
   height: 1px;

@@ -94,7 +94,7 @@
     <FilterOption checked={filter.actions.size === 0} onclick={() => { filter.actions = new Set(); }}>
       {t('reflog.filterAll')}
     </FilterOption>
-    <div class="dd-sep"></div>
+    <div class="menu-line"></div>
     {#each ACTION_TYPES as action}
       {@const color = reflogActionColor(action)}
       <FilterOption checked={filter.actions.has(action)} onclick={() => filter.toggleAction(action)}>

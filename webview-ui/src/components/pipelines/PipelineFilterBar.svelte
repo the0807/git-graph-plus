@@ -115,7 +115,7 @@
     <FilterDropdown fromLeft bind:open={filter.refOpen} icon="codicon-git-branch" label={t('pipelines.refFilter')} active={filter.refCount > 0} count={filter.refCount} {compact} tooltip={t('pipelines.refFilterTooltip')} tall>
       <BranchMenuSearch bind:value={filter.refQuery} />
       <FilterOption checked={filter.refCount === 0} onclick={allBranches}>{t('search.allBranches')}</FilterOption>
-      <div class="dd-sep"></div>
+      <div class="menu-line"></div>
       {#each branchMatches.slice(0, BRANCH_MENU_LIMIT) as ref (ref.key)}
         <FilterOption checked={filter.hasRef(ref.key)} onclick={() => filter.toggleRef(ref.key)} name={ref.name}>
           <i class="codicon codicon-{REF_ICONS[ref.kind]}"></i>
@@ -134,7 +134,7 @@
 
     <FilterDropdown fromLeft bind:open={filter.stateOpen} icon="codicon-list-filter" label={t('pipelines.stateFilter')} active={filter.states.size > 0} count={filter.states.size} {compact} tooltip={t('pipelines.stateFilter')}>
       <FilterOption checked={filter.states.size === 0} onclick={() => { filter.states = new Set(); }}>{t('reflog.filterAll')}</FilterOption>
-      <div class="dd-sep"></div>
+      <div class="menu-line"></div>
       {#each STATES as state (state)}
         <FilterOption checked={filter.states.has(state)} onclick={() => filter.toggleState(state)}>
           <PipelineIcon {state} decorative />{t(`pipelines.state.${state}`)}

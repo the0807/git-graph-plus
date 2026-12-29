@@ -34,12 +34,12 @@
   <FilterOption checked={!filterActive} onclick={clearFilter}>
     {t('search.allBranches')}
   </FilterOption>
-  <div class="dd-sep"></div>
+  <div class="menu-line"></div>
   <FilterOption checked={remoteFilter.includes(LOCAL_SOURCE)} onclick={() => toggleFilter(LOCAL_SOURCE)}>
     {t('search.local')}
   </FilterOption>
   {#if remotes.length > 0}
-    <div class="dd-sep"></div>
+    <div class="menu-line"></div>
     {#each remotes as remote}
       <FilterOption checked={remoteFilter.includes(remote)} onclick={() => toggleFilter(remote)} tooltip={remoteAddress(remote)}>
         <span class="remote-name"><i class="codicon codicon-cloud remote-icon"></i>{remote}</span>

@@ -140,7 +140,7 @@
           onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused = null; }}
         >
           <button class="flow-dropdown-item menu-row flow-submenu-trigger" aria-haspopup="menu" aria-expanded={open}>
-            <span class="flow-label">{item.label}</span><i class="codicon codicon-chevron-right flow-submenu-arrow"></i>
+            <span class="flow-label">{item.label}</span><i class="codicon codicon-chevron-right submenu-arrow"></i>
           </button>
           {#if open}
             <div class="flow-submenu menu-surface motion-popup motion-to-left" out:leaveCopy>
@@ -175,13 +175,6 @@
   .flow-submenu-list {
     max-height: min(40rem, calc(100vh - 16rem));
     overflow-y: auto;
-  }
-
-  .flow-submenu-arrow {
-    margin-left: auto;
-    padding-left: 1.2rem;
-    font-size: var(--text-xs);
-    opacity: 0.5;
   }
 
   .flow-submenu {

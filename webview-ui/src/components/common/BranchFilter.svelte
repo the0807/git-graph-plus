@@ -72,7 +72,7 @@
     </FilterOption>
   {/if}
   {#each branchSections as section (section.remote ?? '')}
-    <div class="dd-sep"></div>
+    <div class="menu-line"></div>
     <div class="dd-section-header" use:tooltip={section.remote === null ? '' : remoteAddress(section.remote)}>
       {#if section.remote === null}
         {t('search.local')}
