@@ -46,6 +46,7 @@ export type {
   FlowBranches,
   ConflictPrediction,
   CommitRange,
+  CommitRangeEnd,
   ReflogEntry,
   ChangedFile,
   MultiCommitFile,

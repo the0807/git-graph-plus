@@ -1,5 +1,6 @@
 <script lang="ts">
   // Commits by weekday and hour.
+  import { fmtCount } from '../../lib/utils/format-count';
   import type { HourStat } from '../../../../src/git/git-stats';
   import { tooltip } from '../../lib/actions/tooltip';
   import { i18n, t } from '../../lib/i18n/index.svelte';
@@ -18,7 +19,6 @@
     const fmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: 'UTC' });
     return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(Date.UTC(2023, 0, 1 + i))));
   });
-  const fmtCount = (n: number) => n.toLocaleString(i18n.locale);
   const hh = (h: number) => h.toString().padStart(2, '0');
 
   // Theme chart color, faded by intensity (was a fixed rgba blue).

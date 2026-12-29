@@ -293,10 +293,24 @@ describe('GitService integration — merge / rebase / cherry-pick / revert', () 
       });
 
       it('between: what a merge brings in, newest first, capped, with the total', async () => {
-        const { commits, total } = await svc.commitRange({ kind: 'between', from: 'HEAD', to: 'topic' }, 2);
+        const { commits, total } = await svc.commitRange({ kind: 'between', from: 'HEAD', to: 'topic' }, { limit: 2 });
         expect(commits.map(c => c.subject)).toEqual(['topic 3', 'topic 2']);
         expect(total).toBe(3);
         await expect(svc.commitRange({ kind: 'between', from: 'HEAD', to: '--all' })).rejects.toThrow();
+      });
+
+      it('goes on after the last one listed, and starts again when a ref moved', async () => {
+        const range = { kind: 'between', from: 'HEAD', to: 'topic' } as const;
+        const first = await svc.commitRange(range, { limit: 2 });
+        const after = { hash: first.commits[1].hash, count: 2 };
+        const next = await svc.commitRange(range, { after, limit: 2 });
+        expect([next.commits.map(c => c.subject), next.total, next.restarted]).toEqual([['topic 1'], 3, undefined]);
+
+        runGit(repo.path, ['checkout', 'topic']);
+        commit(repo.path, 'topic 4', { 'f.txt': 'f\n' });
+        runGit(repo.path, ['checkout', 'main']);
+        const moved = await svc.commitRange(range, { after, limit: 2 });
+        expect([moved.commits.map(c => c.subject), moved.total, moved.restarted]).toEqual([['topic 4', 'topic 3'], 4, true]);
       });
 
       it('notOnRemote: the commits no ref of the remote has', async () => {

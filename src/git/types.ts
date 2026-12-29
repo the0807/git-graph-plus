@@ -523,6 +523,21 @@ export type CommitRange =
   | { kind: 'onlyOn'; refs: string[] }
   | { kind: 'rebase'; onto: string; branch: string };
 
+/** How far a list of a CommitRange got: its last commit, and how many it has. */
+export interface CommitRangeEnd {
+  hash: string;
+  count: number;
+}
+
+/** Some of the commits in a CommitRange, newest first; `total` counts them all.
+ *  `restarted`: the range changed since the ones asked to go on from, and these
+ *  are its first again. */
+export interface CommitRangePage {
+  commits: Commit[];
+  total: number;
+  restarted?: boolean;
+}
+
 /** Where a tag is pushed to or deleted from: one remote, or all without a name. */
 export interface TagRemotes {
   remote?: string;

@@ -60,7 +60,7 @@
   "config.doubleClickCheckout.commitRow": "그래프에서 commit 행을 더블클릭해 checkout합니다 (브랜치가 있으면 그 브랜치, 없으면 detached HEAD). 꺼도 컨텍스트 메뉴에서 checkout할 수 있습니다.",
   "config.doubleClickCheckout.refBadge": "그래프에서 브랜치 배지를 더블클릭해 checkout합니다 (로컬에서 추적 중인 리모트 배지는 대신 fast-forward를 제안합니다). 꺼도 컨텍스트 메뉴에서 checkout할 수 있습니다.",
   "config.initialCommitCount": "그래프를 처음 그릴 때(그리고 새로고침할 때) 불러오는 commit 수. 아주 큰 레포지토리에서는 줄이면 빨리 열리고, 늘리면 **Commit 더 불러오기**를 누르지 않아도 더 많은 히스토리를 볼 수 있습니다.",
-  "config.autoLoadHistory": "그래프나 pipeline 목록의 아래쪽 근처까지 스크롤하면 **Commit 더 불러오기**나 **이전 pipeline 더 불러오기**를 누르지 않아도 다음 히스토리를 자동으로 불러옵니다. 끄면 버튼을 누를 때만 불러옵니다. 버튼은 계속 사용할 수 있습니다.",
+  "config.autoLoadHistory": "그래프, pipeline 목록, 대화 상자의 commit 목록에서 아래쪽 근처까지 스크롤하면 **Commit 더 불러오기**나 **이전 pipeline 더 불러오기**를 누르지 않아도 다음 히스토리를 자동으로 불러옵니다. 끄면 버튼을 누를 때만 불러옵니다. 버튼은 계속 사용할 수 있습니다.",
   "config.graphSortOrder": "그래프의 commit 정렬 순서",
   "config.graphSortOrder.enum.author-date": "작성자 날짜순으로 정렬 (--author-date-order)",
   "config.graphSortOrder.enum.date": "커미터 날짜순으로 정렬 (--date-order)",

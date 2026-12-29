@@ -283,7 +283,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.doubleClickCheckout.commitRow` | `true` | Double-clicking a commit row checks it out (off = select only; checkout stays in the context menu) |
 | `gitGraphPlus.doubleClickCheckout.refBadge` | `true` | Double-clicking a branch/tag badge checks it out (off = the badge acts as part of the row) |
 | `gitGraphPlus.initialCommitCount`      | `200`         | Commits loaded on first render / refresh (lower = faster in huge repos) |
-| `gitGraphPlus.autoLoadHistory`         | `true`        | Load more commits or pipelines automatically when scrolling near the bottom of the graph or the Pipelines list |
+| `gitGraphPlus.autoLoadHistory`         | `true`        | Load more commits or pipelines automatically when scrolling near the bottom of the graph, the Pipelines list or the commits in a dialog |
 | `gitGraphPlus.showReflogCommits`       | `false`       | Also show reflog-only commits (e.g. pre-rebase originals), dimmed; also toggled from the graph search bar |
 | `gitGraphPlus.autoWriteCommitGraph`    | `true`        | Write/refresh the repo's commit-graph file in the background (the index `git gc` writes) so large histories load ~10x faster; Git 2.37.2+, skips shallow clones and repos that opt out |
 | `gitGraphPlus.commitDetails.defaultTab` | `commit`     | Tab the commit details panel opens on; selecting another commit keeps the tab you are on (`commit`, `changes`) |

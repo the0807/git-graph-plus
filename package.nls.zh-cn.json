@@ -60,7 +60,7 @@
   "config.doubleClickCheckout.commitRow": "在图表中双击 commit 行即可 checkout（有分支时 checkout 该分支，否则为 detached HEAD）。关闭后仍可在上下文菜单中 checkout。",
   "config.doubleClickCheckout.refBadge": "在图表中双击分支徽标即可 checkout（若远程徽标对应的分支已在本地跟踪，则改为提供 fast-forward）。关闭后仍可在上下文菜单中 checkout。",
   "config.initialCommitCount": "图表首次渲染（以及刷新）时加载的 commit 数量。在非常大的仓库中调小可加快加载；调大则无需点击 **加载更多 commit** 即可看到更多历史。",
-  "config.autoLoadHistory": "滚动到图表或 pipeline 列表底部附近时自动加载下一段历史，无需每次点击 **加载更多 commit** 或 **加载更早的 pipeline**。关闭后仅在点击按钮时加载。按钮始终可用。",
+  "config.autoLoadHistory": "滚动到图表、pipeline 列表或对话框中 commit 列表的底部附近时自动加载下一段历史，无需每次点击 **加载更多 commit** 或 **加载更早的 pipeline**。关闭后仅在点击按钮时加载。按钮始终可用。",
   "config.graphSortOrder": "图表中 commit 的排序方式",
   "config.graphSortOrder.enum.author-date": "按作者日期排序 (--author-date-order)",
   "config.graphSortOrder.enum.date": "按提交者日期排序 (--date-order)",

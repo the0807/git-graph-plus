@@ -60,7 +60,7 @@
   "config.doubleClickCheckout.commitRow": "Check out a commit by double-clicking its row in the graph (its branch if it has one, otherwise a detached HEAD). Checkout stays available from the context menu when this is off.",
   "config.doubleClickCheckout.refBadge": "Check out a branch by double-clicking its badge in the graph (a remote badge whose branch is tracked locally offers a fast-forward instead). Checkout stays available from the context menu when this is off.",
   "config.initialCommitCount": "Number of commits loaded when the graph first renders (and on refresh). Lower this to speed up loading in very large repositories; raise it to see more history without clicking **Load more commits**.",
-  "config.autoLoadHistory": "Automatically load the next chunk of history when you scroll near the bottom of the graph or the list of pipelines, instead of clicking **Load more commits** or **Load older pipelines** each time. Turn off to load only on button click. The button remains available.",
+  "config.autoLoadHistory": "Automatically load the next chunk of history when you scroll near the bottom of the graph, the list of pipelines or the commits in a dialog, instead of clicking **Load more commits** or **Load older pipelines** each time. Turn off to load only on button click. The button remains available.",
   "config.graphSortOrder": "Commit sort order in the graph",
   "config.graphSortOrder.enum.author-date": "Sort commits by author date (--author-date-order)",
   "config.graphSortOrder.enum.date": "Sort commits by committer date (--date-order)",

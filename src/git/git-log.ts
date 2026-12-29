@@ -4,7 +4,7 @@ import { parseLog, parseStatusPorcelainZ, splitStatus } from './git-parser';
 import { markUnreachable } from './reachability';
 import { UNCOMMITTED_HASH } from './uncommitted';
 import { isFullHash, isHashLike } from './commit-hash';
-import type { Commit, CommitRange, LogOptions, StashEntry } from './types';
+import type { Commit, CommitRange, CommitRangeEnd, CommitRangePage, LogOptions, StashEntry } from './types';
 import { logWarning } from '../utils/log';
 import { HEADS_PREFIX, REMOTES_PREFIX, stashRef, TAGS_PREFIX } from './ref-names';
 
@@ -24,6 +24,9 @@ const BASE_LOG_FORMAT =
  *  `--ignore-missing` skips an unborn HEAD (a new repo, `checkout --orphan`),
  *  which git would otherwise reject as a bad revision. */
 export const HISTORY_REFS = ['--ignore-missing', '--glob=refs/heads', '--glob=refs/remotes', '--glob=refs/tags', 'HEAD'];
+
+/** How many commits a modal lists at a time. */
+const COMMIT_RANGE_PAGE = 50;
 
 /** The git access GitLog needs, provided by GitService. */
 export interface LogGitHost {
@@ -352,9 +355,8 @@ export class GitLog {
     return commits;
   }
 
-  /** The commits in `range`, newest first, at most `limit`; `total` counts
-   *  them all. */
-  async commitRange(range: CommitRange, limit = 200): Promise<{ commits: Commit[]; total: number }> {
+  /** The first `limit` commits in `range`, or the ones that follow `after`. */
+  async commitRange(range: CommitRange, { after, limit = COMMIT_RANGE_PAGE }: { after?: CommitRangeEnd; limit?: number } = {}): Promise<CommitRangePage> {
     let revs: string[];
     switch (range.kind) {
       case 'between':
@@ -379,12 +381,19 @@ export class GitLog {
         revs = ['--no-merges', '--cherry-pick', '--right-only', `${range.onto}...${range.branch}`];
         break;
     }
+    // From the last one listed, to see that it is still in its place.
+    const page = after ? [`--skip=${after.count - 1}`, `--max-count=${limit + 1}`] : [`--max-count=${limit}`];
     const [raw, count, remoteNames] = await Promise.all([
-      this.git.exec(['log', `--format=${BASE_LOG_FORMAT}`, '--decorate=full', '--topo-order', `--max-count=${limit}`, ...revs, '--']),
+      this.git.exec(['log', `--format=${BASE_LOG_FORMAT}`, '--decorate=full', '--topo-order', ...page, ...revs, '--']),
       this.git.exec(['rev-list', '--count', ...revs, '--']),
       this.git.getRemoteNames(),
     ]);
-    return { commits: parseLog(raw, remoteNames), total: parseInt(count.trim(), 10) || 0 };
+    const commits = parseLog(raw, remoteNames);
+    const total = parseInt(count.trim(), 10) || 0;
+    if (!after) return { commits, total };
+    if (commits[0]?.hash === after.hash) return { commits: commits.slice(1), total };
+    // A ref moved since: what follows here may not follow what is listed.
+    return { ...await this.commitRange(range, { limit }), restarted: true };
   }
 
   /**

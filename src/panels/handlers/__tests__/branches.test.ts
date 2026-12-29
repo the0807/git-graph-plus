@@ -88,8 +88,9 @@ describe('branches handlers', () => {
   it('getCommitRange answers the request, with an empty list when git fails', async () => {
     const range = { kind: 'between', from: 'HEAD', to: 'topic' } as const;
     gitReturns('commitRange', { commits: [], total: 4 });
-    await send({ type: 'getCommitRange', payload: { range, requestId: 'r1' } });
-    expect(h.git.commitRange).toHaveBeenCalledWith(range);
+    const after = { hash: 'abc', count: 50 };
+    await send({ type: 'getCommitRange', payload: { range, after, requestId: 'r1' } });
+    expect(h.git.commitRange).toHaveBeenCalledWith(range, { after });
     (h.gitProxy as Record<string, Mock>).commitRange.mockRejectedValueOnce(new GitError('bad', 128, ['log']));
     await send({ type: 'getCommitRange', payload: { range, requestId: 'r2' } });
     expect(h.posted.filter(m => m.type === 'commitRangeData').map(m => m.payload)).toEqual([

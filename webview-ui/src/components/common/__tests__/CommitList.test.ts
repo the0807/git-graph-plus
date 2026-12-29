@@ -25,6 +25,13 @@ describe('CommitList', () => {
     expect(label.nextElementSibling?.classList.contains('modal-list')).toBe(true);
   });
 
+  it('says beside its label how many there are, unless it is one', () => {
+    const one = { hash: 'a1', abbreviatedHash: 'a1', subject: 's' };
+    const count = (props: { commits: typeof one[]; total?: number }) =>
+      render(CommitList, { ...props, label: 'L' }).container.querySelector('.count-pill')?.textContent;
+    expect([count({ commits: [one] }), count({ commits: [one, { ...one, hash: 'b2' }] }), count({ commits: [one], total: 1240 })]).toEqual([undefined, '2', '1,240']);
+  });
+
   it('shows the author\'s email on hover, like the graph', () => {
     vi.useFakeTimers();
     try {

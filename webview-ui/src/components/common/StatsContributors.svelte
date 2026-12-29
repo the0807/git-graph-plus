@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { fmtCount } from '../../lib/utils/format-count';
   import type { AuthorStat } from '../../../../src/git/git-stats';
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
-  import { i18n, t } from '../../lib/i18n/index.svelte';
+  import { t } from '../../lib/i18n/index.svelte';
   import { statsStore } from '../../lib/stores/stats.svelte';
   import { displayName, personTooltip } from '../../lib/utils/github-login';
   import { formatShare } from '../../lib/utils/share';
@@ -29,7 +30,6 @@
   // Rows shown until "Show all": a repo can have tens of thousands of authors.
   const AUTHOR_LIMIT = 500;
 
-  const fmtCount = (n: number) => n.toLocaleString(i18n.locale);
   const maxCount = $derived(byAuthor[0]?.count || 1);
 </script>
 

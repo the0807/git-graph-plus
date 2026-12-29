@@ -1,4 +1,4 @@
-import type { ExternalDiffTarget, CommitGraphData, BranchData, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
+import type { ExternalDiffTarget, CommitGraphData, BranchData, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, CommitRangeEnd, CommitRangePage, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
 import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -105,7 +105,8 @@ export type WebviewMessage =
   | { type: 'renameBranch'; payload: { oldName: string; newName: string } }
   // `branch` is a full ref or a hash: a tag can have a branch's name.
   | { type: 'merge'; payload: { branch: string; noFf?: boolean; squash?: boolean; message?: string; pushAfter?: boolean; deleteSource?: boolean } }
-  | { type: 'getCommitRange'; payload: { range: CommitRange; requestId: string } }
+  /** `after`: the ones that follow those already listed. */
+  | { type: 'getCommitRange'; payload: { range: CommitRange; after?: CommitRangeEnd; requestId: string } }
   /** The message git would give the commit of such a merge. */
   | { type: 'getMergeMessage'; payload: { source: string; mode: Exclude<MergeMode, 'default'>; requestId: string } }
   | { type: 'fastForward'; payload: { local: string; remote: string; localChanges?: LocalChangesChoice; noCheckout?: boolean } }
@@ -268,7 +269,7 @@ export type ExtensionMessage =
   | { type: 'tagClashes'; payload: { requestId: string; clashes: TagClash[] | null } }
   | { type: 'tagPushCheck'; payload: { requestId: string } & TagPushCheck }
   | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }
-  | { type: 'commitRangeData'; payload: { requestId: string; commits: Commit[]; total: number; failed?: boolean } }
+  | { type: 'commitRangeData'; payload: { requestId: string; failed?: boolean } & CommitRangePage }
   | { type: 'mergeMessageData'; payload: { requestId: string; message: string } }
   | { type: 'conflictPrediction'; payload: ConflictPrediction & { requestId?: string } }
   /** The repository's bisect state (null = none in progress), sent with every branch refresh. */

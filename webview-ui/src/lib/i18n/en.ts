@@ -653,7 +653,6 @@ export const en = {
   'imageDiff.onionSkin': 'Onion Skin',
   'common.dismiss': 'Dismiss',
   'common.error': 'Error',
-  'common.moreCommits': '...and {count} more commits',
   'common.commitsUnavailable': 'Couldn\'t read the commit list.',
 
   // Git Flow
