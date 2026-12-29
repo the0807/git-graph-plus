@@ -35,34 +35,37 @@
   const asMarkdown = $derived(messageHasMarkdown && messageMode === 'markdown');
   // The title either way, so one written as a heading needs no marks for it.
   const title = $derived(commit.subject.replace(/^#{1,6}\s+(?=\S)/, ''));
+  // What the switch below fades: another commit's message fades in with the whole tab.
+  const chosen = $derived(messageOverride && `${messageOverride.hash} ${messageOverride.mode}`);
 </script>
 
 <div class="message-section">
-  {#if messageHasMarkdown}
-    <div class="message-view-toggle segmented pick-one" use:slideMark={messageMode}>
-      <button
-        class:active={messageMode === 'markdown'}
-        aria-pressed={messageMode === 'markdown'}
-        onclick={() => { messageOverride = { hash: commit.hash, mode: 'markdown' }; }}
-      >{t('details.viewMarkdown')}</button>
-      <button
-        class:active={messageMode === 'plain'}
-        aria-pressed={messageMode === 'plain'}
-        onclick={() => { messageOverride = { hash: commit.hash, mode: 'plain' }; }}
-      >{t('details.viewPlain')}</button>
-    </div>
-  {/if}
-  <!-- Only for the switch above: another commit's message fades in with the whole tab. -->
-  <div use:fadeOnChange={messageOverride && `${messageOverride.hash} ${messageOverride.mode}`}>
-    <div class="message-subject">{#if asMarkdown}<InlineMarkdown nodes={parseInlineMarkdown(title)} />{:else}<LinkifiedText text={commit.subject} />{/if}</div>
-    {#if commit.body}
+  <div class="message-head">
+    <div class="message-subject" use:fadeOnChange={chosen}>{#if asMarkdown}<InlineMarkdown nodes={parseInlineMarkdown(title)} />{:else}<LinkifiedText text={commit.subject} />{/if}</div>
+    {#if messageHasMarkdown}
+      <div class="message-view-toggle segmented pick-one" use:slideMark={messageMode}>
+        <button
+          class:active={messageMode === 'markdown'}
+          aria-pressed={messageMode === 'markdown'}
+          onclick={() => { messageOverride = { hash: commit.hash, mode: 'markdown' }; }}
+        >{t('details.viewMarkdown')}</button>
+        <button
+          class:active={messageMode === 'plain'}
+          aria-pressed={messageMode === 'plain'}
+          onclick={() => { messageOverride = { hash: commit.hash, mode: 'plain' }; }}
+        >{t('details.viewPlain')}</button>
+      </div>
+    {/if}
+  </div>
+  {#if commit.body}
+    <div use:fadeOnChange={chosen}>
       {#if asMarkdown}
         <div class="message-markdown"><Markdown text={commit.body} /></div>
       {:else}
         <div class="message-body"><LinkifiedText text={commit.body} /></div>
       {/if}
-    {/if}
-  </div>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -74,7 +77,18 @@
     background: var(--fill-soft);
   }
 
+  /* The switch is in the top right corner, above the title when there is no
+     room beside it. Lines wrap upwards, so the end of one is its top. */
+  .message-head {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    gap: 0.6rem 1.2rem;
+  }
+
   .message-subject {
+    flex: 1 1 20rem;
+    min-width: 0;
     font-weight: 600;
     font-size: var(--text-lg);
     line-height: 1.4;
@@ -96,8 +110,10 @@
     font-family: var(--vscode-editor-font-family, monospace);
   }
 
+  /* No taller than the title's line, which stays where it is without it. */
   .message-view-toggle {
-    margin-bottom: 0.8rem;
+    flex-shrink: 0;
+    margin: -0.2rem 0 -0.2rem auto;
   }
 
   .message-markdown {
