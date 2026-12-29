@@ -369,8 +369,8 @@
     width: 1.6rem;
     margin-left: auto;
     text-align: center;
-    font-size: 0.9em;
-    font-weight: 600;
+    /* A capital is as tall as the tallest letters of a name: smaller, and not bold, they look alike. */
+    font-size: 0.85em;
     flex-shrink: 0;
   }
 
@@ -380,10 +380,10 @@
     gap: 0.2rem;
     padding: 0 0.4rem;
     font-size: var(--text-xs);
-    font-weight: 600;
     border-radius: var(--radius-small);
-    background: color-mix(in srgb, var(--status-purple) 15%, transparent);
-    color: var(--status-purple);
+    /* Only a lock has a color: it can keep the file from being pushed. */
+    background: var(--fill);
+    color: var(--text-secondary);
     margin-left: auto;
     flex-shrink: 0;
   }

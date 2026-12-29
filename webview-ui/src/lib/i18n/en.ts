@@ -291,6 +291,7 @@ export const en = {
   'details.statusDeleted': 'Deleted',
   'details.statusRenamed': 'Renamed',
   'details.statusCopied': 'Copied',
+  'details.statusTypeChanged': 'Type changed',
   'details.fullscreen': 'Expand Panel',
   'details.restore': 'Restore Panel',
   'details.files': 'Files',

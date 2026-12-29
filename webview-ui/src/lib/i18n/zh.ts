@@ -293,6 +293,7 @@ export const zh: Record<I18nKey, string> = {
   'details.statusDeleted': '已删除',
   'details.statusRenamed': '已重命名',
   'details.statusCopied': '已复制',
+  'details.statusTypeChanged': '类型已更改',
   'details.fullscreen': '展开面板',
   'details.restore': '恢复面板',
   'details.files': '文件',

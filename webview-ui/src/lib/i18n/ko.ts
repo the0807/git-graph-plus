@@ -293,6 +293,7 @@ export const ko: Record<I18nKey, string> = {
   'details.statusDeleted': '삭제됨',
   'details.statusRenamed': '이름 변경됨',
   'details.statusCopied': '복사됨',
+  'details.statusTypeChanged': '종류 변경됨',
   'details.fullscreen': '패널 확장',
   'details.restore': '패널 복원',
   'details.files': '파일',
