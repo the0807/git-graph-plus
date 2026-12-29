@@ -11,7 +11,8 @@
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
-  import { isCommitHash, shortenRef } from '../../lib/utils/git-ref';
+  import { refPill } from '../../lib/ref-pill';
+  import { shortenRef } from '../../lib/utils/git-ref';
 
   interface Props {
     /** A full ref or a hash. */
@@ -23,6 +24,8 @@
   }
 
   let { source, target, canDeleteSource = false, onClose, onMerge }: Props = $props();
+  const sourcePill = $derived(refPill(source));
+  const targetPill = $derived(refPill(target));
   const MERGE_MESSAGE_TIMEOUT_MS = 30_000;
   let mergeMode = $state<MergeMode>(defaultsStore.current.merge.mode);
   let pushAfter = $state(defaultsStore.current.merge.pushAfter);
@@ -79,9 +82,9 @@
 <Modal title={t('merge.title')} {onClose} wide={hasIncoming === true}>
   <p class="modal-desc">{t('merge.desc')}</p>
   <div class="modal-context-card">
-    <span use:tooltip={ifCut(shortenRef(source))} class="modal-pill modal-pill--source"><i class="codicon {isCommitHash(source) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(source)}</span></span>
+    <span use:tooltip={sourcePill.tip ?? ifCut(sourcePill.label)} class="modal-pill modal-pill--source"><i class="codicon codicon-{sourcePill.icon}"></i><span class="modal-pill-text">{sourcePill.label}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={ifCut(shortenRef(target))} class="modal-pill modal-pill--target"><i class="codicon {isCommitHash(target) ? 'codicon-git-commit' : 'codicon-git-branch'}"></i><span class="modal-pill-text">{shortenRef(target)}</span></span>
+    <span use:tooltip={targetPill.tip ?? ifCut(targetPill.label)} class="modal-pill modal-pill--target"><i class="codicon codicon-{targetPill.icon}"></i><span class="modal-pill-text">{targetPill.label}</span></span>
   </div>
   <CommitRangeList
     range={{ kind: 'between', from: 'HEAD', to: source }}

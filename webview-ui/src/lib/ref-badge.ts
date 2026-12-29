@@ -16,7 +16,7 @@ export function remoteBranchName(rb: { remote: string; name: string }): string {
   return `${rb.remote}/${rb.name}`;
 }
 
-/** How a ref is written on its badge: `<remote>/<name>` for a remote branch. */
+/** A ref's name in full: `<remote>/<name>` for a remote branch. */
 export function refLabel(ref: Ref): string {
   return ref.type === 'remote-branch' ? remoteBranchName(ref) : ref.name;
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { remoteAddress, remoteBranchTip, remoteOptions, withRemoteAddress } from '../remote-address';
+import { badgeLabel, remoteAddress, remoteBranchLabel, remoteBranchOptions, remoteBranchTip, remoteOptions, withRemoteAddress } from '../remote-address';
 import { branchStore } from '../stores/branches.svelte';
 
 const SAME = 'https://github.com/o/r.git';
@@ -26,6 +26,23 @@ describe('remote addresses', () => {
   it('finds the remote of a branch by the configured names', () => {
     expect(remoteBranchTip('team/fork/a/b')).toContain('team/fork/a/b\nFetch: ');
     expect(remoteBranchTip('main')).toBe('main');
+  });
+
+  it('leaves the remote out of a branch beside a cloud only while it is the only one', () => {
+    expect(remoteBranchLabel('origin/a/b')).toBe('origin/a/b');
+    branchStore.remotes = [branchStore.remotes[1]];
+    expect(remoteBranchLabel('team/fork/a/b')).toBe('a/b');
+    expect(remoteBranchOptions(['team/fork/a'])).toMatchObject([{ value: 'team/fork/a', label: 'a' }]);
+    // Of a remote that is gone.
+    expect(remoteBranchLabel('origin/a')).toBe('origin/a');
+    branchStore.remotes = [];
+    expect(remoteBranchLabel('origin/a')).toBe('origin/a');
+  });
+
+  it('shortens no badge but that of a remote branch', () => {
+    branchStore.remotes = [branchStore.remotes[0]];
+    expect(badgeLabel({ type: 'remote-branch', name: 'x', remote: 'origin' })).toBe('x');
+    expect(badgeLabel({ type: 'branch', name: 'origin/x' })).toBe('origin/x');
   });
 
   it('puts the short address beside each remote to pick', () => {

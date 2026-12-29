@@ -1,8 +1,9 @@
 import { safeRemoteUrl, shortRemoteUrl } from '../../../src/git/remote-address';
 import { splitUpstreamRef } from '../../../src/git/upstream-ref';
 import { t } from './i18n/index.svelte';
+import { refLabel } from './ref-badge';
 import { branchStore } from './stores/branches.svelte';
-import type { RemoteInfo } from './types';
+import type { Ref, RemoteInfo } from './types';
 
 const find = (name: string) => branchStore.remotes.find(r => r.name === name);
 
@@ -30,6 +31,22 @@ export function remoteBranchTip(branch: string): string {
   return withRemoteAddress(branch, remoteOf(branch));
 }
 
+/**
+ * How a remote branch (`origin/main`) is written beside a cloud, which says it
+ * is remote: without its remote while that is the only one. A branch left
+ * behind by a removed remote keeps it. Text without the icon names it in full.
+ */
+export function remoteBranchLabel(branch: string): string {
+  const { remotes } = branchStore;
+  const only = remotes.length === 1 ? `${remotes[0].name}/` : null;
+  return only && branch.startsWith(only) ? branch.slice(only.length) : branch;
+}
+
+/** How a ref is written on its badge. */
+export function badgeLabel(ref: Ref): string {
+  return ref.type === 'remote-branch' ? remoteBranchLabel(refLabel(ref)) : ref.name;
+}
+
 /** The short address of a remote, to go beside its name. */
 export function remoteHint(name: string): string {
   return shortRemoteUrl(safeRemoteUrl(find(name)?.fetchUrl ?? ''));
@@ -50,7 +67,7 @@ export function remoteOptionsWithAll(names: readonly string[]) {
 
 /** Remote branches as the options of a ColorSelect. */
 export function remoteBranchOptions(branches: readonly string[]) {
-  return branches.map(name => ({ value: name, label: name, color: '', icon: 'codicon-cloud', hint: remoteHint(remoteOf(name)) }));
+  return branches.map(name => ({ value: name, label: remoteBranchLabel(name), color: '', icon: 'codicon-cloud', hint: remoteHint(remoteOf(name)) }));
 }
 
 function remoteOf(branch: string): string {

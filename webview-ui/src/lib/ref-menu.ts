@@ -7,6 +7,7 @@ import { t } from './i18n/index.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { pinItems } from './pinned-branches';
 import { openPushFlow } from './push-flow';
+import { remoteBranchLabel } from './remote-address';
 import { modalStore } from './stores/modals.svelte';
 import { getVsCodeApi } from './vscode-api';
 
@@ -119,7 +120,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
 function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction {
   const fullName = remoteBranchName(ref);
   return {
-    label: fullName,
+    label: remoteBranchLabel(fullName),
     icon: 'cloud',
     action: noop,
     children: joinMenuGroups([[

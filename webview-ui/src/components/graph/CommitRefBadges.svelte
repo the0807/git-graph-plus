@@ -2,7 +2,7 @@
   import { fillAsHead } from '../../lib/actions/fill-as-head';
   import { checkoutProgress } from '../../lib/stores/checkout-progress.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
+  import { badgeLabel, remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { t } from '../../lib/i18n/index.svelte';
   import { graphRefBadges, refBadgeColor, refBadgeIcons, refKey, refLabel, worktreeIconOf } from '../../lib/ref-badge';
@@ -69,7 +69,7 @@
         {#each refBadgeIcons(ref, worktree, checkingOut) as name}<i class="codicon codicon-{name}"></i>{/each}
         {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
       </span>
-      <span class="ref-name">{refLabel(ref)}</span>
+      <span class="ref-name">{badgeLabel(ref)}</span>
     </span>
   {/each}
 

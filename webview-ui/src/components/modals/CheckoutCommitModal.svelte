@@ -13,7 +13,7 @@
   import { isCommitHash } from '../../lib/utils/git-ref';
   import { t } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
-  import { remoteBranchOptions, remoteBranchTip } from '../../lib/remote-address';
+  import { remoteBranchLabel, remoteBranchOptions, remoteBranchTip } from '../../lib/remote-address';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
   import { dirtyPayload, type DirtyPayload } from '../../lib/utils/dirty-payload';
   import type { LocalChangesChoice } from '../../../../src/utils/modal-defaults';
@@ -99,7 +99,7 @@
     </div>
   {:else if remoteNames.length > 0}
     <div class="modal-context-card">
-      <span use:tooltip={remoteBranchTip(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{selectedRemote}</span></span>
+      <span use:tooltip={remoteBranchTip(selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remoteBranchLabel(selectedRemote)}</span></span>
     </div>
     {#if remoteNames.length > 1}
       <div class="modal-form-group">

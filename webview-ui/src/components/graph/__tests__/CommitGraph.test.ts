@@ -657,7 +657,22 @@ describe('CommitGraph avatars', () => {
 });
 
 describe('CommitGraph ref badges', () => {
-  afterEach(() => { branchStore.branches = []; });
+  afterEach(() => { branchStore.branches = []; branchStore.remotes = []; });
+
+  it('names the remote of a remote branch only while there are several', async () => {
+    const tip = makeCommit('h1', 'first');
+    tip.refs = [{ type: 'remote-branch', name: 'fix', remote: 'origin' }];
+    commitStore.setData(makeGraphData([tip]));
+    const remote = (name: string) => ({ name, fetchUrl: '', pushUrl: '' });
+    branchStore.remotes = [remote('origin')];
+    const { container } = renderCommitGraph();
+    await tick();
+    const label = () => container.querySelector('.ref-badge .ref-name')?.textContent;
+    expect(label()).toBe('fix');
+    branchStore.remotes = [remote('origin'), remote('upstream')];
+    await tick();
+    expect(label()).toBe('origin/fix');
+  });
 
   it("draws a tracked upstream on the same commit as the local badge's cloud mark", async () => {
     const tip = makeCommit('h1', 'first');

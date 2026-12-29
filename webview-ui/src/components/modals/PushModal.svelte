@@ -9,7 +9,7 @@
   import ColorSelect from '../common/ColorSelect.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
-  import { remoteOptions, withRemoteAddress } from '../../lib/remote-address';
+  import { remoteBranchLabel, remoteOptions, withRemoteAddress } from '../../lib/remote-address';
   import { defaultsStore } from '../../lib/stores/defaults.svelte';
 
   interface Props {
@@ -106,7 +106,7 @@
       <span use:tooltip={ifCut(branchName)} class="modal-pill modal-pill--source"><i class="codicon codicon-git-branch"></i><span class="modal-pill-text">{branchName}</span></span>
     {/if}
     <i class="codicon codicon-arrow-right modal-arrow"></i>
-    <span use:tooltip={withRemoteAddress(targetLabel(selectedRemote), selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text">{target.path}</span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
+    <span use:tooltip={withRemoteAddress(targetLabel(selectedRemote), selectedRemote)} class="modal-pill modal-pill--target"><i class="codicon codicon-cloud"></i><span class="pill-path">{#if target.pre}<span class="pill-affix">{target.pre}</span>{/if}<span class="modal-pill-text">{remoteBranchLabel(target.path)}</span>{#if target.post}<span class="pill-affix">{target.post}</span>{/if}</span></span>
   </div>
   <CommitRangeList range={pushRange} label={t('push.commits')} emptyText={t('push.noCommits')} onLoad={commits => { listed = !!commits?.length; }} />
   {#if remotes.length > 1}

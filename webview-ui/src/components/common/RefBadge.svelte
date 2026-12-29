@@ -3,7 +3,7 @@
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import type { Ref } from '../../lib/types';
   import { refBadgeColor, refBadgeIcons, refLabel, worktreeIconOf } from '../../lib/ref-badge';
-  import { remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
+  import { badgeLabel, remoteBranchTip, withRemoteAddress } from '../../lib/remote-address';
   import { checkoutProgress } from '../../lib/stores/checkout-progress.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
 
@@ -35,7 +35,7 @@
     {#each icon ? [icon] : refBadgeIcons(ref, worktree, checkoutProgress.isFor(ref)) as name}<i class="codicon codicon-{name}"></i>{/each}
     {#if cloudUpstream}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudUpstream} use:tooltip={remoteBranchTip(cloudUpstream)}></i>{/if}
   </span>
-  <span class="ref-name truncate">{refLabel(ref)}</span>
+  <span class="ref-name truncate">{badgeLabel(ref)}</span>
 </span>
 
 <style>
