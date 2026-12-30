@@ -93,12 +93,18 @@
   /* Graph size and behavior; the look is the shared .ref-badge (shared.css).
      The counts of folded badges (FoldedBadgeCount) have it too. */
   :global(.graph-badge) {
-    font-size: 0.95em;
+    font-size: var(--text-sm);
     flex-shrink: 0;
     max-width: 100%;
     box-sizing: border-box;
     cursor: pointer;
     transition: --badge-over var(--motion-hover);
+  }
+
+  /* On the line of the row's larger text: centered alone, the smaller one would
+     be a bit higher, which rounding can make a visible step. */
+  @supports (text-box: trim-both cap alphabetic) {
+    :global(.ref-badge.graph-badge > .ref-name) { padding-block: 0.4em 0.38em; }
   }
 
   /* One long name would push out the other badges. The card has more of it. */
