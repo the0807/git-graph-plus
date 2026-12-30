@@ -399,6 +399,21 @@ describe('CommitGraph signature icon', () => {
     expect(width()).toBe(without);
   });
 
+  it('keeps the place of the icon free in the rows without one', async () => {
+    signatureStore.clear();
+    signatureStore.receive({ h1: 'none', h2: 'none' });
+    commitStore.setData(makeGraphData([makeCommit('h1', 'one'), makeCommit('h2', 'two', ['h1'])]));
+    const { container } = renderCommitGraph();
+    await tick();
+    const inEachRow = () => [...container.querySelectorAll('.commit-row .col-author')].map(cell => cell.querySelectorAll('.sig-icon, .sig-room').length);
+    expect(inEachRow()).toEqual([0, 0]);
+    signatureStore.receive({ h2: 'good' });
+    await tick();
+    expect(inEachRow()).toEqual([1, 1]);
+    expect(container.querySelectorAll('.sig-room')).toHaveLength(1);
+    signatureStore.clear();
+  });
+
   it('fades in an icon that comes later, but not one known as its row is drawn', async () => {
     const animate = vi.spyOn(Element.prototype, 'animate');
     try {

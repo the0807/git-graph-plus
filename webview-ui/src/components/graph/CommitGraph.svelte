@@ -201,12 +201,13 @@
 
   const pads = $derived(columnPads(statusWidth > 0));
 
-  // Narrow, so that short names are near what follows; a long one is cut off, at
+  // Room for a usual first and last name, and no more, so that short names are
+  // near what follows; a long one is cut off, at
   // the same length with and without the signature icons. Without them, the space
   // after it is as wide as the one before a date.
   const hasSignatures = $derived(uiStore.showSignatureStatus && signatureStore.signed);
   const authorEnd = $derived(scaled(hasSignatures ? 4 : 14));
-  const authorColWidth = $derived(pads.author + scaled(hasSignatures ? 97 : 76) + authorEnd);
+  const authorColWidth = $derived(pads.author + scaled(hasSignatures ? 121 : 100) + authorEnd);
 
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message.

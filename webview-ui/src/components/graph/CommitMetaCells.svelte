@@ -42,6 +42,8 @@
     {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}
     {#if sig && sig !== 'none'}
       <SignatureIcon status={sig} />
+    {:else if uiStore.showSignatureStatus && signatureStore.signed}
+      <span class="sig-room"></span>
     {/if}
   {/if}
 </div>
@@ -105,9 +107,17 @@
      at the end of the column so the icons of all rows line up, and nearer to the
      names than to the hashes. Statuses load lazily per visible row via
      signatureStore (#73). */
-  .col-author > :global(.sig-icon) {
+  .col-author > :global(.sig-icon),
+  .sig-room {
     margin: 0 0.4rem 0 auto;
     font-size: 1.3rem;
     vertical-align: middle;
+  }
+
+  /* The place of the icon in a row without one: a long name is cut off where
+     those of the other rows are. */
+  .sig-room {
+    flex-shrink: 0;
+    width: 1em;
   }
 </style>
