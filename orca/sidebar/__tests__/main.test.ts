@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const connection = vi.hoisted(() => ({ show: vi.fn(), shown: vi.fn(), hidden: vi.fn(), toggle: vi.fn(), run: vi.fn(), click: vi.fn(), retry: vi.fn(), chooseServer: vi.fn() }));
 const page = vi.hoisted(() => ({ applyTheme: vi.fn(), stylePage: vi.fn(), visible: true }));
-vi.mock('../connection', () => ({ SidebarConnection: vi.fn(() => connection) }));
+vi.mock('../connection', () => ({ SidebarConnection: vi.fn(function () { return connection; }) }));
 vi.mock('../Sidebar.svelte', () => ({ default: () => {} }));
 vi.mock('../../frame/page', () => ({ applyTheme: page.applyTheme, stylePage: page.stylePage, isVisible: () => page.visible }));
 

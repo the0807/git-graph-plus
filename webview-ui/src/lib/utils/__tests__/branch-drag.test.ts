@@ -18,7 +18,7 @@ const pointer = (type: string, x: number, y: number) =>
   window.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y }));
 
 describe('BranchDrag', () => {
-  let onDrop: ReturnType<typeof vi.fn>;
+  let onDrop: ReturnType<typeof vi.fn<(source: string, target: string, x: number, y: number) => void>>;
   let drag: BranchDrag;
   let source: HTMLElement;
   let target: HTMLElement;

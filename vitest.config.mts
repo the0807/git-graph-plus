@@ -119,7 +119,7 @@ export default defineConfig({
           // files as well, each in its own VM context of a reused thread. Such
           // contexts leak memory, so a thread is replaced once it grows.
           pool: 'vmThreads',
-          poolOptions: { vmThreads: { memoryLimit: '1GB' } },
+          vmMemoryLimit: '1GB',
           // Each kind of pool starts as many workers as there are cores: after
           // the other projects, not beside them, or they slow each other down.
           sequence: { groupOrder: 1 },

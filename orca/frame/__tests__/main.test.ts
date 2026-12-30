@@ -5,7 +5,7 @@ const connection = vi.hoisted(() => ({
   open: vi.fn(async () => {}), send: vi.fn(), themeChanged: vi.fn(), shown: vi.fn(), hidden: vi.fn(),
 }));
 const followEditorFont = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock('../connection', () => ({ Connection: vi.fn(() => connection) }));
+vi.mock('../connection', () => ({ Connection: vi.fn(function () { return connection; }) }));
 vi.mock('../page', () => ({ applyTheme: vi.fn(), stylePage: vi.fn(), isVisible: () => true, theme: () => 'dark' }));
 vi.mock('../editor-font', () => ({ followEditorFont }));
 vi.mock('../../worker/protocol', () => ({ parseViewFile: (text: string) => ({ text }) }));

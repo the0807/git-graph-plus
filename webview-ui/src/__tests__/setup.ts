@@ -26,13 +26,11 @@ globalThis.__postedMessages = [];
   setState(s: unknown) { structuredClone(s); },
 });
 
-// happy-dom does not implement the Web Animations API. Svelte 5's compiled
-// transition runtime calls element.animate() unconditionally on mount/destroy
-// of any element inside an {#if} block, which surfaces as "Unhandled Errors"
-// in CI (Node 22) even when all test assertions pass. The errors are benign
-// in a test environment — we only need a no-op stub that returns an object
-// with the bits Svelte reads (cancel, finished, onfinish).
-if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'function') {
+// Nothing is to move in a test: Svelte's transitions and our own animations get
+// one that is over at once. happy-dom has had its own `animate` since 20.14, but
+// a cancelled animation there leaves an unhandled rejection, which a browser
+// marks as handled.
+if (typeof Element !== 'undefined') {
   (Element.prototype as unknown as { animate: () => unknown }).animate = function () {
     return {
       cancel() {},

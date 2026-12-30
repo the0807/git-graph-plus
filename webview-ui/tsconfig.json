@@ -14,9 +14,10 @@
     "noUnusedParameters": true,
     "noEmit": true,
     "skipLibCheck": true,
-    // Without a list TypeScript also loads the root's @types (node, vscode),
-    // which would let webview code use Node or VS Code APIs unnoticed.
-    "types": ["vite/client"]
+    // Without a list TypeScript also loads the root's @types/vscode, which would
+    // let webview code use VS Code's API unnoticed. The tests read files, and
+    // the code shared with the extension needs Node's types.
+    "types": ["vite/client", "node"]
   },
   "include": ["src/**/*", "src/**/*.svelte"]
 }

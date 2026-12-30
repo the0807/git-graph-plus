@@ -23,7 +23,7 @@ describe('PanelWorktreeChanges', () => {
   let count: ReturnType<typeof vi.fn<(path: string) => Promise<FileLines[]>>>;
   let rebase: ReturnType<typeof vi.fn<(path: string) => Promise<RebaseInProgress | null>>>;
   let panel: { visible: boolean };
-  let post: ReturnType<typeof vi.fn>;
+  let post: ReturnType<typeof vi.fn<WorktreeChangesHost['post']>>;
   let changes: PanelWorktreeChanges;
   let realPath: (path: string) => Promise<string>;
   const names = (rows: readonly Commit[]) => rows.map(r => `${r.uncommitted!.worktree!.path}@${r.uncommitted!.worktree!.head}:${r.uncommitted!.unstaged}`);

@@ -50,6 +50,7 @@ vi.mock('vscode', () => {
   };
 });
 
+import type { RepoChange } from '../../git/types';
 import { FileWatcher } from '../file-watcher';
 
 const REPO = '/tmp/ggp-fw-test';
@@ -61,7 +62,7 @@ function fireOn(patternStr: string, fsPath: string, kind: 'change' | 'create' | 
 }
 
 describe('FileWatcher debounce / cooldown / suppress state machine', () => {
-  let onChange: ReturnType<typeof vi.fn>;
+  let onChange: ReturnType<typeof vi.fn<(what: RepoChange) => void>>;
   let fw: FileWatcher;
 
   beforeEach(() => {
@@ -246,7 +247,7 @@ describe('FileWatcher debounce / cooldown / suppress state machine', () => {
 });
 
 describe('FileWatcher gitignored working-tree changes', () => {
-  let onChange: ReturnType<typeof vi.fn>;
+  let onChange: ReturnType<typeof vi.fn<(what: RepoChange) => void>>;
   let ignoredPaths: ReturnType<typeof vi.fn<(paths: string[]) => Promise<Set<string>>>>;
   let fw: FileWatcher;
   const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };

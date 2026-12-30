@@ -175,7 +175,7 @@ export function vscodeMock() {
 }
 
 export async function gitServiceMock(actual: typeof import('../../git/git-service')) {
-  return { ...actual, GitService: vi.fn(() => Object.create(H.git, { repoHost: { value: localRepoHost } })) };
+  return { ...actual, GitService: vi.fn(function () { return Object.create(H.git, { repoHost: { value: localRepoHost } }); }) };
 }
 
 export function fileWatcherMock() {
