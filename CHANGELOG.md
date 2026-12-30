@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.2.0 (2026-12-31)
+
+### New Features
+- **Pull Requests on Branches** - The badge of a branch shows its pull or merge request as open, draft, merged or closed, and marks conflicts and requested changes. The tooltip has its number, title and pipeline result, and the branch's menu opens it. Works with GitHub and GitLab. Turn it off with `gitGraphPlus.showPullRequests` (always on in Orca). (#143)
+- **Folded Badges** - Badges that leave no room for the commit title fold into a count such as `+3`. Hover or click the count to see them in a card, where checkout, the menu and drag and drop work as usual. (#143)
+- **Lines Added and Deleted** - The commit details show the lines added and deleted, in total and for the open file. A button in the file list shows them for each file. (#145)
+- **Message Body in the Graph** - With `gitGraphPlus.showCommitBody` on, the start of a commit's message body follows its subject where there is room. Off by default, and not in Orca. (#143)
+- **Follow Messages** - A wide graph moves sideways as you scroll, so the commit messages stay in view. The pin button in the search bar turns this off.
+- **Tags on a Remote** - A tag that is on a remote has a cloud on its badge, and its tooltip names the remote. (#143)
+- **Invalid Signatures** - The signature icon tells an invalid signature from one that can't be verified.
+
+### Improvements
+- **Uncommitted Changes** - Their row shows a name and the number of files, with the branch, the kinds of changes and the folder in a hover card. It also says when another worktree is rebasing or detached. (#143)
+- **Remote Branches** - With only one remote, badges and dialogs leave out its name: `fix` with a cloud instead of `origin/fix`. (#143)
+- **Relative Times** - Times read `3h ago` everywhere, with the full date after them where both are shown. (#143)
+- **Graph Columns** - The author, SHA and date columns take less room, so messages get more.
+- **Readability** - Texts use the editor's text color and are dimmed less.
+- **Graph Lines** - Lines close the gaps left by ended branches sooner, so branches that run side by side stay close.
+
+### Performance
+- **Large Repositories** - More commits load at a time, and earlier, and only the lines on screen are drawn, so scrolling fast rarely has to wait.
+
+### Bug Fixes
+- **Checkout** - Double-clicking a commit no longer offers branches that are checked out in other worktrees.
+- **Loading** - The graph no longer keeps loading when the refresh after a checkout fails, or when another refresh replaced a load.
+- **Graph Rows** - The texts, badges and dot of a row line up.
+- **Dialog Icons** - The Merge and Rebase dialogs show a remote branch and a tag with their own icons.
+
 ## 2.1.0 (2026-12-29)
 
 ### New Features
