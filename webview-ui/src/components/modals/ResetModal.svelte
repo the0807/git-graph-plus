@@ -76,7 +76,7 @@
   </div>
   <div class="modal-footer">
     {#if lostCommits > 0}
-      <ModalWarning text={t('reset.lostCommitsWarning', { branch: branchName ?? 'HEAD', count: String(lostCommits) })} />
+      <ModalWarning html={tHtml('reset.lostCommitsWarning', { branch: branchName ?? 'HEAD', count: String(lostCommits) })} />
     {/if}
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>

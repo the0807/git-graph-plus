@@ -499,7 +499,7 @@ export const ko: Record<I18nKey, string> = {
 
   'merge.pushAfter': 'Merge 성공 후 현재 브랜치 push',
   'merge.deleteSource': 'Merge 후 \'{branch}\' 삭제',
-  'merge.deleteSourceWarning': 'Merge 후 <span class="modal-emph modal-emph--danger">로컬</span> 브랜치가 삭제됩니다. 리모트는 영향받지 않습니다.',
+  'merge.deleteSourceWarning': 'Merge 후 로컬 브랜치가 <span class="modal-emph modal-emph--danger">삭제</span>됩니다. 리모트는 영향받지 않습니다.',
   'merge.merge': 'Merge',
   'merge.commits': 'Merge될 commit',
   'merge.noCommits': 'Merge할 commit이 없습니다. 현재 브랜치에 이미 모두 있습니다.',
@@ -526,7 +526,7 @@ export const ko: Record<I18nKey, string> = {
   'reset.mixedOption': 'Mixed - 모든 변경 사항을 unstaged 상태로 유지',
   'reset.hardOption': 'Hard - 모든 변경 사항 삭제',
   'reset.hardWarning': 'Commit되지 않은 모든 변경 사항이 <span class="modal-emph modal-emph--danger">영구적으로 손실</span>됩니다.',
-  'reset.lostCommitsWarning': "'{branch}'에는 이 commit의 히스토리에 없는 commit이 {count}개 있습니다. 이 commit들은 브랜치에서 빠지며 reflog로만 되찾을 수 있습니다.",
+  'reset.lostCommitsWarning': '\'{branch}\'에는 이 commit의 히스토리에 없는 commit이 {count}개 있습니다. 이 commit들은 <span class="modal-emph modal-emph--danger">브랜치에서 빠지며</span> reflog로만 되찾을 수 있습니다.',
   'reset.resetBtn': 'Reset',
   'reset.commits': '브랜치에서 빠지는 commit',
 
@@ -540,7 +540,7 @@ export const ko: Record<I18nKey, string> = {
   'cleanUp.gone': '리모트 브랜치가 삭제됨',
   'cleanUp.unmerged': 'Merge되지 않은 commit {count}개',
   'cleanUp.unmergedOne': 'Merge되지 않은 commit 1개',
-  'cleanUp.unmergedWarning': 'Squash merge한 브랜치는 git에서 merge되지 않은 것으로 보입니다. 삭제하기 전에 merge되었는지 확인하세요.',
+  'cleanUp.unmergedWarning': 'Squash merge한 브랜치는 git에서 <span class="modal-emph modal-emph--danger">merge되지 않은</span> 것으로 보입니다. 삭제하기 전에 merge되었는지 확인하세요.',
   'cleanUp.keepsCommits': '사라지는 commit 없음',
   'cleanUp.losesCommits': 'Commit이 사라질 수 있음',
   'cleanUp.nonePicked': '선택한 브랜치 없음',
@@ -565,7 +565,7 @@ export const ko: Record<I18nKey, string> = {
   'deleteBranch.onlyHere': '이 브랜치에만 있는 commit',
   'deleteBranch.force': 'Merge되지 않은 브랜치도 강제 삭제',
   'deleteBranch.deleteRemote': '리모트 브랜치도 함께 삭제',
-  'deleteBranch.worktreeWarning': '연결된 worktree "{name}"도 함께 삭제되며, 그 안의 commit하지 않은 변경도 사라집니다.',
+  'deleteBranch.worktreeWarning': '연결된 worktree "{name}"도 함께 삭제되며, 그 안의 commit하지 않은 변경도 <span class="modal-emph modal-emph--danger">사라집니다</span>.',
 
   // Delete tag confirmation
   'deleteTag.title': '태그 삭제',
@@ -585,10 +585,10 @@ export const ko: Record<I18nKey, string> = {
 
   // Stash drop confirmation
   'stashDrop.title': 'Stash 삭제',
-  'stashDrop.confirm': '이 stash를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
+  'stashDrop.confirm': '이 stash를 삭제하시겠습니까? 이 작업은 <span class="modal-emph modal-emph--danger">되돌릴 수 없습니다</span>.',
   'stashBranch.menu': 'Stash에서 브랜치 만들기',
   'stashBranch.title': 'Stash에서 브랜치 만들기',
-  'stashBranch.desc': 'Stash를 만든 commit에서 브랜치를 만들어 checkout한 뒤 그 위에 stash를 적용합니다. 충돌 없이 적용되면 stash는 삭제됩니다.',
+  'stashBranch.desc': 'Stash를 만든 commit에서 브랜치를 만들어 checkout한 뒤 그 위에 stash를 적용합니다. 충돌 없이 적용되면 stash는 <span class="modal-emph modal-emph--danger">삭제</span>됩니다.',
 
   // Stash pop confirmation
   'stashApply.title': 'Stash 적용',

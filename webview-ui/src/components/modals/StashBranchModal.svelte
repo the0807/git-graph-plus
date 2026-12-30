@@ -4,7 +4,7 @@
   import Modal from '../common/Modal.svelte';
   import NewNamePill from '../common/NewNamePill.svelte';
   import ModalWarning from '../common/ModalWarning.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { newBranchNameError } from '../../lib/utils/new-branch-name';
   import { stashLabel } from '../../../../src/git/ref-names';
@@ -33,7 +33,7 @@
 </script>
 
 <Modal title={t('stashBranch.title')} {onClose}>
-  <p class="modal-desc">{t('stashBranch.desc')}</p>
+  <p class="modal-desc">{@html tHtml('stashBranch.desc')}</p>
   <div class="modal-context-card">
     <span use:tooltip={ifCut(label)} class="modal-pill modal-pill--stash"><i class="codicon codicon-archive"></i><span class="modal-pill-text">{label}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>

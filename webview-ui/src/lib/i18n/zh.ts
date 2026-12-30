@@ -499,7 +499,7 @@ export const zh: Record<I18nKey, string> = {
 
   'merge.pushAfter': 'Merge 成功后 push 当前分支',
   'merge.deleteSource': "Merge 后删除 '{branch}'",
-  'merge.deleteSourceWarning': 'Merge 后将删除<span class="modal-emph modal-emph--danger">本地</span>分支。远程不受影响。',
+  'merge.deleteSourceWarning': 'Merge 后将<span class="modal-emph modal-emph--danger">删除</span>本地分支。远程不受影响。',
   'merge.merge': 'Merge',
   'merge.commits': '将 merge 的 commit',
   'merge.noCommits': '没有需要 merge 的 commit：当前分支已包含所有 commit。',
@@ -526,7 +526,7 @@ export const zh: Record<I18nKey, string> = {
   'reset.mixedOption': 'Mixed - 保留所有更改但不 stage',
   'reset.hardOption': 'Hard - 丢弃所有更改',
   'reset.hardWarning': '所有未 commit 的更改将<span class="modal-emph modal-emph--danger">永久丢失</span>。',
-  'reset.lostCommitsWarning': "'{branch}' 中有 {count} 个 commit 不在此 commit 的历史中。它们将从分支中移除，只能通过 reflog 找回。",
+  'reset.lostCommitsWarning': '\'{branch}\' 中有 {count} 个 commit 不在此 commit 的历史中。它们将<span class="modal-emph modal-emph--danger">从分支中移除</span>，只能通过 reflog 找回。',
   'reset.resetBtn': 'Reset',
   'reset.commits': '将离开分支的 commit',
 
@@ -540,7 +540,7 @@ export const zh: Record<I18nKey, string> = {
   'cleanUp.gone': '远程分支已删除',
   'cleanUp.unmerged': '{count} 个未 merge 的 commit',
   'cleanUp.unmergedOne': '1 个未 merge 的 commit',
-  'cleanUp.unmergedWarning': '以 squash 方式 merge 的分支在 git 看来尚未 merge。删除前请确认它已被 merge。',
+  'cleanUp.unmergedWarning': '以 squash 方式 merge 的分支在 git 看来<span class="modal-emph modal-emph--danger">尚未 merge</span>。删除前请确认它已被 merge。',
   'cleanUp.keepsCommits': '不会丢失 commit',
   'cleanUp.losesCommits': '可能丢失 commit',
   'cleanUp.nonePicked': '未选择分支',
@@ -565,7 +565,7 @@ export const zh: Record<I18nKey, string> = {
   'deleteBranch.onlyHere': '仅此分支拥有的 commit',
   'deleteBranch.force': '即使未完全 merge 也强制删除',
   'deleteBranch.deleteRemote': '同时删除远程分支',
-  'deleteBranch.worktreeWarning': '关联的 worktree“{name}”也将被移除，其中未 commit 的更改也会丢失。',
+  'deleteBranch.worktreeWarning': '关联的 worktree“{name}”也将被移除，其中未 commit 的更改也会<span class="modal-emph modal-emph--danger">丢失</span>。',
 
   // Delete tag confirmation
   'deleteTag.title': '删除标签',
@@ -585,10 +585,10 @@ export const zh: Record<I18nKey, string> = {
 
   // Stash drop confirmation
   'stashDrop.title': '删除 stash',
-  'stashDrop.confirm': '确定要删除此 stash 吗？此操作无法撤销。',
+  'stashDrop.confirm': '确定要删除此 stash 吗？此操作<span class="modal-emph modal-emph--danger">无法撤销</span>。',
   'stashBranch.menu': '从 stash 创建分支',
   'stashBranch.title': '从 stash 创建分支',
-  'stashBranch.desc': '在创建 stash 时所在的 commit 上创建分支，checkout 后在其上应用 stash。若应用时没有冲突，stash 将被删除。',
+  'stashBranch.desc': '在创建 stash 时所在的 commit 上创建分支，checkout 后在其上应用 stash。若应用时没有冲突，stash 将<span class="modal-emph modal-emph--danger">被删除</span>。',
 
   // Stash pop confirmation
   'stashApply.title': '应用 stash',

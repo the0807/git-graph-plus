@@ -1,6 +1,6 @@
 <script lang="ts">
   import Modal from '../common/Modal.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { stashLabel } from '../../../../src/git/ref-names';
 
@@ -17,7 +17,7 @@
 </script>
 
 <Modal title={t('stashDrop.title')} {onClose}>
-  <p class="modal-desc">{t('stashDrop.confirm')}</p>
+  <p class="modal-desc">{@html tHtml('stashDrop.confirm')}</p>
   <div class="modal-context-card">
     <span use:tooltip={ifCut(label)} class="modal-pill modal-pill--danger"><i class="codicon codicon-archive"></i><span class="modal-pill-text">{label}</span></span>
   </div>

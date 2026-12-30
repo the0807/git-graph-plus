@@ -497,7 +497,7 @@ export const en = {
 
   'merge.pushAfter': 'Push the current branch after a successful merge',
   'merge.deleteSource': 'Delete \'{branch}\' after merging',
-  'merge.deleteSourceWarning': 'The <span class="modal-emph modal-emph--danger">local</span> branch will be deleted after merging. The remote is not affected.',
+  'merge.deleteSourceWarning': 'The local branch will be <span class="modal-emph modal-emph--danger">deleted</span> after merging. The remote is not affected.',
   'merge.merge': 'Merge',
   'merge.commits': 'Commits to merge',
   'merge.noCommits': 'Nothing to merge: the current branch already has every commit.',
@@ -524,7 +524,7 @@ export const en = {
   'reset.mixedOption': 'Mixed - Keep all changes unstaged',
   'reset.hardOption': 'Hard - Discard all changes',
   'reset.hardWarning': 'All uncommitted changes will be <span class="modal-emph modal-emph--danger">permanently lost</span>.',
-  'reset.lostCommitsWarning': "'{branch}' has {count} commit(s) that are not in this commit's history. They will leave the branch and can only be recovered from the reflog.",
+  'reset.lostCommitsWarning': '\'{branch}\' has {count} commit(s) that are not in this commit\'s history. They will <span class="modal-emph modal-emph--danger">leave the branch</span> and can only be recovered from the reflog.',
   'reset.resetBtn': 'Reset',
   'reset.commits': 'Commits leaving the branch',
 
@@ -538,7 +538,7 @@ export const en = {
   'cleanUp.gone': 'Remote branch deleted',
   'cleanUp.unmerged': '{count} unmerged commits',
   'cleanUp.unmergedOne': '1 unmerged commit',
-  'cleanUp.unmergedWarning': 'A squash-merged branch looks unmerged to git. Check that it was merged before deleting it.',
+  'cleanUp.unmergedWarning': 'A squash-merged branch looks <span class="modal-emph modal-emph--danger">unmerged</span> to git. Check that it was merged before deleting it.',
   'cleanUp.keepsCommits': 'No commits are lost',
   'cleanUp.losesCommits': 'Commits can be lost',
   'cleanUp.nonePicked': 'No branches selected',
@@ -563,7 +563,7 @@ export const en = {
   'deleteBranch.onlyHere': 'Commits only this branch has',
   'deleteBranch.force': 'Force delete even if not fully merged',
   'deleteBranch.deleteRemote': 'Also delete remote branch',
-  'deleteBranch.worktreeWarning': 'Linked worktree "{name}" will also be removed, and any uncommitted changes in it will be lost.',
+  'deleteBranch.worktreeWarning': 'Linked worktree "{name}" will also be removed, and any uncommitted changes in it will be <span class="modal-emph modal-emph--danger">lost</span>.',
 
   // Delete tag confirmation
   'deleteTag.title': 'Delete Tag',
@@ -583,10 +583,10 @@ export const en = {
 
   // Stash drop confirmation
   'stashDrop.title': 'Drop Stash',
-  'stashDrop.confirm': 'Are you sure you want to drop this stash? This cannot be undone.',
+  'stashDrop.confirm': 'Are you sure you want to drop this stash? This <span class="modal-emph modal-emph--danger">cannot be undone</span>.',
   'stashBranch.menu': 'Create Branch from Stash',
   'stashBranch.title': 'Create Branch from Stash',
-  'stashBranch.desc': 'Creates the branch at the commit the stash was made on, checks it out and applies the stash there. The stash is dropped if it applies without conflicts.',
+  'stashBranch.desc': 'Creates the branch at the commit the stash was made on, checks it out and applies the stash there. The stash is <span class="modal-emph modal-emph--danger">dropped</span> if it applies without conflicts.',
 
   // Stash pop confirmation
   'stashApply.title': 'Apply Stash',

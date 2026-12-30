@@ -3,7 +3,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import type { BranchCleanup, CleanupBranch, CleanupCandidate } from '../../../../src/git/types';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tHtml } from '../../lib/i18n/index.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
   import CommitMeta from '../common/CommitMeta.svelte';
@@ -107,7 +107,7 @@
   {/if}
   <div class="modal-footer">
     {#if losesCommits}
-      <ModalWarning text={t('cleanUp.unmergedWarning')} />
+      <ModalWarning html={tHtml('cleanUp.unmergedWarning')} />
     {/if}
     <div class="form-actions">
       {#if total > 0}

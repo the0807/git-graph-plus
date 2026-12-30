@@ -59,7 +59,7 @@
       <ModalWarning html={tHtml('deleteBranch.deleteRemoteWarning')} />
     {/if}
     {#if linkedWorktree}
-      <ModalWarning text={t('deleteBranch.worktreeWarning', { name: linkedWorktree.branch || branchName })} />
+      <ModalWarning html={tHtml('deleteBranch.worktreeWarning', { name: linkedWorktree.branch || branchName })} />
     {/if}
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>

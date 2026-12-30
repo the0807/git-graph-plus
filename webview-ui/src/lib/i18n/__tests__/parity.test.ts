@@ -113,6 +113,24 @@ describe('i18n key parity', () => {
   });
 });
 
+// What a text says is lost, deleted or overwritten is red in every language.
+describe('red parts of the texts', () => {
+  const red = (text: string) => [...text.matchAll(/<span class="modal-emph modal-emph--danger">([^<]+)<\/span>/g)].map(m => m[1]);
+
+  it('are as many in each translation as in en', () => {
+    const differ = [...enKeys].filter(k => [ko, zh].some(dict => red(dict[k]).length !== red(en[k]).length));
+    expect(differ).toEqual([]);
+  });
+
+  it('leave no text out that says something cannot be undone or is lost', () => {
+    // About what was lost before, or the status line next to the buttons,
+    // which has one color.
+    const allowed: I18nKey[] = ['undo.unsupported', 'undo.hardResetNote', 'cleanUp.keepsCommits', 'cleanUp.losesCommits', 'fetch.tagsReplaced', 'fetch.tagsReplacedOne'];
+    const says = /(cannot|can't) be undone|\blost\b|\bOverwrites\b|stash is dropped/;
+    expect([...enKeys].filter(k => says.test(en[k]) && red(en[k]).length === 0 && !allowed.includes(k))).toEqual([]);
+  });
+});
+
 const readJson = (rel: string): Record<string, string> =>
   JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')) as Record<string, string>;
 
