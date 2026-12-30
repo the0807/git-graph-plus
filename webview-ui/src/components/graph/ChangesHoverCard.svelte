@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { lastSegment, tildePath } from '../../../../src/utils/path';
   import { cardPlace } from '../../lib/card-place';
   import { statusColor, statusLabel } from '../../lib/file-status';
@@ -80,7 +79,6 @@
         {#each sides as { label, count } (label)}<span>{label} <b>{count}</b></span>{/each}
       </div>
     </div>
-    {#if at.hash === UNCOMMITTED_HASH}<div class="hint">{t('graph.clickToOpenScm')}</div>{/if}
   </div>
 {/if}
 
@@ -101,11 +99,10 @@
     font-size: 0.85em;
   }
 
-  .path, .hint, .sides { font-size: 0.9em; }
-
-  .path, .hint { color: var(--text-secondary); }
+  .path, .sides { font-size: 0.9em; }
 
   .path {
+    color: var(--text-secondary);
     display: flex;
     align-items: center;
     margin-top: 0.6rem;
@@ -148,10 +145,4 @@
   .kinds { gap: 0.4rem 1.2rem; }
 
   .sides { margin-top: 0.6rem; }
-
-  .hint {
-    margin-top: 1rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--border-color);
-  }
 </style>

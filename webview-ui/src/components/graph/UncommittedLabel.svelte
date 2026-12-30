@@ -18,9 +18,8 @@
   const { worktree, total, staged, unstaged } = $derived(changes);
 </script>
 
-<!-- Pressed, it has done its part, as a tooltip. -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<span class="commit-subject" use:cardOnHover={{ card: changesHover, hash }} onpointerdown={changesHover.dismiss}>
+<!-- Anywhere on the row, which has nothing else to tell. -->
+<span class="commit-subject" use:cardOnHover={{ card: changesHover, hash, area: '.commit-row' }}>
   <span class="name truncate">{t('graph.uncommitted')}</span>
   {#if worktree}
     <span class="worktree">
@@ -32,7 +31,6 @@
 </span>
 
 <style>
-  /* Only as wide as its text, which is what the card is for. */
   .commit-subject {
     display: flex;
     align-items: center;

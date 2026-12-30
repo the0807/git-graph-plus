@@ -34,9 +34,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const label = (hash: string) => document.querySelector<HTMLElement>(`.commit-row[data-hash="${hash}"] .commit-subject`)!;
+const row = (hash: string) => document.querySelector<HTMLElement>(`.commit-row[data-hash="${hash}"]`)!;
 async function hover(hash: string) {
-  await fireEvent.mouseEnter(label(hash));
+  await fireEvent.mouseEnter(row(hash));
   vi.advanceTimersByTime(HOVER_DELAY_MS);
   await tick();
 }
@@ -46,29 +46,37 @@ describe('ChangesHoverCard', () => {
     await hover(UNCOMMITTED_HASH);
     expect(texts('.changes-card .ref-name, .changes-card .path')).toEqual(['main']);
     expect(texts('.changes-card .counts > .line')).toEqual(['Changed files 3 M 2A 1', 'Staged 1Unstaged 3']);
-    expect(texts('.changes-card .hint')).toEqual(['Open Source Control']);
     commitStore.replaceUncommittedRow(here({ staged: 0, unstaged: 7, total: 7, deleted: 4 }));
     await tick();
     expect(texts('.changes-card .counts > .line')).toEqual(['Changed files 7 M 2A 1D 4', 'Unstaged 7']);
   });
 
-  it('tells for another worktree its own, and nothing about Source Control', async () => {
+  it('tells for another worktree its own', async () => {
     await hover(OTHER);
     expect(texts('.changes-card .ref-name, .changes-card .path')).toEqual(['payment', '~/pay']);
     expect(texts('.changes-card .path .truncate')).toEqual(['~', '/pay']);
     expect(document.querySelector('.changes-card .badge-mark .codicon-worktree')).not.toBeNull();
     expect(texts('.changes-card .counts > .line')).toEqual(['Changed files 1 D 1', 'Unstaged 1']);
-    expect(texts('.changes-card .hint')).toEqual([]);
   });
 
-  it('goes when the mouse leaves the text, on a press, and with its row', async () => {
+  it('shows at the text wherever on the row the mouse is', async () => {
+    const text = row(OTHER).querySelector('.commit-subject')!;
+    const at = new DOMRect(40, 60, 200, 20);
+    vi.spyOn(text, 'getBoundingClientRect').mockReturnValue(at);
     await hover(OTHER);
-    await fireEvent.mouseLeave(label(OTHER));
+    expect(changesHover.at).toEqual({ hash: OTHER, anchor: at });
+    await fireEvent.mouseLeave(text);
+    expect(changesHover.at).not.toBeNull();
+  });
+
+  it('goes when the mouse leaves the row, on a press, and with its row', async () => {
+    await hover(OTHER);
+    await fireEvent.mouseLeave(row(OTHER));
     expect(changesHover.at).toBeNull();
     await hover(OTHER);
-    await fireEvent.pointerDown(label(OTHER));
+    await fireEvent.pointerDown(row(OTHER));
     expect(changesHover.at).toBeNull();
-    await fireEvent.mouseLeave(label(OTHER));
+    await fireEvent.mouseLeave(row(OTHER));
     await hover(OTHER);
     expect(changesHover.at).not.toBeNull();
     commitStore.setData(makeGraphData([here(), makeCommit('h1', 'first')]));

@@ -135,6 +135,7 @@
   .more, .hint { color: var(--text-secondary); font-size: var(--text-sm); }
 
   .hint {
+    font-size: var(--text-xs);
     margin-top: 0.6rem;
     padding-top: 0.6rem;
     border-top: 1px solid var(--border-color);

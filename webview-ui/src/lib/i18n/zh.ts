@@ -128,7 +128,6 @@ export const zh: Record<I18nKey, string> = {
   'graph.hiddenRefs.tag': '另有 {count} 个标签',
   'graph.hiddenRefs.stash': '另有 {count} 个 stash',
   'graph.otherWorktree': 'Worktree {name}',
-  'graph.clickToOpenScm': '打开源代码管理',
   'graph.openLink': '打开链接',
   'graph.noCommits': '未找到 commit',
   'graph.notGitRepo': '此文件夹不是 Git 仓库。',
