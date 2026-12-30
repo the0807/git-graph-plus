@@ -37,8 +37,9 @@ class PathHelper {
   lastX: number;
   private lastY: number;
   private endY: number = 0;
-  /** Last point of the most recent left slide made by pass(). */
-  private slideEnd: { x: number; y: number } | null = null;
+  /** Where in `points` the last point of the most recent left slide made by
+   *  pass() ends; 0 without one. */
+  private slideEnd = 0;
   /** A pinned branch's lane that no commit has reached yet: it keeps its
    *  column free, and nothing is drawn. */
   private reserved = false;
@@ -50,13 +51,12 @@ class PathHelper {
     if (to) {
       this.lastX = to.x;
       this.lastY = to.y;
-      this.path.points.push(start);
-      this.path.points.push(to);
+      this.path.points.push(start.x, start.y, to.x, to.y);
       this.endY = to.y;
     } else {
       this.lastX = start.x;
       this.lastY = start.y;
-      this.path.points.push(start);
+      this.path.points.push(start.x, start.y);
       this.endY = start.y;
     }
   }
@@ -73,7 +73,7 @@ class PathHelper {
    *  the merge above that joins it. */
   begin(x: number, y: number, from?: { x: number; y: number }): void {
     this.reserved = false;
-    this.path.points = from ? [from, { x, y }] : [{ x, y }];
+    this.path.points = from ? [from.x, from.y, x, y] : [x, y];
     this.lastX = x;
     this.lastY = y;
     this.endY = y;
@@ -87,12 +87,11 @@ class PathHelper {
    */
   private retargetRightTurn(x: number, y: number, halfH: number, endY: number): boolean {
     const points = this.path.points;
-    if (points.length < 2) return false;
-    const tail = points[points.length - 1];
-    const prev = points[points.length - 2];
-    if (tail.y !== y - halfH || prev.x >= tail.x || x <= prev.x) return false;
-    points.pop();
-    this.endY = prev.y;
+    const n = points.length;
+    if (n < 4) return false;
+    const prevX = points[n - 4], tailX = points[n - 2];
+    if (points[n - 1] !== y - halfH || prevX >= tailX || x <= prevX) return false;
+    this.dropTail();
     this.add(x, endY);
     return true;
   }
@@ -119,19 +118,18 @@ class PathHelper {
       y += halfH;
     } else if (x < this.lastX) {
       const points = this.path.points;
-      const tail = points[points.length - 1];
-      if (tail === this.slideEnd && points.length > 1 && tail.y === y - halfH) {
+      const n = points.length;
+      if (n === this.slideEnd && n > 2 && points[n - 1] === y - halfH) {
         // Still sliding left from the row above: stretch that slide instead of
         // starting a new one, so a multi-row slide is one smooth curve rather
         // than a wiggle per row (#84).
-        points.pop();
-        this.endY = points[points.length - 1].y;
+        this.dropTail();
       } else {
         this.add(this.lastX, y - halfH);
       }
       y += halfH;
       this.add(x, y);
-      this.slideEnd = points[points.length - 1];
+      this.slideEnd = points.length;
     }
     this.lastX = x;
     this.lastY = y;
@@ -163,10 +161,10 @@ class PathHelper {
     // A straight run leaves no point behind, so close the old path here first.
     this.add(this.lastX, this.lastY);
     const { color, colorOverride } = this.path;
-    this.path = { points: [{ x: this.lastX, y: this.lastY }], color };
+    this.path = { points: [this.lastX, this.lastY], color };
     if (colorOverride !== undefined) this.path.colorOverride = colorOverride;
     this.endY = this.lastY;
-    this.slideEnd = null;
+    this.slideEnd = 0;
     return this.path;
   }
 
@@ -183,9 +181,17 @@ class PathHelper {
     this.lastY = y;
   }
 
+  /** Take back the last point, of at least two. */
+  private dropTail(): void {
+    const { points } = this.path;
+    if (points.length === this.slideEnd) this.slideEnd = 0;
+    points.length -= 2;
+    this.endY = points[points.length - 1];
+  }
+
   private add(x: number, y: number) {
     if (this.endY < y) {
-      this.path.points.push({ x, y });
+      this.path.points.push(x, y);
       this.endY = y;
     }
   }
@@ -495,7 +501,7 @@ export function buildFullGraph(
   // sideways when they didn't.
   for (const path of unsolved.rails) {
     const endY = (commits.length - 0.5) * UNIT_H;
-    if (path.path.points.length === 1 && Math.abs(path.path.points[0].y - endY) < 0.0001) continue;
+    if (path.path.points.length === 2 && Math.abs(path.path.points[1] - endY) < 0.0001) continue;
     path.end(path.lastX, endY + HALF_H, HALF_H);
   }
 

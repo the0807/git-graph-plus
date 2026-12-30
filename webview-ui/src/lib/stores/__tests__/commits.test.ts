@@ -197,7 +197,7 @@ describe('commitStore.hasUncommitted', () => {
 
 describe('commitStore.replaceUncommittedRow', () => {
   it('swaps the top uncommitted row and keeps the graph', () => {
-    const paths = [{ points: [{ x: 0, y: 0 }], color: 0 }];
+    const paths = [{ points: [0, 0], color: 0 }];
     commitStore.setData({ commits: [makeCommit('UNCOMMITTED'), makeCommit('a')], paths });
     const row = { ...makeCommit('UNCOMMITTED'), subject: 'Uncommitted changes (2)' };
     commitStore.replaceUncommittedRow(row);

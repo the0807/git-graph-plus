@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildPathD, pointsInRows } from '../graph-path';
 
-const pts = (...p: Array<[number, number]>) => p.map(([x, y]) => ({ x, y }));
+const pts = (...p: Array<[number, number]>) => p.flat();
 
 describe('buildPathD', () => {
   it('needs two points', () => {

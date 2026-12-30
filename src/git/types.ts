@@ -171,7 +171,9 @@ export interface UserDetails {
 export type UserConfigScope = 'local' | 'global';
 
 export interface GraphPathData {
-  points: Array<{ x: number; y: number }>;
+  /** x and y of each point in turn, down the graph. A long history has millions
+   *  of points: as objects they take three times as long to send. */
+  points: number[];
   color: number;
   colorOverride?: string;
   /** Reflog-only segment (#64): drawn as a gray line. */

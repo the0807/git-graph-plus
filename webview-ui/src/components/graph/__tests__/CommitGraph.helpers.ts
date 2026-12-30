@@ -44,8 +44,8 @@ export function makeStyledGraphData(): CommitGraphData {
   return {
     commits,
     paths: [
-      { points: [{ x: 0, y: 0 }, { x: 2, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 3 }], color: 0 },
-      { points: [{ x: 1, y: 0 }, { x: 0, y: 1 }], color: 0 },
+      { points: [0, 0, 2, 1, 0, 2, 0, 3], color: 0 },
+      { points: [1, 0, 0, 1], color: 0 },
     ],
     links: [
       { start: { x: 0, y: 0 }, control: { x: 1, y: 0 }, end: { x: 1, y: 1 }, color: 0 },

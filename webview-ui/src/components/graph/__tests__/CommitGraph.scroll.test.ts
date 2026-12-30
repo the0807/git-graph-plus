@@ -379,7 +379,7 @@ describe('CommitGraph while its rows change', () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     // A line down to each row from the one above, by rows.
     const lined = (...hashes: string[]): CommitGraphData => ({
-      ...rows(...hashes), paths: hashes.slice(1).map((_, i) => ({ points: [{ x: i % 2, y: i }, { x: i % 2, y: i + 1 }], color: 0 })),
+      ...rows(...hashes), paths: hashes.slice(1).map((_, i) => ({ points: [i % 2, i, i % 2, i + 1], color: 0 })),
     });
     applyLog(lined(...old));
     const { container } = renderCommitGraph();

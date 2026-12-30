@@ -4,6 +4,7 @@ import { pinnedLanes, type PinnedBranch } from '../pinned-lanes';
 import type { Commit, Ref } from '../types';
 import { UNCOMMITTED_HASH } from '../uncommitted';
 import { commit as c } from './commit-fixture';
+import { pointsOf } from './path-points';
 
 const on = (...names: string[]): Ref[] => names.map(name => ({ type: 'branch', name }));
 const MAIN = 'refs/heads/main';
@@ -34,10 +35,10 @@ function unconnected(commits: Commit[], graph: FullGraphData): string[] {
     for (const parent of child.parents) {
       const to = at.get(parent);
       if (!to) continue;
-      const rails = graph.paths.filter(p => through(p.points, to) && p.points[0].y < to.y);
-      const direct = rails.some(p => through(p.points, from));
+      const rails = graph.paths.filter(p => through(pointsOf(p), to) && pointsOf(p)[0].y < to.y);
+      const direct = rails.some(p => through(pointsOf(p), from));
       const linked = graph.links.some(l => l.start.x === from.x && l.start.y === from.y
-        && rails.some(p => p.points[0].y <= l.end.y && p.points[p.points.length - 1].y >= l.end.y));
+        && rails.some(p => pointsOf(p)[0].y <= l.end.y && pointsOf(p).at(-1)!.y >= l.end.y));
       if (!direct && !linked) missing.push(`${child.hash}>${parent}`);
     }
   }
@@ -55,7 +56,7 @@ describe('pinned lanes', () => {
 
   it('draws nothing in the lane above the branch', () => {
     const { paths } = layout(forked(), [MAIN]);
-    expect(Math.min(...paths.flatMap(p => p.points).filter(p => p.x === LANES[0]).map(p => p.y))).toBe(2.5);
+    expect(Math.min(...paths.flatMap(pointsOf).filter(p => p.x === LANES[0]).map(p => p.y))).toBe(2.5);
   });
 
   it('puts several in the given order, and shared history in the first one\'s lane', () => {

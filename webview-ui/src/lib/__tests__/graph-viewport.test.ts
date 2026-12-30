@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks, graphColumns, visibleRowRange, BUFFER_ROWS, MIN_MESSAGE_WIDTH, PATH_CHUNK_ROWS } from '../graph-viewport';
 import type { GraphLinkData, GraphPathData } from '../types';
 
-const path = (...ys: number[]): GraphPathData => ({ points: ys.map(y => ({ x: 0, y })), color: 0 });
+const path = (...ys: number[]): GraphPathData => ({ points: ys.flatMap(y => [0, y]), color: 0 });
 const link = (sy: number, ey = sy + 0.5): GraphLinkData => ({ start: { x: 0, y: sy }, control: { x: 0, y: sy }, end: { x: 1, y: ey }, color: 0 });
 
 /** What a full scan would find: the paths whose y-span touches [start, end]. */
 function scan(paths: GraphPathData[], start: number, end: number): number[] {
   return paths.flatMap((p, i) => {
     if (p.points.length === 0) return [];
-    const ys = p.points.map(pt => pt.y);
+    const ys = p.points.filter((_, i) => i % 2 === 1);
     return Math.max(...ys) >= start && Math.min(...ys) <= end ? [i] : [];
   });
 }

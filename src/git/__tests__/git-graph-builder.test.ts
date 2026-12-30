@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildFullGraph } from '../git-graph-builder';
+import { pointsOf } from './path-points';
 import { DEFAULT_GRAPH_COLORS } from '../graph-colors';
 import type { Commit } from '../types';
 import { commit as makeCommit } from './commit-fixture';
@@ -79,7 +80,7 @@ describe('buildFullGraph rails at a remote-branch tip', () => {
     expect(graph.dots[0].center).toBeDefined();
     const tipY = graph.dots[0].center.y;
     const pathsStartingAtTip = graph.paths.filter(p =>
-      p.points.length > 0 && p.points[0].y === tipY
+      p.points.length > 0 && pointsOf(p)[0].y === tipY
     );
     expect(pathsStartingAtTip).toHaveLength(1);
   });
@@ -200,7 +201,7 @@ describe('buildFullGraph lane geometry', () => {
     expect(graph.dots[1].type).toBe('merge');
     // At least one path bends: it has points spanning more than one X column.
     const hasBend = graph.paths.some(p => {
-      const xs = new Set(p.points.map(pt => pt.x));
+      const xs = new Set(pointsOf(p).map(pt => pt.x));
       return xs.size > 1;
     });
     expect(hasBend).toBe(true);
@@ -313,7 +314,7 @@ describe('buildFullGraph lane sliding (#84)', () => {
 
   it('slides a passing rail left at most two lanes per row', () => {
     const full = buildFullGraph(commits);
-    const rail = full.paths[5].points;
+    const rail = pointsOf(full.paths[5]);
     // The final segment is the rail ending into p, not a slide: skip it.
     for (let i = 1; i < rail.length - 1; i++) {
       const dx = rail[i - 1].x - rail[i].x;
@@ -326,7 +327,7 @@ describe('buildFullGraph lane sliding (#84)', () => {
 
   it('draws a multi-row slide as a single segment', () => {
     const full = buildFullGraph(commits);
-    const rail = full.paths[5].points;
+    const rail = pointsOf(full.paths[5]);
     // Slides 70 → 46 → 22 over rows 6-7, kept as one segment (no midpoint at 46).
     expect(rail.some(p => p.x === 46)).toBe(false);
     const start = rail.findIndex(p => p.x === 70 && p.y === 6);
@@ -342,7 +343,7 @@ describe('buildFullGraph lane sliding (#84)', () => {
       ...Array.from({ length: n }, (_, i) => [makeCommit(`e${i}`, []), makeCommit(`f${i}`, [])]).flat(),
       makeCommit('root', []),
     ];
-    const rail = buildFullGraph(commits).paths[n].points;
+    const rail = pointsOf(buildFullGraph(commits).paths[n]);
     const longest = Math.max(...rail.slice(1).map((p, i) => (p.x === rail[i].x ? 0 : p.y - rail[i].y)));
     expect(longest).toBeLessThanOrEqual(2);
   });
@@ -363,7 +364,7 @@ describe('buildFullGraph rails that go straight down', () => {
 
     const rail = buildFullGraph(commits).paths[1];
 
-    expect(rail.points).toEqual([
+    expect(pointsOf(rail)).toEqual([
       { x: 22, y: 1.5 },
       { x: 22, y: 5 },
       { x: 10, y: 6 },
@@ -416,14 +417,14 @@ describe('buildFullGraph reflog-only commits (#64)', () => {
     const full = buildFullGraph(commits);
     const gray = full.paths.filter(p => p.unreachable);
     expect(gray).toHaveLength(1);
-    const ys = gray[0].points.map(p => p.y);
+    const ys = pointsOf(gray[0]).map(p => p.y);
     expect(Math.min(...ys)).toBe(0.5);
     expect(Math.max(...ys)).toBe(2.5);
     // The rail continues from b's row as a normal path, same color.
-    const cont = full.paths.find(p => !p.unreachable && p.points[0].y === 2.5);
+    const cont = full.paths.find(p => !p.unreachable && pointsOf(p)[0].y === 2.5);
     expect(cont).toBeDefined();
     expect(cont!.color).toBe(gray[0].color);
-    expect(cont!.points[0]).toEqual(gray[0].points[gray[0].points.length - 1]);
+    expect(pointsOf(cont!)[0]).toEqual(pointsOf(gray[0]).at(-1));
   });
 
   it('keeps a reflog-only rail that ends into another rail gray to the end', () => {
@@ -477,7 +478,7 @@ describe('buildFullGraph lanes beside a slide', () => {
   it('never bends a line right and straight back left (no hook)', () => {
     const full = buildFullGraph(commits);
     for (const path of full.paths) {
-      const p = path.points;
+      const p = pointsOf(path);
       for (let i = 1; i < p.length; i++) {
         // A repeated point would hide a reversal from the check below.
         expect(p[i], JSON.stringify(p)).not.toEqual(p[i - 1]);

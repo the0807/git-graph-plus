@@ -29,8 +29,8 @@ export function buildPathChunks(paths: readonly GraphPathData[]): PathChunks {
   for (let i = 0; i < paths.length; i++) {
     const points = paths[i].points;
     let minY = Infinity, maxY = -Infinity;
-    for (let j = 0; j < points.length; j++) {
-      const y = points[j].y;
+    for (let j = 1; j < points.length; j += 2) {
+      const y = points[j];
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
