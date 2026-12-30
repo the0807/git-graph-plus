@@ -134,7 +134,8 @@ export class PanelPullRequests {
     if (!this.wanted) return;
     const { state } = this;
     for (const times of state.anonymous.values()) times.dueAt = Math.min(times.dueAt, times.askedAt + PUBLIC_MS);
-    const wait = state.signedIn ? state.loadedAt + MIN_GAP_MS - Date.now() : this.untilDue(state);
+    // Without any to ask, only the remotes are read, for one that was added.
+    const wait = state.signedIn || state.anonymous.size === 0 ? state.loadedAt + MIN_GAP_MS - Date.now() : this.untilDue(state);
     if (wait <= 0) this.look();
     else this.lookIn(wait);
   }

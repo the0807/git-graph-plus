@@ -107,6 +107,29 @@ describe('the open pull requests', () => {
     expect(brief(data()[0].open)).toEqual([['origin', 'pay', '#1', 'open'], ['fork', 'main', '#2', 'open']]);
   });
 
+  it('wait for no time when no remote has a forge to ask', async () => {
+    urls = {};
+    await show();
+    vi.advanceTimersByTime(60_000);
+    const timer = vi.spyOn(globalThis, 'setTimeout');
+    requests.onWindowFocus();
+    // Node turns an endless wait into 1 ms, with a warning.
+    expect(timer.mock.calls.map(([, ms]) => ms).filter(ms => !Number.isFinite(ms))).toEqual([]);
+    timer.mockRestore();
+    await settle();
+  });
+
+  it('are asked for once a remote with a forge is added', async () => {
+    const { origin } = urls;
+    urls = {};
+    await show();
+    expect(lists()).toBe(0);
+    urls = { origin };
+    requests.onRefs({ ...refs('b'), remotes: [{ name: 'origin', fetchUrl: origin, pushUrl: origin }] });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(lists()).toBe(1);
+  });
+
   it('are found where a remote still has the old name of its repository', async () => {
     renamed = { 'o/r': 'new/app' };
     open['o/r'] = [node(1, 'pay', { headRepository: { nameWithOwner: 'new/app' } })];
