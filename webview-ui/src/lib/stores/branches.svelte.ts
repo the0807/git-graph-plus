@@ -10,15 +10,17 @@ class BranchStore {
   /** Still those of the repository before: the new one's are on their way. */
   outdated = $state(false);
   head = $state<HeadInfo>(UNKNOWN_HEAD);
-  branches = $state<BranchInfo[]>([]);
-  tags = $state<TagInfo[]>([]);
-  remotes = $state<RemoteInfo[]>([]);
+  // Raw: the lists are only ever replaced whole, and a repository can have
+  // thousands of branches and tags, each of which a deep proxy would wrap.
+  branches = $state.raw<BranchInfo[]>([]);
+  tags = $state.raw<TagInfo[]>([]);
+  remotes = $state.raw<RemoteInfo[]>([]);
   /** Which tags are on which remote, as far as known: the host finds it out
    *  after the refs are shown. */
   remoteTags = $state.raw<RemoteTags[]>([]);
   private preferredRemote = $state<string | null>(null);
-  stashes = $state<StashEntry[]>([]);
-  worktrees = $state<WorktreeInfo[]>([]);
+  stashes = $state.raw<StashEntry[]>([]);
+  worktrees = $state.raw<WorktreeInfo[]>([]);
 
   // Derived so they only recompute when `branches` changes, not on every
   // access. currentBranch in particular is read many times while building a

@@ -21,7 +21,8 @@ const historyOf = (list: readonly Commit[]) => list.filter(c => !isUncommittedRo
  *  history joins them. */
 export class SearchResults {
   query = $state('');
-  matchedHashes = $state<string[]>([]);
+  /** Raw: only ever replaced whole, and can be most of a long history. */
+  matchedHashes = $state.raw<string[]>([]);
   currentIndex = $state(-1);
   readonly history = new HistoryMatches(() => this.addHistory());
   /** Whether the search is over and found nothing. */
