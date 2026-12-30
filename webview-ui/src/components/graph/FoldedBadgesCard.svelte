@@ -75,9 +75,10 @@
   }
 
   /** Used, the card has done its part. Seen before the badge, which keeps the
-   *  event to itself, and done after it. */
+   *  event to itself, and done after it: in a task of its own, as the browser
+   *  runs microtasks between two handlers of one event. */
   function onUsed(e: MouseEvent | KeyboardEvent) {
-    if (onBadge(e) && (!('key' in e) || e.key === 'Enter' || e.key === ' ')) afterTick(close);
+    if (onBadge(e) && (!('key' in e) || e.key === 'Enter' || e.key === ' ')) setTimeout(close);
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -125,7 +126,7 @@
     bind:offsetWidth={width}
     style={place.style}
     onmouseenter={badgeCard.stay}
-    onmouseleave={badgeCard.hide}
+    onmouseleave={badgeCard.leave}
     onclick={(e) => { if (onBadge(e)) clicks.row(commit, e); }}
     ondblclick={(e) => { if (onBadge(e)) clicks.rowDouble(commit); }}
     ondblclickcapture={onUsed}

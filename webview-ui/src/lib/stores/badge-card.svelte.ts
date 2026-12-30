@@ -26,7 +26,8 @@ export class BadgeCard {
   at = $state.raw<{ key: string; count: BadgeCount; anchor: DOMRect; byKey: boolean } | null>(null);
 
   private readonly counts = new Map<string, BadgeCount>();
-  private opening: ReturnType<typeof setTimeout> | undefined;
+  /** The count the pointer came to last, while its card waits. */
+  private opening: { key: string; timer: ReturnType<typeof setTimeout> } | null = null;
   private closing: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -47,12 +48,17 @@ export class BadgeCard {
     if (tooltipsSuppressed()) return;
     this.stay();
     if (this.at?.key === key) return;
-    this.opening = setTimeout(() => this.open(key), this.at ? SWITCH_MS : HOVER_DELAY_MS);
+    this.opening = { key, timer: setTimeout(() => this.open(key), this.at ? SWITCH_MS : HOVER_DELAY_MS) };
   }
 
-  /** The pointer left the count or the card. */
-  hide = (): void => {
-    clearTimeout(this.opening);
+  /** The pointer left the count `key`, or that is gone. */
+  hide(key: string): void {
+    if (this.opening?.key === key || this.at?.key === key) this.leave();
+  }
+
+  /** The pointer left the card, or the count it is of. */
+  leave = (): void => {
+    this.stopOpening();
     // Not from under the keyboard, wherever the pointer is.
     if (!this.at || document.querySelector('.badge-card [data-focus-ring]')) return;
     clearTimeout(this.closing);
@@ -61,9 +67,14 @@ export class BadgeCard {
 
   /** The pointer is in the card. */
   stay = (): void => {
-    clearTimeout(this.opening);
+    this.stopOpening();
     clearTimeout(this.closing);
   };
+
+  private stopOpening(): void {
+    clearTimeout(this.opening?.timer);
+    this.opening = null;
+  }
 
   /** Opened by a key, the card takes the focus. */
   open(key: string, byKey = false): void {
@@ -82,7 +93,7 @@ export class BadgeCard {
       this.stay();
       if (this.at?.key !== key) this.open(key);
     } else if (el.closest('.badge-card')) this.stay();
-    else if (this.at) this.hide();
+    else if (this.at) this.leave();
   }
 
   /** The rows moved. */

@@ -92,6 +92,27 @@ describe('folded ref badges', () => {
     expect(inCard()).toEqual([]);
   });
 
+  it('stay in their card when the count of another row goes', async () => {
+    const both = (second: Ref[]) => {
+      const data = graph();
+      data.commits[1].refs = second;
+      return data;
+    };
+    const others = ['w1', 'w2', 'w3', 'w4'].map((name): Ref => ({ type: 'tag', name }));
+    commitStore.setData(both(others));
+    await tick();
+    await tick();
+    expect(document.querySelector('[data-badge-count="h2:tag"]')).not.toBeNull();
+    await fireEvent.mouseEnter(count('tag'));
+    await wait(HOVER_DELAY_MS);
+    commitStore.setData(both([]));
+    await tick();
+    await tick();
+    expect(document.querySelector('[data-badge-count="h2:tag"]')).toBeNull();
+    await wait(1000);
+    expect(inCard()).toEqual(['v1', 'v2', 'v3']);
+  });
+
   it('open at once by a click, which does not select the commit, and close by a press elsewhere', async () => {
     await fireEvent.click(count('tag'));
     expect(inCard()).toEqual(['v1', 'v2', 'v3']);
@@ -111,8 +132,7 @@ describe('folded ref badges', () => {
   it('are checked out by a double-click, and their card has the menu of the commit', async () => {
     await fireEvent.click(count('branch'));
     await fireEvent.dblClick(cardBadge('topic'));
-    await tick();
-    await tick();
+    await wait(0);
     expect(checkout).toHaveBeenCalledWith({ type: 'branch', name: 'topic' });
     expect(inCard()).toEqual([]);
     await fireEvent.click(count('branch'));
@@ -139,8 +159,11 @@ describe('folded ref badges', () => {
     await fireEvent.keyDown(count('tag'), { key: 'Enter' });
     await tick();
     await fireEvent.keyDown(cardBadge('v1'), { key: 'Enter' });
+    // The browser runs microtasks before the card's own handler sees the key.
     await tick();
     await tick();
+    expect(inCard()).toEqual(['v1', 'v2', 'v3']);
+    await wait(0);
     expect(checkout).toHaveBeenCalledWith({ type: 'tag', name: 'v1' });
     expect(inCard()).toEqual([]);
   });
