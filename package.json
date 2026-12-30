@@ -1401,7 +1401,7 @@
     "@types/node": "^20.11.0",
     "@types/vscode": "1.86.0",
     "@vitest/coverage-v8": "^4.1.12",
-    "@vscode/vsce": "^3.0.0",
+    "@vscode/vsce": "^4.1.1",
     "concurrently": "^9.0.0",
     "esbuild": "^0.25.12",
     "eslint": "^10.16.0",
