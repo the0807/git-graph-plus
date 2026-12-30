@@ -1,8 +1,7 @@
 import { isUncommittedRow, UNCOMMITTED_HASH } from '../../../src/git/uncommitted';
-import { checkoutBranch, checkoutDetached, checkoutRefBadge, checkoutRemoteBranch } from './checkout-flow';
+import { checkoutBranchOf, checkoutDetached, checkoutRefBadge, checkoutRemoteBranch } from './checkout-flow';
 import { isRemoteHead, refLabel } from './ref-badge';
 import { commitStore } from './stores/commits.svelte';
-import { modalStore } from './stores/modals.svelte';
 import { uiStore } from './stores/ui.svelte';
 import type { Commit, Ref } from './types';
 import type { BisectPick } from './utils/bisect-pick.svelte';
@@ -81,11 +80,9 @@ export class GraphClicks {
     // HEAD's own row is where we already are: nothing to check out (switch to
     // another branch on it with its badge or the context menu instead).
     if (commit.refs.some(r => r.type === 'head')) return;
-    const localRefs = commit.refs.filter(r => r.type === 'branch');
-    if (localRefs.length === 1) {
-      checkoutBranch(localRefs[0].name, false, {}, true);
-    } else if (localRefs.length > 1) {
-      modalStore.openCheckoutCommit(commit.hash);
+    const branches = commit.refs.filter(r => r.type === 'branch').map(r => r.name);
+    if (branches.length > 0) {
+      checkoutBranchOf(commit.hash, branches);
     } else {
       const remoteRef = commit.refs.find(r => r.type === 'remote-branch' && !isRemoteHead(r));
       if (remoteRef) {

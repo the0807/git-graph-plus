@@ -20,6 +20,8 @@ export interface RerunTarget { remote: string; forge: PipelineForge; run: Pipeli
 /** A job to run again or cancel; see ChangeJobModal. */
 export interface JobTarget { remote: string; forge: PipelineForge; run: PipelineRun; job: Pick<PipelineJob, 'id' | 'name'>; action: JobAction }
 
+/** A branch that another worktree has checked out, and that worktree. */
+export interface BranchInWorktree { ref: string; path: string; displayPath: string; isMain: boolean }
 export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
 
 const NO_STASH: StashTarget = { hash: '', index: 0, message: '' };
@@ -238,9 +240,9 @@ class ModalStore {
   openFastForward(localBranch: string, remote: string, dirtyPayload: DirtyPayload = {}, checkout = false) { this.fastForward = { show: true, localBranch, remote, dirtyPayload, checkout }; }
   closeFastForward() { this.fastForward = { show: false, localBranch: '', remote: '', dirtyPayload: {}, checkout: false }; }
 
-  worktreeBlocked = $state({ show: false, ref: '', path: '', displayPath: '', isMain: false });
-  openWorktreeBlocked(ref: string, path: string, displayPath: string, isMain: boolean) { this.worktreeBlocked = { show: true, ref, path, displayPath, isMain }; }
-  closeWorktreeBlocked() { this.worktreeBlocked = { show: false, ref: '', path: '', displayPath: '', isMain: false }; }
+  worktreeBlocked = $state<{ show: boolean; branches: BranchInWorktree[] }>({ show: false, branches: [] });
+  openWorktreeBlocked(branches: BranchInWorktree[]) { this.worktreeBlocked = { show: true, branches }; }
+  closeWorktreeBlocked() { this.worktreeBlocked = { show: false, branches: [] }; }
 
   // ── Abort a paused merge/rebase/cherry-pick/revert ──
   abortConfirm = $state<{ show: false } | { show: true; operation: OperationType }>({ show: false });

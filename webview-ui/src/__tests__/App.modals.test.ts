@@ -282,6 +282,16 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect(checkout.payload?.ref).toBe('feature');
   });
 
+  it('CheckoutCommitModal leaves out the branches of other worktrees', async () => {
+    branchStore.branches = ['used', 'a', 'b'].map(name => ({ name, current: false, ahead: 0, behind: 0, hash: 'h1' }));
+    branchStore.worktrees = [{ path: '/wt', hash: 'h1', branch: 'used', detached: false, locked: false, prunable: false, isMain: false }];
+    commitStore.commits = [{ ...makeCommit('h1'), refs: ['used', 'a', 'b'].map(name => ({ type: 'branch' as const, name })) }];
+    render(App);
+    modalStore.openCheckoutCommit('h1');
+    await fireEvent.click(await waitUntil(() => document.querySelector<HTMLElement>('.modal .color-select-btn')));
+    expect([...document.querySelectorAll('[role="option"]')].map(o => o.textContent?.trim())).toEqual(['a', 'b']);
+  });
+
   it('FlowStartModal — onStart posts flowAction with action=start', async () => {
     render(App);
     // FlowStart requires flowConfig — seed via flowStatus message

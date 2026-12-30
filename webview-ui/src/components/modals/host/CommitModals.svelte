@@ -147,7 +147,8 @@
 {#if modalStore.checkoutCommit.show}
   {@const m = modalStore.checkoutCommit}
   {@const commitForHash = commitStore.getCommit(m.hash)}
-  {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => r.type === 'branch' || (r.type === 'head' && r.name !== 'HEAD')).map(r => r.name) : []}
+  <!-- Not those of other worktrees, which can't be checked out here. -->
+  {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => (r.type === 'branch' && !branchStore.otherWorktreeOf(r.name)) || (r.type === 'head' && r.name !== 'HEAD')).map(r => r.name) : []}
   {@const linkedRemoteBranches = commitForHash && !m.detached ? commitForHash.refs.filter((r): r is RemoteBranchRef => r.type === 'remote-branch' && !isRemoteHead(r)).map(r => ({ remote: r.remote, name: r.name })) : []}
   <CheckoutCommitModal
     hash={m.hash}

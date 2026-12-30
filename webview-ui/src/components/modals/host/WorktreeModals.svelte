@@ -31,14 +31,11 @@
 
 {#if modalStore.worktreeBlocked.show}
   <WorktreeBlockedModal
-    branchRef={modalStore.worktreeBlocked.ref}
-    displayPath={modalStore.worktreeBlocked.displayPath}
-    isMain={modalStore.worktreeBlocked.isMain}
-    onCopyPath={() => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: modalStore.worktreeBlocked.path } }); }}
-    onReveal={() => { vscode.postMessage({ type: 'revealWorktree', payload: { path: modalStore.worktreeBlocked.path } }); }}
+    branches={modalStore.worktreeBlocked.branches}
+    onCopyPath={(path) => { vscode.postMessage({ type: 'copyToClipboard', payload: { text: path } }); }}
+    onReveal={(path) => { vscode.postMessage({ type: 'revealWorktree', payload: { path } }); }}
     onClose={() => { modalStore.closeWorktreeBlocked(); }}
-    onOpenInNewWindow={() => {
-      const path = modalStore.worktreeBlocked.path;
+    onOpenInNewWindow={(path) => {
       modalStore.closeWorktreeBlocked();
       vscode.postMessage({ type: 'openWorktreeInNewWindow', payload: { path } });
     }}

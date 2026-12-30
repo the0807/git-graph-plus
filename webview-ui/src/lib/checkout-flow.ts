@@ -32,6 +32,27 @@ export function checkoutDetached(hash: string): void {
   }).catch(() => { /* no reply: do nothing rather than check out blind */ });
 }
 
+/** Say that other worktrees have the local branches `refs`, and offer to open
+ *  one. Returns false, and does nothing, if none has. */
+function showWorktreesOf(refs: readonly string[]): boolean {
+  const branches = refs.flatMap(ref => {
+    const wt = branchStore.otherWorktreeOf(ref);
+    return wt ? [{ ref, path: wt.path, displayPath: tildePath(wt.path, uiStore.homeDir), isMain: wt.isMain }] : [];
+  });
+  if (branches.length > 0) modalStore.openWorktreeBlocked(branches);
+  return branches.length > 0;
+}
+
+/** Check out one of `branches`, the local ones on commit `hash`: the one that
+ *  can be, or the user's choice of several. Those of other worktrees can only be
+ *  opened there, which is offered when there are no others. */
+export function checkoutBranchOf(hash: string, branches: readonly string[]): void {
+  const free = branches.filter(name => !branchStore.otherWorktreeOf(name));
+  if (free.length > 1) modalStore.openCheckoutCommit(hash);
+  else if (free.length === 1) checkoutBranch(free[0], false, {}, true);
+  else showWorktreesOf(branches);
+}
+
 /**
  * Check out local branch `ref`. A branch used by another worktree can't be
  * checked out here; one behind its upstream offers a fast-forward first
@@ -39,11 +60,7 @@ export function checkoutDetached(hash: string): void {
  * handled (from the checkout modal), so no dirty check.
  */
 export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: DirtyPayload = {}, skipBehindCheck = false): void {
-  const wt = branchStore.otherWorktreeOf(ref);
-  if (wt) {
-    modalStore.openWorktreeBlocked(ref, wt.path, tildePath(wt.path, uiStore.homeDir), wt.isMain);
-    return;
-  }
+  if (showWorktreesOf([ref])) return;
   // Local changes are settled first, so a fast-forward that checks the branch
   // out carries the user's choice for them.
   const proceed = (payload: DirtyPayload) => {

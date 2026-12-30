@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const dirty = vi.hoisted(() => ({ request: vi.fn<() => Promise<boolean>>() }));
 vi.mock('../utils/dirty-check', () => ({ requestDirtyState: dirty.request }));
 
-import { checkoutBranch, checkoutRemoteBranch, checkoutDetached, checkoutTag, checkoutRefBadge } from '../checkout-flow';
+import { checkoutBranch, checkoutBranchOf, checkoutRemoteBranch, checkoutDetached, checkoutTag, checkoutRefBadge } from '../checkout-flow';
 import { branchStore } from '../stores/branches.svelte';
 import { checkoutProgress } from '../stores/checkout-progress.svelte';
 import { commitStore } from '../stores/commits.svelte';
@@ -105,7 +105,33 @@ describe('checkoutBranch', () => {
     uiStore.homeDir = '/home/u';
     setBranches([branch('feature')], [{ path: '/home/u/wt', hash: 'h', branch: 'feature', detached: false, locked: false, prunable: false, isMain: false }]);
     checkoutBranch('feature');
-    expect(modalStore.worktreeBlocked).toEqual({ show: true, ref: 'feature', path: '/home/u/wt', displayPath: '~/wt', isMain: false });
+    expect(modalStore.worktreeBlocked).toEqual({ show: true, branches: [{ ref: 'feature', path: '/home/u/wt', displayPath: '~/wt', isMain: false }] });
+  });
+});
+
+describe('checkoutBranchOf', () => {
+  const wt = (name: string) => ({ path: `/wt/${name}`, hash: 'h', branch: name, detached: false, locked: false, prunable: false, isMain: false });
+  beforeEach(() => {
+    dirty.request.mockResolvedValue(false);
+    setBranches(['a', 'b', 'used1', 'used2'].map(name => branch(name)), [wt('used1'), wt('used2')]);
+  });
+
+  it('checks out the only branch that no other worktree has', async () => {
+    checkoutBranchOf('abc', ['used1', 'a', 'used2']);
+    await flush();
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'a', pullAfter: false } }]);
+    expect(modalStore.checkoutCommit.show || modalStore.worktreeBlocked.show).toBe(false);
+  });
+
+  it('asks which of several', () => {
+    checkoutBranchOf('abc', ['a', 'used1', 'b']);
+    expect(modalStore.checkoutCommit).toMatchObject({ show: true, hash: 'abc' });
+  });
+
+  it('offers to open the worktrees when they have all of them', () => {
+    checkoutBranchOf('abc', ['used1', 'used2']);
+    expect(modalStore.worktreeBlocked.branches.map(b => [b.ref, b.path])).toEqual([['used1', '/wt/used1'], ['used2', '/wt/used2']]);
+    expect(modalStore.checkoutCommit.show).toBe(false);
   });
 });
 
@@ -115,7 +141,7 @@ describe('checkoutBranch from a linked worktree', () => {
     setBranches([branch('main'), branch('feature', { current: true }), branch('dev')], [wt('/repo', 'main', true), wt('/wt', 'feature', false)]);
     expect([...branchStore.worktreeBranches.keys()]).toEqual(['main']);
     checkoutBranch('main');
-    expect(modalStore.worktreeBlocked).toMatchObject({ show: true, ref: 'main', path: '/repo', isMain: true });
+    expect(modalStore.worktreeBlocked).toMatchObject({ show: true, branches: [{ ref: 'main', path: '/repo', isMain: true }] });
     modalStore.closeWorktreeBlocked();
     // The list of worktrees comes later than the checked out branch.
     branchStore.moveHead([branch('main'), branch('feature'), branch('dev', { current: true })], { detached: false, hash: 'h' });
