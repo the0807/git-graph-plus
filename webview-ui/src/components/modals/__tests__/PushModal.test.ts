@@ -287,10 +287,10 @@ describe('PushModal — renamed branch (#97)', () => {
 describe('PushModal — commits to push', () => {
   it('lists what the upstream lacks, up to the pushed commit', async () => {
     render(PushModal, { ...baseProps, remoteBranches: ['origin/main'] });
-    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'origin/main', to: 'HEAD' });
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'refs/remotes/origin/main', to: 'HEAD' });
     const commit = { hash: 'c0ffee1234', abbreviatedHash: 'c0ffee1', subject: 'second' };
     render(PushModal, { ...baseProps, remoteBranches: ['origin/main'], commit });
-    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'origin/main', to: 'c0ffee1234' });
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'refs/remotes/origin/main', to: 'c0ffee1234' });
   });
 
   it('lists what no ref of the remote has when the push creates the branch, and follows the chosen remote', async () => {

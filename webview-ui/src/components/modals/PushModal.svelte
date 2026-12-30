@@ -1,6 +1,7 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
   import type { PushForceChoice } from '../../lib/defaults-shape';
+  import { REMOTES_PREFIX } from '../../../../src/git/ref-names';
   import { splitUpstreamRef } from '../../../../src/git/upstream-ref';
   import { untrack } from 'svelte';
   import Modal from '../common/Modal.svelte';
@@ -89,7 +90,7 @@
     if (!selectedRemote) return null;
     const to = commit?.hash ?? source;
     return remoteBranches.includes(target.path)
-      ? { kind: 'between', from: target.path, to }
+      ? { kind: 'between', from: REMOTES_PREFIX + target.path, to }
       : { kind: 'notOnRemote', remote: selectedRemote, to };
   });
 
