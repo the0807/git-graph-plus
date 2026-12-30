@@ -26,12 +26,18 @@ export class LineCounts {
     this.git.assertSafeRef(hash, 'diff');
     const parents = await this.git.commitParents(hash);
     if (parents.length === 0) return this.rootLines(hash);
-    const changed = this.git.exec(['diff', ...FLAGS, `${hash}^..${hash}`]);
-    // The third parent of a stash holds its untracked files.
-    const untracked = parents.length === 3 && (await this.commits.stashMatcher())(hash) ? await this.rootLines(parents[2]) : [];
-    const tracked = parseNumstat(await changed);
+    const [changed, untracked] = await Promise.all([
+      this.git.exec(['diff', ...FLAGS, `${hash}^..${hash}`]),
+      this.stashedUntrackedLines(hash, parents),
+    ]);
+    const tracked = parseNumstat(changed);
     const known = new Set(tracked.map(f => f.path));
     return [...tracked, ...untracked.filter(f => !known.has(f.path))];
+  }
+
+  /** The third parent of a stash holds its untracked files. */
+  private async stashedUntrackedLines(hash: string, parents: readonly string[]): Promise<FileLines[]> {
+    return parents.length === 3 && (await this.commits.stashMatcher())(hash) ? this.rootLines(parents[2]) : [];
   }
 
   private async rootLines(hash: string): Promise<FileLines[]> {
@@ -76,7 +82,8 @@ export class LineCounts {
     let raw: string;
     try {
       // Every line matches nothing in particular; -I leaves out binary files.
-      raw = await this.git.exec(['grep', '--untracked', '--no-color', '-I', '-c', '-z', '-e', '', '--', ...literalPaths(paths)]);
+      // With `submodule.recurse` set, git refuses --untracked.
+      raw = await this.git.exec(['grep', '--untracked', '--no-recurse-submodules', '--no-color', '-I', '-c', '-z', '-e', '', '--', ...literalPaths(paths)]);
     } catch (err) {
       // Exit 1 just means that they are all empty or binary.
       if (err instanceof GitError && err.exitCode === 1) return [];

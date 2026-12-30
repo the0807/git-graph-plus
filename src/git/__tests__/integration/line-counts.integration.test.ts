@@ -80,6 +80,12 @@ describe('the lines files gained and lost', () => {
     expect(byPath(await svc.comparedLines('HEAD'))).toEqual({ 'a.txt': '+3 -0' });
   });
 
+  it('are counted for untracked files where git goes into submodules by itself', async () => {
+    runGit(repo.path, ['config', 'submodule.recurse', 'true']);
+    write('fresh.txt', lines(4));
+    expect(byPath(await svc.uncommittedLines())).toEqual({ 'fresh.txt': '+4 -0' });
+  });
+
   it('are none where only empty and binary files are new', async () => {
     write('empty.txt', '');
     expect(await svc.uncommittedLines()).toEqual([]);
