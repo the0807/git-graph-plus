@@ -11,29 +11,51 @@ export type BranchSets = {
   currentBranchRemoteAhead: Set<string>;
 };
 
+/** The drawn commits a walk came by, as marks by row, and their parents that aren't drawn. */
+interface Walked {
+  marks: Uint8Array;
+  beyond: Set<string>;
+}
+
+const rowsByHash = (commits: readonly Commit[]): ReadonlyMap<string, number> => {
+  const rows = new Map<string, number>();
+  for (let row = 0; row < commits.length; row++) rows.set(commits[row].hash, row);
+  return rows;
+};
+
 /**
- * Hashes reachable from `starts` through parents, within the drawn commits.
- * `exclude` stops the walk (its commits are neither added nor walked through).
+ * What is reachable from `starts` through parents, by row: a set of hashes
+ * would have to look up every one several times. `exclude` stops the walk (its
+ * commits are neither marked nor walked through).
  */
-function reachable(
-  starts: readonly string[],
-  commits: readonly Commit[],
-  hashIndex: Map<string, number>,
-  exclude?: Set<string>,
-): Set<string> {
-  const seen = new Set<string>();
-  const queue = [...starts];
-  for (let head = 0; head < queue.length; head++) {
-    const hash = queue[head];
-    if (seen.has(hash) || exclude?.has(hash)) continue;
-    seen.add(hash);
-    const idx = hashIndex.get(hash);
-    if (idx === undefined) continue;
-    for (const parent of commits[idx].parents) {
-      if (!seen.has(parent)) queue.push(parent);
+function walk(starts: readonly string[], commits: readonly Commit[], rows: ReadonlyMap<string, number>, exclude?: Walked): Walked {
+  const marks = new Uint8Array(commits.length);
+  const beyond = new Set<string>();
+  const todo: number[] = [];
+  const visit = (hash: string) => {
+    const row = rows.get(hash);
+    if (row === undefined) {
+      if (!exclude?.beyond.has(hash)) beyond.add(hash);
+    } else if (!marks[row] && !exclude?.marks[row]) {
+      marks[row] = 1;
+      todo.push(row);
     }
+  };
+  for (const hash of starts) visit(hash);
+  while (todo.length > 0) {
+    for (const parent of commits[todo.pop()!].parents) visit(parent);
   }
-  return seen;
+  return { marks, beyond };
+}
+
+/** The hashes that were walked, but for those in `except`. */
+function hashesOf({ marks, beyond }: Walked, commits: readonly Commit[], except?: Walked): Set<string> {
+  const hashes = new Set<string>();
+  for (let row = 0; row < marks.length; row++) {
+    if (marks[row] && !except?.marks[row]) hashes.add(commits[row].hash);
+  }
+  for (const hash of beyond) if (!except?.beyond.has(hash)) hashes.add(hash);
+  return hashes;
 }
 
 /**
@@ -42,17 +64,13 @@ function reachable(
  * upstream walks run only when the branch is ahead or behind.
  */
 export function computeBranchSets(commits: readonly Commit[], current: BranchInfo | null | undefined): BranchSets {
-  const currentBranchLocalOnly = new Set<string>();
-  const currentBranchRemoteAhead = new Set<string>();
-  if (commits.length === 0) {
-    return { currentBranchCommits: new Set(), currentBranchLocalOnly, currentBranchRemoteAhead };
-  }
+  const sets: BranchSets = { currentBranchCommits: new Set(), currentBranchLocalOnly: new Set(), currentBranchRemoteAhead: new Set() };
+  if (commits.length === 0) return sets;
 
-  const hashIndex = new Map<string, number>();
-  for (let i = 0; i < commits.length; i++) hashIndex.set(commits[i].hash, i);
-
+  const rows = rowsByHash(commits);
   const headCommit = commits.find(c => c.refs.some(r => r.type === 'head'));
-  const currentBranchCommits = headCommit ? reachable([headCommit.hash], commits, hashIndex) : new Set<string>();
+  const ours = walk(headCommit ? [headCommit.hash] : [], commits, rows);
+  sets.currentBranchCommits = hashesOf(ours, commits);
 
   if (current?.upstream) {
     // Compare whole names: splitting the upstream at its first '/' would
@@ -60,27 +78,17 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
     const upstream = current.upstream;
     const remoteTip = commits.find(c => c.refs.some(r => r.type === 'remote-branch' && remoteBranchName(r) === upstream));
     if (remoteTip) {
-      if (current.ahead > 0) {
-        const upstreamReachable = reachable([remoteTip.hash], commits, hashIndex);
-        for (const hash of currentBranchCommits) {
-          if (!upstreamReachable.has(hash)) currentBranchLocalOnly.add(hash);
-        }
-      }
-      if (current.behind > 0) {
-        for (const hash of reachable([remoteTip.hash], commits, hashIndex, currentBranchCommits)) {
-          currentBranchRemoteAhead.add(hash);
-        }
-      }
+      if (current.ahead > 0) sets.currentBranchLocalOnly = hashesOf(ours, commits, walk([remoteTip.hash], commits, rows));
+      if (current.behind > 0) sets.currentBranchRemoteAhead = hashesOf(walk([remoteTip.hash], commits, rows, ours), commits);
     }
   }
-
-  return { currentBranchCommits, currentBranchLocalOnly, currentBranchRemoteAhead };
+  return sets;
 }
 
 /** The drawn commits that some remote branch has. */
 export function commitsOnRemotes(commits: readonly Commit[]): Set<string> {
   const tips = commits.filter(c => c.refs.some(r => r.type === 'remote-branch')).map(c => c.hash);
-  return reachable(tips, commits, new Map(commits.map((c, i) => [c.hash, i])));
+  return hashesOf(walk(tips, commits, rowsByHash(commits)), commits);
 }
 
 /**
