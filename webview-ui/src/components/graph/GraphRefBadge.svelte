@@ -93,7 +93,6 @@
   /* Graph size and behavior; the look is the shared .ref-badge (shared.css).
      The counts of folded badges (FoldedBadgeCount) have it too. */
   :global(.graph-badge) {
-    font-size: var(--text-sm);
     flex-shrink: 0;
     max-width: 100%;
     box-sizing: border-box;

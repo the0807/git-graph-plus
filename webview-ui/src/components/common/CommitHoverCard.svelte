@@ -211,10 +211,6 @@
   }
 
   /* Hover card size; the look is the shared .ref-badge (shared.css). */
-  .ref-line :global(.ref-badge) {
-    font-size: 0.85em;
-  }
-
   .ref-more {
     font-size: 0.85em;
     color: var(--text-secondary);

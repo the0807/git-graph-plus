@@ -27,7 +27,6 @@
 .modal-pill {
   --badge-under: transparent;
   vertical-align: middle;
-  font-size: var(--text-sm);
   flex-shrink: 1;
   min-width: 0;
   max-width: 40%;

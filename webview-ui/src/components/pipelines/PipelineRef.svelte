@@ -17,6 +17,5 @@
   .pipeline-ref {
     display: inline-flex;
     min-width: 0;
-    font-size: 0.9em;
   }
 </style>

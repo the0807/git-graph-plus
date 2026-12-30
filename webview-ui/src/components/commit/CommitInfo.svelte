@@ -233,9 +233,4 @@
 
   /* As far apart as in the graph. */
   .refs { gap: 0.5rem; }
-
-  /* Details size; the look is the shared .ref-badge (shared.css). */
-  .meta-value :global(.ref-badge) {
-    font-size: 0.9em;
-  }
 </style>

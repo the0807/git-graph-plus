@@ -124,8 +124,8 @@
    The graph, the details panel, the hover card, the Pipelines view (.ref-badge)
    and the modals (.modal-pill). The icon of the kind stands on a block in the
    badge's color, and the name on a neutral fill, so it reads as well in any
-   color. The current branch is filled with its color. Each place sets only its
-   own size. */
+   color. The current branch is filled with its color. They have one size
+   everywhere; the graph fits their height to its rows (--badge-line). */
 /* What a graph row's state lays over its background, moving as one in the row
    and in its pinned columns (PinnedMeta). */
 @property --row-tint {
@@ -151,8 +151,9 @@
   padding-right: 0.7rem;
   border: 1px solid var(--badge-border, var(--fill-strong));
   border-radius: var(--radius-control);
+  font-size: var(--text-sm);
   font-weight: 500;
-  line-height: var(--badge-line, 1.6em);
+  line-height: var(--badge-line, 1.5em);
   white-space: nowrap;
   overflow: hidden;
   background: linear-gradient(var(--badge-over), var(--badge-over)), linear-gradient(var(--fill), var(--fill)), var(--badge-under, var(--bg-primary));
@@ -202,7 +203,7 @@
 @supports (height: round(down, 1em, 1px)) {
   .ref-badge,
   .modal-pill {
-    --badge-inner: round(var(--badge-line, 1.6em), 1px);
+    --badge-inner: round(var(--badge-line, 1.5em), 1px);
     box-sizing: border-box;
     height: calc(var(--badge-inner) + 2px);
   }

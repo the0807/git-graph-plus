@@ -96,7 +96,6 @@
 
   .place {
     display: flex;
-    font-size: 0.85em;
   }
 
   .path, .sides { font-size: 0.9em; }
