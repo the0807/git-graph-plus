@@ -1,4 +1,6 @@
 import { headRef, remoteBranchRef, tagRef } from '../../../src/git/ref-names';
+import { isOver } from '../../../src/pipelines/request-state';
+import { requestOf } from './branch-request';
 import { remoteBranchName, worktreeIcon } from './ref-badge';
 import type { MenuAction } from '../components/common/ContextMenu.svelte';
 import type { Commit, Ref, RemoteBranchRef } from './types';
@@ -32,14 +34,24 @@ function copyItem(label: string, text: string): MenuAction {
   return { label, action: () => getVsCodeApi().postMessage({ type: 'copyToClipboard', payload: { text } }) };
 }
 
-/** Opens the host's page for it, under the name the host gives it. Without
- *  `remote`, `branch` is a local one. */
-function pullRequestItem(on: string | null, branch: string, remote?: string): MenuAction {
+/** Opens a branch's pull request, or the host's page that creates one, under
+ *  the name the host gives it. Of one that is over, both. */
+function pullRequestItems(ref: Ref, commit: Commit): MenuAction[] {
+  // The host finds out where a local branch was pushed to.
+  const remote = ref.type === 'remote-branch' ? ref.remote : undefined;
+  const on = remote ?? branchStore.remoteOf(ref.name);
   const mergeRequests = branchStore.remotes.find(r => r.name === on)?.mergeRequests;
-  return {
-    label: mergeRequests ? t('graph.createMergeRequest') : t('graph.createPullRequest'),
-    action: () => getVsCodeApi().postMessage({ type: 'createPullRequest', payload: { branch, remote } }),
-  };
+  const request = requestOf(ref, commit.hash);
+  return [
+    ...(request ? [{
+      label: t(mergeRequests ? 'graph.openMergeRequest' : 'graph.openPullRequest', { number: request.number }),
+      action: () => getVsCodeApi().postMessage({ type: 'openExternalUrl', payload: { url: request.url } }),
+    }] : []),
+    ...(request && !isOver(request.state) ? [] : [{
+      label: mergeRequests ? t('graph.createMergeRequest') : t('graph.createPullRequest'),
+      action: () => getVsCodeApi().postMessage({ type: 'createPullRequest', payload: { branch: ref.name, remote } }),
+    }]),
+  ];
 }
 
 /** `source`: a full ref, as a branch and a tag can share a name. */
@@ -65,7 +77,9 @@ function rebaseOntoItem(onto: string, ctx: RefMenuContext): MenuAction {
 /** A local branch's submenu. A branch checked out in another worktree offers
  *  to open or remove the worktree instead of creating one or setting its
  *  upstream. The main worktree can't be removed, so neither can its branch. */
-function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext): MenuAction {
+function branchMenu(ref: Ref, commit: Commit, ctx: RefMenuContext): MenuAction {
+  const branch = ref.name;
+  const isCurrentRef = ref.type === 'head';
   const worktree = branchStore.otherWorktreeOf(branch);
   const mergeable = branch !== ctx.currentBranch && !ctx.isOnCurrentBranch;
   const vscode = getVsCodeApi();
@@ -84,7 +98,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
     ], [
       ...(branchStore.remotes.length > 0 ? [
         { label: t('push.push'), action: () => openPushFlow(branch) },
-        pullRequestItem(branchStore.remoteOf(branch), branch),
+        ...pullRequestItems(ref, commit),
       ] : []),
       ...(worktree ? [] : [{
         label: t('graph.setUpstream'),
@@ -117,7 +131,7 @@ function branchMenu(branch: string, isCurrentRef: boolean, ctx: RefMenuContext):
   };
 }
 
-function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction {
+function remoteBranchMenu(ref: RemoteBranchRef, commit: Commit, ctx: RefMenuContext): MenuAction {
   const fullName = remoteBranchName(ref);
   return {
     label: remoteBranchLabel(fullName),
@@ -129,9 +143,7 @@ function remoteBranchMenu(ref: RemoteBranchRef, ctx: RefMenuContext): MenuAction
         mergeIntoItem(remoteBranchRef(ref.remote, ref.name), ctx),
         rebaseOntoItem(remoteBranchRef(ref.remote, ref.name), ctx),
       ]),
-    ], [
-      pullRequestItem(ref.remote, ref.name, ref.remote),
-    ], pinItems(remoteBranchRef(ref.remote, ref.name)), [
+    ], pullRequestItems(ref, commit), pinItems(remoteBranchRef(ref.remote, ref.name)), [
       copyItem(t('graph.copyBranchName'), fullName),
     ], [
       {
@@ -218,9 +230,9 @@ export function buildRefMenuItems(commit: Commit, refs: readonly Ref[], ctx: Ref
     if (ref.type === 'head' || ref.type === 'branch') {
       // A detached HEAD is not a branch: no branch submenu for it.
       if (ref.type === 'head' && ctx.headDetached) continue;
-      items.push(branchMenu(ref.name, ref.type === 'head', ctx));
+      items.push(branchMenu(ref, commit, ctx));
     } else if (ref.type === 'remote-branch') {
-      items.push(remoteBranchMenu(ref, ctx));
+      items.push(remoteBranchMenu(ref, commit, ctx));
     } else if (ref.type === 'tag') {
       items.push(tagMenu(ref.name, ctx));
     } else if (ref.type === 'stash') {

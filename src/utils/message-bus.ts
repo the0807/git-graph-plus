@@ -3,7 +3,7 @@ import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defau
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
 import type { GraphColorSettings } from '../git/graph-colors';
-import type { ConnectHow, ForgeErrorKind, JobAction, JobLogText, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, RerunScope, RunsFilter } from '../pipelines/types';
+import type { ConnectHow, ForgeErrorKind, JobAction, JobLogText, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, PlacedRequest, PullRequestsData, RerunScope, RunsFilter } from '../pipelines/types';
 import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
@@ -231,6 +231,8 @@ export type WebviewMessage =
   | { type: 'findPipelines'; payload: { requestId: string; remote: string; filter: RunsFilter; more: boolean } }
   /** The pipelines of commits on screen that the list doesn't go back to. */
   | { type: 'getCommitPipelines'; payload: { remote: string; hashes: string[] } }
+  /** The pull requests of branches on screen that no open one on the list is of. */
+  | { type: 'getBranchRequests'; payload: { branches: { remote: string; branch: string }[] } }
   /** Whether the Pipelines tab is the one shown. */
   | { type: 'setPipelinesInView'; payload: { inView: boolean } }
   | { type: 'getPipelineJobs'; payload: { requestId: string; remote: string; runId: string } }
@@ -337,6 +339,10 @@ export type ExtensionMessage =
   | { type: 'pipelineJobs'; payload: { requestId: string; jobs: PipelineJob[]; failed?: ForgeErrorKind } }
   | { type: 'jobLog'; payload: { requestId: string; log: JobLogText | null; failed?: ForgeErrorKind } }
   | { type: 'setShowPipelineStatus'; payload: { enabled: boolean } }
+  | { type: 'pullRequestsData'; payload: PullRequestsData }
+  /** Answers `getBranchRequests`; `requests` is null when they couldn't be read. */
+  | { type: 'branchRequests'; payload: { branches: { remote: string; branch: string }[]; requests: PlacedRequest[] | null } }
+  | { type: 'setShowPullRequests'; payload: { enabled: boolean } }
   | { type: 'showModal'; payload: ShowModalPayload };
 
 /** The stash a modal is about. Actions go by `hash`: `index` moves when

@@ -10,6 +10,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { signerDisplay } from '../../lib/signer-display';
   import { showInGraph } from '../../lib/show-in-graph';
+  import { requestOf, wantRequest } from '../../lib/branch-request';
   import { detailRefBadges, refKey } from '../../lib/ref-badge';
   import { tooltip } from '../../lib/actions/tooltip';
   import RefBadge from '../common/RefBadge.svelte';
@@ -33,6 +34,11 @@
     name => branchStore.localBranches.find(b => b.name === name)?.upstream,
     branchStore,
   ));
+  // Its row may not have been in view, as one opened by a link.
+  $effect(() => {
+    const gone = shownRefs.map(({ ref }) => wantRequest(ref, commit.hash));
+    return () => { for (const leave of gone) leave(); };
+  });
   // Branch badges in the commit's graph lane color, as the graph draws them.
   const laneColor = $derived(graphColorsStore.laneColorOf(commit.hash));
 </script>
@@ -53,7 +59,7 @@
         <span class="meta-label">{t('details.refs')}</span>
         <span class="meta-value refs">
           {#each shownRefs as { ref, cloud } (refKey(ref))}
-            <RefBadge {ref} {laneColor} {cloud} />
+            <RefBadge {ref} {laneColor} {cloud} request={requestOf(ref, commit.hash)} />
           {/each}
         </span>
       </div>

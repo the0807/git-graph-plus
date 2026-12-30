@@ -1,7 +1,7 @@
 import {
   readAnimations, readAutoLoadHistory, readAvatarMode, readCommitDetailsDefaultTab, readCommitDetailsLayout,
   readDateFormat, readDoubleClickCheckout, readEditorTabSize, readGraphColorSettings, readGraphStyle, readInteractiveRebaseMode,
-  readModalDefaults, readRenderMarkdownInGraph, readShowCommitBody, readShowPipelineStatus, readShowReflogCommits, readShowSignatureStatus,
+  readModalDefaults, readRenderMarkdownInGraph, readShowCommitBody, readShowPipelineStatus, readShowPullRequests, readShowReflogCommits, readShowSignatureStatus,
 } from '../utils/config';
 import { hostActions } from '../host/host-actions';
 import type { ExtensionMessage } from '../utils/message-bus';
@@ -39,6 +39,7 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   // Signature icons are fetched lazily by the webview, so a change needs no log reload.
   { keys: ['gitGraphPlus.showSignatureStatus'], message: () => ({ type: 'setShowSignatureStatus', payload: { enabled: readShowSignatureStatus() } }) },
   { keys: ['gitGraphPlus.showPipelineStatus'], message: () => ({ type: 'setShowPipelineStatus', payload: { enabled: readShowPipelineStatus() } }) },
+  { keys: ['gitGraphPlus.showPullRequests'], message: () => ({ type: 'setShowPullRequests', payload: { enabled: readShowPullRequests() } }) },
   { keys: ['gitGraphPlus.renderMarkdownInGraph'], message: () => ({ type: 'setRenderMarkdownInGraph', payload: { enabled: readRenderMarkdownInGraph() } }) },
   { keys: ['gitGraphPlus.showCommitBody'], message: () => ({ type: 'setShowCommitBody', payload: { enabled: readShowCommitBody() } }) },
   { keys: ['gitGraphPlus.animations'], message: () => ({ type: 'setAnimations', payload: { enabled: readAnimations() } }) },

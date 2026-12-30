@@ -256,6 +256,8 @@ function testActionsOn({ hostId, viewHost = hostId, machine, options }: Place): 
       await act({ type: 'changeJob', payload: { remote: 'forge', runId: '7', jobId: '5', action: 'rerun' } });
       expect(posts).toEqual(['/api/v3/repos/o/r/actions/runs/7/rerun-failed-jobs', '/api/v3/repos/o/r/actions/runs/7/cancel', '/api/v3/repos/o/r/actions/jobs/5/rerun']);
       await act({ type: 'connectPipelines', payload: { how: 'retry' } });
+      await look({ type: 'getBranchRequests', payload: { branches: [{ remote: 'forge', branch: 'main' }] } });
+      await vi.waitFor(() => expect(messages('s').filter(m => m.type === 'branchRequests').at(-1)?.payload).toMatchObject({ branches: [{ remote: 'forge', branch: 'main' }] }), { timeout: 20_000 });
     } finally {
       server.closeAllConnections();
       server.close();

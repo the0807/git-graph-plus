@@ -25,6 +25,7 @@ class BranchStore {
   // single context menu, where the old plain-getter Array.find() re-ran each
   // time.
   private _localBranches = $derived(this.branches.filter((b) => !b.remote));
+  private _localByName = $derived(new Map(this._localBranches.map(b => [b.name, b])));
   private _remoteBranches = $derived(this.branches.filter((b) => !!b.remote));
   private _currentBranch = $derived(this.branches.find((b) => b.current));
   private _defaultBranches = $derived(new Set(this.branches.filter(b => b.isDefault).map(b => `${b.remote ? 'remote-branch' : 'branch'}:${b.name}`)));
@@ -44,6 +45,10 @@ class BranchStore {
 
   get localBranches(): BranchInfo[] {
     return this._localBranches;
+  }
+
+  localBranch(name: string): BranchInfo | undefined {
+    return this._localByName.get(name);
   }
 
   get remoteBranches(): BranchInfo[] {
@@ -96,7 +101,7 @@ class BranchStore {
 
   /** The same as currentRemote for any local branch. */
   remoteOf(branch: string): string | null {
-    return this.trackedRemote(this.localBranches.find(b => b.name === branch));
+    return this.trackedRemote(this.localBranch(branch));
   }
 
   private trackedRemote(branch: BranchInfo | undefined | null): string | null {

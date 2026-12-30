@@ -14,6 +14,7 @@ import { statsStore } from './stores/stats.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { commitStore } from './stores/commits.svelte';
 import { pipelineStore } from './stores/pipelines.svelte';
+import { pullRequestStore } from './stores/pull-requests.svelte';
 
 /**
  * Apply a host message that only updates a shared store: settings, themes,
@@ -66,6 +67,15 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       return true;
     case 'setShowPipelineStatus':
       uiStore.showPipelineStatus = msg.payload.enabled;
+      return true;
+    case 'setShowPullRequests':
+      uiStore.showPullRequests = msg.payload.enabled;
+      return true;
+    case 'pullRequestsData':
+      pullRequestStore.receive(msg.payload);
+      return true;
+    case 'branchRequests':
+      pullRequestStore.receiveFound(msg.payload.branches, msg.payload.requests);
       return true;
     case 'pipelinesData':
       pipelineStore.receive(msg.payload);
@@ -134,6 +144,7 @@ export function applyStoreMessage(msg: ExtensionMessage): boolean {
       if (msg.payload.what === 'repo') {
         statsStore.clear();
         pipelineStore.clear();
+        pullRequestStore.clear();
         branchStore.outdated = true;
       }
       // The open view reloads itself on this message too.

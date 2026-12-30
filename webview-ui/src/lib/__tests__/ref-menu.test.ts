@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { buildRefMenuItems, type RefMenuContext } from '../ref-menu';
+import { applyStoreMessage } from '../store-messages';
 import { branchStore } from '../stores/branches.svelte';
 import { modalStore } from '../stores/modals.svelte';
 import { getVsCodeApi } from '../vscode-api';
@@ -79,6 +80,23 @@ describe('buildRefMenuItems', () => {
     // GitLab's name for it.
     branchStore.remotes = [{ ...origin, mergeRequests: true }];
     for (const item of buildRefMenuItems(commit, refs, ctx())) expect(menuLabels(item.children)).toContain('Create Merge Request');
+  });
+
+  it('opens the pull request a branch has, and creates another only once that is merged', () => {
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    const items = () => buildRefMenuItems(commit, [{ type: 'remote-branch', remote: 'origin', name: 'feat' }], ctx())[0].children;
+    const requests = () => menuLabels(items()).filter(label => label.includes('Pull Request'));
+    const show = (state: 'open' | 'merged') => applyStoreMessage({ type: 'branchRequests', payload: {
+      branches: [{ remote: 'origin', branch: 'feat' }],
+      requests: [{ remote: 'origin', branch: 'feat', number: '#12', title: 'Feat', url: 'https://x/12', state, notes: [], hash: 'c1' }],
+    } });
+    show('open');
+    expect(requests()).toEqual(['Open Pull Request #12']);
+    globalThis.__postedMessages = [];
+    menuAction(items(), 'Open Pull Request #12').action();
+    expect(globalThis.__postedMessages.map(m => m.data)).toEqual([{ type: 'openExternalUrl', payload: { url: 'https://x/12' } }]);
+    show('merged');
+    expect(requests()).toEqual(['Open Pull Request #12', 'Create Pull Request']);
   });
 
   it('pushes a local branch, checked out or not, where there is a remote', () => {

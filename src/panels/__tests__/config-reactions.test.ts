@@ -23,9 +23,11 @@ describe('configReactions', () => {
     expect(configReactions(changed('gitGraphPlus.diffEncoding')).has('diffEncoding')).toBe(true);
   });
 
-  it('asks for the pipelines again when they are turned on or another host counts as a forge', () => {
+  it('asks for the pipelines and pull requests again when they are turned on or another host counts as a forge', () => {
     expect([...configReactions(changed('gitGraphPlus.showPipelineStatus'))]).toEqual(['pipelines']);
-    expect(configReactions(changed('gitGraphPlus.repoLinkHosts')).has('pipelines')).toBe(true);
+    expect([...configReactions(changed('gitGraphPlus.showPullRequests'))]).toEqual(['pullRequests']);
+    const hosts = configReactions(changed('gitGraphPlus.repoLinkHosts'));
+    expect([hosts.has('pipelines'), hosts.has('pullRequests')]).toEqual([true, true]);
   });
 
   it('collects every reaction a combined change calls for', () => {

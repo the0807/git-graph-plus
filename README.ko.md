@@ -105,6 +105,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **여기까지 Push**       | 브랜치(checkout하지 않은 것도 가능)를 선택한 커밋까지만 push하고 이후 커밋은 로컬에 유지 |
 | **리모트 관리**         | 툴바 메뉴에서 리모트 추가, URL 수정, 제거, 브라우저에서 열기         |
 | **강제 Push**           | `--force-with-lease` (안전) 또는 `--force` (강제) 모드, 시각적 경고 표시 |
+| **브랜치의 Pull Request** | 브랜치 배지에서 pull request(merge request)가 열림, 초안, merge됨(squash merge 포함), 닫힘 중 무엇인지, 충돌이나 수정 요청이 있는지 확인하고 클릭해 브라우저로 열기 - GitHub, GitLab 지원 |
 | **Pull Request 생성** | 그래프나 사이드바의 브랜치 메뉴에서 pull request(merge request) 생성 페이지를 브라우저로 열기 - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 지원 |
 | **리모트 Checkout**     | 로컬 트래킹 브랜치 생성 다이얼로그와 함께 리모트 브랜치 checkout         |
 | **Pull 제안**           | 리모트보다 뒤처진 브랜치 checkout 시 자동 pull 제안                      |
@@ -266,11 +267,12 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **리모트 로그인** | Git Graph+가 비밀번호를 물어볼 수 없으므로 Git credential helper나 SSH agent를 사용합니다 |
 | **자동 fetch** | Orca에는 없는 기능이라 내장되어 있습니다. 그래프가 보이는 동안 3분마다 현재 브랜치의 리모트에서 fetch하고(**Auto Fetch**에서 모든 리모트로 변경 가능), 리모트에서 삭제된 브랜치의 추적 브랜치도 정리합니다. 남겨 두려면 `git config --global fetch.prune false`를 실행합니다. 플러그인 설정의 **Auto Fetch**와 **Auto Fetch Period**에서 바꿀 수 있습니다. SSH agent가 키를 쓸 때마다 승인을 요청한다면 fetch할 때마다 승인 창이 뜨니, **Auto Fetch**를 끄거나 주기를 늘리세요. |
 | **Pipelines** | GitHub 로그인 버튼이 없으므로 `gh`, `glab` 또는 Git에 저장된 로그인을 사용합니다. SSH와 WSL 작업 공간에서도 `gh`와 `glab`은 이 컴퓨터에 있어야 합니다. |
+| **Pull request** | 브라우저에서 만들거나 merge하면 약 30초 안에 배지에 표시됩니다. VS Code는 창으로 돌아오면 바로 확인하지만, Orca는 이를 플러그인에 알려주지 않습니다. |
 | **충돌** | 충돌 파일은 Orca 편집기에서 열리며, 3-way 병합 화면은 없습니다 |
 | **파일 미리보기** | Orca에는 플러그인이 파일의 미리보기를 여는 방법이 없어 지원하지 않습니다 |
 | **터미널 명령** | classic rebase와 git-flow-next 설치는 명령을 실행하지 않고, 복사할 수 있게 보여 줍니다 |
 | **색과 아이콘** | 화면은 Orca 테마를, diff는 Orca 편집기의 글꼴을 따르고, 구문 강조 색과 파일 아이콘은 내장된 것을 사용합니다 |
-| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. `showWorktreeChanges`와 `showCommitBody`는 없으며, 다른 worktree의 변경사항은 항상 표시되고 그래프에 메시지 본문은 표시되지 않습니다. |
+| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. `showWorktreeChanges`, `showPullRequests`, `showCommitBody`는 없으며, 다른 worktree의 변경사항과 pull request는 항상 표시되고 그래프에 메시지 본문은 표시되지 않습니다. |
 
 ---
 
@@ -303,6 +305,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.dateLocale`             | `""`          | 날짜 로케일 (예: `en-CA`), 비우면 VS Code 기본값 사용 |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시                       |
 | `gitGraphPlus.showPipelineStatus`      | `true`        | 그래프에 커밋별 CI 상태 표시. 리모트의 GitHub 또는 GitLab 호스트 API에 요청하며, 끄면 Pipelines 화면에서만 요청 |
+| `gitGraphPlus.showPullRequests`        | `true`        | 그래프의 브랜치 배지에 pull request(merge request) 표시. 그래프가 보이는 동안 리모트의 GitHub 또는 GitLab 호스트 API에 30초마다 요청 |
 | `gitGraphPlus.animations`              | `true`        | 그래프, 메뉴, 대화상자, 패널이 열리거나 닫히거나 바뀔 때 애니메이션 사용. 시스템의 동작 줄이기 설정을 켜도 꺼짐 |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | 그래프 커밋 제목에 inline Markdown (`code`, 굵게, 기울임, 취소선, 링크) 렌더링 |
 | `gitGraphPlus.showCommitBody`          | `false`       | 그래프 커밋 제목 뒤 남는 자리에 메시지 본문의 앞부분을 흐리게 표시 |

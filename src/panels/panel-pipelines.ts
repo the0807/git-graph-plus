@@ -7,7 +7,7 @@ import { assertHash } from '../pipelines/graphql';
 import { ForgeError } from '../pipelines/http';
 import { RunList, type RunPage } from '../pipelines/run-list';
 import { assertFilter, RunSearch } from '../pipelines/run-search';
-import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS } from '../pipelines/schedule';
+import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS, rateLimitEnd } from '../pipelines/schedule';
 import { goesOn } from '../pipelines/status';
 import { TextSearch } from '../pipelines/text-search';
 import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope, RunsFilter } from '../pipelines/types';
@@ -19,7 +19,7 @@ import type { ExtensionMessage } from '../utils/message-bus';
 import { SequenceGuard } from '../utils/sequence-guard';
 import { apiFor, connectHere, PipelineConnections, type ConnectTo } from './pipeline-connections';
 import { PipelineDetails } from './pipeline-details';
-import { defaultPipelineRemote, movedRefs, refNames, pushedTip, readPipelineRemotes, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
+import { defaultPipelineRemote, movedRefs, refNames, pushedTip, RemoteReader, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
 import { fetchBranchData } from './ref-data';
 
 export interface PipelinesHost {
@@ -30,10 +30,6 @@ export interface PipelinesHost {
 
 /** Between two looks nobody asked for (the panel shown again, a fetch). */
 const MIN_GAP_MS = 5_000;
-/** After a rate limit that doesn't say when it ends. */
-const RATE_LIMIT_MS = 60_000;
-/** GitHub's limits are per hour; a later time is a server's mistake. */
-const MAX_RATE_LIMIT_MS = 3_600_000;
 /** Pushed commits that are followed. */
 const MAX_PUSHED = 5;
 /** Commits asked for by hash in one look for their runs on older pages. */
@@ -59,7 +55,7 @@ interface Search {
 interface RepoState {
   refs: BranchData | null;
   graphShown: boolean;
-  remotes: { key: string; read: Promise<PipelineRemotes> } | null;
+  remotes: RemoteReader;
   /** The remote the user picked. */
   chosen: string | null;
   /** The one shown, once it has answered. */
@@ -94,7 +90,7 @@ interface RepoState {
 }
 
 const newState = (): RepoState => ({
-  refs: null, graphShown: false, remotes: null, chosen: null, shown: null, list: new RunList(), coveredFrom: null, peeked: null, finding: null, found: new Map(), problem: undefined, opened: null, wantMore: false,
+  refs: null, graphShown: false, remotes: new RemoteReader(), chosen: null, shown: null, list: new RunList(), coveredFrom: null, peeked: null, finding: null, found: new Map(), problem: undefined, opened: null, wantMore: false,
   tip: null, pushed: [], search: null, posted: '', asked: false, missing: null, loadedAt: 0, loading: 0, heldAt: 0,
 });
 
@@ -119,7 +115,8 @@ function loginOffer({ cli, installed, canSignIn }: Disconnected, host: string): 
 export class PanelPipelines {
   private state = newState();
   private readonly loads = new SequenceGuard();
-  private readonly connections: PipelineConnections;
+  /** Also for what else is asked of the forges (PanelPullRequests). */
+  readonly connections: PipelineConnections;
   private readonly details = new PipelineDetails();
   /** Whether a login may run pipelines again; false while it is asked. */
   private readonly mayChange = new WeakMap<Connection, boolean>();
@@ -203,7 +200,6 @@ export class PanelPipelines {
   }
 
   onSettingChanged(): void {
-    this.state.remotes = null;
     this.look();
   }
 
@@ -462,38 +458,18 @@ export class PanelPipelines {
       return { kind: 'failed' };
     }
     if (err.kind !== 'rate-limited') return { kind: err.kind };
-    const until = Math.min(err.resetAt ?? Date.now() + RATE_LIMIT_MS, Date.now() + MAX_RATE_LIMIT_MS);
+    const until = rateLimitEnd(err);
     this.blocked.set(project.host, until);
     return { kind: err.kind, until };
   }
 
-  /** The remotes with pipelines, read again only when they or the preferred one changed. */
+  /** The remotes with pipelines. */
   private remotes(state: RepoState): Promise<PipelineRemotes> {
-    const { remotes = [], preferredRemote } = state.refs ?? {};
-    const key = JSON.stringify([remotes, preferredRemote]);
-    if (state.remotes?.key !== key) {
-      state.remotes = { key, read: readPipelineRemotes(this.host.gitService, remotes.map(r => r.name), preferredRemote, readCommitLinkSettings().forgeHosts) };
-    }
-    return state.remotes.read;
-  }
-
-  /** Do something with the project's login. One that has run out is dropped,
-   *  and with an attempt left it goes on with the next. */
-  private async withLogin<T>(project: Project, use: (connection: Connection | Disconnected) => Promise<T>, attempts = 2): Promise<T> {
-    for (let attempt = 1; ; attempt++) {
-      const connection = await this.connections.get(project, this.host.gitService);
-      try {
-        return await use(connection);
-      } catch (err) {
-        if (!('send' in connection) || !(err instanceof ForgeError) || err.kind !== 'unauthorized') throw err;
-        this.connections.drop(project);
-        if (attempt >= attempts) throw err;
-      }
-    }
+    return state.remotes.read(this.host.gitService, state.refs ?? {}, readCommitLinkSettings().forgeHosts);
   }
 
   private ask(state: RepoState, project: Project, showFirst: (connection: Connection, first: RunPage, few: boolean) => void) {
-    return this.withLogin(project, async connection => {
+    return this.connections.use(project, this.host.gitService, async connection => {
       if (!('send' in connection)) return connection;
       // Also when it then fails: it says how to sign in.
       if (state.shown?.project === project) state.shown = { ...state.shown, connection };
@@ -622,7 +598,7 @@ export class PanelPipelines {
   private async withApi<T>(state: RepoState, remote: string, use: (api: PipelineApi, project: Project) => Promise<T>, attempts?: number): Promise<T> {
     const project = (await this.remotes(state)).projects.get(remote);
     if (!project) throw new Error('Not a remote with pipelines');
-    return this.withLogin(project, connection => {
+    return this.connections.use(project, this.host.gitService, connection => {
       if (!('send' in connection)) throw new ForgeError('unauthorized', project.host);
       return use(apiFor(project, connection, tagTest(() => state.refs)), project);
     }, attempts);

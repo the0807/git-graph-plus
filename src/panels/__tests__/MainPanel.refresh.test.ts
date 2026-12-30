@@ -280,8 +280,8 @@ describe('MainPanel refresh inputs', () => {
   });
 
   it('re-reads commit link rules after a ref change only when the git config changed', async () => {
-    // The pipelines look at the remotes' URLs too, once there are commits.
-    H.config = { showPipelineStatus: false };
+    // The pipelines and pull requests look at the remotes' URLs too, once there are commits.
+    H.config = { showPipelineStatus: false, showPullRequests: false };
     try {
       // Let the panel's own first read (once the webview is ready) land before counting.
       await dispatch({ type: 'webviewReady' });

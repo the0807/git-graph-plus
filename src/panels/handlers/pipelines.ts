@@ -27,6 +27,10 @@ export const pipelinesHandlers = {
     await ctx.pipelines.findRuns(message.payload.remote, message.payload.hashes);
   },
 
+  getBranchRequests: async (ctx, message) => {
+    await ctx.pullRequests.find(message.payload.branches);
+  },
+
   setPipelinesInView: (ctx, message) => {
     ctx.pipelines.setInView(message.payload.inView === true);
   },

@@ -4,7 +4,7 @@ import type { Ref } from '../types';
 
 const KINDS: BadgeKind[] = ['branch', 'branch', 'remote', 'tag', 'tag'];
 /** Five badges of 100px, which with their gaps take 525. */
-const row = (title: number, first = 100, beside = 0) => ({ badges: [first, 100, 100, 100, 100], title, beside });
+const row = (title: number, first = 100, beside = 0) => ({ badges: [first, 100, 100, 100, 100], title, beside, request: 0 });
 
 describe('foldBadges', () => {
   it('shows them all while the title has room, also beyond half of the column', () => {
@@ -27,12 +27,17 @@ describe('foldBadges', () => {
     // Further where the counts would leave the column.
     expect(foldBadges(row(900, 400), KINDS, 270)).toEqual({ shown: 1, firstWidth: 100 });
     expect(foldBadges(row(900), KINDS, 100)).toEqual({ shown: 1, firstWidth: 60 });
-    expect(foldBadges({ badges: [400], title: 900, beside: 0 }, ['branch'], 600)).toEqual({ shown: 1, firstWidth: 295 });
+    expect(foldBadges({ badges: [400], title: 900, beside: 0, request: 0 }, ['branch'], 600)).toEqual({ shown: 1, firstWidth: 295 });
+  });
+
+  it('cuts the name, not the icon of a pull request after it', () => {
+    expect(foldBadges({ ...row(900, 400), request: 25 }, KINDS, 320).firstWidth).toBe(150);
+    expect(foldBadges({ ...row(900, 400), request: 25 }, KINDS, 100).firstWidth).toBe(85);
   });
 
   it('leaves them alone where nothing can be measured', () => {
     expect(foldBadges(row(900), KINDS, 0)).toEqual({ shown: 5, firstWidth: null });
-    expect(foldBadges({ badges: [], title: 0, beside: 0 }, [], 500)).toEqual({ shown: 0, firstWidth: null });
+    expect(foldBadges({ badges: [], title: 0, beside: 0, request: 0 }, [], 500)).toEqual({ shown: 0, firstWidth: null });
   });
 });
 

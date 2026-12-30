@@ -993,11 +993,17 @@
             "markdownDescription": "%config.showPipelineStatus%",
             "order": 8
           },
+          "gitGraphPlus.showPullRequests": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.showPullRequests%",
+            "order": 9
+          },
           "gitGraphPlus.animations": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.animations%",
-            "order": 9
+            "order": 10
           }
         }
       },

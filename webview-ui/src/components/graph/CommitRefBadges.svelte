@@ -1,9 +1,11 @@
 <script lang="ts">
   import { badgeKind, foldBadges, groupBadges, measureRow, type RowWidths } from '../../lib/badge-fold';
+  import { requestOf, wantRequest } from '../../lib/branch-request';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { graphRefBadges, refKey, worktreeIconOf } from '../../lib/ref-badge';
   import { badgeLabel } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
+  import { slideBeside } from '../../lib/slide-beside';
   import type { BranchInfo, Commit, Ref } from '../../lib/types';
   import { scaled } from '../../lib/ui-scale.svelte';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
@@ -37,8 +39,22 @@
   const badges = $derived(graphRefBadges(commit.refs, remoteFilter, name => localBranches.get(name)?.upstream, branchStore));
   const kindOf = (ref: Ref) => badgeKind(ref, worktreeIconOf(ref, branchStore.worktreeBranches));
 
+  // Those folded too: their count's card shows it.
+  $effect(() => {
+    const gone = badges.map(({ ref }) => wantRequest(ref, commit.hash));
+    return () => { for (const leave of gone) leave(); };
+  });
+
+  /** Which badges have a pull request's icon, which takes room. */
+  const requests = $derived(badges.map(({ ref }) => (requestOf(ref, commit.hash) ? refKey(ref) : '')).join());
+  let shownRequests: string | null = null;
+  $effect.pre(() => {
+    if (column && shownRequests !== null && shownRequests !== requests) slideBeside(column);
+    shownRequests = requests;
+  });
+
   /** What the widths depend on. A log that is read again and has the same keeps them. */
-  const content = $derived(JSON.stringify([scaled(100), beside, badges.map(({ ref, cloud }) => [ref.type, badgeLabel(ref), !!cloud])]));
+  const content = $derived(JSON.stringify([scaled(100), beside, badges.map(({ ref, cloud }) => [ref.type, badgeLabel(ref), !!cloud]), requests]));
   let measured = $state.raw<{ content: string; widths: RowWidths } | null>(null);
   // Until they are known all badges are drawn, which is what they are read
   // from: before the browser paints, so that is never seen.

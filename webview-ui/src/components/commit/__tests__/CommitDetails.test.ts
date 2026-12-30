@@ -7,6 +7,7 @@ import { commitStore } from '../../../lib/stores/commits.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
 import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import { waitUntil } from '../../../__tests__/wait-until';
+import { applyStoreMessage } from '../../../lib/store-messages';
 import { postFromHost } from '../../../__tests__/host-reply';
 import { commit, deliverCommitDiff, deliverSignature, openCommitTab, openChangesTab, realDblClick } from './CommitDetails.helpers';
 
@@ -352,6 +353,19 @@ describe('CommitDetails — refs rendering', () => {
     expect(byText('v1.0').classList.contains('badge-head')).toBe(false);
     expect(['main', 'feature', 'v1.0'].map(name => byText(name).querySelector('.badge-mark .codicon')!.classList[1]))
       .toEqual(['codicon-check', 'codicon-git-branch', 'codicon-tag']);
+  });
+
+  it('has the pull request of a branch on its badge, which opens it', async () => {
+    const at = { remote: 'origin', branch: 'feature' };
+    applyStoreMessage({ type: 'pullRequestsData', payload: { searches: true, open: [] } });
+    const { container } = render(CommitDetails, { commit: commit({ refs: [{ type: 'remote-branch', remote: 'origin', name: 'feature' }] }) });
+    await openCommitTab(container);
+    expect(container.querySelector('.badge-request')).toBeNull();
+    await vi.waitFor(() => expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'getBranchRequests', payload: { branches: [at] } }));
+    applyStoreMessage({ type: 'branchRequests', payload: { branches: [at], requests: [{ ...at, number: '#12', title: 'Pay', url: 'https://x/12', state: 'merged', notes: [], hash: 'abcdef1234567890' }] } });
+    await tick();
+    await fireEvent.click(container.querySelector('.ref-badge .badge-request.merged')!);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'openExternalUrl', payload: { url: 'https://x/12' } });
   });
 
   it('hides REFS row when only stash or remote HEAD refs exist', async () => {

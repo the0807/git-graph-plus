@@ -4,7 +4,7 @@ import { runCli } from '../pipelines/cli';
 import { connect, type Connection, type Disconnected } from '../pipelines/credentials';
 import { githubApi } from '../pipelines/github';
 import { gitlabApi } from '../pipelines/gitlab';
-import { createConditionalRequest } from '../pipelines/http';
+import { createConditionalRequest, ForgeError } from '../pipelines/http';
 import type { IsTag, PipelineApi, Project } from '../pipelines/types';
 
 export type ConnectTo = (project: Project, git: GitService) => Promise<Connection | Disconnected>;
@@ -39,5 +39,20 @@ export class PipelineConnections {
 
   drop(project: Project): void {
     this.found.delete(project.webUrl);
+  }
+
+  /** Do something with the project's login. One that has run out is dropped,
+   *  and with an attempt left it goes on with the next. */
+  async use<T>(project: Project, git: GitService, use: (connection: Connection | Disconnected) => Promise<T>, attempts = 2): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      const connection = await this.get(project, git);
+      try {
+        return await use(connection);
+      } catch (err) {
+        if (!('send' in connection) || !(err instanceof ForgeError) || err.kind !== 'unauthorized') throw err;
+        this.drop(project);
+        if (attempt >= attempts) throw err;
+      }
+    }
   }
 }

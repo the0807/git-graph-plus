@@ -124,6 +124,59 @@ export interface PipelineApi {
   changeJob(jobId: string, action: JobAction): Promise<void>;
 }
 
+export type RequestState = 'open' | 'draft' | 'merged' | 'closed';
+
+/** What is worth knowing of an open one. */
+export type RequestNote = 'changes-requested' | 'conflicts';
+
+/** A pull request, or a merge request on GitLab, on its branch. */
+export interface BranchRequest {
+  /** As its forge writes it: `#12`, or `!12` on GitLab. */
+  number: string;
+  title: string;
+  url: string;
+  state: RequestState;
+  notes: RequestNote[];
+  /** The last commit it has. */
+  hash: string;
+}
+
+/** One as its forge gives it. */
+export interface ForgeRequest extends BranchRequest {
+  /** The repository its branch is in, as `Project.path`: a fork, maybe. */
+  repo: string;
+  branch: string;
+  /** The branch it goes into. */
+  base: string;
+  /** A review changes it too. */
+  updatedAt: string;
+}
+
+/** One on a branch of a remote. */
+export interface PlacedRequest extends BranchRequest {
+  remote: string;
+  branch: string;
+}
+
+/** The pull requests of the active repository's branches. */
+export interface PullRequestsData {
+  /** The open ones that changed last. */
+  open: PlacedRequest[];
+  /** Whether others are found by their branch, which the webview asks for as it comes into view. */
+  searches: boolean;
+}
+
+export interface RequestApi {
+  /** The open ones that changed last; `complete` when there are no others. */
+  listOpen(): Promise<{ requests: ForgeRequest[]; complete: boolean }>;
+  /** Those of branches by these names, of forks too; null when
+   *  the forge doesn't look them up without a login. */
+  ofBranches: ((names: readonly string[]) => Promise<ForgeRequest[]>) | null;
+  /** What the reviews of these say, by number; null where the others tell it,
+   *  or nobody does. GitHub takes 8 seconds for 100 of them. */
+  reviews: ((numbers: readonly string[]) => Promise<Map<string, RequestNote | null>>) | null;
+}
+
 /** Whether a run's ref is a tag, which the forges' lists don't say. */
 export type IsTag = (ref: string, hash: string) => boolean;
 

@@ -75,6 +75,13 @@ describe('cleaning up branches', () => {
     expect(await svc.branchCleanup()).toEqual({ base: null, merged: [], gone: [] });
   });
 
+  it('names the branches that go on after a merge, whatever the default one is called', async () => {
+    git('branch', 'trunk');
+    git('push', '-q', 'origin', 'trunk');
+    git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
+    expect([...await svc.longLivedBranches()]).toEqual(expect.arrayContaining(['main', 'master', 'develop', 'trunk']));
+  });
+
   it('deletes what was picked, except a branch that moved since or is in use', async () => {
     for (const name of ['a', 'b', 'moved', 'used']) git('branch', name);
     const { merged } = await svc.branchCleanup();

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { fillAsHead } from '../../lib/actions/fill-as-head';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
+  import { snugEllipsis } from '../../lib/snug-ellipsis';
+  import { requestOf } from '../../lib/branch-request';
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { badgeHeight } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
@@ -11,9 +13,14 @@
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
+  import { scaled } from '../../lib/ui-scale.svelte';
   import type { GraphFocus } from '../../lib/utils/graph-focus.svelte';
+  import BranchRequestMark from '../common/BranchRequestMark.svelte';
 
   // A ref badge that can be used: on a graph row, and in the card of those folded there.
+
+  /** Letters that fit in the widest badge of a row whatever they are. */
+  const SHORT = 12;
 
   interface Props {
     commit: Commit;
@@ -37,6 +44,18 @@
   /** The branch it is, for a drag. */
   const branch = $derived(ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined);
 
+  const request = $derived(requestOf(ref, commit.hash));
+  const label = $derived(badgeLabel(ref));
+  /** What a cut name's width depends on. A short one always fits. */
+  const cut = $derived(width === null && label.length <= SHORT ? null : JSON.stringify([label, width, scaled(100), request !== null, checkingOut]));
+
+  let name = $state.raw<HTMLElement>();
+  // Not an action: those are updated before the badge has its new width.
+  $effect(() => {
+    if (name && cut !== null) snugEllipsis(name);
+    return () => { if (name) name.style.maxWidth = ''; };
+  });
+
   /** What a click does, and where a remote branch is. */
   const tip = $derived.by(() => {
     const action = uiStore.dblClickCheckoutRefBadge && ref.type !== 'head' && ref.type !== 'stash'
@@ -48,7 +67,7 @@
 
 <span
   class="ref-badge graph-badge"
-  style="--badge-color: {refBadgeColor(ref, worktree, nodeColor)}; --badge-line: {badgeHeight() - 2}px;{width === null ? '' : ` width: ${width}px;`}"
+  style="--badge-color: {refBadgeColor(ref, worktree, nodeColor)}; --badge-line: {badgeHeight() - 2}px;{width === null ? '' : ` max-width: ${width}px;`}"
   class:badge-head={ref.type === 'head'}
   data-drop-branch={branch}
   class:drag-over={branch !== undefined && drag.over === branch}
@@ -66,7 +85,8 @@
     {#each refBadgeIcons(ref, worktree, checkingOut) as name}<i class="codicon codicon-{name}"></i>{/each}
     {#if cloud}<i class="codicon codicon-cloud badge-cloud" role="img" aria-label={cloudLabel(cloud)} use:tooltip={cloudTip(cloud)}></i>{/if}
   </span>
-  <span class="ref-name">{badgeLabel(ref)}</span>
+  <span class="ref-name" bind:this={name}>{label}</span>
+  {#if request}<BranchRequestMark {request} {tabStop} passesToRow={(e) => clicks.passesToRow(e)} />{/if}
 </span>
 
 <style>
@@ -90,10 +110,14 @@
     text-overflow: ellipsis;
   }
 
+  /* As wide as they will be before the icons' font is there: a name is cut to
+     what they leave. */
+  :global(.ref-badge.graph-badge :is(.badge-mark, .badge-request) .codicon[class*='codicon-']) { width: 1em; }
+
   /* The nearest size that leaves whole pixels, not the next larger one as in
      shared.css: that would fill a badge this low. */
   @supports (height: round(down, 1em, 1px)) {
-    :global(.ref-badge.graph-badge .badge-mark .codicon[class*='codicon-']) {
+    :global(.ref-badge.graph-badge :is(.badge-mark, .badge-request) .codicon[class*='codicon-']) {
       font-size: calc(var(--badge-inner) - 2 * round((var(--badge-inner) - 1em) / 2, 1px));
     }
   }

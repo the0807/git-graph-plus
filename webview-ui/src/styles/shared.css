@@ -190,7 +190,7 @@
   align-self: stretch;
 }
 
-.badge-mark .codicon[class*='codicon-'],
+:is(.badge-mark, .badge-request) .codicon[class*='codicon-'],
 .modal-pill > .codicon[class*='codicon-'] {
   font-size: 1em;
   line-height: 1;
@@ -207,7 +207,7 @@
     height: calc(var(--badge-inner) + 2px);
   }
 
-  .badge-mark .codicon[class*='codicon-'],
+  :is(.badge-mark, .badge-request) .codicon[class*='codicon-'],
   .modal-pill > .codicon[class*='codicon-'] {
     font-size: calc(var(--badge-inner) - 2 * round(down, (var(--badge-inner) - 1em) / 2, 1px));
   }

@@ -76,6 +76,7 @@ import { graphViewStore } from '../lib/stores/graph-view';
 import { rowFlashStore } from '../lib/stores/row-effects.svelte';
 import { statsStore } from '../lib/stores/stats.svelte';
 import { pipelineStore } from '../lib/stores/pipelines.svelte';
+import { pullRequestStore } from '../lib/stores/pull-requests.svelte';
 import { i18n } from '../lib/i18n/index.svelte';
 import { setAbbrevLength } from '../lib/utils/hash-abbrev.svelte';
 beforeEach(() => {
@@ -102,6 +103,7 @@ beforeEach(() => {
   statsStore.clear();
   statsStore.period = 'all';
   pipelineStore.clear();
+  pullRequestStore.clear();
   i18n.setLocale('en');
   setAbbrevLength(7);
 });

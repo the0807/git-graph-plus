@@ -11,6 +11,11 @@ export type CleanupGitHost = Pick<GitHost, 'exec' | 'assertSafeRef' | 'worktreeL
 /** Branches a repository keeps, whether or not they are merged. */
 const LONG_LIVED: readonly string[] = ['main', 'master', 'develop'];
 
+/** The branches of a repository that go on after a merge. */
+function longLivedBranches(base: string | null, flow: FlowConfig | null): Set<string> {
+  return new Set([...LONG_LIVED, ...(flow?.bases ?? []).map(b => b.name), ...(base ? [base] : [])]);
+}
+
 /** How many `rev-list --count` run at once. */
 const COUNTS_AT_ONCE = 6;
 
@@ -36,12 +41,15 @@ export class BranchCleaner {
     });
   }
 
+  async longLived(): Promise<Set<string>> {
+    return longLivedBranches(...await Promise.all([this.repo.defaultBranch(), this.repo.flowConfig()]));
+  }
+
   async list(): Promise<BranchCleanup> {
     const [branches, base, flow, worktrees] = await Promise.all([
       this.localBranches(), this.repo.defaultBranch(), this.repo.flowConfig(), this.git.worktreeList(),
     ]);
-    const kept = new Set([...LONG_LIVED, ...(flow?.bases ?? []).map(b => b.name), ...worktrees.map(w => w.branch)]);
-    if (base) kept.add(base);
+    const kept = new Set([...longLivedBranches(base, flow), ...worktrees.map(w => w.branch)]);
     const candidates = branches.filter(b => !b.current && !kept.has(b.name));
     const { merged, tips } = await this.mergedInto(branches.find(b => b.name === base));
     const gone = candidates.filter(b => b.gone && !merged.has(b.name));

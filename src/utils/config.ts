@@ -105,6 +105,11 @@ export function readShowPipelineStatus(): boolean {
   return cfg().get<boolean>('showPipelineStatus', true) !== false;
 }
 
+/** gitGraphPlus.showPullRequests: show the pull requests of branches in the graph (default on). */
+export function readShowPullRequests(): boolean {
+  return cfg().get<boolean>('showPullRequests', true) !== false;
+}
+
 /** gitGraphPlus.showWorktreeChanges: show the uncommitted changes of other worktrees in the graph (default on). */
 export function readShowWorktreeChanges(): boolean {
   return cfg().get<boolean>('showWorktreeChanges', true) !== false;

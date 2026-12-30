@@ -21,6 +21,9 @@ const show = (level: 'info' | 'warning' | 'error') => (
   return Promise.resolve(undefined);
 };
 
+/** Orca doesn't tell when its window gets the focus. */
+const noWindowState = new EventEmitter<{ readonly focused: boolean }>();
+
 /** Outside a tab there is no theme to change. */
 const noTheme = new EventEmitter<unknown>();
 
@@ -28,6 +31,8 @@ export const window = {
   activeTextEditor: undefined as TextEditor | undefined,
   get activeColorTheme(): { kind: ColorThemeKind } { return { kind: currentScope()?.themeKind ?? ColorThemeKind.Dark }; },
   get onDidChangeActiveColorTheme(): Event<unknown> { return (currentScope()?.themeChanged ?? noTheme).event; },
+
+  onDidChangeWindowState: noWindowState.event,
 
   showInformationMessage: show('info'),
   showWarningMessage: show('warning'),

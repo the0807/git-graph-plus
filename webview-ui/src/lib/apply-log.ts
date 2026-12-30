@@ -2,6 +2,7 @@ import type { ShowHead } from '../../../src/utils/message-bus';
 import { sameGraph } from './same-graph';
 import { commitStore } from './stores/commits.svelte';
 import { pipelineStore } from './stores/pipelines.svelte';
+import { pullRequestStore } from './stores/pull-requests.svelte';
 import { graphViewStore } from './stores/graph-view';
 import { rowFlashStore } from './stores/row-effects.svelte';
 import { signatureStore } from './stores/signatures.svelte';
@@ -64,7 +65,7 @@ function movesTo(data: CommitGraphData, filled: boolean): boolean {
 }
 
 /** Show a new log: move the graph to it, drop a selection it no longer holds, and let failed
- *  signatures and pipelines be asked for again for rows still on screen. True when the selection
+ *  signatures, pipelines and pull requests be asked for again for rows still on screen. True when the selection
  *  was dropped. */
 export function applyLog(data: CommitGraphData, filled = false): boolean {
   graphViewStore.morph = movesTo(data, filled);
@@ -73,5 +74,6 @@ export function applyLog(data: CommitGraphData, filled = false): boolean {
   const selectionDropped = pruneInvalidSelection();
   signatureStore.retryFailed();
   pipelineStore.commits.retry();
+  pullRequestStore.retry();
   return selectionDropped;
 }

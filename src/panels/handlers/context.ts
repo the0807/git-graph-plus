@@ -26,6 +26,7 @@ export type PanelContext = Pick<MainPanel,
   | 'postOperationComplete'
   | 'postShowModal'
   | 'predictions'
+  | 'pullRequests'
   | 'processPendingModal'
   | 'processPendingReveal'
   | 'refreshAll'

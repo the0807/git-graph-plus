@@ -86,6 +86,7 @@
   "config.avatars.enum.off": "Show names only, without avatars",
   "config.showSignatureStatus": "Show a GPG/SSH signature status icon next to each commit in the graph. Signatures are verified lazily, only for the commits currently visible. The Commit Details panel always shows signature status on demand regardless of this setting.",
   "config.showPipelineStatus": "Show the status of CI pipelines (GitHub Actions, GitLab CI/CD) next to the commits they ran for. While the graph is in view, this asks the remote's host for the latest pipelines, with the login you already have (VS Code's GitHub account, `gh`, `glab` or git's saved login). The Pipelines tab works regardless of this setting.",
+  "config.showPullRequests": "Show the pull requests (GitHub) and merge requests (GitLab) of branches on their badges in the graph: open, draft, merged or closed. While the graph is in view, this asks the remote's host for them every 30 seconds, with the login you already have (VS Code's GitHub account, `gh`, `glab` or git's saved login).",
   "config.dateType": "How commit dates are shown in the graph's date column. Hovering a date, the hover card and the commit details always show the full date and time with time zone.",
   "config.dateType.enum.absolute": "Absolute date and time, formatted by gitGraphPlus.dateFormat (default)",
   "config.dateType.enum.relative": "Relative time, e.g. 5m ago, 2w ago",

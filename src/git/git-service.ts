@@ -395,6 +395,7 @@ export class GitService {
   deleteTag(...args: Parameters<GitBranches['deleteTag']>): ReturnType<GitBranches['deleteTag']> { return this.branchOps.deleteTag(...args); }
 
   // --- Branches no longer needed (see BranchCleaner) ---
+  longLivedBranches(): ReturnType<BranchCleaner['longLived']> { return this.branchCleaner.longLived(); }
   branchCleanup(): ReturnType<BranchCleaner['list']> { return this.branchCleaner.list(); }
   deleteBranches(...args: Parameters<BranchCleaner['delete']>): ReturnType<BranchCleaner['delete']> { return this.branchCleaner.delete(...args); }
 

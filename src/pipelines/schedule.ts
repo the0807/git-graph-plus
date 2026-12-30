@@ -1,3 +1,5 @@
+import type { ForgeError } from './http';
+
 export interface ScheduleState {
   now: number;
   /** Something on screen shows the runs. */
@@ -47,4 +49,14 @@ export function nextPollDelay({ now, visible, signedIn, view, active, pushedAt, 
   if (!signedIn) return searching || active !== 'none' ? PUBLIC_MS : PUBLIC_IDLE_MS;
   if (searching) return AFTER_PUSH_MS;
   return active === 'mine' || (active === 'others' && view === 'tab') ? RUNNING_MS : IDLE_MS;
+}
+
+/** After a rate limit that doesn't say when it ends. */
+const RATE_LIMIT_MS = 60_000;
+/** GitHub's limits are per hour; a later time is a server's mistake. */
+const MAX_RATE_LIMIT_MS = 3_600_000;
+
+/** When a forge that refused a request for its limit takes them again. */
+export function rateLimitEnd({ resetAt }: Pick<ForgeError, 'resetAt'>): number {
+  return Math.min(resetAt ?? Date.now() + RATE_LIMIT_MS, Date.now() + MAX_RATE_LIMIT_MS);
 }

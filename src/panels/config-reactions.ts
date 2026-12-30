@@ -8,6 +8,7 @@ export type ConfigReaction =
   | 'refresh'
   | 'commitLinkRules'
   | 'pipelines'
+  | 'pullRequests'
   | 'worktreeChanges'
   | 'treeSettings'
   | 'syntaxTheme'
@@ -21,6 +22,7 @@ const REACTIONS: ReadonlyArray<readonly [ConfigReaction, readonly string[]]> = [
   ['refresh', ['gitGraphPlus.graphSortOrder', 'gitGraphPlus.showReflogCommits', 'gitGraphPlus.branchColors']],
   ['commitLinkRules', ['gitGraphPlus.commitMessageLinks', 'gitGraphPlus.autoDetectRepoLinks', 'gitGraphPlus.repoLinkHosts', 'gitGraphPlus.repoLinkRemote']],
   ['pipelines', ['gitGraphPlus.showPipelineStatus', 'gitGraphPlus.repoLinkHosts']],
+  ['pullRequests', ['gitGraphPlus.showPullRequests', 'gitGraphPlus.repoLinkHosts']],
   ['worktreeChanges', ['gitGraphPlus.showWorktreeChanges']],
   ['treeSettings', ['workbench.tree.indent', 'workbench.tree.renderIndentGuides']],
   ['syntaxTheme', [

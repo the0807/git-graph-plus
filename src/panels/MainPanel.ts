@@ -25,6 +25,7 @@ import { GraphLog, type SavedGraph } from './graph-log';
 import { baseResourceRoots, panelHtml, resolveLocale } from './panel-html';
 import { PanelLinkRules } from './panel-link-rules';
 import { PanelPipelines } from './panel-pipelines';
+import { PanelPullRequests } from './panel-pull-requests';
 import { PanelRefresh } from './panel-refresh';
 import { PanelRemoteTags } from './panel-remote-tags';
 import { PanelRepos } from './panel-repos';
@@ -85,6 +86,7 @@ export class MainPanel {
   readonly conflicts: ConflictView;
   readonly predictions: ConflictPredictions;
   readonly pipelines: PanelPipelines;
+  readonly pullRequests: PanelPullRequests;
   readonly remoteTags: PanelRemoteTags;
   readonly worktreeChanges: PanelWorktreeChanges;
   private readonly refresh: PanelRefresh;
@@ -197,10 +199,12 @@ export class MainPanel {
     this.refresh = new PanelRefresh(this);
     this.linkRules = new PanelLinkRules(this);
     this.pipelines = new PanelPipelines(this);
+    this.pullRequests = new PanelPullRequests(this, this.pipelines.connections);
     this.remoteTags = new PanelRemoteTags(this);
     this.worktreeChanges = new PanelWorktreeChanges(this);
-    this.disposables.push(this.pipelines, this.worktreeChanges, panel.onDidChangeViewState(() => {
+    this.disposables.push(this.pipelines, this.pullRequests, this.worktreeChanges, panel.onDidChangeViewState(() => {
       this.pipelines.onVisibility();
+      this.pullRequests.onVisibility();
       this.worktreeChanges.onVisibility();
     }));
 
@@ -208,6 +212,9 @@ export class MainPanel {
     this.disposables.push(this.repoWatcher);
 
     this.disposables.push(vscode.workspace.onDidChangeConfiguration(e => this.onConfigurationChanged(e)));
+
+    const windowSub = vscode.window.onDidChangeWindowState?.(({ focused }) => { if (focused) this.pullRequests.onWindowFocus(); });
+    if (windowSub) this.disposables.push(windowSub);
 
     // Light/high-contrast themes pick different icon variants; resend the kind.
     const colorThemeSub = vscode.window.onDidChangeActiveColorTheme?.(() => {
@@ -252,6 +259,7 @@ export class MainPanel {
         case 'refresh': runInBackground(this.refreshAll(), 'refresh'); break;
         case 'commitLinkRules': runInBackground(this.linkRules.post(), 'commit link rules'); break;
         case 'pipelines': this.pipelines.onSettingChanged(); break;
+        case 'pullRequests': this.pullRequests.onSettingChanged(); break;
         case 'worktreeChanges': this.worktreeChanges.onSettingChanged(); break;
         case 'treeSettings': this.appearance.postTreeSettings(); break;
         case 'syntaxTheme': runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load'); break;
@@ -344,6 +352,7 @@ export class MainPanel {
     this.processPendingModal();
     this.processPendingReveal();
     this.pipelines.onGraphShown();
+    this.pullRequests.onGraphShown();
   }
 
   /**
@@ -369,6 +378,7 @@ export class MainPanel {
     this.conflicts.reset();
     this.graph.reset();
     this.pipelines.reset();
+    this.pullRequests.reset();
     this.remoteTags.reset();
     this.worktreeChanges.reset();
 
@@ -487,8 +497,10 @@ export class MainPanel {
     MainPanel.onSidebarRefresh?.(data, this.repoPath);
     // The graph was sent just before its refs.
     this.pipelines.onRefs(data);
+    this.pullRequests.onRefs(data);
     this.remoteTags.onRefs(data);
     this.pipelines.onGraphShown();
+    this.pullRequests.onGraphShown();
   }
 
   /** Tell the webview an operation succeeded (closes its modal / progress). */

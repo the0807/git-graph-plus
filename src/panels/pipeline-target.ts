@@ -13,7 +13,7 @@ export interface PipelineRemotes {
   otherHost: string;
 }
 
-export async function readPipelineRemotes(git: GitService, names: readonly string[], preferred: string | null | undefined, forgeHosts: unknown): Promise<PipelineRemotes> {
+async function readPipelineRemotes(git: GitService, names: readonly string[], preferred: string | null | undefined, forgeHosts: unknown): Promise<PipelineRemotes> {
   // A remote without a URL has no pipelines.
   const urls = await Promise.all(names.map(name => git.getRemoteWebSourceUrl(name).catch(() => '')));
   const projects = new Map<string, Project>();
@@ -24,6 +24,20 @@ export async function readPipelineRemotes(git: GitService, names: readonly strin
   const main = mainRemote(names, preferred);
   const url = main === null ? '' : urls[names.indexOf(main)];
   return { projects, otherHost: parseRemoteHost(url)?.host ?? url };
+}
+
+/** Reads them again only when the remotes, the preferred one or the hosts the
+ *  user named changed. One per repository. */
+export class RemoteReader {
+  private last: { key: string; read: Promise<PipelineRemotes> } | null = null;
+
+  read(git: GitService, { remotes = [], preferredRemote }: Partial<Pick<BranchData, 'remotes' | 'preferredRemote'>>, forgeHosts: unknown): Promise<PipelineRemotes> {
+    const key = JSON.stringify([remotes, preferredRemote, forgeHosts]);
+    if (this.last?.key !== key) {
+      this.last = { key, read: readPipelineRemotes(git, remotes.map(r => r.name), preferredRemote, forgeHosts) };
+    }
+    return this.last.read;
+  }
 }
 
 /** The remote to show: the current branch's, else the main one, among those with pipelines. */

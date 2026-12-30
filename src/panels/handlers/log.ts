@@ -15,6 +15,7 @@ import type { MessageHandlers } from './context';
 export const logHandlers = {
   webviewReady: (ctx) => {
     ctx.pipelines.onWebviewReady();
+    ctx.pullRequests.onWebviewReady();
     ctx.postInitialSettings();
   },
 
@@ -33,6 +34,7 @@ export const logHandlers = {
       payload: ctx.graph.windowedPayload(read.fetched, read.alongside, effectiveFilter, read.filter, requestedLimit),
     });
     ctx.pipelines.onGraphShown();
+    ctx.pullRequests.onGraphShown();
   },
 
   setSimplifyGraph: (ctx, message) => {
@@ -115,6 +117,7 @@ export const logHandlers = {
           },
         });
         ctx.pipelines.onGraphShown();
+        ctx.pullRequests.onGraphShown();
         return;
       }
     }
@@ -159,6 +162,7 @@ export const logHandlers = {
       ctx.post({ type: 'branchData', payload: branchData });
       ctx.post({ type: 'bisectState', payload: { state: bisect } });
       ctx.pipelines.onRefs(branchData, true);
+      ctx.pullRequests.onRefs(branchData, true);
       ctx.remoteTags.onWebviewReady();
       ctx.remoteTags.onRefs(branchData);
       await ctx.worktreeChanges.onWorktrees(branchData.worktrees);

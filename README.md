@@ -105,6 +105,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Push up to Here**     | Push a branch, checked out or not, only up to a selected commit, keeping later commits local       |
 | **Remote Management**   | Add, edit URL, remove, and open remotes in the browser from the toolbar's menu |
 | **Force Push**          | `--force-with-lease` (safe) or `--force` (override) modes, with visual warning |
+| **Pull Requests on Branches** | See on a branch's badge whether its pull or merge request is open, a draft, merged (also when squashed) or closed, or has conflicts or requested changes, and click it to open it in the browser - on GitHub and GitLab |
 | **Create Pull Request** | Open the page that creates a pull or merge request from a pushed branch, from its menu in the graph or the sidebar - on GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee |
 | **Remote Checkout**     | Checkout remote branches with local tracking branch creation dialog            |
 | **Pull Prompt**         | Automatic pull suggestion when checking out a branch that is behind its remote |
@@ -266,11 +267,12 @@ The graph and its features are the same as in VS Code. What differs:
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
 | **Auto fetch** | Built in, as Orca has none: it fetches the current branch's remote every 3 minutes while the graph is in view (**Auto Fetch** can take all remotes), and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with **Auto Fetch** and **Auto Fetch Period** in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn **Auto Fetch** off or make the period longer. |
 | **Pipelines** | There is no GitHub sign-in button: use `gh`, `glab` or the login Git has saved. `gh` and `glab` have to be on this computer, also for SSH and WSL workspaces. |
+| **Pull requests** | Opened or merged in the browser, they show up on the badges within about 30 seconds. VS Code looks as soon as you are back in its window, which Orca doesn't tell plugins about. |
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
 | **Colors and icons** | The interface follows your Orca theme, and diffs the font of Orca's editor; syntax colors and file icons are built in |
-| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `showWorktreeChanges` and `showCommitBody` are not among them: the changes of other worktrees always show, and the message body never does in the graph. |
+| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `showWorktreeChanges`, `showPullRequests` and `showCommitBody` are not among them: the changes of other worktrees and pull requests always show, and the message body never does in the graph. |
 
 ---
 
@@ -303,6 +305,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.dateLocale`             | `""`          | Locale for dates, e.g. `en-CA`; empty uses VS Code's default |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |
 | `gitGraphPlus.showPipelineStatus`      | `true`        | Show the CI status of commits in the graph. Asks the API of the remote's own GitHub or GitLab host; when off, only the Pipelines view does |
+| `gitGraphPlus.showPullRequests`        | `true`        | Show the pull or merge requests of branches on their badges in the graph. Asks the API of the remote's own GitHub or GitLab host every 30 seconds while the graph is in view |
 | `gitGraphPlus.animations`              | `true`        | Animate the graph, menus, dialogs and panels as they open, close or change. Also off with the system's reduced motion setting |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | Render inline Markdown (`code`, bold, italic, strikethrough, links) in graph commit subjects |
 | `gitGraphPlus.showCommitBody`          | `false`       | Show the start of the message body after the subject in the graph, dimmed, where the row has room |

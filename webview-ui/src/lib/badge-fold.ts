@@ -52,6 +52,8 @@ export function groupBadges(badges: readonly GraphRefBadge[], kindOf: (ref: Ref)
 /** The widths in a row's message column with nothing folded or cut, in pixels. */
 export interface RowWidths {
   badges: number[];
+  /** What the first one has of a pull request, which isn't cut. */
+  request: number;
   title: number;
   /** All the rest, with its gaps. */
   beside: number;
@@ -59,7 +61,7 @@ export interface RowWidths {
 
 /** Reads them from the column. */
 export function measureRow(column: HTMLElement): RowWidths {
-  const widths: RowWidths = { badges: [], title: 0, beside: 0 };
+  const widths: RowWidths = { badges: [], request: column.querySelector('.ref-badge')?.querySelector('.badge-request')?.getBoundingClientRect().width ?? 0, title: 0, beside: 0 };
   for (const el of column.children) {
     if (el.matches('.ref-badge')) widths.badges.push(el.getBoundingClientRect().width);
     else if (el.matches('.commit-subject')) {
@@ -87,7 +89,7 @@ export interface BadgeFold {
  * message column, or in what the title leaves of it if that is more. The
  * first one always stays, its name cut if need be.
  */
-export function foldBadges({ badges, title, beside }: RowWidths, kinds: readonly BadgeKind[], room: number): BadgeFold {
+export function foldBadges({ badges, request, title, beside }: RowWidths, kinds: readonly BadgeKind[], room: number): BadgeFold {
   const gap = scaled(GAP);
   const free = room - beside;
   const most = Math.max(free * MOST, free - title);
@@ -105,6 +107,6 @@ export function foldBadges({ badges, title, beside }: RowWidths, kinds: readonly
   }
   if (used <= most) return { shown, firstWidth: null };
   const others = used - badges[0];
-  const width = Math.min(Math.max(most - others, scaled(MIN_BADGE)), Math.max(free - others, scaled(LEAST_BADGE)));
+  const width = Math.min(Math.max(most - others, scaled(MIN_BADGE) + request), Math.max(free - others, scaled(LEAST_BADGE) + request));
   return { shown, firstWidth: width < badges[0] ? width : null };
 }
