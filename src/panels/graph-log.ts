@@ -196,12 +196,16 @@ export class GraphLog {
     remoteFilter: string[] | undefined,
     branchFilter: string[] | undefined,
     limit: number,
-    viewOnly = false,
   ): CommitGraphData {
-    this.rawLog = { commits, branches, hasMore, remoteFilter, branchFilter, limit };
+    this.answered();
+    return this.layOut({ commits, branches, hasMore, remoteFilter, branchFilter, limit });
+  }
+
+  /** The payload of `raw`, for a message that ends no loading in the webview. */
+  private layOut(raw: RawLog, viewOnly = false): CommitGraphData {
+    this.rawLog = raw;
     const { payload, cache } = buildLogPayload(this.rawLog, this.view(), this.layout, this.host.makeBranchColorResolver(), viewOnly);
     this.layout = cache;
-    if (!viewOnly) this.answered();
     return payload;
   }
 
@@ -215,7 +219,7 @@ export class GraphLog {
     if (!raw) return;
     this.host.post({
       type: 'logData',
-      payload: this.payload(raw.commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit, true),
+      payload: this.layOut(raw, true),
     });
   }
 
@@ -234,7 +238,7 @@ export class GraphLog {
       for (const row of changed) this.host.post({ type: 'uncommittedRow', payload: { row } });
       return;
     }
-    const logData = this.payload(raw.commits, raw.branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit, true);
+    const logData = this.layOut(raw, true);
     this.host.post({ type: 'worktreeRows', payload: { logData } });
   }
 
@@ -247,7 +251,8 @@ export class GraphLog {
     const { commits, branches, head } = moved;
     this.host.post({
       type: 'headMoved',
-      payload: { logData: this.payload(commits, branches, raw.hasMore, raw.remoteFilter, raw.branchFilter, raw.limit), branches, head },
+      // While it waits for a log the webview leaves this one out.
+      payload: { logData: this.layOut({ ...raw, commits, branches }), branches, head },
     });
   }
 

@@ -425,6 +425,20 @@ it('getLog fetches log + branches and posts logData', async () => {
       expect(postedOfType('fullRefresh').length).toBeGreaterThan(0);
     });
 
+    it('still says that a log failed when it was asked for before the checkout', async () => {
+      await load();
+      // Load more is running, so the webview leaves the moved HEAD to the refresh.
+      let release!: (commits: never) => void;
+      H.git.log.mockReturnValueOnce(new Promise(resolve => { release = resolve; }) as never);
+      const more = dispatch({ type: 'getLog', payload: { limit: 100 } });
+      H.git.log.mockRejectedValueOnce(new Error('git failed'));
+      await dispatch({ type: 'checkout', payload: { ref: 'topic' } });
+      release([] as never);
+      await more;
+      expect(postedOfType('headMoved')).toHaveLength(1);
+      expect(postedOfType('error').map(m => m.payload)).toEqual([{ message: 'git failed', source: 'getLog' }]);
+    });
+
     it('leaves it to the refresh when the checkout pulls', async () => {
       await load();
       await dispatch({ type: 'checkout', payload: { ref: 'topic', pullAfter: true } });
