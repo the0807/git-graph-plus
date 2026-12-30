@@ -34,6 +34,21 @@ describe('applyGraphFilters', () => {
     expect(r.foldState.get('M')).toBe('expanded');
   });
 
+  it('returns the input array when a fold hides nothing', () => {
+    // The merged commit is a stash row, which always stays.
+    const raw = [c('M', ['m1', 's']), c('s', [], [{ type: 'stash', name: 'stash@{0}' } as Ref]), c('m1')];
+    const r = applyGraphFilters(raw, { collapsed: new Set(['M']), simplify: false });
+    expect(r.commits).toBe(raw);
+    expect(r.hiddenBy.size).toBe(0);
+  });
+
+  it('counts a commit that is listed twice as one', () => {
+    const raw = [...merged(), c('f1', ['m1'])];
+    const r = applyGraphFilters(raw, { collapsed: new Set(['M']), simplify: false });
+    expect(hashes(r.commits)).toEqual(['M', 'm1']);
+    expect(r.collapsedCount.get('M')).toBe(2);
+  });
+
   it('collapses a merged feature branch', () => {
     const r = applyGraphFilters(merged(), { collapsed: new Set(['M']), simplify: false });
     expect(hashes(r.commits)).toEqual(['M', 'm1']);
