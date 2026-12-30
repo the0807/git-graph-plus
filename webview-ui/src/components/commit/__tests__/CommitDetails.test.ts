@@ -35,7 +35,7 @@ describe('CommitDetails — signature', () => {
     expect(text).toContain('Alice <a@x.com>');
     expect(text).toContain('GPG Key ID: ABCD1234');
     // The status glyph next to the email reflects the good status.
-    expect(container.querySelector('.sig-glyph.sig-glyph-good')).toBeTruthy();
+    expect(container.querySelector('.sig-icon.sig-icon-good')).toBeTruthy();
   });
 
   it('labels an SSH key fingerprint as "SSH Key" instead of "GPG Key ID"', async () => {
@@ -59,7 +59,7 @@ describe('CommitDetails — signature', () => {
     const text = container.querySelector('.sig-detail')?.textContent ?? '';
     expect(text).not.toContain('Signed by');
     expect(text).toContain('SSH Key: SHA256:UnTrust');
-    expect(container.querySelector('.sig-glyph.sig-glyph-unverified')).toBeTruthy();
+    expect(container.querySelector('.sig-icon.sig-icon-unverified')).toBeTruthy();
   });
 
   it('shows no signature row or glyph for an unsigned commit', async () => {
@@ -69,7 +69,7 @@ describe('CommitDetails — signature', () => {
     deliverSignature('h1', { status: 'none' });
     await Promise.resolve();
     expect(container.querySelector('.sig-detail')).toBeFalsy();
-    expect(container.querySelector('.sig-glyph')).toBeFalsy();
+    expect(container.querySelector('.sig-icon')).toBeFalsy();
   });
 
   it('ignores a stale signature response for a different commit', async () => {
@@ -79,7 +79,7 @@ describe('CommitDetails — signature', () => {
     deliverSignature('other-hash', { status: 'good', signer: 'Mallory' });
     await Promise.resolve();
     expect(container.querySelector('.sig-detail')).toBeFalsy();
-    expect(container.querySelector('.sig-glyph')).toBeFalsy();
+    expect(container.querySelector('.sig-icon')).toBeFalsy();
   });
 });
 

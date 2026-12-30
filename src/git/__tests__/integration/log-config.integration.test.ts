@@ -48,4 +48,16 @@ describe.skipIf(!hasSshKeygen())('GitService integration — log under user log 
   it('still reports the signature when asked for it', async () => {
     expect(await svc.getSignatureStatuses([signed])).toEqual({ [signed]: 'good' });
   });
+
+  it('tells a changed commit from one whose signature could not be checked', async () => {
+    const file = join(repo.path, '.git', 'changed-commit');
+    writeFileSync(file, runGit(repo.path, ['cat-file', 'commit', signed]).replace(/signed\n?$/, 'changed\n'));
+    const changed = runGit(repo.path, ['hash-object', '-t', 'commit', '-w', file]).trim();
+    expect(await svc.getSignatureStatuses([signed, changed])).toEqual({ [signed]: 'good', [changed]: 'bad' });
+    expect((await svc.getCommitSignature(changed)).status).toBe('bad');
+
+    runGit(repo.path, ['config', 'gpg.ssh.program', join(repo.path, 'no-ssh-keygen')]);
+    expect(await svc.getSignatureStatuses([signed])).toEqual({ [signed]: 'unverified' });
+    expect((await svc.getCommitSignature(signed)).status).toBe('unverified');
+  });
 });

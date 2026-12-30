@@ -30,10 +30,10 @@ export class GitSignatures {
     this.git.assertSafeRef(hash, 'getCommitSignature');
     try {
       const out = await this.git.exec(
-        ['show', '--no-patch', '--format=%G?%x00%GS%x00%GK', hash],
+        ['show', '--no-patch', '--format=%G?%x00%GS%x00%GK%x00%GG', hash],
       );
-      const [code = '', signer = '', keyId = ''] = out.split('\x00');
-      const sig: CommitSignature = { status: mapSignatureStatus(code) ?? 'none' };
+      const [code = '', signer = '', keyId = '', report = ''] = out.split('\x00');
+      const sig: CommitSignature = { status: mapSignatureStatus(code, report) ?? 'none' };
       const signerTrimmed = signer.trim();
       const keyIdTrimmed = keyId.trim();
       if (signerTrimmed) sig.signer = signerTrimmed;
@@ -66,11 +66,12 @@ export class GitSignatures {
           // --ignore-missing: a hash gone from the repo (pruned reflog commit,
           // a stale request right after a repo switch) is skipped instead of
           // failing the whole batch with "bad object".
-          ['log', '--no-walk=unsorted', '--ignore-missing', '--format=%H%x00%G?', ...batch],
+          ['log', '--no-walk=unsorted', '--ignore-missing', '--format=%x1e%H%x00%G?%x00%GG', ...batch],
         );
-        for (const line of out.split('\n')) {
-          const [hash, code = ''] = line.trim().split('\x00');
-          if (hash) result[hash] = mapSignatureStatus(code) ?? 'none';
+        // Not by line: %GG has several.
+        for (const record of out.split('\x1e')) {
+          const [hash, code = '', report = ''] = record.split('\x00');
+          if (hash) result[hash] = mapSignatureStatus(code, report) ?? 'none';
         }
       } catch (err) {
         // Log only, not warn(): that surfaces an error toast, and a missing

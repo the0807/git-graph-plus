@@ -369,14 +369,16 @@ describe('CommitGraph signature icon', () => {
     uiStore.showSignatureStatus = true;
   });
 
-  it('renders a signature icon for good/unverified commits', async () => {
-    signatureStore.receive({ h1: 'good', h2: 'unverified' });
+  it('renders a signature icon for good, unverified and bad signatures', async () => {
+    signatureStore.receive({ h1: 'good', h2: 'unverified', h3: 'bad' });
     commitStore.setData(makeGraphData([
       makeCommit('h1', 'signed'),
-      makeCommit('h2', 'tampered', ['h1']),
+      makeCommit('h2', 'unknown key', ['h1']),
+      makeCommit('h3', 'tampered', ['h2']),
     ]));
     const { container } = renderCommitGraph();
     await tick();
+    expect(container.querySelector('.sig-icon.sig-icon-bad')?.getAttribute('aria-label')).toBe('Invalid signature');
     expect(container.querySelector('.sig-icon.sig-icon-good')).toBeTruthy();
     expect(container.querySelector('.sig-icon.sig-icon-unverified')).toBeTruthy();
   });

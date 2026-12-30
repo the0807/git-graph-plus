@@ -2,14 +2,13 @@
   import { isUncommittedRow } from '../../../../src/git/uncommitted';
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { tooltip } from '../../lib/actions/tooltip';
-  import { arrivalFade } from '../../lib/arrival-fade';
-  import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { signatureStore } from '../../lib/stores/signatures.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { Commit } from '../../lib/types';
   import { displayName, personTooltip } from '../../lib/utils/github-login';
+  import SignatureIcon from '../common/SignatureIcon.svelte';
   import GraphPipelineStatus from '../pipelines/GraphPipelineStatus.svelte';
 
   // Pipeline status / author / hash / date cells of a row, in the row itself or
@@ -42,13 +41,7 @@
     </span>
     {@const sig = uiStore.showSignatureStatus ? signatureStore.status(commit.hash) : undefined}
     {#if sig && sig !== 'none'}
-      <i
-        class="codicon codicon-{sig === 'good' ? 'pass' : 'question'} sig-icon sig-icon-{sig}"
-        in:arrivalFade
-        role="img"
-        aria-label={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
-        use:tooltip={sig === 'good' ? t('signature.verified') : t('signature.unverified')}
-      ></i>
+      <SignatureIcon status={sig} />
     {/if}
   {/if}
 </div>
@@ -109,22 +102,12 @@
   :global(.meta-row.search-dim) :is(.col-status, .col-author, .col-hash, .col-date) { opacity: 0.3; }
 
   /* Signature status icon, shown when gitGraphPlus.showSignatureStatus is on,
-     at the end of the column so the icons of all rows line up. Statuses load
-     lazily per visible row via signatureStore (#73). */
-  .sig-icon {
-    flex-shrink: 0;
-    margin-left: auto;
+     at the end of the column so the icons of all rows line up, and nearer to the
+     names than to the hashes. Statuses load lazily per visible row via
+     signatureStore (#73). */
+  .col-author > :global(.sig-icon) {
+    margin: 0 0.4rem 0 auto;
     font-size: 1.3rem;
     vertical-align: middle;
   }
-
-  .sig-icon-good {
-    color: var(--status-success);
-  }
-
-  .sig-icon-unverified {
-    color: var(--status-warning);
-  }
-
-  :global(:is(.commit-row, .meta-row).selected) .sig-icon { color: inherit; }
 </style>

@@ -3,17 +3,25 @@ import { splitUpstreamRef } from './upstream-ref';
 import type { ChangedFile, Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, LfsFile, LfsLock } from './types';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
 
-/** Map git's `%G?` signature verification code to our 3-state enum.
- *  `G` = valid signature → good; `N` = no signature → none; everything else
- *  (`B` bad, `U` unknown validity, `X` expired sig, `Y` expired key, `R`
- *  revoked key, `E` cannot check) collapses to unverified. Returns undefined
- *  for an empty code. */
-export function mapSignatureStatus(code: string): SignatureStatus | undefined {
-  const c = code.trim();
-  if (!c) return undefined;
-  switch (c) {
+/** What gpg, gpgsm and ssh-keygen say once they have checked a signature. The
+ *  first two begin their lines with their name; git doesn't translate the last. */
+const CHECKED = /^gpg(sm)?2?(\.exe)?:|^Could not verify signature|^Signature verification failed/im;
+
+/** Map git's `%G?` code to our own: `G` = valid signature → good; `N` = no
+ *  signature → none; `B` = doesn't match the commit, `R` = by a revoked key →
+ *  bad; everything else (`U` unknown validity, `X` expired sig, `Y` expired key,
+ *  `E` cannot check) → unverified. Undefined for an empty code.
+ *
+ *  git says `B` as well when ssh-keygen is missing or too old to check any, which
+ *  must not look as if someone had changed the commit: it is bad only if the
+ *  `report` (`%GG`) has a verdict. */
+export function mapSignatureStatus(code: string, report: string): SignatureStatus | undefined {
+  switch (code.trim()) {
+    case '': return undefined;
     case 'G': return 'good';
     case 'N': return 'none';
+    case 'R': return 'bad';
+    case 'B': return CHECKED.test(report) ? 'bad' : 'unverified';
     default: return 'unverified';
   }
 }

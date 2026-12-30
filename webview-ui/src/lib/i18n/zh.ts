@@ -291,6 +291,7 @@ export const zh: Record<I18nKey, string> = {
   'details.gpgKeyId': 'GPG 密钥 ID',
   'signature.verified': '已验证',
   'signature.unverified': '未验证',
+  'signature.bad': '签名无效',
   'details.changes': '更改',
   'details.copyFullSha': '复制完整 SHA',
   'details.copyShortSha': '复制短 SHA',

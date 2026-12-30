@@ -11,7 +11,7 @@ describe('GitService.getSignatureStatuses', () => {
     mockExec(service, async (args) => {
       calls.push(args);
       const hashes = args.filter(a => /^[0-9a-f]{40}$/.test(a));
-      return hashes.map(h => `${h}\x00N`).join('\n') + '\n';
+      return hashes.map(h => `\x1e${h}\x00N\x00\n`).join('');
     });
     const input = Array.from({ length: 150 }, (_, i) => hashOf(i + 1));
     const result = await service.getSignatureStatuses(input);
@@ -31,18 +31,19 @@ describe('GitService.getSignatureStatuses', () => {
       peak = Math.max(peak, running);
       await new Promise(r => setTimeout(r, 5));
       running--;
-      return args.filter(a => /^[0-9a-f]{40}$/.test(a)).map(h => `${h}\x00G`).join('\n');
+      return args.filter(a => /^[0-9a-f]{40}$/.test(a)).map(h => `\x1e${h}\x00G\x00\n`).join('');
     });
     const result = await service.getSignatureStatuses(Array.from({ length: 450 }, (_, i) => hashOf(i + 1)));
     expect(Object.keys(result)).toHaveLength(450);
     expect(peak).toBe(3);
   });
 
-  it('maps %G? codes per hash', async () => {
+  it('maps the code and the report of several lines per hash', async () => {
     const service = new GitService('/tmp/test-repo');
-    mockExec(service, async () => `${hashOf(1)}\x00G\n${hashOf(2)}\x00B\n`);
-    expect(await service.getSignatureStatuses([hashOf(1), hashOf(2)]))
-      .toEqual({ [hashOf(1)]: 'good', [hashOf(2)]: 'unverified' });
+    mockExec(service, async () => `\x1e${hashOf(1)}\x00G\x00gpg: Signature made today\ngpg: Good signature\n\n`
+      + `\x1e${hashOf(2)}\x00B\x00gpg: Signature made today\ngpg: BAD signature\n\n\x1e${hashOf(3)}\x00B\x00\n`);
+    expect(await service.getSignatureStatuses([hashOf(1), hashOf(2), hashOf(3)]))
+      .toEqual({ [hashOf(1)]: 'good', [hashOf(2)]: 'bad', [hashOf(3)]: 'unverified' });
   });
 
   it('returns {} and does not throw or surface a warning when git fails', async () => {

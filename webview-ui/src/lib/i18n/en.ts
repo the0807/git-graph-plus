@@ -289,6 +289,7 @@ export const en = {
   'details.gpgKeyId': 'GPG Key ID',
   'signature.verified': 'Verified',
   'signature.unverified': 'Unverified',
+  'signature.bad': 'Invalid signature',
   'details.changes': 'Changes',
   'details.copyFullSha': 'Copy Full SHA',
   'details.copyShortSha': 'Copy Short SHA',

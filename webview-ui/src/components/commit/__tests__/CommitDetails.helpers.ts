@@ -1,5 +1,5 @@
 import { fireEvent } from '@testing-library/svelte';
-import type { Commit, DiffData, FileLines } from '../../../lib/types';
+import type { Commit, CommitSignature, DiffData, FileLines } from '../../../lib/types';
 import { postFromHost } from '../../../__tests__/host-reply';
 
 export function commit(over: Partial<Commit> = {}): Commit {
@@ -32,7 +32,7 @@ export function deliverLfs(files: Array<{ oid: string; path: string }>, locks: A
   postFromHost('lfsData', { files, locks });
 }
 
-export function deliverSignature(hash: string, signature: { status: 'good' | 'none' | 'unverified'; signer?: string; keyId?: string }) {
+export function deliverSignature(hash: string, signature: CommitSignature) {
   postFromHost('commitSignatureData', { hash, signature });
 }
 

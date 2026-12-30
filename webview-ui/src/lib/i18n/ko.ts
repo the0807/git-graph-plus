@@ -291,6 +291,7 @@ export const ko: Record<I18nKey, string> = {
   'details.gpgKeyId': 'GPG 키 ID',
   'signature.verified': '검증됨',
   'signature.unverified': '검증 안 됨',
+  'signature.bad': '잘못된 서명',
   'details.changes': '변경 사항',
   'details.copyFullSha': '전체 SHA 복사',
   'details.copyShortSha': 'Short SHA 복사',

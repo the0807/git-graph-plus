@@ -98,12 +98,25 @@ describe('parseLog', () => {
 });
 
 describe('mapSignatureStatus', () => {
-  it('maps G to good, N to none, no code to undefined and every other one to unverified', () => {
+  it('maps every code of git', () => {
     // The column may carry a trailing newline.
-    for (const code of ['G', 'G\n']) expect(mapSignatureStatus(code)).toBe('good');
-    for (const code of ['N', ' N ']) expect(mapSignatureStatus(code)).toBe('none');
-    for (const code of ['', '   ']) expect(mapSignatureStatus(code)).toBeUndefined();
-    for (const code of ['B', 'U', 'X', 'Y', 'R', 'E']) expect(mapSignatureStatus(code), code).toBe('unverified');
+    for (const code of ['G', 'G\n']) expect(mapSignatureStatus(code, '')).toBe('good');
+    for (const code of ['N', ' N ']) expect(mapSignatureStatus(code, '')).toBe('none');
+    for (const code of ['', '   ']) expect(mapSignatureStatus(code, '')).toBeUndefined();
+    for (const code of ['U', 'X', 'Y', 'E']) expect(mapSignatureStatus(code, ''), code).toBe('unverified');
+    expect(mapSignatureStatus('R', '')).toBe('bad');
+  });
+
+  it('takes B for a bad signature only if it was checked', () => {
+    for (const report of [
+      'gpg: Signature made Mon\ngpg: BAD signature from "A"\n',
+      'gpg: Signatur vom Montag\ngpg: FALSCHE Signatur von "A"\n',
+      'Could not verify signature.\r\nSignature verification failed: incorrect signature\r\n',
+    ]) expect(mapSignatureStatus('B', report), report).toBe('bad');
+    // No ssh-keygen, and one from before it could check signatures.
+    for (const report of ['', '\n', 'unknown option -- Y\nusage: ssh-keygen [-q] [-b bits]\n']) {
+      expect(mapSignatureStatus('B', report), report).toBe('unverified');
+    }
   });
 });
 

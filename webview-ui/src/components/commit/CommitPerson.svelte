@@ -1,13 +1,12 @@
 <script lang="ts">
   // The author or committer of the commit in the details panel.
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
-  import { arrivalFade } from '../../lib/arrival-fade';
-  import { t } from '../../lib/i18n/index.svelte';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import type { Commit, CommitSignature } from '../../lib/types';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { displayName, personTooltip } from '../../lib/utils/github-login';
+  import SignatureIcon from '../common/SignatureIcon.svelte';
 
   interface Props {
     label: string;
@@ -32,13 +31,7 @@
           <span class="person-email truncate">&lt;{person.email}&gt;</span>
         </span>
         {#if signature && signature.status !== 'none'}
-          <i
-            class="codicon codicon-{signature.status === 'good' ? 'pass' : 'question'} sig-glyph sig-glyph-{signature.status}"
-            in:arrivalFade
-            role="img"
-            aria-label={signature.status === 'good' ? t('signature.verified') : t('signature.unverified')}
-            use:tooltip={signature.status === 'good' ? t('signature.verified') : t('signature.unverified')}
-          ></i>
+          <SignatureIcon status={signature.status} />
         {/if}
       </div>
       <div class="person-date">{dateFormatStore.relativeAndLong(person.date)}</div>
@@ -109,16 +102,5 @@
     margin-top: 0.2rem;
   }
 
-  .sig-glyph {
-    flex-shrink: 0;
-    font-size: 0.95em;
-  }
-
-  .sig-glyph-good {
-    color: var(--status-success);
-  }
-
-  .sig-glyph-unverified {
-    color: var(--status-warning);
-  }
+  .person-name > :global(.sig-icon) { font-size: 0.95em; }
 </style>

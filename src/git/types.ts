@@ -121,8 +121,8 @@ export interface UncommittedChanges {
   files: ChangedFile[];
 }
 
-/** Simplified 3-state mapping of git's `%G?` verification codes. */
-export type SignatureStatus = 'good' | 'none' | 'unverified';
+/** What git's `%G?` codes come down to (mapSignatureStatus). */
+export type SignatureStatus = 'good' | 'none' | 'unverified' | 'bad';
 
 /** On-demand signature details for a single commit (Details panel). */
 export interface CommitSignature {
