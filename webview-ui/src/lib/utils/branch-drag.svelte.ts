@@ -5,6 +5,8 @@ interface BranchDragOptions {
   scrollContainer: () => HTMLElement | undefined;
   /** A branch was dropped on another one, at viewport point (x, y). */
   onDrop: (source: string, target: string, x: number, y: number) => void;
+  /** What the pointer is on during a drag, null once that ends. */
+  onOver?: (el: Element | null) => void;
 }
 
 /**
@@ -24,7 +26,7 @@ export class BranchDrag {
   private pressed: string | null = null;
   private readonly drag: PointerDrag;
 
-  constructor(options: BranchDragOptions) {
+  constructor(private readonly options: BranchDragOptions) {
     this.drag = new PointerDrag({
       scrollContainer: options.scrollContainer,
       onStart: () => { this.source = this.pressed; },
@@ -33,6 +35,7 @@ export class BranchDrag {
         const { source, over } = this;
         this.source = null;
         this.over = null;
+        options.onOver?.(null);
         if (dropped && source && over) options.onDrop(source, over, dropped.x, dropped.y);
       },
     });
@@ -48,8 +51,9 @@ export class BranchDrag {
   updateTarget = (): void => {
     if (!this.source) return;
     const { x, y } = this.drag.point;
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop-branch]');
-    const name = el?.dataset.dropBranch ?? null;
+    const at = document.elementFromPoint(x, y);
+    this.options.onOver?.(at);
+    const name = at?.closest<HTMLElement>('[data-drop-branch]')?.dataset.dropBranch ?? null;
     this.over = name && name !== this.source ? name : null;
   };
 

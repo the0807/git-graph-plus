@@ -115,8 +115,13 @@ export class GraphClicks {
   // badge checkout off (#134) a badge is just part of the row, so clicks pass too.
   // A stash badge has no checkout, so it is always part of the row.
   badge(e: MouseEvent, ref: Ref): void {
-    if (ref.type === 'stash' || !uiStore.dblClickCheckoutRefBadge || this.options.bisect.bad || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (ref.type === 'stash' || !uiStore.dblClickCheckoutRefBadge || this.passesToRow(e)) return;
     e.stopPropagation();
+  }
+
+  /** Whether a click on a badge means its row, whatever the badge does. */
+  passesToRow(e: MouseEvent): boolean {
+    return !!this.options.bisect.bad || e.ctrlKey || e.metaKey || e.shiftKey;
   }
 
   // A badge double-click checks out its ref. A stash badge acts as its row

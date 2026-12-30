@@ -8,6 +8,7 @@
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
   import { graphColumns, rowHeight, type GraphColumns } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
+  import { badgeCard } from '../../lib/stores/badge-card.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { commitStore } from '../../lib/stores/commits.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
@@ -40,6 +41,7 @@
   import ChangesHoverCard from './ChangesHoverCard.svelte';
   import CommitRow from './CommitRow.svelte';
   import FoldButtons from './FoldButtons.svelte';
+  import FoldedBadgesCard from './FoldedBadgesCard.svelte';
   import GraphLines from './GraphLines.svelte';
   import PinnedMeta from './PinnedMeta.svelte';
   import PinnedRow from './PinnedRow.svelte';
@@ -165,6 +167,7 @@
   // Drop one branch label on another to rebase/merge (see BranchDrag).
   const branchDrag = new BranchDrag({
     scrollContainer: () => scroll.container,
+    onOver: el => badgeCard.dragOver(el),
     onDrop: (source, target, x, y) => {
       const items = branchDropMenu(source, target, new Set(localBranchMap.keys()));
       if (items) contextMenu = { x, y, items };
@@ -451,6 +454,7 @@
           tabStop={tabStopHash === commit.hash}
           horizontalScroll={sideways}
           {metaWidth}
+          messageWidth={(contentWidth || scroll.width) - metaWidth}
           {statusWidth}
           {clicks}
           {focus}
@@ -499,6 +503,7 @@
 
 <PipelineHoverCard />
 <ChangesHoverCard />
+<FoldedBadgesCard {clicks} {focus} drag={branchDrag} onContextMenu={openContextMenu} />
 
 {#if bisect.bad}
   <BisectIndicator bad={bisect.bad} onCancel={() => { bisect.bad = null; }} />

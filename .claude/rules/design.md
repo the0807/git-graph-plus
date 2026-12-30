@@ -29,6 +29,7 @@ The look is settled: extend it, don't restyle. The values are in `styles/tokens.
 ## Badges
 
 - **Refs** (`.ref-badge`, in a modal `.modal-pill`): the icon of the kind on a block in the badge's color, the name on a neutral fill. Only the current branch is filled with its color. Set `--badge-color`; the ink on it is worked out from there.
+- **On a graph row** the badges leave the title room: the last ones fold into a count of their kind (`lib/badge-fold.ts`), and the name of the first is cut only after that. What is folded can still be used, from the count's card.
 - **In a modal** the color tells the part: `--source` green, `--target` blue, `--danger` red. The row of them has no background of its own.
 - **A modal's width** is one of two: narrow, or `wide` while it lists commits or other long rows. Bind `wide` to the list (`wide={listed}`, set from `CommitRangeList`'s `onLoad`), so that without one it stays narrow; the move between them is `modal-motion.ts`'s. A new one that loads its list gets a case in `components/modals/__tests__/modal-width.test.ts`.
 - **A modal's order**: what it acts on (the pills), the commits it is about, the options, then the warnings and buttons.

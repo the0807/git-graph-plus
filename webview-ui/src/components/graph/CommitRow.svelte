@@ -9,6 +9,7 @@
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { BranchInfo, Commit } from '../../lib/types';
+  import { scaled } from '../../lib/ui-scale.svelte';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import type { GraphFocus } from '../../lib/utils/graph-focus.svelte';
   import InlineMarkdown from '../common/InlineMarkdown.svelte';
@@ -36,6 +37,8 @@
     /** The author / hash / date cells are in the pinned overlay, not here. */
     horizontalScroll: boolean;
     metaWidth: number;
+    /** The width of the message column, its padding and the lanes in it included. */
+    messageWidth: number;
     /** The width of the pipeline status column; 0 while there is none. */
     statusWidth: number;
     clicks: GraphClicks;
@@ -46,11 +49,15 @@
 
   let {
     commit, index, classes, nodeColor, leftMargin, unpushed, unpulled, localBranches, remoteFilter,
-    tabStop, horizontalScroll, metaWidth, statusWidth, clicks, focus, drag, onContextMenu,
+    tabStop, horizontalScroll, metaWidth, messageWidth, statusWidth, clicks, focus, drag, onContextMenu,
   }: Props = $props();
 
   const body = $derived(uiStore.showCommitBody && !commit.uncommitted ? bodyPreview(commit.body, uiStore.renderMarkdownInGraph) : []);
   const hidden = $derived(hiddenCommits(commit.hash));
+
+  let column = $state.raw<HTMLElement>();
+  /** What the title and its neighbors take of the column (CommitRefBadges). */
+  const beside = $derived(JSON.stringify([commit.subject, uiStore.renderMarkdownInGraph, body.length > 0, hidden.count, unpushed || unpulled]));
 </script>
 
 <div
@@ -69,13 +76,13 @@
   onblur={() => focus.rowBlurred(commit.hash)}
   onkeydown={(e) => clicks.rowKey(e, commit)}
 >
-  <div class="col-message" role="gridcell" style="padding-left: {messageX(leftMargin)}px;">
+  <div class="col-message" role="gridcell" bind:this={column} style="padding-left: {messageX(leftMargin)}px;">
     {#if unpushed}
       <span class="local-dot" role="img" aria-label={t('graph.notPushed')} use:tooltip={t('graph.notPushed')}></span>
     {:else if unpulled}
       <span class="remote-dot" role="img" aria-label={t('graph.remoteOnly')} use:tooltip={t('graph.remoteOnly')}></span>
     {/if}
-    <CommitRefBadges {commit} {nodeColor} {localBranches} {remoteFilter} {tabStop} {clicks} {focus} {drag} />
+    <CommitRefBadges {commit} {nodeColor} {localBranches} {remoteFilter} {tabStop} {column} room={messageWidth - messageX(leftMargin) - scaled(10)} {beside} {clicks} {focus} {drag} />
     {#if commit.uncommitted}
       <UncommittedLabel hash={commit.hash} changes={commit.uncommitted} />
     {:else}

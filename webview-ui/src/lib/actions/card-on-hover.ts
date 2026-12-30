@@ -1,8 +1,10 @@
 import type { HoverCard } from '../stores/hover-card.svelte';
 import { samePoint } from './tooltip';
 
+type Card = Pick<HoverCard, 'show' | 'hide'>;
+
 /** Shows `card` for the row `hash` while the mouse is on the element. */
-export function cardOnHover(node: HTMLElement, { card, hash }: { card: HoverCard; hash: string }) {
+export function cardOnHover(node: HTMLElement, { card, hash }: { card: Card; hash: string }) {
   // As with a tooltip: when the menu closes over a mouse that didn't move, the
   // browser says that the mouse came in.
   let menuAt: [number, number] | null = null;
@@ -17,7 +19,7 @@ export function cardOnHover(node: HTMLElement, { card, hash }: { card: HoverCard
   node.addEventListener('mouseleave', leave);
   node.addEventListener('contextmenu', menu);
   return {
-    update(next: { card: HoverCard; hash: string }) {
+    update(next: { card: Card; hash: string }) {
       if (next.hash !== hash) leave();
       ({ card, hash } = next);
     },

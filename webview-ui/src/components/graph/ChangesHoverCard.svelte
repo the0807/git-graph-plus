@@ -1,6 +1,7 @@
 <script lang="ts">
   import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { lastSegment, tildePath } from '../../../../src/utils/path';
+  import { cardPlace } from '../../lib/card-place';
   import { statusColor, statusLabel } from '../../lib/file-status';
   import { t } from '../../lib/i18n/index.svelte';
   import { leaveCopy } from '../../lib/leave-copy';
@@ -17,15 +18,12 @@
   // The letters are those of the list of files. The folder is told of another
   // worktree alone: this one's is open.
 
-  const GAP = 6;
-  const MARGIN = 10;
-
   const at = $derived(changesHover.at);
   // From the store, so that it follows the counts while it is open.
   const changes = $derived(at ? commitStore.commits.find(c => c.hash === at.hash)?.uncommitted : undefined);
   /** The worktree, by the badge its branch has in the graph. A detached one has
    *  its folder's name, on a worktree's badge too. */
-  const place = $derived.by((): { ref: Ref; icon?: string; color?: string } => {
+  const where = $derived.by((): { ref: Ref; icon?: string; color?: string } => {
     const { worktree } = changes ?? {};
     const branch = branchStore.currentBranch;
     if (!worktree && branch) return { ref: { type: 'head', name: branch.name }, color: graphColorsStore.laneColorOf(branch.hash) };
@@ -52,26 +50,20 @@
 
   let height = $state(0);
   let width = $state(0);
-  // Over the text only where that has the room which is missing under it.
-  const below = $derived.by(() => {
-    if (!at) return true;
-    const under = window.innerHeight - at.anchor.bottom;
-    return under >= GAP + height || under >= at.anchor.top;
-  });
-  const left = $derived(at ? Math.max(MARGIN, Math.min(at.anchor.left, window.innerWidth - width - MARGIN)) : 0);
+  const place = $derived(at && cardPlace(at.anchor, { width, height }));
 </script>
 
-{#if at && changes}
+{#if at && place && changes}
   <div
     class="changes-card card-surface motion-popup"
-    class:motion-up={!below}
+    class:motion-up={!place.below}
     out:leaveCopy
     role="tooltip"
     bind:offsetHeight={height}
     bind:offsetWidth={width}
-    style="left: {left}px; {below ? `top: ${at.anchor.bottom + GAP}px` : `bottom: ${window.innerHeight - at.anchor.top + GAP}px`};"
+    style={place.style}
   >
-    <div class="place"><RefBadge ref={place.ref} icon={place.icon} laneColor={place.color} /></div>
+    <div class="place"><RefBadge ref={where.ref} icon={where.icon} laneColor={where.color} /></div>
     {#if folder}
       <div class="path"><i class="codicon codicon-folder"></i><span class="parent truncate" class:long={folder.parent.length > 5}>{folder.parent}</span><span class="truncate">{folder.name}</span></div>
     {/if}
