@@ -381,6 +381,22 @@ describe('CommitGraph signature icon', () => {
     expect(container.querySelector('.sig-icon.sig-icon-unverified')).toBeTruthy();
   });
 
+  it('leaves room for the icons only once a commit has a signature', async () => {
+    signatureStore.clear();
+    signatureStore.receive({ h1: 'none' });
+    commitStore.setData(makeGraphData([makeCommit('h1', 'unsigned')]));
+    const { container } = renderCommitGraph();
+    const width = () => parseFloat(container.querySelector<HTMLElement>('.commit-graph')!.style.getPropertyValue('--author-col-width'));
+    await tick();
+    const without = width();
+    signatureStore.receive({ h2: 'good' });
+    await tick();
+    expect(width() - without).toBeCloseTo(17);
+    signatureStore.clear();
+    await tick();
+    expect(width()).toBe(without);
+  });
+
   it('fades in an icon that comes later, but not one known as its row is drawn', async () => {
     const animate = vi.spyOn(Element.prototype, 'animate');
     try {

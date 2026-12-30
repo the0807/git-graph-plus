@@ -21,6 +21,9 @@ class SignatureStore {
   private failed = new Set<string>();
   private queue: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Whether any commit asked about has a signature: the icons get no room in a
+   *  repository without. */
+  signed = $state(false);
 
   status(hash: string): SignatureStatus | undefined {
     const hit = this.cache.get(hash);
@@ -36,7 +39,10 @@ class SignatureStore {
    *  from `statuses` failed to verify (its batch errored) and is retried on
    *  the next `retryFailed`; a request still in flight is left alone. */
   receive(statuses: Record<string, SignatureStatus>, requested: readonly string[] = []): void {
-    for (const [hash, status] of Object.entries(statuses)) this.cache.set(hash, status);
+    for (const [hash, status] of Object.entries(statuses)) {
+      this.cache.set(hash, status);
+      if (status !== 'none') this.signed = true;
+    }
     for (const hash of requested) {
       if (!(hash in statuses)) this.failed.add(hash);
     }
@@ -56,6 +62,7 @@ class SignatureStore {
     this.requested.clear();
     this.failed.clear();
     this.cache.clear();
+    this.signed = false;
   }
 
   private flush(): void {

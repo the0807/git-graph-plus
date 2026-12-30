@@ -284,7 +284,8 @@ export class GitLog {
       const counts = changeCounts(uncommittedFiles(entries));
       return {
         hash: UNCOMMITTED_HASH,
-        abbreviatedHash: UNCOMMITTED_HASH,
+        // None to show: the SHA column is as wide as the longest.
+        abbreviatedHash: '',
         parents: [],
         refs: [],
         subject: `Uncommitted changes (${counts.total})`,

@@ -17,6 +17,7 @@
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { rowFlashStore } from '../../lib/stores/row-effects.svelte';
   import { scaled } from '../../lib/ui-scale.svelte';
+  import { signatureStore } from '../../lib/stores/signatures.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import type { Commit } from '../../lib/types';
@@ -202,7 +203,7 @@
 
   // The signature icon and the gap before it get their own room: a name shows as
   // much with it as without.
-  const authorColWidth = $derived(scaled(uiStore.showSignatureStatus ? 117 : 100) + pads.author);
+  const authorColWidth = $derived(scaled(uiStore.showSignatureStatus && signatureStore.signed ? 110 : 93) + pads.author);
 
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message.
@@ -657,7 +658,7 @@
   .commit-graph :global(.col-author) {
     width: var(--author-col-width);
     flex-shrink: 0;
-    padding: 0 0.6rem 0 var(--author-pad);
+    padding: 0 0.4rem 0 var(--author-pad);
     font-size: var(--text-sm);
     display: flex;
     align-items: center;
@@ -667,7 +668,7 @@
   .commit-graph :global(.col-date) {
     width: var(--date-col-width, 150px);
     flex-shrink: 0;
-    padding: 0 1rem 0 0.6rem;
+    padding: 0 1rem 0 0.4rem;
     font-size: var(--text-sm);
     white-space: nowrap;
     /* Right-aligned so locale/relative dates of varying length line up. */
@@ -680,7 +681,7 @@
   .commit-graph :global(.col-hash) {
     width: var(--hash-col-width, 7.5rem);
     flex-shrink: 0;
-    padding: 0 0.6rem;
+    padding: 0 0.4rem;
     font-size: var(--text-sm);
     font-family: var(--vscode-editor-font-family, monospace);
     overflow: hidden;

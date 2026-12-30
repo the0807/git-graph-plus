@@ -251,7 +251,7 @@
   .reflog-wrapper :global(.col-hash) {
     width: var(--hash-col-width, 7.5rem);
     flex-shrink: 0;
-    padding: 0 0.6rem;
+    padding: 0 0.4rem;
     font-size: var(--text-sm);
     font-family: var(--vscode-editor-font-family, monospace);
     overflow: hidden;
@@ -266,7 +266,7 @@
   .reflog-wrapper :global(.col-date) {
     width: var(--date-col-width, 100px);
     flex-shrink: 0;
-    padding: 0 1rem 0 0.6rem;
+    padding: 0 1rem 0 0.4rem;
     font-size: var(--text-sm);
     white-space: nowrap;
     /* Right-aligned like the graph's date column so times line up. */
