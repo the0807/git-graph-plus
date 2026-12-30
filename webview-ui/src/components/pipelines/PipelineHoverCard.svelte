@@ -39,7 +39,7 @@
     return data?.state === 'ready' && data.problem ? problemText(data.problem, data.host) : null;
   });
   let height = $state(0);
-  const below = $derived(at !== null && at.icon.bottom + GAP + height <= window.innerHeight);
+  const below = $derived(at !== null && at.anchor.bottom + GAP + height <= window.innerHeight);
 </script>
 
 {#if at && summary}
@@ -50,7 +50,7 @@
     out:leaveCopy
     role="tooltip"
     bind:offsetHeight={height}
-    style="right: {Math.max(8, window.innerWidth - at.icon.right - 8)}px; {below ? `top: ${at.icon.bottom + GAP}px` : `bottom: ${window.innerHeight - at.icon.top + GAP}px`};"
+    style="right: {Math.max(8, window.innerWidth - at.anchor.right - 8)}px; {below ? `top: ${at.anchor.bottom + GAP}px` : `bottom: ${window.innerHeight - at.anchor.top + GAP}px`};"
   >
     <div class="summary">
       <PipelineIcon state={summary.state} decorative />

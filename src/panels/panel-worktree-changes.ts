@@ -125,7 +125,7 @@ export class PanelWorktreeChanges {
   }
 
   private rows(state: RepoState): Commit[] {
-    return readShowWorktreeChanges() ? worktreeRows(state.changes, state.others) : [];
+    return readShowWorktreeChanges() ? worktreeRows(state.changes) : [];
   }
 
   /** Without the open one. Git lists real paths, and the open folder's can go

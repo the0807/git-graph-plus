@@ -48,7 +48,7 @@ describe('swapUncommittedRow', () => {
   });
 
   it('sends the row when a file is staged, which keeps the total the same', () => {
-    const counts = (staged: number, unstaged: number): Commit => ({ ...row('2 files'), uncommitted: { staged, unstaged } });
+    const counts = (staged: number, unstaged: number): Commit => ({ ...row('2 files'), uncommitted: { staged, unstaged, total: 2, modified: 2, added: 0, deleted: 0 } });
     const next = counts(1, 1);
     expect(swapUncommittedRow([counts(0, 2), ...log()], next)).toMatchObject({ change: 'row', row: next });
     expect(swapUncommittedRow([counts(1, 1), ...log()], counts(1, 1))).toEqual({ change: 'none' });

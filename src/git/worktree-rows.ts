@@ -1,4 +1,5 @@
 import { lastSegment } from '../utils/path';
+import { changeCounts } from './change-counts';
 import type { Commit, UncommittedChanges, WorktreeInfo, WorktreeRow } from './types';
 import { worktreeRowHash } from './uncommitted';
 
@@ -11,28 +12,25 @@ export interface WorktreeChanges {
   changes: UncommittedChanges;
 }
 
-/** The rows of `list`, where `others` are all of the other worktrees: with a
- *  second one on its commit, a row has to say which it is about. */
-export function worktreeRows(list: readonly WorktreeChanges[], others: readonly WorktreeInfo[]): Commit[] {
-  const onCommit = new Map<string, number>();
-  for (const { hash } of others) onCommit.set(hash, (onCommit.get(hash) ?? 0) + 1);
-  return list.filter(({ changes }) => changes.staged + changes.unstaged > 0).map(({ worktree, changes }) => {
+/** The rows of `list`. */
+export function worktreeRows(list: readonly WorktreeChanges[]): Commit[] {
+  return list.filter(({ changes }) => changes.files.length > 0).map(({ worktree, changes }) => {
+    const counts = changeCounts(changes.files);
     const hash = worktreeRowHash(worktree.path);
     const row: WorktreeRow = {
       path: worktree.path,
       isMain: worktree.isMain,
       head: worktree.hash,
       name: worktree.branch || lastSegment(worktree.path),
-      ambiguous: worktree.branch === '' || (onCommit.get(worktree.hash) ?? 0) > 1,
     };
     return {
       hash,
       abbreviatedHash: '',
       parents: [],
       refs: [],
-      subject: `Uncommitted changes (${changes.staged + changes.unstaged})`,
+      subject: `Uncommitted changes (${counts.total})`,
       body: '',
-      uncommitted: { staged: changes.staged, unstaged: changes.unstaged, worktree: row },
+      uncommitted: { ...counts, worktree: row },
       author: { name: '', email: '', date: '' },
       committer: { name: '', email: '', date: '' },
     };

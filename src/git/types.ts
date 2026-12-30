@@ -80,7 +80,18 @@ export interface Commit {
   /** Set only on a row of uncommitted changes (`isUncommittedRow`): how many
    *  files have staged and unstaged (untracked included) changes, and for
    *  those of another worktree, which one. */
-  uncommitted?: { staged: number; unstaged: number; worktree?: WorktreeRow };
+  uncommitted?: ChangeCounts & { worktree?: WorktreeRow };
+}
+
+/** The numbers of uncommitted changes (see changeCounts). */
+export interface ChangeCounts {
+  staged: number;
+  unstaged: number;
+  /** The files, one with both kinds of changes once. */
+  total: number;
+  modified: number;
+  added: number;
+  deleted: number;
 }
 
 /** The other worktree a row of uncommitted changes is about. */
@@ -91,8 +102,6 @@ export interface WorktreeRow {
   head: string;
   /** Its branch, or its folder without one. */
   name: string;
-  /** The commit alone doesn't tell which worktree this is. */
-  ambiguous: boolean;
 }
 
 /** What a worktree has that isn't committed. */

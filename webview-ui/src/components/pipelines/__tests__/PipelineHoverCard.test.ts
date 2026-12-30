@@ -14,7 +14,7 @@ describe('PipelineHoverCard', () => {
     pipelineStore.data = ready([run(1, { hash: 'h1' })]);
     const { container } = render(PipelineHoverCard);
     const up = async (top: number) => {
-      pipelineHover.at = { hash: 'h1', icon: new DOMRect(100, top, 16, 16) };
+      pipelineHover.at = { hash: 'h1', anchor: new DOMRect(100, top, 16, 16) };
       await tick();
       return container.querySelector('.pipeline-card')!.classList.contains('motion-up');
     };

@@ -93,7 +93,7 @@ describe('canSwapUncommittedRow', () => {
 describe('the changes of other worktrees', () => {
   const rowsAt = (hash: string) => {
     const worktree = { path: '/a', hash, branch: 'a', detached: false, locked: false, prunable: false, isMain: false };
-    return worktreeRows([{ worktree, changes: { staged: 0, unstaged: 1, files: [{ path: 'f', status: 'M' }] } }], [worktree]);
+    return worktreeRows([{ worktree, changes: { staged: 0, unstaged: 1, files: [{ path: 'f', status: 'M' }] } }]);
   };
   const ROW = worktreeRowHash('/a');
 

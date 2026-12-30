@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
-  import { tildePath } from '../../../../src/utils/path';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { bodyPreview } from '../../lib/body-preview';
   import type { GraphClicks } from '../../lib/graph-clicks';
@@ -9,7 +7,6 @@
   import { messageX, rowHeight } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
-  import { worktreeIcon } from '../../lib/ref-badge';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { BranchInfo, Commit } from '../../lib/types';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
@@ -18,6 +15,7 @@
   import LinkifiedText from '../common/LinkifiedText.svelte';
   import CommitMetaCells from './CommitMetaCells.svelte';
   import CommitRefBadges from './CommitRefBadges.svelte';
+  import UncommittedLabel from './UncommittedLabel.svelte';
 
   // One commit in the graph: its ref badges, subject and author / hash / date.
 
@@ -53,8 +51,6 @@
 
   const body = $derived(uiStore.showCommitBody && !commit.uncommitted ? bodyPreview(commit.body, uiStore.renderMarkdownInGraph) : []);
   const hidden = $derived(hiddenCommits(commit.hash));
-  const worktree = $derived(commit.uncommitted?.worktree);
-  const tip = $derived(worktree ? tildePath(worktree.path, uiStore.homeDir) : commit.hash === UNCOMMITTED_HASH ? t('graph.clickToOpenScm') : '');
 </script>
 
 <div
@@ -64,7 +60,6 @@
   onclick={(e) => clicks.row(commit, e)}
   ondblclick={() => clicks.rowDouble(commit)}
   oncontextmenu={(e) => onContextMenu(e, commit)}
-  use:tooltip={tip}
   role="row"
   aria-rowindex={index + 1}
   aria-selected={classes.selected}
@@ -82,11 +77,7 @@
     {/if}
     <CommitRefBadges {commit} {nodeColor} {localBranches} {remoteFilter} {tabStop} {clicks} {focus} {drag} />
     {#if commit.uncommitted}
-      {@const { staged, unstaged } = commit.uncommitted}
-      {#if worktree}<i class="codicon codicon-{worktreeIcon(worktree)} worktree-icon" role="img" aria-label={t('graph.otherWorktree', { name: worktree.name })}></i>{/if}
-      <span class="commit-subject truncate">
-        {#if worktree?.ambiguous}{`${worktree.name} · `}{/if}{t('graph.uncommitted', { staged, unstaged })}
-      </span>
+      <UncommittedLabel hash={commit.hash} changes={commit.uncommitted} />
     {:else}
       <span class="commit-subject truncate" use:tooltip={ifCut(commit.subject)}>{#if uiStore.renderMarkdownInGraph}<InlineMarkdown nodes={parseInlineMarkdown(commit.subject)} />{:else}<LinkifiedText text={commit.subject} />{/if}</span>
       {#if body.length > 0}<span class="commit-body truncate"><InlineMarkdown nodes={body} plain /></span>{/if}
@@ -179,7 +170,7 @@
     outline-offset: -1px;
   }
 
-  .commit-row.other-branch .commit-subject {
+  .commit-row.other-branch :global(.commit-subject) {
     opacity: 0.6;
   }
 
@@ -251,12 +242,6 @@
   .commit-row.unreachable .commit-body {
     opacity: 0.35;
     font-style: italic;
-  }
-
-  .worktree-icon {
-    flex-shrink: 0;
-    font-size: 1.6rem;
-    color: var(--text-secondary);
   }
 
   .commit-row.bisect-bad,

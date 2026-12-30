@@ -11,9 +11,9 @@ import { doubleClick, makeCommit, makeGraphData, renderCommitGraph } from './Com
 
 const ROW = worktreeRowHash('/home/me/repo-login');
 const worktree = (over: Partial<WorktreeRow> = {}): WorktreeRow =>
-  ({ path: '/home/me/repo-login', isMain: false, head: 'h2', name: 'feature/login', ambiguous: false, ...over });
+  ({ path: '/home/me/repo-login', isMain: false, head: 'h2', name: 'feature/login', ...over });
 const row = (over: Partial<WorktreeRow> = {}, unstaged = 2): Commit =>
-  ({ ...makeCommit(ROW, 'Uncommitted changes (3)'), uncommitted: { staged: 1, unstaged, worktree: worktree(over) } });
+  ({ ...makeCommit(ROW, 'Uncommitted changes (3)'), uncommitted: { staged: 1, unstaged, total: unstaged + 1, modified: unstaged, added: 1, deleted: 0, worktree: worktree(over) } });
 const posted = (type: string) => globalThis.__postedMessages.map(m => m.data as { type: string; payload?: unknown }).filter(m => m.type === type);
 
 async function renderGraph(over: Partial<WorktreeRow> = {}) {
@@ -32,17 +32,13 @@ beforeEach(() => {
 });
 
 describe('the row of another worktree', () => {
-  it('says what the open worktree\'s says, after an icon', async () => {
+  it('names its branch after the name of the row, with a house for the main one', async () => {
     const [, changes, commit] = await renderGraph();
-    expect(changes.querySelector('.commit-subject')!.textContent!.trim()).toBe('Uncommitted (1 staged, 2 unstaged)');
+    expect(changes.querySelector('.commit-subject')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Uncommitted Changes feature/login 3');
     expect(changes.querySelector('.codicon-worktree')!.getAttribute('aria-label')).toBe('Worktree feature/login');
     expect(commit.querySelector('.worktree-icon')).toBeNull();
-  });
-
-  it('names the worktree where its place does not tell which it is, and shows a house for the main one', async () => {
-    const [, changes] = await renderGraph({ ambiguous: true, isMain: true });
-    expect(changes.querySelector('.commit-subject')!.textContent!.trim()).toBe('feature/login · Uncommitted (1 staged, 2 unstaged)');
-    expect(changes.querySelector('.codicon-home')).not.toBeNull();
+    const [, main] = await renderGraph({ isMain: true });
+    expect(main.querySelector('.codicon-home')).not.toBeNull();
   });
 
   it('is selected with a click, and opens its worktree with a double click', async () => {

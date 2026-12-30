@@ -9,7 +9,7 @@ import { commit, deliverCommitDiff, deliverFileDiff } from './CommitDetails.help
 const ROW = worktreeRowHash('/wt');
 const row = () => commit({
   hash: ROW, subject: '', body: '', parents: [],
-  uncommitted: { staged: 0, unstaged: 2, worktree: { path: '/wt', isMain: false, head: 'c1', name: 'feature', ambiguous: false } },
+  uncommitted: { staged: 0, unstaged: 2, total: 2, modified: 2, added: 0, deleted: 0, worktree: { path: '/wt', isMain: false, head: 'c1', name: 'feature' } },
 });
 const diff = (text: string): DiffData => ({ file: 'a.ts', isBinary: false, isImage: false, hunks: [{ header: '@@ -1 +1 @@', oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [{ type: 'add', content: text, newLineNumber: 1 }] }] });
 const files = [{ path: 'a.ts', status: 'M' }, { path: 'b.ts', status: 'A' }];

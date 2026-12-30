@@ -38,8 +38,7 @@ export function swapUncommittedRow(
   const real = old ? commits.slice(1) : commits;
   if (old && row) {
     return old.subject === row.subject
-      && old.uncommitted?.staged === row.uncommitted?.staged
-      && old.uncommitted?.unstaged === row.uncommitted?.unstaged
+      && JSON.stringify(old.uncommitted) === JSON.stringify(row.uncommitted)
       ? { change: 'none' }
       : { change: 'row', commits: [row, ...real], row };
   }

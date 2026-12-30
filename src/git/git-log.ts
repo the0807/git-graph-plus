@@ -1,6 +1,7 @@
+import { changeCounts } from './change-counts';
 import { LOCAL_SOURCE } from './source-filter';
 import { GitError } from './git-error';
-import { parseLog, parseStatusPorcelainZ, splitStatus } from './git-parser';
+import { parseLog, parseStatusPorcelainZ, uncommittedFiles } from './git-parser';
 import { markUnreachable } from './reachability';
 import { UNCOMMITTED_HASH } from './uncommitted';
 import { isFullHash, isHashLike } from './commit-hash';
@@ -280,16 +281,15 @@ export class GitLog {
       // is rare and which we accept in exchange for accurate counts.
       const entries = parseStatusPorcelainZ(await this.git.exec(['status', '--porcelain', '-z', '-uall']));
       if (entries.length === 0) return null;
-      const lists = splitStatus(entries);
-      const staged = lists.staged.length, unstaged = lists.unstaged.length;
+      const counts = changeCounts(uncommittedFiles(entries));
       return {
         hash: UNCOMMITTED_HASH,
         abbreviatedHash: UNCOMMITTED_HASH,
         parents: [],
         refs: [],
-        subject: `Uncommitted changes (${entries.length})`,
+        subject: `Uncommitted changes (${counts.total})`,
         body: '',
-        uncommitted: { staged, unstaged },
+        uncommitted: counts,
         author: { name: '', email: '', date: '' },
         committer: { name: '', email: '', date: '' },
       };

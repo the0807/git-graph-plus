@@ -119,7 +119,9 @@ export const ko: Record<I18nKey, string> = {
   'createTag.createAndPush': '생성 및 Push',
 
   // Graph
-  'graph.uncommitted': 'Commit되지 않은 변경 (staged {staged}, unstaged {unstaged})',
+  'graph.uncommitted': 'Commit되지 않은 변경',
+  'graph.uncommittedCount': '변경된 파일 {total}개 (staged {staged}, unstaged {unstaged})',
+  'graph.changedFiles': '변경된 파일',
   'graph.otherWorktree': 'Worktree {name}',
   'graph.clickToOpenScm': '소스 제어 열기',
   'graph.openLink': '링크 열기',

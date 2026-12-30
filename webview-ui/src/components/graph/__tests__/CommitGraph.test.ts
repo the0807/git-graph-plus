@@ -48,15 +48,16 @@ describe('CommitGraph smoke', () => {
     expect(container.querySelector('.col-status')).toBeNull();
   });
 
-  it('labels the UNCOMMITTED row with its staged and unstaged counts', async () => {
+  it('labels the UNCOMMITTED row with the number of files, and says what it is made of', async () => {
     commitStore.setData(makeGraphData([
-      { ...makeCommit('UNCOMMITTED', 'Uncommitted changes'), uncommitted: { staged: 2, unstaged: 3 } },
+      { ...makeCommit('UNCOMMITTED', 'Uncommitted changes'), uncommitted: { staged: 2, unstaged: 3, total: 4, modified: 4, added: 0, deleted: 0 } },
       makeCommit('h1', 'first'),
     ]));
     const { container } = renderCommitGraph();
     await tick();
     const row = container.querySelectorAll<HTMLElement>('.commit-row')[0];
-    expect(row.textContent).toContain('Uncommitted (2 staged, 3 unstaged)');
+    expect(row.querySelector('.commit-subject')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Uncommitted Changes 4');
+    expect(row.querySelector('.count-pill')!.getAttribute('aria-label')).toBe('4 changed file(s) (2 staged, 3 unstaged)');
   });
 
   it('clicking the UNCOMMITTED row opens the SCM view and leaves the selected commit', async () => {

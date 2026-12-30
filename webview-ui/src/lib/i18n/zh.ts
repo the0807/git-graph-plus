@@ -119,7 +119,9 @@ export const zh: Record<I18nKey, string> = {
   'createTag.createAndPush': '创建并 push',
 
   // Graph
-  'graph.uncommitted': '未 commit（{staged} 个 staged，{unstaged} 个 unstaged）',
+  'graph.uncommitted': '未 commit 的更改',
+  'graph.uncommittedCount': '{total} 个已更改的文件（{staged} 个 staged，{unstaged} 个 unstaged）',
+  'graph.changedFiles': '已更改的文件',
   'graph.otherWorktree': 'Worktree {name}',
   'graph.clickToOpenScm': '打开源代码管理',
   'graph.openLink': '打开链接',

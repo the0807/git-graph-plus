@@ -37,6 +37,7 @@
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
   import PipelineHoverCard from '../pipelines/PipelineHoverCard.svelte';
   import BisectIndicator from './BisectIndicator.svelte';
+  import ChangesHoverCard from './ChangesHoverCard.svelte';
   import CommitRow from './CommitRow.svelte';
   import FoldButtons from './FoldButtons.svelte';
   import GraphLines from './GraphLines.svelte';
@@ -497,6 +498,7 @@
 </div>
 
 <PipelineHoverCard />
+<ChangesHoverCard />
 
 {#if bisect.bad}
   <BisectIndicator bad={bisect.bad} onCancel={() => { bisect.bad = null; }} />

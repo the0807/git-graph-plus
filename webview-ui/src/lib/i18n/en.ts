@@ -117,7 +117,9 @@ export const en = {
   'createTag.createAndPush': 'Create and Push',
 
   // Graph
-  'graph.uncommitted': 'Uncommitted ({staged} staged, {unstaged} unstaged)',
+  'graph.uncommitted': 'Uncommitted Changes',
+  'graph.uncommittedCount': '{total} changed file(s) ({staged} staged, {unstaged} unstaged)',
+  'graph.changedFiles': 'Changed files',
   'graph.otherWorktree': 'Worktree {name}',
   'graph.clickToOpenScm': 'Open Source Control',
   'graph.openLink': 'Open Link',
