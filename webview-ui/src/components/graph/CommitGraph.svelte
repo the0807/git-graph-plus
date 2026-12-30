@@ -202,9 +202,9 @@
   const pads = $derived(columnPads(statusWidth > 0));
 
   // Room for a usual first and last name, and no more, so that short names are
-  // near what follows; a long one is cut off, at
-  // the same length with and without the signature icons. Without them, the space
-  // after it is as wide as the one before a date.
+  // near what follows; a long one is cut off, at the same length with and without
+  // the signature icons. Without them, the space after it is about as wide as the
+  // one before a date.
   const hasSignatures = $derived(uiStore.showSignatureStatus && signatureStore.signed);
   const authorEnd = $derived(scaled(hasSignatures ? 4 : 14));
   const authorColWidth = $derived(pads.author + scaled(hasSignatures ? 121 : 100) + authorEnd);
@@ -672,7 +672,8 @@
   .commit-graph :global(.col-date) {
     width: var(--date-col-width, 150px);
     flex-shrink: 0;
-    padding: 0 1rem 0 0.4rem;
+    /* The longest date fills the column: this is what keeps it off the hash. */
+    padding: 0 1rem 0 1.2rem;
     font-size: var(--text-sm);
     white-space: nowrap;
     /* Right-aligned so locale/relative dates of varying length line up. */
