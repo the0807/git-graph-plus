@@ -201,9 +201,12 @@
 
   const pads = $derived(columnPads(statusWidth > 0));
 
-  // The signature icon and the gap before it get their own room: a name shows as
-  // much with it as without.
-  const authorColWidth = $derived(scaled(uiStore.showSignatureStatus && signatureStore.signed ? 110 : 93) + pads.author);
+  // Narrow, so that short names are near what follows; a long one is cut off, at
+  // the same length with and without the signature icons. Without them, the space
+  // after it is as wide as the one before a date.
+  const hasSignatures = $derived(uiStore.showSignatureStatus && signatureStore.signed);
+  const authorEnd = $derived(scaled(hasSignatures ? 4 : 14));
+  const authorColWidth = $derived(pads.author + scaled(hasSignatures ? 97 : 76) + authorEnd);
 
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message.
@@ -418,7 +421,7 @@
 
 <svelte:window onresize={scroll.handleResize} onkeydown={keyboard.onkeydown} />
 
-<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--author-col-width: {authorColWidth}px; --hash-col-width: {hashColWidth}px; --date-col-width: {dateColWidth}px; --message-pad: {pads.message}px; --author-pad: {pads.author}px;">
+<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--author-col-width: {authorColWidth}px; --author-end: {authorEnd}px; --hash-col-width: {hashColWidth}px; --date-col-width: {dateColWidth}px; --message-pad: {pads.message}px; --author-pad: {pads.author}px;">
   <div class="col-hash width-measure" aria-hidden="true" bind:this={hashMeasureEl}></div>
   <div class="col-date width-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if reloading}
@@ -658,7 +661,7 @@
   .commit-graph :global(.col-author) {
     width: var(--author-col-width);
     flex-shrink: 0;
-    padding: 0 0.4rem 0 var(--author-pad);
+    padding: 0 var(--author-end) 0 var(--author-pad);
     font-size: var(--text-sm);
     display: flex;
     align-items: center;

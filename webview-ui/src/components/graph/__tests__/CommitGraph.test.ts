@@ -393,7 +393,7 @@ describe('CommitGraph signature icon', () => {
     const without = width();
     signatureStore.receive({ h2: 'good' });
     await tick();
-    expect(width() - without).toBeCloseTo(17);
+    expect(width() - without).toBeCloseTo(11);
     signatureStore.clear();
     await tick();
     expect(width()).toBe(without);
