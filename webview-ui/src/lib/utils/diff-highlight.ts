@@ -92,20 +92,17 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
         { side: 'new', lang: newLang, text: diff.content.newText, wanted: newWanted },
       ];
       // In turns, so that the top of the diff has its colours on both sides first.
-      const soFar = new Map<string, ReadonlyMap<number, string>>();
-      const collect = () => soFar.forEach((lines, side) => lines.forEach((html, n) => map.set(`${side}:${n}`, html)));
+      const add = (side: string, lines: ReadonlyMap<number, string>) => lines.forEach((html, n) => map.set(`${side}:${n}`, html));
       const done = await Promise.all(sides.map(async ({ side, lang, text, wanted }) => {
         if (!lang) return true;
         const lines = await highlightFileLines(h, text, lang, theme, wanted, stale, some => {
-          soFar.set(side, some);
-          if (!due()) return;
-          collect();
-          o.onProgress?.(map);
+          add(side, some);
+          if (due()) o.onProgress?.(map);
         });
-        if (lines) soFar.set(side, lines);
+        // All of them: when a grammar gives up on the way, the first ones are plain too.
+        if (lines) add(side, lines);
         return lines !== null;
       }));
-      collect();
       return done.every(Boolean) ? map : null;
     }
   }

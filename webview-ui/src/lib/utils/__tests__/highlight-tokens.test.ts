@@ -80,6 +80,19 @@ describe('highlightFileLines', () => {
     expect(got!.get(101)).toBe(expected(99).replace('/* a comment', 'the chunk boundary */'));
   });
 
+  it('hands over each line once as it goes, and all of them in the end', async () => {
+    const h = await getHighlighter();
+    await ensureLanguage(h, 'typescript');
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 60));
+    const slices: number[][] = [];
+    const all = await highlightFileLines(h, source, 'typescript', 'dark-plus', new Set([1, 2, 30, 50, 99]), () => false,
+      lines => { slices.push([...lines.keys()]); });
+    // By 20 lines; the last ones are in the result only.
+    expect(slices).toEqual([[1, 2], [30], [50], []]);
+    expect([...all!.keys()]).toEqual([1, 2, 30, 50, 99]);
+  });
+
   it('keeps colouring Markdown after an HTML block, which ends at an empty line', async () => {
     const h = await getHighlighter();
     // As the editor's grammars do: HTML inside Markdown is known.

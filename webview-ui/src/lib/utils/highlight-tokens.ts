@@ -95,8 +95,8 @@ function forGrammar(lines: string[]): string {
  * so multi-line constructs (block comments, template strings) colour right,
  * but stops after the last wanted line, and works in chunks carrying the
  * grammar state across them, yielding between time slices so a large file
- * never freezes the webview. `onSlice` gets the lines done so far before each
- * yield. Resolves null once `isCancelled()` is true.
+ * never freezes the webview. `onSlice` gets the lines done since the last time
+ * before each yield. Resolves null once `isCancelled()` is true.
  */
 export async function highlightFileLines(
   h: HighlighterCore,
@@ -120,6 +120,7 @@ export async function highlightFileLines(
   };
   if (!lang || !h.getLoadedLanguages().includes(lang as never)) return plain();
   let state: GrammarState | undefined;
+  let fresh = new Map<number, string>();
   let sliceStart = performance.now();
   for (let start = 0; start < last; start += FILE_CHUNK_LINES) {
     if (isCancelled()) return null;
@@ -138,10 +139,14 @@ export async function highlightFileLines(
     }
     state = result.grammarState;
     for (let i = start; i < end; i++) {
-      if (wanted.has(i + 1)) out.set(i + 1, lines[i] && tokensToHtml(result.tokens[i - start], lines[i]));
+      if (!wanted.has(i + 1)) continue;
+      const html = lines[i] && tokensToHtml(result.tokens[i - start], lines[i]);
+      out.set(i + 1, html);
+      fresh.set(i + 1, html);
     }
     if (end < last && performance.now() - sliceStart > FILE_SLICE_MS) {
-      onSlice?.(out);
+      onSlice?.(fresh);
+      fresh = new Map();
       await yieldToEventLoop();
       sliceStart = performance.now();
     }
