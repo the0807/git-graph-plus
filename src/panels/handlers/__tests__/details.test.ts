@@ -25,7 +25,29 @@ describe('details handlers', () => {
     await send({ type: 'getCommitDiff', payload: { hash: 'new' } });
     releaseFirst([{ path: 'a.ts' }]);
     await first;
-    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: 'new', files: [{ path: 'b.ts' }] } }]);
+    expect(h.posted.filter(m => m.type === 'commitDiffData')).toEqual([{ type: 'commitDiffData', payload: { hash: 'new', files: [{ path: 'b.ts' }] } }]);
+  });
+
+  it('follows a file list with its line counts, but not one that was left meanwhile', async () => {
+    const git = h.gitProxy as Record<string, Mock>;
+    const lines = [{ path: 'a.ts', added: 2, deleted: 1 }];
+    let release!: (v: unknown) => void;
+    git.showCommitFiles.mockResolvedValue([{ path: 'a.ts', status: 'M' }]);
+    git.commitLines.mockImplementationOnce(() => new Promise(r => { release = r; })).mockResolvedValueOnce(lines);
+    const first = send({ type: 'getCommitDiff', payload: { hash: 'old' } });
+    await vi.waitFor(() => expect(git.commitLines).toHaveBeenCalledWith('old'));
+    await send({ type: 'getCommitDiff', payload: { hash: 'new' } });
+    release([{ path: 'a.ts', added: 9, deleted: 9 }]);
+    await first;
+    expect(h.posted.filter(m => m.type === 'fileLinesData')).toEqual([{ type: 'fileLinesData', payload: { hash: 'new', lines } }]);
+  });
+
+  it('shows the files also when their lines cannot be counted', async () => {
+    const git = h.gitProxy as Record<string, Mock>;
+    git.diffFiles.mockResolvedValueOnce([{ path: 'a.ts', status: 'M' }]);
+    git.comparedLines.mockRejectedValueOnce(new Error('too large'));
+    await send({ type: 'compareCommits', payload: { ref1: 'a', ref2: 'b' } });
+    expect(h.posted.map(m => m.type)).toEqual(['commitDiffData']);
   });
 
   it('getUncommittedDiff drops an answer that arrives after a newer one', async () => {
@@ -67,7 +89,7 @@ describe('details handlers', () => {
     await send({ type: 'compareCommits', payload: { ref1: 'c', ref2: 'd' } });
     releaseFirst([{ path: 'ab.ts' }]);
     await first;
-    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
+    expect(h.posted.filter(m => m.type === 'commitDiffData')).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
   });
 
   it('a multi-commit file list is dropped once a compare supersedes it', async () => {
@@ -79,7 +101,7 @@ describe('details handlers', () => {
     await send({ type: 'compareToWorking', payload: { hash: 'c' } });
     releaseFirst([{ path: 'm.ts', status: 'M', commits: [{ commit: 'x' }] }]);
     await first;
-    expect(h.posted).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
+    expect(h.posted.filter(m => m.type === 'commitDiffData')).toEqual([{ type: 'commitDiffData', payload: { hash: '', files: [{ path: 'cd.ts' }] } }]);
   });
 
   it('getMultiCommitFileSections echoes the file and commits it answered for', async () => {

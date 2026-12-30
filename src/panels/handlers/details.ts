@@ -4,7 +4,9 @@ import { currentRepoHost } from '../../git/current-host';
 import { MAX_IMAGE_BYTES } from '../../git/git-objects';
 import { imageMimeType } from '../../git/image-types';
 import { diffForFile, renamePaths } from '../../git/git-diff';
+import type { FileLines } from '../../git/types';
 import { errorMessageOf } from '../../utils/error-message';
+import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
 import type { MessageHandlers } from './context';
 import { stashRef } from '../../git/ref-names';
@@ -25,6 +27,17 @@ async function orElse<T>(read: Promise<T>, onFail: () => void): Promise<T> {
   }
 }
 
+/** Follow a file list with the lines its files gained and lost, unless another
+ *  list was asked for meanwhile. The list is of use without them. */
+async function postLines(ctx: PanelContext, ticket: number, hash: string, read: () => Promise<FileLines[]>): Promise<void> {
+  try {
+    const lines = await read();
+    if (ctx.sequences.commitFiles.isCurrent(ticket)) ctx.post({ type: 'fileLinesData', payload: { hash, lines } });
+  } catch (err) {
+    logWarning('counting the changed lines failed', err);
+  }
+}
+
 /** Where the files of `row` are: another worktree, or the open one without a row. */
 const placeOf = (ctx: PanelContext, row: string | undefined): EditorHost =>
   row !== undefined && isWorktreeRow(row) ? ctx.worktreeChanges.place(row) : ctx;
@@ -36,14 +49,14 @@ export const detailsHandlers = {
     const ticket = ctx.sequences.commitFiles.issue();
     const { hash } = message.payload;
     ctx.worktreeChanges.onViewed(hash);
-    const commitFiles = isWorktreeRow(hash)
-      ? (await ctx.worktreeChanges.place(hash).gitService.uncommittedChanges()).files
-      : await ctx.gitService.showCommitFiles(hash);
+    const worktree = isWorktreeRow(hash) ? ctx.worktreeChanges.place(hash).gitService : null;
+    const commitFiles = worktree ? (await worktree.uncommittedChanges()).files : await ctx.gitService.showCommitFiles(hash);
     if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({
       type: 'commitDiffData',
       payload: { hash, files: commitFiles },
     });
+    await postLines(ctx, ticket, hash, () => (worktree ? worktree.uncommittedLines() : ctx.gitService.commitLines(hash)));
   },
 
   getGrammar: async (ctx, message) => {
@@ -70,6 +83,7 @@ export const detailsHandlers = {
     const files = await ctx.gitService.multiCommitFiles(message.payload.hashes);
     if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({ type: 'multiCommitFilesData', payload: { files } });
+    await postLines(ctx, ticket, '', () => ctx.gitService.multiCommitLines(message.payload.hashes));
   },
 
   getMultiCommitFileSections: async (ctx, message) => {
@@ -229,6 +243,7 @@ export const detailsHandlers = {
     const workingFiles = await ctx.gitService.diffFiles(message.payload.hash);
     if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({ type: 'commitDiffData', payload: { hash: '', files: workingFiles } });
+    await postLines(ctx, ticket, '', () => ctx.gitService.comparedLines(message.payload.hash));
   },
 
   compareCommits: async (ctx, message) => {
@@ -236,6 +251,7 @@ export const detailsHandlers = {
     const compareFiles = await ctx.gitService.diffFiles(message.payload.ref1, message.payload.ref2);
     if (!ctx.sequences.commitFiles.isCurrent(ticket)) return;
     ctx.post({ type: 'commitDiffData', payload: { hash: '', files: compareFiles } });
+    await postLines(ctx, ticket, '', () => ctx.gitService.comparedLines(message.payload.ref1, message.payload.ref2));
   },
 
   getCompareFileDiff: async (ctx, message) => {

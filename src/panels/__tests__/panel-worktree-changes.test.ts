@@ -7,7 +7,7 @@ vi.mock('vscode', () => ({
 }));
 
 import type { GitService } from '../../git/git-service';
-import type { Commit, UncommittedChanges, WorktreeInfo } from '../../git/types';
+import type { Commit, FileLines, UncommittedChanges, WorktreeInfo } from '../../git/types';
 import { worktreeRowHash } from '../../git/uncommitted';
 import { LOOK_MS, PanelWorktreeChanges, type WorktreeChangesHost } from '../panel-worktree-changes';
 
@@ -20,6 +20,7 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
 describe('PanelWorktreeChanges', () => {
   let shown: string[][];
   let read: ReturnType<typeof vi.fn<(path: string) => Promise<UncommittedChanges>>>;
+  let count: ReturnType<typeof vi.fn<(path: string) => Promise<FileLines[]>>>;
   let panel: { visible: boolean };
   let post: ReturnType<typeof vi.fn>;
   let changes: PanelWorktreeChanges;
@@ -32,6 +33,7 @@ describe('PanelWorktreeChanges', () => {
     for (const key of Object.keys(config)) delete config[key];
     shown = []; set = [];
     read = vi.fn(async () => edited());
+    count = vi.fn(async () => []);
     panel = { visible: true };
     post = vi.fn();
     realPath = async path => path;
@@ -39,7 +41,7 @@ describe('PanelWorktreeChanges', () => {
       gitService: { rootPath: '/repo', repoHost: { realPath: (p: string) => realPath(p) } } as unknown as GitService,
       panel,
       graph: { setWorktreeRows: rows => { set.push(names(rows)); }, showWorktreeRows: rows => { shown.push(names(rows)); } },
-      createGitService: path => ({ uncommittedChanges: () => read(path) }) as unknown as GitService,
+      createGitService: path => ({ uncommittedChanges: () => read(path), uncommittedLines: () => count(path) }) as unknown as GitService,
       abbrev: async ref => ref,
       post,
     } satisfies WorktreeChangesHost);
@@ -136,15 +138,35 @@ describe('PanelWorktreeChanges', () => {
     expect(shown).toEqual([['/a@c1:1']]);
   });
 
-  it('sends the files of the row in the details panel at each look', async () => {
+  it('sends the files of the row in the details panel at each look, then their lines', async () => {
     await changes.onWorktrees([main, worktree('/a')]);
     await flush();
     changes.onViewed(worktreeRowHash('/a'));
     await vi.advanceTimersByTimeAsync(LOOK_MS);
-    expect(post).toHaveBeenCalledExactlyOnceWith({ type: 'commitDiffData', payload: { hash: worktreeRowHash('/a'), files: edited().files } });
+    const hash = worktreeRowHash('/a');
+    expect(post.mock.calls).toEqual([
+      [{ type: 'commitDiffData', payload: { hash, files: edited().files } }],
+      [{ type: 'fileLinesData', payload: { hash, lines: [] } }],
+    ]);
     changes.onViewed('abc');
     await vi.advanceTimersByTimeAsync(LOOK_MS);
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on looking when the lines cannot be counted, and drops those of a row left meanwhile', async () => {
+    await changes.onWorktrees([main, worktree('/a')]);
+    await flush();
+    changes.onViewed(worktreeRowHash('/a'));
+    count.mockRejectedValueOnce(new Error('no'));
+    await vi.advanceTimersByTimeAsync(LOOK_MS);
+    let release!: (lines: FileLines[]) => void;
+    count.mockImplementationOnce(() => new Promise(r => { release = r; }));
+    await vi.advanceTimersByTimeAsync(LOOK_MS);
+    expect(count).toHaveBeenCalledTimes(2);
+    changes.onViewed('abc');
+    release([]);
+    await flush();
+    expect(post.mock.calls.map(([m]) => m.type)).toEqual(['commitDiffData', 'commitDiffData']);
   });
 
   it('gives a place only for a worktree git listed', async () => {

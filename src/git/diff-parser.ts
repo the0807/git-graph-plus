@@ -1,5 +1,5 @@
 import { isImagePath } from './image-types';
-import type { ChangedFile, DiffData, DiffHunk } from './types';
+import type { ChangedFile, DiffData, DiffHunk, FileLines } from './types';
 
 /**
  * Parse `git diff --name-status -z`: renames and copies expose the new path
@@ -24,6 +24,22 @@ export function parseNameStatus(raw: string): ChangedFile[] {
     }
   }
   return out.filter(f => f.path !== '');
+}
+
+/** Parse `git diff --numstat -z`; a renamed file by its new path, and a binary
+ *  one, which has no lines, left out. */
+export function parseNumstat(raw: string): FileLines[] {
+  const tokens = raw.split('\0');
+  const out: FileLines[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const [, added, deleted, name] = /^\s*(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(tokens[i]) ?? [];
+    if (name === undefined) continue;
+    // Renames/copies: `<added>\t<deleted>\t\0<old>\0<new>`.
+    if (name === '') i += 2;
+    const path = name || tokens[i];
+    if (path && added !== '-') out.push({ path, added: Number(added), deleted: Number(deleted) });
+  }
+  return out;
 }
 
 /** The union of several file lists; of a file in more than one, the entry that

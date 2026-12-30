@@ -51,6 +51,7 @@ export type {
   CommitRangeEnd,
   ReflogEntry,
   ChangedFile,
+  FileLines,
   MultiCommitFile,
   LfsFile,
   LfsLock,

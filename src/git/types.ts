@@ -50,6 +50,15 @@ export interface ChangedFile {
   staged?: boolean;
 }
 
+/** How many lines a changed file gained and lost. A binary file has none. */
+export interface FileLines {
+  path: string;
+  /** Set only on uncommitted changes. */
+  staged?: boolean;
+  added: number;
+  deleted: number;
+}
+
 /** One changed file of a multi-commit selection, with the selected commits
  *  that changed it (newest first) and the path it had in each of them. */
 export interface MultiCommitFile extends ChangedFile {
@@ -461,6 +470,8 @@ export interface SavedUiPrefs {
   hidePipelineRequests: boolean;
   /** A graph wider than its view moves sideways with a scroll, to keep the messages in view. */
   followMessages: boolean;
+  /** The lines each file gained and lost, in the lists of changed files. */
+  showFileLines: boolean;
 }
 
 /** Line style used when drawing the commit graph (`gitGraphPlus.graphStyle`). */

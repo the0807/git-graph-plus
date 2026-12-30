@@ -7,14 +7,16 @@
   import { modalStore } from '../../lib/stores/modals.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
-  import type { ChangedFile } from '../../lib/types';
+  import type { ChangedFile, FileLines } from '../../lib/types';
   import type { CommitChanges } from '../../lib/utils/commit-changes.svelte';
   import type { CommitFileSelection } from '../../lib/utils/commit-file-selection.svelte';
   import type { FileTreeState } from '../../lib/utils/file-tree-state.svelte';
   import { folderKeysAbove, folderToToggle, type FileTreeNode } from '../../lib/utils/fileTree';
+  import { lineCountsText } from '../../lib/utils/line-counts';
   import { afterTick } from '../../lib/utils/surface';
   import { isTypingInField } from '../../lib/utils/typing-target';
   import FileIcon from '../common/FileIcon.svelte';
+  import LineCounts from '../common/LineCounts.svelte';
   import { rem } from '../../lib/ui-scale.svelte';
 
   // The changed files in the details panel, as a tree or a flat list.
@@ -42,6 +44,7 @@
 
   let { changes, files, trees, selection, width, combined, canSelectFolders, menuRow, onOpenDiff, onSortMenu, onFileMenu, onFolderMenu }: Props = $props();
 
+  const linesTip = $derived(uiPrefs.showFileLines ? t('details.hideFileLines') : t('details.showFileLines'));
   const isList = $derived(uiPrefs.fileViewMode === 'list');
 
   // Parent folder of the selected file: its children's guide at that level is
@@ -70,6 +73,10 @@
     if ((e.ctrlKey || e.metaKey) && canSelectFolders) selection.toggleFolder(node);
     else toggleFolder(tree, node.path);
   }
+
+  /** What the letter stands for, and the lines while the row doesn't show them. */
+  const statusTip = (status: string, lines: FileLines | undefined): string =>
+    lines && !uiPrefs.showFileLines && lines.added + lines.deleted > 0 ? `${statusLabel(status)}\n${lineCountsText(lines)}` : statusLabel(status);
 
   /** What a click does, below the whole path of a file whose name is cut. */
   const rowTip = (path: string) => (row: HTMLElement): string => {
@@ -142,12 +149,24 @@
 
 <div class="files-panel" style="width: {rem(width)}">
   <div class="files-header">
-    <span class="files-header-label">{t('details.files')}{#if combined && files}<span class="tab-count count-pill motion-content">{files.length}</span>{/if}</span>
+    <span class="files-header-label">{t('details.files')}{#if combined && files}<span class="tab-count count-pill motion-content">{files.length}</span>{/if}
+      {#if changes.totalLines}<LineCounts {...changes.totalLines} />{/if}
+    </span>
     {#if changes.outdated}
       <button class="update-btn motion-content" aria-label={t('details.changedRefresh')} use:tooltip={updateTip} onclick={() => changes.showUpdate()}>
         <i class="codicon codicon-refresh" aria-hidden="true"></i><span class="update-label">{t('details.changedRefresh')}</span>
       </button>
     {/if}
+    <button
+      class="files-header-btn files-lines-btn icon-btn"
+      class:active={uiPrefs.showFileLines}
+      aria-pressed={uiPrefs.showFileLines}
+      aria-label={linesTip}
+      use:tooltip={linesTip}
+      onclick={() => uiPrefs.setShowFileLines(!uiPrefs.showFileLines)}
+    >
+      <i class="codicon codicon-diff-single"></i>
+    </button>
     {#if isList}
       <button
         class="files-header-btn files-sort-btn icon-btn"
@@ -188,6 +207,7 @@
     {/snippet}
     {#snippet commitFileRow(tree: FileTreeState, node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
       {@const key = tree.prefix + node.path}
+      {@const lines = changes.linesOf(key)}
       <button
         class="file-item"
         data-file-key={key}
@@ -212,8 +232,9 @@
             LFS
           </span>
         {/if}
+        {#if lines && uiPrefs.showFileLines}<span class="file-lines"><LineCounts added={lines.added} deleted={lines.deleted} plain /></span>{/if}
         {#if node.status}
-          <span class="file-status" style="--status-color: {statusColor(node.status)}" use:tooltip={statusLabel(node.status)}>{node.status}</span>
+          <span class="file-status" style="--status-color: {statusColor(node.status)}" use:tooltip={statusTip(node.status, lines)}>{node.status}</span>
         {/if}
       </button>
     {/snippet}
@@ -293,7 +314,17 @@
   }
 
   .files-header-label {
+    display: flex;
+    /* One line high: what has no room goes to the next, out of sight. */
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.8rem;
     flex: 1;
+    min-width: 0;
+    height: 2rem;
+    line-height: 2rem;
+    overflow: hidden;
+    white-space: nowrap;
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-secondary);
@@ -473,6 +504,17 @@
     flex-shrink: 0;
   }
 
+  .file-lines {
+    display: flex;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .lfs-badge + .file-lines,
+  .file-lines + .file-status {
+    margin-left: 0;
+  }
+
   .lfs-badge + .file-status {
     margin-left: 0.6rem;
   }
@@ -486,10 +528,6 @@
     font-size: 1em;
   }
 
-  .files-header-label .tab-count {
-    margin-left: 0.5rem;
-  }
-
-  /* The selection's color may be their own. */
-  .file-item.selected :is(.file-status, .lfs-badge) { color: inherit; }
+  /* The selection's color may be its own. */
+  .file-item.selected .lfs-badge { color: inherit; }
 </style>

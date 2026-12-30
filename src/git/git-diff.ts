@@ -1,6 +1,7 @@
 import { DiffContent, type FileContentSource } from './diff-content';
 import { mergeNameStatus, parseDiff, parseNameStatus } from './diff-parser';
 import { GitError } from './git-error';
+import { LineCounts } from './line-counts';
 import { MultiCommitDiff } from './multi-commit-diff';
 import { buildReversePatch } from './patch-builder';
 import { literalPaths } from './pathspec';
@@ -81,10 +82,12 @@ export class GitDiff {
   private readonly content: DiffContent;
   /** The same for a selection of several commits. */
   readonly multi: MultiCommitDiff;
+  readonly lines: LineCounts;
 
   constructor(private readonly git: DiffGitHost) {
     this.content = new DiffContent(git);
-    this.multi = new MultiCommitDiff(git, this, this.content);
+    this.lines = new LineCounts(git, this);
+    this.multi = new MultiCommitDiff(git, this, this.content, this.lines);
   }
 
   /** Diff between two refs; `paths` narrows it to those files (pass a

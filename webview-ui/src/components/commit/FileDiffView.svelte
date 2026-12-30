@@ -13,7 +13,9 @@
   import { BlocksInView } from '../../lib/utils/blocks-in-view.svelte';
   import { DiffLineSelection } from '../../lib/utils/diff-line-selection.svelte';
   import { DiffRendering } from '../../lib/utils/diff-rendering.svelte';
+  import { linesOfDiff } from '../../lib/utils/line-counts';
   import ImageDiff from '../common/ImageDiff.svelte';
+  import LineCounts from '../common/LineCounts.svelte';
   import DiffInline from './DiffInline.svelte';
   import type { DiffLineHost } from './DiffLine.svelte';
   import DiffSideBySide from './DiffSideBySide.svelte';
@@ -64,6 +66,8 @@
     void diff;
     selection.clear();
   });
+
+  const lines = $derived(linesOfDiff(diff));
 
   // Bound to the persisted pref so the choice sticks across files and sessions.
   const diffMode = $derived(uiPrefs.diffMode);
@@ -132,6 +136,7 @@
           <span class="diff-dir">{diff.file.substring(0, diff.file.lastIndexOf('/') + 1)}</span>
         {/if}
         <span class="diff-base">{diff.file.split('/').pop()}</span>
+        <span class="diff-lines"><LineCounts {...lines} /></span>
       </span>
       <!-- An image has ways of its own to be compared (ImageDiff). -->
       {#if !diff.isBinary && diff.hunks.length > 0}
@@ -237,6 +242,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-weight: 600;
+  }
+
+  .diff-lines {
+    flex-shrink: 0;
+    margin-left: 0.8rem;
   }
 
   .diff-empty {

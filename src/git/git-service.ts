@@ -40,6 +40,7 @@ import type { FlowStatus, CommitSignature, SignatureStatus, UserDetails, UserCon
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
+import type { LineCounts } from './line-counts';
 import type { MultiCommitDiff } from './multi-commit-diff';
 import { aggregateStats, periodArgs, type RepoStats, type StatsPeriod } from './git-stats';
 
@@ -361,10 +362,14 @@ export class GitService {
   diffCommits(...args: Parameters<GitDiff['diffCommits']>): ReturnType<GitDiff['diffCommits']> { return this.diffs.diffCommits(...args); }
   diffFiles(...args: Parameters<GitDiff['diffFiles']>): ReturnType<GitDiff['diffFiles']> { return this.diffs.diffFiles(...args); }
   showCommitFiles(...args: Parameters<GitDiff['showCommitFiles']>): ReturnType<GitDiff['showCommitFiles']> { return this.diffs.showCommitFiles(...args); }
+  commitLines(...args: Parameters<LineCounts['commitLines']>): ReturnType<LineCounts['commitLines']> { return this.diffs.lines.commitLines(...args); }
+  comparedLines(...args: Parameters<LineCounts['comparedLines']>): ReturnType<LineCounts['comparedLines']> { return this.diffs.lines.comparedLines(...args); }
+  uncommittedLines(...args: Parameters<LineCounts['uncommittedLines']>): ReturnType<LineCounts['uncommittedLines']> { return this.diffs.lines.uncommittedLines(...args); }
   getStashDiffEntries(...args: Parameters<GitDiff['getStashDiffEntries']>): ReturnType<GitDiff['getStashDiffEntries']> { return this.diffs.getStashDiffEntries(...args); }
   showCommitDiff(...args: Parameters<GitDiff['showCommitDiff']>): ReturnType<GitDiff['showCommitDiff']> { return this.diffs.showCommitDiff(...args); }
   reverseCommitChanges(...args: Parameters<GitDiff['reverseCommitChanges']>): ReturnType<GitDiff['reverseCommitChanges']> { return this.diffs.reverseCommitChanges(...args); }
   multiCommitFiles(...args: Parameters<MultiCommitDiff['multiCommitFiles']>): ReturnType<MultiCommitDiff['multiCommitFiles']> { return this.diffs.multi.multiCommitFiles(...args); }
+  multiCommitLines(...args: Parameters<MultiCommitDiff['multiCommitLines']>): ReturnType<MultiCommitDiff['multiCommitLines']> { return this.diffs.multi.multiCommitLines(...args); }
   multiCommitFileSections(...args: Parameters<MultiCommitDiff['multiCommitFileSections']>): ReturnType<MultiCommitDiff['multiCommitFileSections']> { return this.diffs.multi.multiCommitFileSections(...args); }
   diffCommitToWorking(...args: Parameters<GitDiff['diffCommitToWorking']>): ReturnType<GitDiff['diffCommitToWorking']> { return this.diffs.diffCommitToWorking(...args); }
   uncommittedFileDiff(...args: Parameters<GitDiff['uncommittedFileDiff']>): ReturnType<GitDiff['uncommittedFileDiff']> { return this.diffs.uncommittedFileDiff(...args); }

@@ -4,7 +4,7 @@ import type { PanelContext } from './handlers';
 /** What describes the repository on screen: from one the panel has left, it
  *  would show there as the new one's. */
 const DESCRIBES_REPO: ReadonlySet<ExtensionMessage['type']> = new Set<ExtensionMessage['type']>([
-  'commitDiffData', 'fileDiffData', 'uncommittedDiffData', 'multiCommitFilesData', 'multiCommitFileSectionsData',
+  'commitDiffData', 'fileDiffData', 'fileLinesData', 'uncommittedDiffData', 'multiCommitFilesData', 'multiCommitFileSectionsData',
   'commitSignatureData', 'signatureStatuses', 'imageData', 'tagDetailsData', 'commitData', 'flowStatus', 'flowBranches',
   'defaultBranch', 'conflictData', 'operationPaused', 'showModal',
 ]);

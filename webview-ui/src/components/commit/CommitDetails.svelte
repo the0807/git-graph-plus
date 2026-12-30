@@ -353,7 +353,7 @@
   {:else if activeTab === 'commit' && commit && !worktree}
     {@const c = commit}
     <div class="commit-tab-content motion-content">
-      <CommitInfo commit={c} signature={changes.signature} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
+      <CommitInfo commit={c} signature={changes.signature} changed={{ files: listed.current?.length ?? null, lines: changes.totalLines }} bind:messageOverride onParentEnter={preview.enter} onParentLeave={preview.leave} />
     </div>
 
   <!-- Changes tab -->

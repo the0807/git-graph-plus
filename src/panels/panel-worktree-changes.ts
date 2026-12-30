@@ -184,7 +184,7 @@ export class PanelWorktreeChanges {
         return read.changes ? [{ worktree, changes: read.changes }] : [];
       });
       this.host.graph.showWorktreeRows(this.rows(state));
-      this.updateDetails(state);
+      await this.updateDetails(state);
     } finally {
       this.looking = false;
       if (this.lookAgain) this.look();
@@ -207,9 +207,18 @@ export class PanelWorktreeChanges {
 
   /** The files in the details panel, also when the row says the same: a file
    *  that was changed already may have changed again. */
-  private updateDetails(state: RepoState): void {
-    const viewed = state.changes.find(({ worktree }) => worktreeRowHash(worktree.path) === state.viewed);
-    if (viewed) this.host.post({ type: 'commitDiffData', payload: { hash: state.viewed!, files: viewed.changes.files } });
+  private async updateDetails(state: RepoState): Promise<void> {
+    const hash = state.viewed;
+    const viewed = state.changes.find(({ worktree }) => worktreeRowHash(worktree.path) === hash);
+    if (!viewed || hash === null) return;
+    this.host.post({ type: 'commitDiffData', payload: { hash, files: viewed.changes.files } });
+    try {
+      const lines = await this.serviceOf(state, viewed.worktree.path).uncommittedLines();
+      if (state === this.state && state.viewed === hash) this.host.post({ type: 'fileLinesData', payload: { hash, lines } });
+    } catch (err) {
+      // The counts shown stay; the next look reads them again.
+      logWarning(`counting the changed lines in ${viewed.worktree.path} failed`, err);
+    }
   }
 
   private schedule(tookMs: number): void {

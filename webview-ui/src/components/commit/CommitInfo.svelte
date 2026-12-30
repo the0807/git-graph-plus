@@ -8,11 +8,13 @@
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { fmtCount } from '../../lib/utils/format-count';
   import { signerDisplay } from '../../lib/signer-display';
   import { showInGraph } from '../../lib/show-in-graph';
   import { requestOf, wantRequest } from '../../lib/branch-request';
   import { detailRefBadges, refKey } from '../../lib/ref-badge';
   import { tooltip } from '../../lib/actions/tooltip';
+  import LineCounts from '../common/LineCounts.svelte';
   import RefBadge from '../common/RefBadge.svelte';
   import CommitMessage, { type MessageOverride } from './CommitMessage.svelte';
   import CommitPerson from './CommitPerson.svelte';
@@ -20,13 +22,15 @@
   interface Props {
     commit: Commit;
     signature: CommitSignature | null;
+    /** The files changed and their lines, each null while it is read; left out where the files stand beside this. */
+    changed?: { files: number | null; lines: { added: number; deleted: number } | null };
     /** Owned by the details panel, so the choice survives a tab switch. */
     messageOverride: MessageOverride | null;
     onParentEnter: (e: Event, hash: string) => void;
     onParentLeave: () => void;
   }
 
-  let { commit, signature, messageOverride = $bindable(), onParentEnter, onParentLeave }: Props = $props();
+  let { commit, signature, changed, messageOverride = $bindable(), onParentEnter, onParentLeave }: Props = $props();
 
   const vscode = getVsCodeApi();
   const shownRefs = $derived(detailRefBadges(
@@ -124,6 +128,16 @@
         </span>
       </div>
     {/if}
+    {#if changed}
+      <!-- There from the start, so that the message stays where it is as the numbers come. -->
+      <div class="meta-row changed-row">
+        <span class="meta-label">{t('details.changes')}</span>
+        <span class="meta-value">
+          {#if changed.files !== null}{t('details.fileCount', { count: fmtCount(changed.files) })}{:else}&nbsp;{/if}
+          {#if changed.lines}<LineCounts {...changed.lines} />{/if}
+        </span>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -185,6 +199,8 @@
     font-size: var(--text-sm);
     color: var(--text-secondary);
   }
+
+  .changed-row .meta-value { gap: 0.8rem; }
 
   .copy-btns {
     display: inline-flex;

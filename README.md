@@ -51,7 +51,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Reflog Commits**      | Optionally show reflog-only commits (e.g. pre-rebase originals) in the graph, drawn with gray lines and dashed nodes |
 | **Commit Ordering**     | Topological ordering like Fork for clear branch history                                                               |
 | **Four Views**          | **Graph** for visual history, **Pipelines** for CI, **Reflog** for git reference log history, **Statistics** for analytics |
-| **Commit Details**      | Click any commit to view metadata, signature, changed files, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
+| **Commit Details**      | Click any commit to view metadata, signature, changed files, lines added and deleted, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too |
 | **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from the remote, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
@@ -135,7 +135,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 | Feature                 | Description                                                                              |
 | ----------------------- | ---------------------------------------------------------------------------------------- |
-| **File Tree**           | Tree (with compact folders) or flat list of changed files with file icons, theme-colored status badges (Added, Modified, Deleted, Renamed, Copied), sorting by path/name/status, and arrow-key navigation |
+| **File Tree**           | Tree (with compact folders) or flat list of changed files with file icons, theme-colored status badges (Added, Modified, Deleted, Renamed, Copied), sorting by path/name/status, lines added and deleted per file (off by default), and arrow-key navigation |
 | **Syntax Highlighting** | Powered by Shiki using your active VS Code color theme (colors, bold, italic and underline) and installed language grammars, in inline or side-by-side mode; changed characters within modified lines are highlighted |
 | **Image Diff**          | Side-by-side, swipe, and onion-skin comparison for image changes                         |
 | **Patch Export**        | Save any commit, or selected files/folders of it, as a `.patch` file                     |

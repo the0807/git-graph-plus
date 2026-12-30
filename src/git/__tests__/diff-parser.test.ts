@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDiff, parseNameStatus } from '../diff-parser';
+import { parseDiff, parseNameStatus, parseNumstat } from '../diff-parser';
 
 describe('parseDiff', () => {
   it('gives nothing for empty output', () => {
@@ -212,5 +212,14 @@ describe('parseNameStatus', () => {
       { path: 'say "hi".txt', status: 'M' },
       { path: 'a\\b\tc.txt', status: 'A' },
     ]);
+  });
+});
+
+describe('parseNumstat', () => {
+  it('names a renamed file by its new path, and leaves out a binary one', () => {
+    expect(parseNumstat('3\t1\ta\tb.txt\x000\t2\t\x00old.txt\x00new.txt\x00-\t-\tpic.png\x001\t0\tz\x00')).toEqual([
+      { path: 'a\tb.txt', added: 3, deleted: 1 }, { path: 'new.txt', added: 0, deleted: 2 }, { path: 'z', added: 1, deleted: 0 },
+    ]);
+    expect(parseNumstat('')).toEqual([]);
   });
 });

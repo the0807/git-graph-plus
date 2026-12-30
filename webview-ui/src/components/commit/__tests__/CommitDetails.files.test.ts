@@ -7,9 +7,10 @@ import { uiStore } from '../../../lib/stores/ui.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
 import { fileIconStore } from '../../../lib/stores/fileIcons.svelte';
+import { worktreeRowHash } from '../../../../../src/git/uncommitted';
 import { waitUntil } from '../../../__tests__/wait-until';
 import { settle } from '../../../__tests__/host-reply';
-import { commit, deliverCommitDiff, deliverLfs, openChangesTab } from './CommitDetails.helpers';
+import { commit, deliverCommitDiff, deliverFileDiff, deliverLfs, deliverLines, openChangesTab, openCommitTab } from './CommitDetails.helpers';
 
 afterEach(() => { uiStore.animations = true; });
 
@@ -36,6 +37,104 @@ describe('CommitDetails — files list', () => {
     deliverCommitDiff('h1', []);
     await settle();
     expect(container.querySelector('.tab-count')?.textContent?.trim()).toBe('0');
+  });
+});
+
+describe('CommitDetails - lines added and deleted (#145)', () => {
+  afterEach(() => { uiPrefs.reset(); });
+  const files = [{ path: 'src/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'A' }, { path: 'pic.png', status: 'M' }];
+  const lines = [{ path: 'src/a.ts', added: 1200, deleted: 3 }, { path: 'src/b.ts', added: 34, deleted: 0 }];
+  const textOf = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('shows the total in both tabs once it is counted', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
+    // Its place is kept from the start.
+    expect(container.querySelector('.changed-row')).not.toBeNull();
+    deliverCommitDiff('h1', files);
+    await settle();
+    expect(textOf(container.querySelector('.changed-row .meta-value'))).toBe('3 file(s)');
+    deliverLines('h1', lines);
+    await settle();
+    expect(textOf(container.querySelector('.changed-row .meta-value'))).toBe('3 file(s) +1,234 -3');
+    await openChangesTab(container);
+    expect(textOf(container.querySelector('.files-header .line-counts'))).toBe('+1,234 -3');
+  });
+
+  it('says them on the status letter while the row does not show them', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', files);
+    deliverLines('h1', lines);
+    await openChangesTab(container);
+    const tipOf = async (path: string) => {
+      const letter = container.querySelector(`[data-file-key="${path}"] .file-status`)!;
+      await fireEvent.mouseEnter(letter);
+      await waitFor(() => expect(document.body.querySelector('.vsg-tooltip')).not.toBeNull());
+      const text = document.body.querySelector('.vsg-tooltip')!.textContent;
+      await fireEvent.mouseLeave(letter);
+      await waitFor(() => expect(document.body.querySelector('.vsg-tooltip')).toBeNull());
+      return text;
+    };
+    expect(await tipOf('src/a.ts')).toBe('Modified\n1,200 line(s) added, 3 deleted');
+    expect(await tipOf('pic.png')).toBe('Modified');
+    uiPrefs.setShowFileLines(true);
+    await settle();
+    expect(await tipOf('src/a.ts')).toBe('Modified');
+  });
+
+  it('shows those of the open file beside its name', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', files);
+    await openChangesTab(container);
+    await fireEvent.click(container.querySelector('[data-file-key="src/a.ts"]')!);
+    deliverFileDiff('h1', 'src/a.ts', { file: 'src/a.ts', isBinary: false, isImage: false, hunks: [{ header: '@@ -1 +1,2 @@', oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: [
+      { type: 'delete', content: 'a', oldLineNumber: 1 }, { type: 'add', content: 'b', newLineNumber: 1 }, { type: 'add', content: 'c', newLineNumber: 2 },
+    ] }] });
+    await waitFor(() => expect(textOf(container.querySelector('.diff-toolbar .line-counts'))).toBe('+2 -1'));
+  });
+
+  it('keeps the counts of a worktree with its list, until that is shown anew', async () => {
+    const hash = worktreeRowHash('/a');
+    const { container } = render(CommitDetails, { commit: commit({ hash, uncommitted: { staged: 0, unstaged: 1, total: 1, modified: 1, added: 0, deleted: 0, worktree: { path: '/a', isMain: false, head: 'c1', name: 'a' } } }) });
+    const total = () => textOf(container.querySelector('.files-header .line-counts'));
+    const count = (added: number) => ({ path: 'a.ts', staged: false, added, deleted: 0 });
+    const file = (path: string) => ({ path, status: 'M', staged: false });
+    deliverCommitDiff(hash, [file('a.ts')]);
+    deliverLines(hash, [count(1)]);
+    await waitFor(() => expect(total()).toBe('+1'));
+    deliverCommitDiff(hash, [file('a.ts')]);
+    deliverLines(hash, [count(2)]);
+    await waitFor(() => expect(total()).toBe('+2'));
+    deliverCommitDiff(hash, [file('a.ts'), file('b.ts')]);
+    deliverLines(hash, [count(2), { ...count(5), path: 'b.ts' }]);
+    await settle();
+    expect(total()).toBe('+2');
+    await fireEvent.click(container.querySelector('.update-btn')!);
+    expect(total()).toBe('+7');
+  });
+
+  it('ignores the counts of another commit', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', files);
+    deliverLines('OTHER', lines);
+    await settle();
+    expect(container.querySelector('.line-counts')).toBeNull();
+  });
+
+  it('shows them for each file only when asked to, and remembers that', async () => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    deliverCommitDiff('h1', files);
+    deliverLines('h1', lines);
+    await openChangesTab(container);
+    const shown = () => Array.from(container.querySelectorAll('.file-item')).map(row => textOf(row.querySelector('.line-counts')));
+    expect(shown()).toEqual([undefined, undefined, undefined]);
+    const button = container.querySelector('.files-lines-btn')!;
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    await fireEvent.click(button);
+    expect(shown().sort()).toEqual(['+1,200 -3', '+34', undefined]);
+    expect(uiPrefs.showFileLines).toBe(true);
+    await fireEvent.click(button);
+    expect(shown()).toEqual([undefined, undefined, undefined]);
   });
 });
 
@@ -412,7 +511,7 @@ describe('CommitDetails — file list/tree toggle', () => {
     deliverCommitDiff('h1', twoFiles);
     await openChangesTab(container);
     await waitUntil(() => container.querySelector('.dir-item'));
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.files-header-btn')!);
+    await fireEvent.click(container.querySelector('.files-header-btn .codicon-list-flat')!.closest('button')!);
 
     expect(container.querySelector('.dir-item')).toBeNull();
     const names = Array.from(container.querySelectorAll('.file-item .file-name')).map(e => e.textContent);

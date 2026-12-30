@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
 import { fileKey, isWorktreeRow, STAGED_PREFIX } from '../../../../src/git/uncommitted';
-import type { ChangedFile, Commit, CommitSignature, DiffData, LfsFile, LfsLock, MultiCommitFileCommit } from '../types';
+import type { ChangedFile, FileLines, Commit, CommitSignature, DiffData, LfsFile, LfsLock, MultiCommitFileCommit } from '../types';
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
@@ -37,11 +37,28 @@ export class CommitChanges {
    *  isn't pulled away and the list fits the diff beside it. */
   private newFiles = $state.raw<ChangedFile[] | null>(null);
   private newDiff = $state.raw<{ file: string; diff: DiffData | null } | null>(null);
+  /** The lines gained and lost, by fileKey; null until they are counted. */
+  private lines = $state.raw<ReadonlyMap<string, FileLines> | null>(null);
+  /** Those of `newFiles`, which wait with them. */
+  private newLines: ReadonlyMap<string, FileLines> | null = null;
   private lfsFiles = $state.raw<LfsFile[]>([]);
   private lfsLocks = $state.raw<LfsLock[]>([]);
   /** On-demand signature for the selected commit, fetched independently of the
    *  graph-wide setting so the panel always shows verification status. */
   signature = $state.raw<CommitSignature | null>(null);
+
+  /** Of all files listed; null until they are counted. */
+  readonly totalLines = $derived.by(() => {
+    if (!this.lines) return null;
+    let added = 0;
+    let deleted = 0;
+    for (const file of this.files) {
+      const lines = this.lines.get(fileKey(file));
+      added += lines?.added ?? 0;
+      deleted += lines?.deleted ?? 0;
+    }
+    return { added, deleted };
+  });
 
   readonly lfsFileSet = $derived(new Set(this.lfsFiles.map(f => f.path)));
   readonly lfsLockMap = $derived(new Map(this.lfsLocks.map(l => [l.path, l.owner])));
@@ -50,6 +67,8 @@ export class CommitChanges {
 
   clear(): void {
     this.files = [];
+    this.lines = null;
+    this.newLines = null;
     this.loaded = false;
     this.withoutDiff = new Map();
     this.diffs = new Map();
@@ -99,6 +118,10 @@ export class CommitChanges {
     return this.find(key) ?? (staged ? { path: key.slice(STAGED_PREFIX.length), staged } : { path: key });
   }
 
+  linesOf(key: string): FileLines | undefined {
+    return this.lines?.get(key);
+  }
+
   diffOf(file: string | null): DiffData | null {
     return (file !== null && this.diffs.get(file)) || null;
   }
@@ -114,6 +137,8 @@ export class CommitChanges {
     this.newFiles = null;
     this.newDiff = null;
     if (newFiles) this.files = newFiles;
+    if (this.newLines) this.lines = this.newLines;
+    this.newLines = null;
     const listed = new Set(this.files.map(fileKey));
     const diffs = new Map([...this.diffs].filter(([key]) => listed.has(key) && key !== newDiff?.file));
     if (newDiff?.diff) diffs.set(newDiff.file, newDiff.diff);
@@ -193,6 +218,7 @@ export class CommitChanges {
       case 'multiCommitFilesData':
         if (this.commit() || !uiStore.comparing) return; // only valid in compare mode
         this.files = msg.payload.files.map(({ commits: _commits, ...f }) => f);
+        this.lines = null;
         this.loaded = true;
         this.diffs = new Map();
         this.multiFileCommits = new Map(msg.payload.files.map(f => [f.path, f.commits]));
@@ -214,12 +240,21 @@ export class CommitChanges {
         if (this.loaded && isWorktreeRow(this.hash)) {
           this.round++;
           this.newFiles = same(this.files, msg.payload.files) ? null : msg.payload.files;
+          if (!this.newFiles) this.newLines = null;
           return;
         }
         this.files = msg.payload.files;
+        this.lines = null;
         this.loaded = true;
         this.resetMultiCommit();
         break;
+      case 'fileLinesData': {
+        if (msg.payload.hash !== this.hash || !this.loaded) return;
+        const lines = new Map(msg.payload.lines.map(f => [fileKey(f), f]));
+        if (this.newFiles) this.newLines = lines;
+        else this.lines = lines;
+        break;
+      }
       case 'fileDiffData': {
         const { hash, diff, failed, compare } = msg.payload;
         const file = fileKey({ path: msg.payload.file, staged: msg.payload.staged });

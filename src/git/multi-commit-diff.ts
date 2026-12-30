@@ -1,10 +1,11 @@
 import { mapLimit } from '../utils/map-limit';
 import type { DiffContent } from './diff-content';
-import { mergeNameStatus, parseDiff, parseNameStatus } from './diff-parser';
+import { mergeNameStatus, parseDiff, parseNameStatus, parseNumstat } from './diff-parser';
 import { DIFF_OUTPUT_FLAGS, diffForFile, type DiffGitHost, type GitDiff } from './git-diff';
 import { GitError } from './git-error';
+import { sumLines, type LineCounts } from './line-counts';
 import { literalPaths } from './pathspec';
-import type { ChangedFile, DiffData, MultiCommitFile, MultiCommitFileCommit } from './types';
+import type { DiffData, FileLines, MultiCommitFile, MultiCommitFileCommit } from './types';
 
 /** Commits a multi-commit selection reads at once (file lists, or one file's
  *  diffs); each file diff also reads file text 8 at a time. */
@@ -19,6 +20,7 @@ export class MultiCommitDiff {
     private readonly git: DiffGitHost,
     private readonly commits: Pick<GitDiff, 'showCommitFiles' | 'showCommitDiff' | 'stashMatcher'>,
     private readonly content: DiffContent,
+    private readonly lines: Pick<LineCounts, 'commitLines'>,
   ) {}
 
   /**
@@ -31,7 +33,7 @@ export class MultiCommitDiff {
   async multiCommitFiles(hashes: string[]): Promise<MultiCommitFile[]> {
     if (hashes.length === 0) throw new GitError('multiCommitFiles requires at least one commit', null, []);
     for (const h of hashes) this.git.assertSafeRef(h, 'diff');
-    const batch = await this.commitFilesBatch(hashes);
+    const batch = await this.changesBatch(hashes, '--name-status', parseNameStatus);
     // A stash, or a commit the batch didn't list, is read on its own.
     const perCommit = await mapLimit(hashes, MULTI_COMMIT_CONCURRENCY, async commit =>
       ({ commit, files: batch.get(commit) ?? await this.commits.showCommitFiles(commit) }));
@@ -47,34 +49,42 @@ export class MultiCommitDiff {
     return merged.map(f => ({ ...f, commits: commitsByPath.get(f.path) ?? [] }));
   }
 
+  /** The lines each file of {@link multiCommitFiles} gained and lost, all
+   *  commits taken together: a line changed twice counts twice. */
+  async multiCommitLines(hashes: string[]): Promise<FileLines[]> {
+    for (const h of hashes) this.git.assertSafeRef(h, 'diff');
+    const batch = await this.changesBatch(hashes, '--numstat', parseNumstat);
+    return sumLines(await mapLimit(hashes, MULTI_COMMIT_CONCURRENCY, async commit => batch.get(commit) ?? this.lines.commitLines(commit)));
+  }
+
   /**
-   * The changed files of each commit in `hashes`, in one `git log` instead of
+   * The changed files of each commit in `hashes`, or their lines, in one `git log` instead of
    * a git call or two per commit (a large selection ran thousands): like
    * {@link GitDiff.showCommitFiles}, against the first parent and a root against the
    * empty tree. Stashes are left out (their files need their other parents),
    * as is every commit when the call fails (e.g. a git without
    * `--diff-merges`): the caller reads those one by one.
    */
-  private async commitFilesBatch(hashes: string[]): Promise<Map<string, ChangedFile[]>> {
-    const out = new Map<string, ChangedFile[]>();
+  private async changesBatch<T>(hashes: string[], format: '--name-status' | '--numstat', parse: (raw: string) => T[]): Promise<Map<string, T[]>> {
+    const out = new Map<string, T[]>();
     let raw: string;
     try {
       const isStash = await this.commits.stashMatcher();
       const plain = hashes.filter(h => !isStash(h));
       if (plain.length === 0) return out;
       raw = await this.git.exec(
-        ['log', '--no-walk=unsorted', '--stdin', '--root', '--diff-merges=first-parent', '--name-status', '-z', '--no-color', '--format=%x01%H', '--'],
+        ['log', '--no-walk=unsorted', '--stdin', '--root', '--diff-merges=first-parent', format, '-z', '--no-color', '--no-ext-diff', '--no-textconv', '--format=%x01%H', '--'],
         { stdin: plain.join('\n') + '\n' },
       );
     } catch {
       // Expected on an old git; the per-commit path reports any real error.
       return out;
     }
-    // Each record: \x01<hash>\0, then its name-status tokens.
+    // Each record: \x01<hash>\0, then what `format` lists.
     for (const record of raw.split('\x01')) {
       const nul = record.indexOf('\0');
       const hash = (nul < 0 ? record : record.slice(0, nul)).trim();
-      if (hash) out.set(hash, nul < 0 ? [] : parseNameStatus(record.slice(nul + 1)));
+      if (hash) out.set(hash, nul < 0 ? [] : parse(record.slice(nul + 1)));
     }
     return out;
   }
