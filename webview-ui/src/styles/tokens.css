@@ -30,8 +30,10 @@
   --radius-small: 0.4rem;
   --radius-pill: 999px;
 
-  /* Text colors */
-  --text-primary: var(--vscode-foreground);
+  /* Text colors. The page is where an editor is, and themes can have brighter
+     text there than around it. What has a background of its own (a menu, a
+     modal, the toolbar) goes back to the color around it, in shared.css. */
+  --text-primary: var(--vscode-editor-foreground, var(--vscode-foreground));
   --text-secondary: var(--vscode-descriptionForeground);
 
   /* Backgrounds */

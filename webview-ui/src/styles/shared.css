@@ -408,6 +408,17 @@ body:not(.vscode-high-contrast, .vscode-high-contrast-light) :is(.modal, .menu-s
   --border-color: var(--fill-strong);
 }
 
+/* Not on the editor's background, so not in its text color either (tokens.css). */
+.toolbar,
+.top-tabs,
+.list-rail,
+.modal,
+.menu-surface,
+.card-surface {
+  --text-primary: var(--vscode-foreground);
+  color: var(--text-primary);
+}
+
 /* Menus and dropdowns: the box, its rows and the lines between them. */
 .menu-surface {
   padding: 0.4rem;
@@ -469,7 +480,6 @@ body:not(.vscode-high-contrast, .vscode-high-contrast-light) :is(.modal, .menu-s
 /* What floats over a view and isn't a menu: hover cards, lists of files. */
 .card-surface {
   background: var(--vscode-editorWidget-background, var(--bg-secondary));
-  color: var(--text-primary);
   border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
   border-radius: var(--radius-box);
   box-shadow: var(--shadow-popup);

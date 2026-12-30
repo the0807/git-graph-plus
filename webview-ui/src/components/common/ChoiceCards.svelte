@@ -174,6 +174,5 @@
 
   .choice-detail.muted {
     font-style: italic;
-    opacity: 0.8;
   }
 </style>

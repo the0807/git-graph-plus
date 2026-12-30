@@ -531,6 +531,8 @@
 <style>
   /* ---- Layout ---- */
   .commit-graph {
+    /* Commits that aren't on the current branch. */
+    --other-branch-opacity: 0.55;
     height: 100%;
     overflow-y: auto;
     overflow-x: auto;
@@ -643,7 +645,6 @@
     width: calc(11rem + var(--author-pad));
     flex-shrink: 0;
     padding: 0 1rem 0 var(--author-pad);
-    color: var(--text-secondary);
     display: flex;
     align-items: center;
     gap: 0.4rem;
@@ -653,7 +654,6 @@
     width: var(--date-col-width, 150px);
     flex-shrink: 0;
     padding: 0 1rem;
-    color: var(--text-secondary);
     white-space: nowrap;
     /* Right-aligned so locale/relative dates of varying length line up. */
     text-align: right;
@@ -678,7 +678,6 @@
     flex-shrink: 0;
     padding: 0 1rem;
     font-family: var(--vscode-editor-font-family, monospace);
-    color: var(--text-secondary);
     /* Large repos abbreviate hashes to 10-12 chars; clip so they never spill
        into the date column. */
     overflow: hidden;

@@ -147,7 +147,7 @@
   }
 
   .action-type {
-    color: var(--vscode-foreground);
+    color: var(--text-primary);
     font-size: inherit;
     font-weight: 400;
     text-transform: capitalize;
@@ -161,7 +161,6 @@
     background: var(--vscode-badge-background);
     color: var(--vscode-badge-foreground);
     text-transform: lowercase;
-    opacity: 0.7;
     line-height: 1.2;
     white-space: nowrap;
     border: 1px solid transparent;
@@ -175,7 +174,6 @@
     background: color-mix(in srgb, var(--status-attention) 12%, transparent);
     color: var(--status-attention);
     border-color: color-mix(in srgb, var(--status-attention) 20%, transparent);
-    opacity: 1;
   }
 
   /* 2. Combine (Muted Purple) - Structural changes */
@@ -184,7 +182,6 @@
     background: color-mix(in srgb, var(--status-purple) 12%, transparent);
     color: var(--status-purple);
     border-color: color-mix(in srgb, var(--status-purple) 20%, transparent);
-    opacity: 1;
   }
 
   /* 3. Integrate (Muted Cyan) - External input */
@@ -194,7 +191,6 @@
     background: color-mix(in srgb, var(--action-cyan) 12%, transparent);
     color: var(--action-cyan);
     border-color: color-mix(in srgb, var(--action-cyan) 20%, transparent);
-    opacity: 1;
   }
 
   /* 4. Standard Progress (Grey/Neutral) - Lifecycle/Flow */
@@ -207,7 +203,6 @@
     background: color-mix(in srgb, var(--vscode-foreground, #cccccc) 10%, transparent);
     color: var(--text-secondary);
     border-color: color-mix(in srgb, var(--vscode-foreground, #cccccc) 15%, transparent);
-    opacity: 0.8;
   }
 
   /* 5. Abort/Danger (Muted Red) */
@@ -215,7 +210,6 @@
     background: color-mix(in srgb, var(--status-danger) 10%, transparent);
     color: var(--status-danger);
     border-color: color-mix(in srgb, var(--status-danger) 20%, transparent);
-    opacity: 1;
   }
 
   .reflog-msg {

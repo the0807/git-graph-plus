@@ -61,7 +61,7 @@
   :global(.commit-row.other-branch) .col-author,
   :global(.commit-row.other-branch) .col-hash,
   :global(.commit-row.other-branch) .col-date {
-    opacity: 0.6;
+    opacity: var(--other-branch-opacity);
   }
 
   :global(.commit-row.unreachable) .col-author,
@@ -76,11 +76,11 @@
 
   :global(.meta-row.selected) .col-author,
   :global(.meta-row.selected) .col-hash,
-  :global(.meta-row.selected) .col-date { color: var(--text-selected); opacity: 0.8; }
+  :global(.meta-row.selected) .col-date { color: var(--text-selected); }
 
   :global(.meta-row.other-branch) .col-author,
   :global(.meta-row.other-branch) .col-hash,
-  :global(.meta-row.other-branch) .col-date { opacity: 0.6; }
+  :global(.meta-row.other-branch) .col-date { opacity: var(--other-branch-opacity); }
 
   /* Wraps avatar + name so the author-name tooltip is scoped to them only;
      the signature icon sits outside as a sibling so hovering it doesn't also
@@ -103,13 +103,6 @@
   /* Flex item must allow shrinking below content size for ellipsis to engage. */
   .author-name {
     min-width: 0;
-  }
-
-  :global(.commit-row.selected) .col-author,
-  :global(.commit-row.selected) .col-date,
-  :global(.commit-row.selected) .col-hash {
-    color: var(--text-selected);
-    opacity: 0.8;
   }
 
   /* The cells, not the pinned row, which hides the graph beneath it. */

@@ -67,11 +67,9 @@
     font-size: 1.4rem;
     color: var(--text-secondary);
     flex-shrink: 0;
-    opacity: 0.6;
   }
 
   .search-row:focus-within .search-icon {
-    opacity: 1;
     color: var(--vscode-focusBorder, #007fd4);
   }
 

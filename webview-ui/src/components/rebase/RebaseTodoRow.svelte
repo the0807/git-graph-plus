@@ -234,7 +234,6 @@
     color: var(--text-secondary);
     white-space: nowrap;
     flex-shrink: 0;
-    opacity: 0.8;
   }
 
   .todo-item.squash-target {
@@ -264,6 +263,9 @@
      hardly see-through: it lies over rows of the same layout, whose text would
      mix with its own. */
   .todo-item:global(.drag-ghost) {
+    /* Outside the modal its row is in. */
+    --text-primary: var(--vscode-foreground);
+    color: var(--text-primary);
     background: var(--vscode-editorWidget-background, var(--bg-secondary));
     opacity: 0.96;
     border-bottom: none;

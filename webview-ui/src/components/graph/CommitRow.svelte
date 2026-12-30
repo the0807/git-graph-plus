@@ -177,7 +177,7 @@
   }
 
   .commit-row.other-branch :global(.commit-subject) {
-    opacity: 0.6;
+    opacity: var(--other-branch-opacity);
   }
 
   .commit-row.search-dim {
@@ -238,15 +238,14 @@
     margin-left: 0.4rem;
     color: var(--text-secondary);
     font-size: 0.9em;
-    opacity: 0.75;
   }
 
   .commit-row.selected .commit-body { color: inherit; }
 
-  .commit-row.other-branch .commit-body { opacity: 0.5; }
+  .commit-row.other-branch .commit-body { opacity: var(--other-branch-opacity); }
 
   .commit-row.unreachable .commit-body {
-    opacity: 0.35;
+    opacity: 0.45;
     font-style: italic;
   }
 

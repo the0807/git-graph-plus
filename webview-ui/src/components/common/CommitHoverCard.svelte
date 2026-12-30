@@ -150,7 +150,6 @@
     font-size: 0.9em;
     overflow-wrap: anywhere;
     color: var(--text-secondary);
-    opacity: 0.7;
   }
 
   .date-line {

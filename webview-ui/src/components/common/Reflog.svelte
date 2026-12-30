@@ -209,7 +209,6 @@
     font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
     text-align: right;
-    opacity: 0.7;
   }
 
   .reflog-wrapper :global(.col-action) {

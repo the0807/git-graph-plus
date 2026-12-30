@@ -71,6 +71,6 @@
   }
 
   /* Faded with its row's text. */
-  :global(:is(.commit-row, .meta-row).other-branch) .pipeline-status { opacity: 0.6; }
+  :global(:is(.commit-row, .meta-row).other-branch) .pipeline-status { opacity: var(--other-branch-opacity); }
   :global(.commit-row.unreachable) .pipeline-status { opacity: 0.45; }
 </style>

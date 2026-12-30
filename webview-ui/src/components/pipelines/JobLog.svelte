@@ -277,4 +277,7 @@
     background: color-mix(in srgb, var(--status-danger) 26%, transparent);
     box-shadow: inset 3px 0 0 var(--status-danger);
   }
+
+  /* The gray of the others is lost on red. */
+  :is(.log-line.error, .log-line.current) .line-number { color: var(--text-primary); }
 </style>
