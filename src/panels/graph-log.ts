@@ -44,6 +44,10 @@ export class GraphLog {
   /** Until the first getLog says which filters and window the graph has. */
   unloaded = true;
   private restored = false;
+  /** The webview waits for the log it asked for. */
+  private awaited = false;
+  /** The ticket of the last log read that is still running. */
+  private reading: number | null = null;
   simplify = false;
   collapsedMerges = new Set<string>();
   /** Last normal (unpinned) log, so view toggles re-render without git log. */
@@ -58,6 +62,7 @@ export class GraphLog {
   /** Start over for another repository. */
   reset(): void {
     this.unloaded = true;
+    this.awaited = false;
     // The old repo's "Load more" window says nothing about the new one.
     this.limit = 0;
     this.remoteFilter = undefined;
@@ -67,6 +72,21 @@ export class GraphLog {
     this.rawLog = null;
     this.layout = null;
     this.worktreeRows = [];
+  }
+
+  /** The webview asked for a log, and shows that it is loading until one comes. */
+  await(): void {
+    this.awaited = true;
+  }
+
+  /** The webview got a log, or was told that it failed. */
+  answered(): void {
+    this.awaited = false;
+  }
+
+  /** The webview waits for a log that no read will bring: what replaced its request came to nothing. */
+  get unanswered(): boolean {
+    return this.awaited && !(this.reading !== null && this.host.sequences.log.isCurrent(this.reading));
   }
 
   /** The filters and view state, for the next panel. */
@@ -128,12 +148,17 @@ export class GraphLog {
     alongside: () => Promise<T>,
   ): Promise<{ fetched: Commit[]; filter: string[] | undefined; alongside: T; current: boolean }> {
     const seq = this.host.sequences.log.issue();
-    const filter = await this.resolveBranchFilter(branchFilter);
-    const [fetched, extra] = await Promise.all([
-      this.host.gitService.log(graphLogOptions(limit, remoteFilter, filter)),
-      alongside(),
-    ]);
-    return { fetched, filter, alongside: extra, current: this.host.sequences.log.isCurrent(seq) };
+    this.reading = seq;
+    try {
+      const filter = await this.resolveBranchFilter(branchFilter);
+      const [fetched, extra] = await Promise.all([
+        this.host.gitService.log(graphLogOptions(limit, remoteFilter, filter)),
+        alongside(),
+      ]);
+      return { fetched, filter, alongside: extra, current: this.host.sequences.log.isCurrent(seq) };
+    } finally {
+      if (this.reading === seq) this.reading = null;
+    }
   }
 
   /** The window that has `hash` in it, or null when the graph doesn't list it:
@@ -176,6 +201,7 @@ export class GraphLog {
     this.rawLog = { commits, branches, hasMore, remoteFilter, branchFilter, limit };
     const { payload, cache } = buildLogPayload(this.rawLog, this.view(), this.layout, this.host.makeBranchColorResolver(), viewOnly);
     this.layout = cache;
+    if (!viewOnly) this.answered();
     return payload;
   }
 

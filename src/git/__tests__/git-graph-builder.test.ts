@@ -296,12 +296,14 @@ describe('buildFullGraph branch color override', () => {
 });
 
 describe('buildFullGraph lane sliding (#84)', () => {
-  // s1..s3 open three lanes that all end at x; the long rail (l) sits to their
+  // s1..s5 open five lanes that all end at x; the long rail (l) sits to their
   // right and keeps running down to p, so it must slide left once they end.
   const commits = [
     makeCommit('s1', ['x']),
     makeCommit('s2', ['x']),
     makeCommit('s3', ['x']),
+    makeCommit('s4', ['x']),
+    makeCommit('s5', ['x']),
     makeCommit('l', ['p']),
     makeCommit('x', ['c1']),
     makeCommit('c1', ['c2']),
@@ -309,26 +311,40 @@ describe('buildFullGraph lane sliding (#84)', () => {
     makeCommit('p', []),
   ];
 
-  it('slides a passing rail left at most one lane per row', () => {
+  it('slides a passing rail left at most two lanes per row', () => {
     const full = buildFullGraph(commits);
-    const rail = full.paths[3].points;
+    const rail = full.paths[5].points;
     // The final segment is the rail ending into p, not a slide: skip it.
     for (let i = 1; i < rail.length - 1; i++) {
       const dx = rail[i - 1].x - rail[i].x;
       const dy = rail[i].y - rail[i - 1].y;
-      expect(dx).toBeLessThanOrEqual(12 * dy);
+      expect(dx).toBeLessThanOrEqual(24 * dy);
     }
-    expect(rail[0].x).toBe(46);
+    expect(rail[0].x).toBe(70);
     expect(rail[rail.length - 2].x).toBe(22);
   });
 
   it('draws a multi-row slide as a single segment', () => {
     const full = buildFullGraph(commits);
-    const rail = full.paths[3].points;
-    // Slides 46 → 34 → 22 over rows 4-5, kept as one segment (no midpoint at 34).
-    expect(rail.some(p => p.x === 34)).toBe(false);
-    const start = rail.findIndex(p => p.x === 46 && p.y === 4);
-    expect(rail[start + 1]).toEqual({ x: 22, y: 6 });
+    const rail = full.paths[5].points;
+    // Slides 70 → 46 → 22 over rows 6-7, kept as one segment (no midpoint at 46).
+    expect(rail.some(p => p.x === 46)).toBe(false);
+    const start = rail.findIndex(p => p.x === 70 && p.y === 6);
+    expect(rail[start + 1]).toEqual({ x: 22, y: 8 });
+  });
+
+  it('keeps up with a branch that ends every other row', () => {
+    // n branches from the same commit, merged one after another, beside a long rail on the right.
+    const n = 30;
+    const commits = [
+      ...Array.from({ length: n }, (_, i) => makeCommit(`b${i}`, [`e${i}`])),
+      makeCommit('long', ['root']),
+      ...Array.from({ length: n }, (_, i) => [makeCommit(`e${i}`, []), makeCommit(`f${i}`, [])]).flat(),
+      makeCommit('root', []),
+    ];
+    const rail = buildFullGraph(commits).paths[n].points;
+    const longest = Math.max(...rail.slice(1).map((p, i) => (p.x === rail[i].x ? 0 : p.y - rail[i].y)));
+    expect(longest).toBeLessThanOrEqual(2);
   });
 });
 

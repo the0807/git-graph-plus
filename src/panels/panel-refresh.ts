@@ -7,7 +7,7 @@ import { logWarning } from '../utils/log';
 import type { ExtensionMessage } from '../utils/message-bus';
 import type { GraphLog } from './graph-log';
 import { canSwapUncommittedRow } from './log-payload';
-import { isNotGitRepo } from './operation-error';
+import { isNotGitRepo, reportFailedLog } from './operation-error';
 import { fetchBranchData, readBisectState } from './ref-data';
 import { RefreshQueue, type RefreshOptions, type RefreshScope } from './refresh-queue';
 
@@ -136,6 +136,8 @@ export class PanelRefresh {
       logWarning('refresh failed', err);
       if (repoGeneration === this.host.repoToken && isNotGitRepo(err)) {
         try { this.host.post({ type: 'notGitRepo' }); } catch { /* panel disposed */ }
+      } else if (repoGeneration === this.host.repoToken && graph.unanswered) {
+        reportFailedLog(this.host, err);
       }
     } finally {
       const next = this.queue.finish();

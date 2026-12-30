@@ -334,6 +334,8 @@ export const en = {
   'search.hideReflogCommits': 'Hide Reflog Commits',
   'search.simplifyGraph': 'Simplify Graph',
   'search.showFullGraph': 'Show Full Graph',
+  'search.followMessages': 'Turn On Follow Messages',
+  'search.stopFollowingMessages': 'Turn Off Follow Messages',
   'search.reflogFiltered': 'not shown while a filter is active',
   'search.sourceFilter': 'Source',
   'search.sourceFilterTooltip': 'Filter by source',

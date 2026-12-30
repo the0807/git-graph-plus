@@ -73,13 +73,25 @@ describe('visibleRowRange', () => {
 
 describe('graphColumns', () => {
   it('fits a narrow graph without sideways scrolling', () => {
-    expect(graphColumns([], 800, 300)).toEqual({ graphWidth: 30, horizontalScroll: false, contentWidth: 0 });
-    expect(graphColumns([10, 40, 20], 800, 300)).toEqual({ graphWidth: 46, horizontalScroll: false, contentWidth: 0 });
+    expect(graphColumns([], 800, 300)).toEqual({ graphWidth: 30, horizontalScroll: false, contentWidth: 0, messageStart: 125 });
+    expect(graphColumns([10, 40, 20], 800, 300)).toEqual({ graphWidth: 46, horizontalScroll: false, contentWidth: 0, messageStart: 125 });
   });
 
   it('scrolls sideways once the graph would squeeze the message', () => {
     const cols = graphColumns([1000], 800, 300);
     expect(cols.horizontalScroll).toBe(true);
+    expect(cols.contentWidth).toBe(cols.graphWidth + 375 + 300);
+  });
+
+  it.each([1600, 1100, 700])('leaves the widest rows three quarters for the message in a view of %i px', width => {
+    const { graphWidth, contentWidth, messageStart } = graphColumns([3000], width, 300);
+    expect(messageStart).toBe((width - 300) / 4);
+    // Scrolled as far as it goes.
+    expect(graphWidth - (contentWidth - width)).toBe(messageStart);
+  });
+
+  it('keeps the least width of a message in a very narrow view', () => {
+    const cols = graphColumns([1000], 400, 300);
     expect(cols.contentWidth).toBe(cols.graphWidth + MIN_MESSAGE_WIDTH + 300);
   });
 });

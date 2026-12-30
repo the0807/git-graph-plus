@@ -7,6 +7,7 @@ import { logWarning } from '../utils/log';
 import type { ExtensionMessage, WebviewMessage } from '../utils/message-bus';
 import { showAuthFailure } from './auth-failure';
 import type { ConflictView } from './conflict-view';
+import type { GraphLog } from './graph-log';
 import type { RefreshOptions, RefreshScope } from './refresh-queue';
 
 /** Messages that move HEAD, in one step or several, and can put uncommitted
@@ -43,6 +44,12 @@ export async function reportErrorOfLeftRepo(
     return;
   }
   post({ type: 'error', payload: { message: errorMessageOf(err), source: message.type } });
+}
+
+/** End the loading of a log that nothing else will answer, as a failed getLog does. */
+export function reportFailedLog(panel: { readonly graph: Pick<GraphLog, 'answered'>; post(msg: ExtensionMessage): void }, err: unknown): void {
+  panel.graph.answered();
+  panel.post({ type: 'error', payload: { message: errorMessageOf(err), source: 'getLog' } });
 }
 
 /** Report a failed message handler: a non-repo, an auth failure (with a

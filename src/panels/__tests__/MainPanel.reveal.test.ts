@@ -16,6 +16,41 @@ import { GitError } from '../../git/git-service';
 
 useMainPanelHarness();
 
+describe('MainPanel with a log that another read replaces', () => {
+  /** A getLog under way, and what git answers it with in the end. */
+  async function loadUnderWay() {
+    await dispatch({ type: 'getLog', payload: { limit: 200 } });
+    let finish!: (commits: ReturnType<typeof commit>[]) => void;
+    H.git.log.mockReturnValueOnce(new Promise(r => { finish = r; }) as never);
+    const load = dispatch({ type: 'getLog', payload: { limit: 400 } });
+    await vi.waitFor(() => expect(H.git.log).toHaveBeenCalledTimes(2));
+    return async () => { finish([]); await load; };
+  }
+
+  it('still brings it after a jump to a commit that does not exist', async () => {
+    const finish = await loadUnderWay();
+    await dispatch({ type: 'revealCommitInGraph', payload: { hash: 'abc1234' } });
+    await finish();
+    expect(postedOfType('error')).toHaveLength(1);
+    expect(postedOfType('logData').map(m => m.payload!.currentLimit)).toEqual([200, 400]);
+  });
+
+  it('ends the loading when the refresh that replaces it fails', async () => {
+    const finish = await loadUnderWay();
+    H.git.log.mockRejectedValueOnce(new Error('git failed'));
+    await MainPanel.currentPanel!.refreshAll();
+    await finish();
+    expect(postedOfType('error').map(m => m.payload)).toEqual([{ message: 'git failed', source: 'getLog' }]);
+  });
+
+  it('says nothing of a failed refresh that nothing waits for', async () => {
+    await dispatch({ type: 'getLog', payload: { limit: 200 } });
+    H.git.log.mockRejectedValueOnce(new Error('git failed'));
+    await MainPanel.currentPanel!.refreshAll();
+    expect(postedOfType('error')).toEqual([]);
+  });
+});
+
 describe('MainPanel revealCommitInGraph (Show in Graph for unloaded commits)', () => {
   it('pins from a stash\'s base commit so the stash row is shown above it', async () => {
     const STASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

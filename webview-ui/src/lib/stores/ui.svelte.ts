@@ -86,6 +86,8 @@ class UiStore {
   // Issue #61: when true, scrolling near the bottom of the graph fetches the
   // next chunk automatically. On by default; the extension posts the setting.
   autoLoadHistory = $state(true);
+  /** The graph has more lanes than fit beside the messages, and scrolls sideways. */
+  graphIsWide = $state(false);
   // gitGraphPlus.commitDetails.defaultTab (#72): tab the details panel opens on.
   commitDetailsDefaultTab = $state<CommitDetailsTab>('commit');
   // gitGraphPlus.commitDetails.layout (#135): 'combined' shows a commit's

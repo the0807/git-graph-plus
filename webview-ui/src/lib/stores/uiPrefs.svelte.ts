@@ -29,6 +29,7 @@ export class UiPrefs {
   pipelineJobsWidth = $state(readPrefs().pipelineJobsWidth);
   pipelineListFolded = $state(readPrefs().pipelineListFolded);
   hidePipelineRequests = $state(readPrefs().hidePipelineRequests);
+  followMessages = $state(readPrefs().followMessages);
 
   setDiffMode(m: DiffMode): void {
     this.diffMode = m;
@@ -72,6 +73,12 @@ export class UiPrefs {
     getVsCodeApi().postMessage({ type: 'setUiPref', payload: { hidePipelineRequests: hide } });
   }
 
+  setFollowMessages(follow: boolean): void {
+    this.followMessages = follow;
+    writePrefs({ followMessages: follow });
+    getVsCodeApi().postMessage({ type: 'setUiPref', payload: { followMessages: follow } });
+  }
+
   /** Hydrate state from extension globalState on panel open. Does NOT post back to avoid feedback loop. */
   hydrate(prefs: SavedUiPrefs): void {
     this.diffMode = prefs.diffMode;
@@ -81,6 +88,7 @@ export class UiPrefs {
     this.pipelineJobsWidth = prefs.pipelineJobsWidth;
     this.pipelineListFolded = prefs.pipelineListFolded;
     this.hidePipelineRequests = prefs.hidePipelineRequests;
+    this.followMessages = prefs.followMessages;
     // Keep the getState session cache consistent with the hydrated values so a
     // later setter's readback doesn't start from stale/empty state.
     writePrefs(prefs);
@@ -91,6 +99,7 @@ export class UiPrefs {
     ({
       diffMode: this.diffMode, fileViewMode: this.fileViewMode, fileSortKey: this.fileSortKey, pipelineListWidth: this.pipelineListWidth,
       pipelineJobsWidth: this.pipelineJobsWidth, pipelineListFolded: this.pipelineListFolded, hidePipelineRequests: this.hidePipelineRequests,
+      followMessages: this.followMessages,
     } = DEFAULT_UI_PREFS);
   }
 }

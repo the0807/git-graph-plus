@@ -260,6 +260,8 @@ export function buildFullGraph(
   options: BuildGraphOptions = {},
 ): FullGraphData {
   const UNIT_W = 12;
+  // How far a rail moves left in one row, at most (see nextLaneX).
+  const MAX_SLIDE = 2 * UNIT_W;
   const HALF_W = 6;
   const UNIT_H = 1;
   const HALF_H = 0.5;
@@ -325,14 +327,16 @@ export function buildFullGraph(
   }
 
   // Next lane slot for an existing rail. When rails to its left end, a rail
-  // slides left at most one lane per row instead of jumping the whole gap in a
-  // single row: a multi-lane jump squeezes the curve almost flat, and every
-  // rail jumping in the same row piles into one horizontal band (#84).
+  // slides left at most two lanes per row instead of jumping the whole gap in a
+  // single row: a longer jump squeezes the curve almost flat, and every rail
+  // jumping in the same row piles into one horizontal band (#84). One lane per
+  // row never catches up in a repository where a branch ends every few rows:
+  // its rails drift apart in slants dozens of rows long.
   const nextLaneX = (offsetX: number, lastX: number) =>
-    Math.max(offsetX + UNIT_W, lastX - UNIT_W);
+    Math.max(offsetX + UNIT_W, lastX - MAX_SLIDE);
   // Lane slot for the rail that carries this row's commit. While the rails to
   // its left are still sliding it holds its column, so its commits stay in a
-  // straight line instead of stepping left one lane per row with a wiggle at
+  // straight line instead of stepping left row by row with a wiggle at
   // each node; once they have settled it moves to its compact slot in one go,
   // so a lone rail never stays stranded on the right.
   const commitLaneX = (offsetX: number, compactX: number, l: PathHelper) =>

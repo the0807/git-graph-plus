@@ -3,6 +3,8 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import SearchBar from '../SearchBar.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
+import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
+import { uiStore } from '../../../lib/stores/ui.svelte';
 import { replyToLatest } from '../../../__tests__/host-reply';
 import type { Commit, BranchInfo } from '../../../lib/types';
 import * as commitSearch from '../../../lib/commit-search';
@@ -620,5 +622,31 @@ describe('SearchBar — haystacks', () => {
     setCommits([commit({ hash: 'h1', subject: 'saved again' })]);
     flushSync();
     expect(build).not.toHaveBeenCalled();
+  });
+});
+
+describe('SearchBar - following the messages of a wide graph', () => {
+  afterEach(() => { uiStore.graphIsWide = false; uiPrefs.reset(); });
+
+  it('offers it only while the graph is wider than its view', () => {
+    const { container } = render(SearchBar, baseProps);
+    expect(container.querySelector('.follow-btn')).toBeNull();
+    uiStore.graphIsWide = true;
+    flushSync();
+    expect(container.querySelector('.follow-btn')).not.toBeNull();
+  });
+
+  it('turns it off and on', async () => {
+    uiStore.graphIsWide = true;
+    const { container } = render(SearchBar, baseProps);
+    const button = container.querySelector('.follow-btn')!;
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.querySelector('.codicon-pinned')).not.toBeNull();
+    await fireEvent.click(button);
+    expect(uiPrefs.followMessages).toBe(false);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.querySelector('.codicon-pin')).not.toBeNull();
+    await fireEvent.click(button);
+    expect(uiPrefs.followMessages).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ import { applyLog } from '../../../lib/apply-log';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { rowFlashStore } from '../../../lib/stores/row-effects.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
+import { uiPrefs } from '../../../lib/stores/uiPrefs.svelte';
 import type { CommitGraphData } from '../../../lib/types';
 import { FILL_LIMIT } from '../../../lib/utils/auto-load';
 import { renderCommitGraph, makeCommit, makeGraphData } from './CommitGraph.helpers';
@@ -58,8 +59,8 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     await tick();
 
     expect(onLoadMore).toHaveBeenCalledTimes(1);
-    // Same request as the "Load more" button: currentLimit + LOAD_MORE_COUNT.
-    expect(onLoadMore).toHaveBeenCalledWith(150);
+    // Same request as the "Load more" button: nextWindow(currentLimit).
+    expect(onLoadMore).toHaveBeenCalledWith(300);
     expect(commitStore.loadingMore).toBe(true);
   });
 
@@ -94,6 +95,27 @@ describe('CommitGraph auto-load history (issue #61)', () => {
     await tick();
 
     expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a new try after a failure to the button', async () => {
+    commitStore.setData(graphDataWithMore());
+    uiStore.autoLoadHistory = true;
+    const { container } = renderCommitGraph({ onLoadMore });
+    await tick();
+    const scrollOnce = async () => { await fireEvent.scroll(scrollToBottom(container)); await nextFrame(); await tick(); };
+    await scrollOnce();
+    commitStore.failLoading();
+    await tick();
+
+    await scrollOnce();
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    await fireEvent.click(container.querySelector('.load-more-btn')!);
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+    commitStore.setData(graphDataWithMore());
+    await tick();
+    await scrollOnce();
+    expect(onLoadMore).toHaveBeenCalledTimes(3);
   });
 
   it('does not auto-load when there is no more history', async () => {
@@ -606,5 +628,34 @@ describe('CommitGraph revealRequest', () => {
     await rerender({ revealRequest: { hash: 'h50', nonce: 1 } });
     await tick();
     await vi.waitFor(() => expect(graph.scrollTop).toBe(50 * 30 - 300 / 2 + 30 / 2));
+  });
+});
+
+describe('CommitGraph follows the messages of a wide graph', () => {
+  it('goes on after a narrow graph was shown in between', async () => {
+    const show = async (lanes: number) => {
+      const commits = Array.from({ length: 200 }, (_, i) => makeCommit(`h${i}`, `commit ${i}`));
+      commitStore.setData({ ...makeGraphData(commits), commitLeftMargin: commits.map(() => lanes * 12) });
+      await tick();
+    };
+    const { container } = renderCommitGraph();
+    await show(500);
+    const graph = container.querySelector<HTMLElement>('.commit-graph')!;
+    const scrollDown = async (to: number) => {
+      graph.scrollTop = to;
+      await fireEvent.scroll(graph);
+      await new Promise<void>(r => requestAnimationFrame(() => r()));
+    };
+    await scrollDown(600);
+    expect(graph.scrollLeft).toBeGreaterThan(1000);
+
+    await show(1);
+    // What the browser does once there is nothing left to scroll to.
+    graph.scrollLeft = 0;
+    await show(500);
+    await scrollDown(900);
+
+    expect(uiPrefs.followMessages).toBe(true);
+    expect(graph.scrollLeft).toBeGreaterThan(1000);
   });
 });

@@ -127,6 +127,9 @@ export interface GraphColumns {
   /** Row width while scrolling sideways, never narrower than the viewport;
    *  0 lets the normal layout decide. */
   contentWidth: number;
+  /** Where the messages are to start in the view while scrolling sideways: a
+   *  quarter of what the columns at the right leave, the rest is for the message. */
+  messageStart: number;
 }
 
 /** Lay out the graph column against the message and the right-hand columns. */
@@ -137,9 +140,14 @@ export function graphColumns(leftMargins: readonly number[], viewportWidth: numb
   const graphWidth = leftMargins.length === 0 ? scaled(30) : Math.ceil(laneX(maxMargin) + scaled(4));
   const maxGraphWidth = Math.max(scaled(120), viewportWidth - rightColsWidth - minMessageWidth);
   const horizontalScroll = graphWidth > maxGraphWidth;
+  const room = Math.max(0, viewportWidth - rightColsWidth);
+  const messageStart = room / 4;
+  // Wide enough to get the messages of the widest rows there too.
+  const messageRoom = Math.max(minMessageWidth, room - messageStart);
   return {
     graphWidth,
     horizontalScroll,
-    contentWidth: horizontalScroll ? Math.max(graphWidth + minMessageWidth + rightColsWidth, viewportWidth) : 0,
+    contentWidth: horizontalScroll ? Math.max(graphWidth + messageRoom + rightColsWidth, viewportWidth) : 0,
+    messageStart,
   };
 }

@@ -336,6 +336,8 @@ export const zh: Record<I18nKey, string> = {
   'search.hideReflogCommits': '隐藏 reflog commit',
   'search.simplifyGraph': '简化图表',
   'search.showFullGraph': '显示完整图表',
+  'search.followMessages': '开启跟随提交信息',
+  'search.stopFollowingMessages': '关闭跟随提交信息',
   'search.reflogFiltered': '启用筛选时不显示',
   'search.sourceFilter': '来源',
   'search.sourceFilterTooltip': '按来源筛选',

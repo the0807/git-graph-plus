@@ -18,8 +18,9 @@
   import { rowFlashStore } from '../../lib/stores/row-effects.svelte';
   import { scaled } from '../../lib/ui-scale.svelte';
   import { uiStore } from '../../lib/stores/ui.svelte';
+  import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import type { Commit } from '../../lib/types';
-  import { isNearBottom, LOAD_MORE_COUNT, nextFill } from '../../lib/utils/auto-load';
+  import { graphLoadDistance, isNearBottom, nextFill, nextWindow } from '../../lib/utils/auto-load';
   import { BisectPick } from '../../lib/utils/bisect-pick.svelte';
   import { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import { createBranchSetsCache } from '../../lib/utils/branch-sets';
@@ -105,6 +106,8 @@
     columns: () => columns,
     leftMargin: () => displayLeftMargin,
     pinnedRows: () => (pinnedCommit ? 1 : 0),
+    following: () => uiPrefs.followMessages,
+    onLeave: () => uiPrefs.setFollowMessages(false),
     onFrame: () => {
       maybeAutoLoadMore();
       // Mid-drag wheel scroll: re-resolve the target once the rows re-render.
@@ -223,6 +226,11 @@
   // graph wider than the viewport: rows then scroll sideways (see graphColumns).
   let columns: GraphColumns = $derived(graphColumns(displayLeftMargin, scroll.width, metaWidth));
   let horizontalScroll = $derived(columns.horizontalScroll);
+  $effect(() => { uiStore.graphIsWide = horizontalScroll; });
+  // Also as the graph gets wide again: where it was before that says nothing now.
+  $effect(() => {
+    if (horizontalScroll && uiPrefs.followMessages) untrack(() => scroll.follow());
+  });
   let contentWidth = $derived(columns.contentWidth);
 
   const range = $derived(scroll.range);
@@ -268,7 +276,7 @@
   // identical request. The guards make it a no-op when there is nothing to load
   // or a request is already in flight; `loadingMore` is cleared by `setData`
   // when the response arrives, so it doubles as the in-flight flag.
-  function loadMore(limit = commitStore.currentLimit + LOAD_MORE_COUNT) {
+  function loadMore(limit = nextWindow(commitStore.currentLimit)) {
     if (!commitStore.hasMore || commitStore.loadingMore) return;
     commitStore.setLoadingMore(true);
     onLoadMore(limit);
@@ -277,14 +285,14 @@
   // Issue #61: unless gitGraphPlus.autoLoadHistory is off, fetch the next chunk
   // as soon as the user scrolls near the bottom. The check is O(1) per scroll
   // event, and with the setting off only the button loads more. Skipped
-  // for search results (a fixed, non-paginated set) and while the graph is
-  // still loading its first page.
+  // for search results (a fixed, non-paginated set), while the graph is still
+  // loading its first page, and after a failure, when only the button tries again.
   function maybeAutoLoadMore() {
     const { container } = scroll;
     if (!container || !uiStore.autoLoadHistory) return;
-    if (!commitStore.hasMore || commitStore.loadingMore || commitStore.loading) return;
+    if (!commitStore.hasMore || commitStore.loadingMore || commitStore.loading || commitStore.loadFailed) return;
     if (isSearchActive) return;
-    if (isNearBottom(container.scrollTop, container.clientHeight, container.scrollHeight)) loadMore();
+    if (isNearBottom(container.scrollTop, container.clientHeight, container.scrollHeight, graphLoadDistance(container.clientHeight, container.scrollHeight))) loadMore();
   }
 
   // Folded rows (Simplify, collapsed merges) can leave nothing to scroll, so no
@@ -300,7 +308,7 @@
     void displayCommits;
     const height = heightToFill;
     untrack(() => {
-      if (commitStore.loading) return;
+      if (commitStore.loading || commitStore.loadFailed) return;
       const next = nextFill(totalHeight, height, commitStore.currentLimit, scroll.container?.scrollTop);
       if (next !== null) loadMore(next);
     });

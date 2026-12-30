@@ -336,6 +336,8 @@ export const ko: Record<I18nKey, string> = {
   'search.hideReflogCommits': 'Reflog commit 숨기기',
   'search.simplifyGraph': '그래프 단순화',
   'search.showFullGraph': '전체 그래프 보기',
+  'search.followMessages': '메시지 따라가기 켜기',
+  'search.stopFollowingMessages': '메시지 따라가기 끄기',
   'search.reflogFiltered': '필터 사용 중에는 표시되지 않음',
   'search.sourceFilter': '소스',
   'search.sourceFilterTooltip': '소스로 필터',

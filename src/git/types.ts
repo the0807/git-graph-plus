@@ -459,6 +459,8 @@ export interface SavedUiPrefs {
   pipelineListFolded: boolean;
   /** Leave the runs of pull and merge requests out of the list of pipelines. */
   hidePipelineRequests: boolean;
+  /** A graph wider than its view moves sideways with a scroll, to keep the messages in view. */
+  followMessages: boolean;
 }
 
 /** Line style used when drawing the commit graph (`gitGraphPlus.graphStyle`). */

@@ -8,6 +8,8 @@
   import { uiStore } from '../../lib/stores/ui.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { bannerSlide } from '../../lib/banner-slide';
+  import { barSlide } from '../../lib/bar-slide';
+  import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { tooltip } from '../../lib/actions/tooltip';
   import type { BranchInfo } from '../../lib/types';
@@ -59,6 +61,8 @@
     (showReflogCommits ? t('search.hideReflogCommits') : t('search.showReflogCommits'))
       + (showReflogCommits && (filterActive || branchFilterActive) ? ` (${t('search.reflogFiltered')})` : ''),
   );
+
+  const followTooltip = $derived(uiPrefs.followMessages ? t('search.stopFollowingMessages') : t('search.followMessages'));
 
   function handleKeydown(e: KeyboardEvent) {
     // Enter searches only from the search box: in a filter dropdown (its own
@@ -116,6 +120,21 @@
       </button>
     {/if}
   </SearchField>
+
+  <!-- First, so that only the search field changes its width as it comes and goes. -->
+  {#if uiStore.graphIsWide}
+    <button
+      class="square-btn follow-btn"
+      class:active={uiPrefs.followMessages}
+      aria-pressed={uiPrefs.followMessages}
+      onclick={() => uiPrefs.setFollowMessages(!uiPrefs.followMessages)}
+      aria-label={followTooltip}
+      use:tooltip={followTooltip}
+      transition:barSlide
+    >
+      <i class="codicon {uiPrefs.followMessages ? 'codicon-pinned' : 'codicon-pin'}"></i>
+    </button>
+  {/if}
 
   <button
     class="square-btn reflog-btn"

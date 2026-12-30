@@ -122,8 +122,7 @@ export class AppMessages {
         // a fetch or stats failure meanwhile leaves it running.
         if (msg.payload.source === 'getLog') {
           this.fill.fail();
-          commitStore.setLoading(false);
-          commitStore.setLoadingMore(false);
+          commitStore.failLoading();
         }
         if (msg.payload.source === 'continueOperation' || msg.payload.source === 'abortOperation') this.operation.pending = null;
         // Close only the modal that originated the failing operation. An

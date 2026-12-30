@@ -16,6 +16,8 @@ class CommitStore {
   commitLeftMargin = $state.raw<number[]>([]);
   loading = $state(false);
   loadingMore = $state(false);
+  /** The last read of the log failed. */
+  loadFailed = $state(false);
   hasMore = $state(false);
   currentLimit = $state(0);
   notGitRepo = $state(false);
@@ -86,6 +88,7 @@ class CommitStore {
     if (!data.viewOnly) {
       this.loading = false;
       this.loadingMore = false;
+      this.loadFailed = false;
     }
     this.notGitRepo = false;
     this.settlePendingUnhide();
@@ -131,6 +134,13 @@ class CommitStore {
 
   setLoadingMore(value: boolean) {
     this.loadingMore = value;
+  }
+
+  /** The log asked for is not coming. */
+  failLoading() {
+    this.loading = false;
+    this.loadingMore = false;
+    this.loadFailed = true;
   }
 
   getCommit(hash: string): Commit | undefined {

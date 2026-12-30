@@ -8,7 +8,7 @@ const DIFF_MODES: readonly DiffMode[] = ['inline', 'side-by-side'];
 const FILE_VIEW_MODES: readonly FileViewMode[] = ['tree', 'list'];
 const FILE_SORT_KEYS: readonly FileSortKey[] = ['path', 'name', 'status'];
 
-export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 240, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false };
+export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 240, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false, followMessages: true };
 
 /** How narrow and wide the list of pipelines can be made. */
 export const PIPELINE_LIST_WIDTH = { min: 220, max: 900 } as const;
@@ -43,5 +43,6 @@ export function resolveUiPrefs(stored: unknown, base: SavedUiPrefs = DEFAULT_UI_
     pipelineJobsWidth: widthOf(s.pipelineJobsWidth, PIPELINE_JOBS_WIDTH, base.pipelineJobsWidth),
     pipelineListFolded: flagOf(s.pipelineListFolded, base.pipelineListFolded),
     hidePipelineRequests: flagOf(s.hidePipelineRequests, base.hidePipelineRequests),
+    followMessages: flagOf(s.followMessages, base.followMessages),
   };
 }

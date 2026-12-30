@@ -15,6 +15,11 @@ const SCROLL_MARGIN_ROWS = 3;
 const GLIDE_ROWS = 16;
 const GLIDE_MS = 500;
 
+// Scrolled sideways by this much, the graph is where the user wants it. Less is
+// what a scroll down on a trackpad strays.
+const LEAVE_PX = 40;
+const FOLLOW_MS = 200;
+
 interface GraphScrollOptions {
   rowCount: () => number;
   /** The commit shown in a row. */
@@ -25,6 +30,10 @@ interface GraphScrollOptions {
   leftMargin: () => readonly number[];
   /** How many of the first rows stay in view, over those that scroll. */
   pinnedRows: () => number;
+  /** Whether a wide graph moves sideways to keep the messages in view. */
+  following: () => boolean;
+  /** The user scrolled a graph that does so sideways. */
+  onLeave: () => void;
   /** Once per animation frame while scrolling, before the position is taken. */
   onFrame: () => void;
 }
@@ -52,6 +61,9 @@ export class GraphScroll {
   private topBefore = 0;
   /** The rows changed while the graph had no layout to scroll. */
   private restoreWhenShown = false;
+  /** Where the graph was last moved to for the messages: the scrollTop it was for, and the scrollLeft. */
+  private followed = { top: 0, left: 0 };
+  private followRaf: number | null = null;
 
   constructor(private readonly options: GraphScrollOptions) {}
 
@@ -192,37 +204,71 @@ export class GraphScroll {
       // In the frame, not per scroll event: reading scrollHeight forces a layout.
       this.options.onFrame();
       const st = container.scrollTop;
-      const verticalChanged = st !== this.top;
       this.top = st;
       this.saveAnchor();
-      // Auto-pan horizontally only when the vertical position actually moved, so
-      // the user can still scroll horizontally on their own between vertical
-      // scrolls.
-      if (this.options.columns().horizontalScroll && verticalChanged) this.autoPanHorizontal();
+      this.followMessages(container);
     });
   };
 
-  // In horizontal-scroll mode, keep the message start (the graph's right edge) of the
-  // commit at the vertical centre of the viewport aligned to ~1/4 from the left, so
-  // the graph sits in the left quarter and the message gets the right three-quarters.
-  // Margins are interpolated between adjacent rows so the pan follows smoothly.
-  private autoPanHorizontal(): void {
+  private followMessages(container: HTMLDivElement): void {
+    if (this.followRaf !== null || !this.options.columns().horizontalScroll || !this.options.following()) return;
+    // A narrower graph moves its end to the left by itself.
+    const left = Math.min(this.followed.left, this.maxLeft());
+    if (Math.abs(container.scrollLeft - left) > LEAVE_PX) { this.options.onLeave(); return; }
+    if (this.top === this.followed.top) return;
+    const target = this.messagesLeft();
+    if (Math.abs(container.scrollLeft - target) > 0.5) container.scrollLeft = target;
+    this.followed = { top: this.top, left: container.scrollLeft };
+  }
+
+  /** Move to the messages now, as when the user asks to follow them again. */
+  follow(): void {
     const { container } = this;
-    if (!container) return;
+    if (!container || !this.options.columns().horizontalScroll) return;
+    this.stopFollow();
+    const from = container.scrollLeft;
+    container.scrollLeft = this.messagesLeft();
+    const end = container.scrollLeft;
+    this.followed = { top: this.top, left: end };
+    if (motionOff() || end === from) return;
+    // As for a jump: straight to near it, and only the rest is seen.
+    const distance = Math.max(-this.width / 2, Math.min(this.width / 2, end - from));
+    container.scrollLeft = end - distance;
+    let started: number | null = null;
+    const step = (now: number): void => {
+      started ??= now;
+      const rest = Math.max(0, 1 - (now - started) / FOLLOW_MS);
+      container.scrollLeft = end - distance * rest ** 2;
+      this.followRaf = rest > 0 ? requestAnimationFrame(step) : null;
+    };
+    this.followRaf = requestAnimationFrame(step);
+  }
+
+  private stopFollow(): void {
+    if (this.followRaf !== null) cancelAnimationFrame(this.followRaf);
+    this.followRaf = null;
+  }
+
+  private maxLeft(): number {
+    return Math.max(0, this.options.columns().contentWidth - this.width);
+  }
+
+  // The scrollLeft that has the message start (the graph's right edge) of the
+  // commit at the vertical centre of the viewport at `messageStart`.
+  // Margins are interpolated between adjacent rows so the pan follows smoothly.
+  private messagesLeft(): number {
     const leftMargin = this.options.leftMargin();
     const centerY = this.top + this.rowsHeight / 2;
     const f = centerY / rowHeight() - 0.5; // fractional row index (row i centred at i+0.5)
     const last = this.options.rowCount() - 1;
-    if (last < 0) return;
+    if (last < 0) return 0;
     const i0 = Math.max(0, Math.min(last, Math.floor(f)));
     const i1 = Math.min(last, i0 + 1);
     const t = Math.max(0, Math.min(1, f - i0));
     const m0 = leftMargin[i0] ?? 0;
     const m1 = leftMargin[i1] ?? 0;
     const messageStartX = messageX(m0 + (m1 - m0) * t);
-    const maxLeft = Math.max(0, this.options.columns().contentWidth - this.width);
-    const target = Math.max(0, Math.min(messageStartX - this.width / 4, maxLeft));
-    if (Math.abs(container.scrollLeft - target) > 0.5) container.scrollLeft = target;
+    return Math.max(0, Math.min(messageStartX - this.options.columns().messageStart, this.maxLeft()));
   }
 
   /** Read the graph's size. When it got shorter (the details panel opened or
@@ -250,5 +296,6 @@ export class GraphScroll {
   dispose(): void {
     if (this.raf !== null) cancelAnimationFrame(this.raf);
     this.stopGlide();
+    this.stopFollow();
   }
 }

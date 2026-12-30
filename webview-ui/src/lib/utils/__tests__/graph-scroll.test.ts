@@ -11,6 +11,8 @@ let scroll: GraphScroll;
 let el: HTMLDivElement;
 let frames: FrameRequestCallback[];
 const onFrame = vi.fn();
+const onLeave = vi.fn(() => { following = false; });
+let following = true;
 // happy-dom has no layout: the sizes are given.
 const element = (sizes: Partial<Record<'clientHeight' | 'clientWidth' | 'offsetHeight', number>>) =>
   resize(document.createElement('div'), sizes);
@@ -25,7 +27,9 @@ const finishGlide = () => { runFrames(0); runFrames(1000); };
 beforeEach(() => {
   frames = [];
   pinnedRows = 0;
+  following = true;
   onFrame.mockClear();
+  onLeave.mockClear();
   vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
   vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
   margins = Array.from({ length: ROWS }, () => 24);
@@ -33,6 +37,7 @@ beforeEach(() => {
   scroll = new GraphScroll({
     rowCount: () => ROWS, hashAt: String, position: hash => (hash === 'gone' ? undefined : Number(hash)),
     columns: () => graphColumns(margins, 800, 345), leftMargin: () => margins, pinnedRows: () => pinnedRows, onFrame,
+    following: () => following, onLeave,
   });
   scroll.container = el;
   scroll.header = element({ offsetHeight: 30 });
@@ -147,5 +152,44 @@ describe('GraphScroll', () => {
     scroll.handleScroll();
     runFrames();
     expect(el.scrollLeft).toBeGreaterThan(at20);
+  });
+
+  describe('with the messages followed', () => {
+    const scrollBy = (down: number, right = 0) => {
+      el.scrollTop += down;
+      el.scrollLeft += right;
+      scroll.handleScroll();
+      runFrames();
+    };
+    beforeEach(() => { margins = Array.from({ length: ROWS }, (_, i) => 900 + i * 10); scrollBy(600); });
+
+    it('stops once the user scrolls sideways, and stays there', () => {
+      const at = el.scrollLeft;
+      scrollBy(0, -30);
+      scrollBy(0, -30);
+      expect(onLeave).toHaveBeenCalledTimes(1);
+      scrollBy(300);
+      expect(el.scrollLeft).toBe(at - 60);
+    });
+
+    it('goes on when a scroll down strays a little', () => {
+      for (let i = 0; i < 10; i++) scrollBy(30, -20);
+      expect(onLeave).not.toHaveBeenCalled();
+    });
+
+    it('moves back to the messages when it is asked to again', () => {
+      const at = el.scrollLeft;
+      scrollBy(0, -500);
+      following = true;
+      scroll.follow();
+      expect(el.scrollLeft).toBeLessThan(at);
+      runFrames(0);
+      // Its own way there is no scroll of the user.
+      scroll.handleScroll();
+      runFrames(100);
+      runFrames(1000);
+      expect(el.scrollLeft).toBe(at);
+      expect(onLeave).toHaveBeenCalledTimes(1);
+    });
   });
 });

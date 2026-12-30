@@ -9,7 +9,105 @@ import { logWarning } from '../../utils/log';
 import { samePath } from '../../utils/path';
 import { panelStorage } from '../panel-storage';
 import { fetchBranchData, readBisectState } from '../ref-data';
-import type { MessageHandlers } from './context';
+import { reportFailedLog } from '../operation-error';
+import type { MessageHandlers, MessageOf, PanelContext } from './context';
+
+/** Read the log for the window and filters the graph has now, and show it. */
+async function showLog(ctx: PanelContext): Promise<void> {
+  const { graph } = ctx;
+  const { limit, remoteFilter, branchFilter } = graph;
+  graph.await();
+  const read = await graph.readLog(limit, remoteFilter, branchFilter, () => ctx.gitService.branches());
+  if (!read.current) return;
+  ctx.post({
+    type: 'logData',
+    payload: graph.windowedPayload(read.fetched, read.alongside, remoteFilter, read.filter, limit),
+  });
+  ctx.pipelines.onGraphShown();
+  ctx.pullRequests.onGraphShown();
+}
+
+async function revealCommit(ctx: PanelContext, reveal: MessageOf<'revealCommitInGraph'>['payload']): Promise<void> {
+  // A commit outside the loaded window: a search result, a parent, Reflog's
+  // "Show in Graph". Resolve the hash first so an unknown/stale entry
+  // produces a clean error instead of a git failure, then load the graph
+  // down to it. One the graph doesn't list (dangling, filtered out) is
+  // shown by its own history instead, as a pinned slice.
+  // Share the log sequence guard, ticketed before the first await: a normal
+  // getLog/refresh arriving while any of this is in flight supersedes the
+  // pinned response.
+  const pinnedSeq = ctx.sequences.log.issue();
+  const [found, stashes] = await Promise.all([
+    ctx.gitService.searchByHash(reveal.hash),
+    ctx.gitService.stashList(),
+  ]);
+  if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
+  if (!found) {
+    ctx.post({ type: 'error', payload: { message: t('commitNotFound', reveal.hash) } });
+    return;
+  }
+  // A stash isn't reachable from its own ancestry walk the way the graph
+  // draws it, so pin from its base commit; insertStashRows then shows
+  // the stash attached right above that base.
+  const pinnedStash = stashes.find(s => s.hash === found.hash);
+  const pinnedStart = pinnedStash?.parentHash ?? found.hash;
+  let filters = ctx.graph.filters(ctx.graph.remoteFilter, ctx.graph.branchFilter);
+  let window = await ctx.graph.windowWith(pinnedStart, filters);
+  if (window === null && reveal.clearFilters && (filters.remote?.length || filters.branches?.length)) {
+    filters = { remote: undefined, branches: undefined };
+    window = await ctx.graph.windowWith(pinnedStart, filters);
+  }
+  if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
+  if (window !== null) {
+    const { remote, branches } = filters;
+    const read = await ctx.graph.readLog(window, remote, branches, () => ctx.gitService.branches());
+    if (!read.current) return;
+    // The history may have changed since it was looked for.
+    if (read.fetched.some(c => c.hash === found.hash)) {
+      ctx.graph.limit = window;
+      ctx.graph.remoteFilter = remote;
+      ctx.graph.branchFilter = read.filter;
+      ctx.post({
+        type: 'logData',
+        payload: {
+          ...ctx.graph.windowedPayload(read.fetched, read.alongside, remote, read.filter, window),
+          // Said even when there are none, so that the search bar drops those it had.
+          remoteFilter: remote ?? [],
+          branches: read.filter ?? [],
+          reveal: { hash: found.hash, scrollOnly: reveal.scrollOnly },
+        },
+      });
+      ctx.pipelines.onGraphShown();
+      ctx.pullRequests.onGraphShown();
+      return;
+    }
+  }
+  const pinnedLimit = readInitialCommitCount();
+  const pinnedOptions = { sortOrder: readGraphSortOrder() };
+  const pinnedCommits = await ctx.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions);
+  if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
+  const pinnedColorResolver = ctx.makeBranchColorResolver();
+  const pinnedGraph = pinnedCommits.length > 0
+    ? buildFullGraph(pinnedCommits, pinnedColorResolver)
+    : emptyGraph();
+  ctx.graph.answered();
+  ctx.post({
+    type: 'logData',
+    payload: {
+      commits: pinnedCommits,
+      hasMore: false,
+      // Keep the normal graph's window size, not the slice's: Clear
+      // reloads with this limit, so history the user had loaded with
+      // "Load more" comes back instead of resetting to the default.
+      currentLimit: ctx.graph.limit || pinnedLimit,
+      paths: pinnedGraph.paths,
+      links: pinnedGraph.links,
+      dots: pinnedGraph.dots,
+      commitLeftMargin: pinnedGraph.commitLeftMargin,
+      slice: { hash: found.hash },
+    },
+  });
+}
 
 /** The graph view: loading the log, folding and filtering it, search, reflog, stats, repo switching. */
 export const logHandlers = {
@@ -27,14 +125,13 @@ export const logHandlers = {
     ctx.graph.restoreView();
     ctx.graph.remoteFilter = effectiveFilter;
     ctx.graph.branchFilter = effectiveBranchFilter;
-    const read = await ctx.graph.readLog(requestedLimit, effectiveFilter, effectiveBranchFilter, () => ctx.gitService.branches());
-    if (!read.current) return;
-    ctx.post({
-      type: 'logData',
-      payload: ctx.graph.windowedPayload(read.fetched, read.alongside, effectiveFilter, read.filter, requestedLimit),
-    });
-    ctx.pipelines.onGraphShown();
-    ctx.pullRequests.onGraphShown();
+    try {
+      await showLog(ctx);
+    } catch (err) {
+      // The error that is reported for this message ends the loading.
+      if (ctx.graph.unanswered) ctx.graph.answered();
+      throw err;
+    }
   },
 
   setSimplifyGraph: (ctx, message) => {
@@ -67,84 +164,12 @@ export const logHandlers = {
   },
 
   revealCommitInGraph: async (ctx, message) => {
-    // A commit outside the loaded window: a search result, a parent, Reflog's
-    // "Show in Graph". Resolve the hash first so an unknown/stale entry
-    // produces a clean error instead of a git failure, then load the graph
-    // down to it. One the graph doesn't list (dangling, filtered out) is
-    // shown by its own history instead, as a pinned slice.
-    // Share the log sequence guard, ticketed before the first await: a normal
-    // getLog/refresh arriving while any of this is in flight supersedes the
-    // pinned response.
-    const pinnedSeq = ctx.sequences.log.issue();
-    const [found, stashes] = await Promise.all([
-      ctx.gitService.searchByHash(message.payload.hash),
-      ctx.gitService.stashList(),
-    ]);
-    if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
-    if (!found) {
-      ctx.post({ type: 'error', payload: { message: t('commitNotFound', message.payload.hash) } });
-      return;
+    try {
+      await revealCommit(ctx, message.payload);
+    } finally {
+      // It replaced a log the webview waits for, and brought none itself.
+      if (ctx.graph.unanswered) await showLog(ctx).catch((err: unknown) => reportFailedLog(ctx, err));
     }
-    // A stash isn't reachable from its own ancestry walk the way the graph
-    // draws it, so pin from its base commit; insertStashRows then shows
-    // the stash attached right above that base.
-    const pinnedStash = stashes.find(s => s.hash === found.hash);
-    const pinnedStart = pinnedStash?.parentHash ?? found.hash;
-    let filters = ctx.graph.filters(ctx.graph.remoteFilter, ctx.graph.branchFilter);
-    let window = await ctx.graph.windowWith(pinnedStart, filters);
-    if (window === null && message.payload.clearFilters && (filters.remote?.length || filters.branches?.length)) {
-      filters = { remote: undefined, branches: undefined };
-      window = await ctx.graph.windowWith(pinnedStart, filters);
-    }
-    if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
-    if (window !== null) {
-      const { remote, branches } = filters;
-      const read = await ctx.graph.readLog(window, remote, branches, () => ctx.gitService.branches());
-      if (!read.current) return;
-      // The history may have changed since it was looked for.
-      if (read.fetched.some(c => c.hash === found.hash)) {
-        ctx.graph.limit = window;
-        ctx.graph.remoteFilter = remote;
-        ctx.graph.branchFilter = read.filter;
-        ctx.post({
-          type: 'logData',
-          payload: {
-            ...ctx.graph.windowedPayload(read.fetched, read.alongside, remote, read.filter, window),
-            // Said even when there are none, so that the search bar drops those it had.
-            remoteFilter: remote ?? [],
-            branches: read.filter ?? [],
-            reveal: { hash: found.hash, scrollOnly: message.payload.scrollOnly },
-          },
-        });
-        ctx.pipelines.onGraphShown();
-        ctx.pullRequests.onGraphShown();
-        return;
-      }
-    }
-    const pinnedLimit = readInitialCommitCount();
-    const pinnedOptions = { sortOrder: readGraphSortOrder() };
-    const pinnedCommits = await ctx.gitService.logPinnedCommit(pinnedStart, pinnedLimit, pinnedOptions);
-    if (!ctx.sequences.log.isCurrent(pinnedSeq)) return;
-    const pinnedColorResolver = ctx.makeBranchColorResolver();
-    const pinnedGraph = pinnedCommits.length > 0
-      ? buildFullGraph(pinnedCommits, pinnedColorResolver)
-      : emptyGraph();
-    ctx.post({
-      type: 'logData',
-      payload: {
-        commits: pinnedCommits,
-        hasMore: false,
-        // Keep the normal graph's window size, not the slice's: Clear
-        // reloads with this limit, so history the user had loaded with
-        // "Load more" comes back instead of resetting to the default.
-        currentLimit: ctx.graph.limit || pinnedLimit,
-        paths: pinnedGraph.paths,
-        links: pinnedGraph.links,
-        dots: pinnedGraph.dots,
-        commitLeftMargin: pinnedGraph.commitLeftMargin,
-        slice: { hash: found.hash },
-      },
-    });
   },
 
   getBranches: async (ctx) => {
