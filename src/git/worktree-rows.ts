@@ -1,6 +1,6 @@
 import { lastSegment } from '../utils/path';
 import { changeCounts } from './change-counts';
-import type { Commit, UncommittedChanges, WorktreeInfo, WorktreeRow } from './types';
+import type { Commit, RebaseInProgress, UncommittedChanges, WorktreeInfo, WorktreeRow } from './types';
 import { worktreeRowHash } from './uncommitted';
 
 // The rows of what isn't committed in the other worktrees, each right above the
@@ -10,18 +10,27 @@ import { worktreeRowHash } from './uncommitted';
 export interface WorktreeChanges {
   worktree: WorktreeInfo;
   changes: UncommittedChanges;
+  /** The rebase in progress there, for one without a branch. */
+  rebase?: RebaseInProgress | null;
+}
+
+/** What to call a worktree, and why it has no branch. */
+function labelOf({ worktree, rebase }: WorktreeChanges): Pick<WorktreeRow, 'name' | 'state'> {
+  if (worktree.branch) return { name: worktree.branch };
+  return { name: rebase?.branch || lastSegment(worktree.path), state: rebase ? 'rebase' : 'detached' };
 }
 
 /** The rows of `list`. */
 export function worktreeRows(list: readonly WorktreeChanges[]): Commit[] {
-  return list.filter(({ changes }) => changes.files.length > 0).map(({ worktree, changes }) => {
+  return list.filter(({ changes }) => changes.files.length > 0).map((entry) => {
+    const { worktree, changes } = entry;
     const counts = changeCounts(changes.files);
     const hash = worktreeRowHash(worktree.path);
     const row: WorktreeRow = {
       path: worktree.path,
       isMain: worktree.isMain,
       head: worktree.hash,
-      name: worktree.branch || lastSegment(worktree.path),
+      ...labelOf(entry),
     };
     return {
       hash,

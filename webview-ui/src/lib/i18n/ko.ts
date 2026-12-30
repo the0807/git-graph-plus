@@ -128,6 +128,8 @@ export const ko: Record<I18nKey, string> = {
   'graph.hiddenRefs.tag': '태그 {count}개 더',
   'graph.hiddenRefs.stash': 'Stash {count}개 더',
   'graph.otherWorktree': 'Worktree {name}',
+  'graph.worktreeState.rebase': '(rebase 중)',
+  'graph.worktreeState.detached': '(detached)',
   'graph.openLink': '링크 열기',
   'graph.noCommits': 'Commit을 찾을 수 없습니다',
   'graph.notGitRepo': 'Git 레포지토리가 아닙니다.',

@@ -16,6 +16,7 @@
   let { hash, changes }: Props = $props();
 
   const { worktree, total, staged, unstaged } = $derived(changes);
+  const worktreeName = $derived(worktree?.state ? `${worktree.name} ${t(`graph.worktreeState.${worktree.state}`)}` : worktree?.name ?? '');
 </script>
 
 <!-- Anywhere on the row, which has nothing else to tell. -->
@@ -23,8 +24,8 @@
   <span class="name truncate">{t('graph.uncommitted')}</span>
   {#if worktree}
     <span class="worktree">
-      <i class="codicon codicon-{worktreeIcon(worktree)} worktree-icon" role="img" aria-label={t('graph.otherWorktree', { name: worktree.name })}></i>
-      <span class="truncate" aria-hidden="true">{worktree.name}</span>
+      <i class="codicon codicon-{worktreeIcon(worktree)} worktree-icon" role="img" aria-label={t('graph.otherWorktree', { name: worktreeName })}></i>
+      <span class="truncate" aria-hidden="true">{worktreeName}</span>
     </span>
   {/if}
   <span class="count-pill" role="img" aria-label={t('graph.uncommittedCount', { total, staged, unstaged })}>{total}</span>

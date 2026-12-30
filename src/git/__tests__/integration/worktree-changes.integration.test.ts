@@ -61,6 +61,22 @@ describe('the uncommitted changes of a worktree', () => {
     expect((await svc.uncommittedFileDiff('a.txt', true))[0].hunks).toHaveLength(1);
   });
 
+  it('come with the branch that is being rebased there', async () => {
+    writeFileSync(join(dir, 'a.txt'), 'mine\n');
+    runGit(dir, ['commit', '-qam', 'mine']);
+    commit(repo.path, 'theirs', { 'a.txt': 'theirs\n' });
+    expect(await svc.rebaseInProgress()).toBeNull();
+    for (const backend of ['--merge', '--apply']) {
+      expect(() => runGit(dir, ['rebase', backend, 'main'])).toThrow();
+      expect((await svc.worktreeList()).find(w => !w.isMain)).toMatchObject({ branch: '', detached: true });
+      expect(await svc.rebaseInProgress(), backend).toEqual({ branch: 'feature' });
+      runGit(dir, ['rebase', '--abort']);
+    }
+    runGit(dir, ['checkout', '-q', '--detach']);
+    expect(() => runGit(dir, ['rebase', 'main'])).toThrow();
+    expect(await svc.rebaseInProgress()).toEqual({ branch: null });
+  });
+
   it('that are staged can be read from the open repository, also in a folder', async () => {
     mkdirSync(join(dir, 'x', 'y'), { recursive: true });
     writeFileSync(join(dir, 'x', 'y', 'f.txt'), 'staged\n');

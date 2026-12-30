@@ -36,7 +36,7 @@ import { SharedReads } from './shared-reads';
 import { GitReflog } from './git-reflog';
 import { GitUndo } from './git-undo';
 import { ConflictPredictor, type PredictOptions } from './conflict-predictor';
-import type { FlowStatus, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowBranches, ConflictPrediction, ReflogEntry, OperationState, LfsFile, LfsLock, BisectState } from './types';
+import type { FlowStatus, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowBranches, ConflictPrediction, ReflogEntry, OperationState, RebaseInProgress, LfsFile, LfsLock, BisectState } from './types';
 import { formatWarning, logWarning } from '../utils/log';
 import { GitUserConfig } from './git-user-config';
 import { GitDiff } from './git-diff';
@@ -420,6 +420,7 @@ export class GitService {
   // --- Operation in progress (see GitOperation) ---
   getConflictFiles(): Promise<string[]> { return this.operation.conflictFiles(); }
   getOperationState(): Promise<OperationState> { return this.operation.state(); }
+  rebaseInProgress(): Promise<RebaseInProgress | null> { return this.operation.rebase(); }
   continueOperation(): Promise<void> { return this.operation.continue(); }
   abortOperation(): Promise<void> { return this.operation.abort(); }
 

@@ -64,7 +64,7 @@ describe('i18n key parity', () => {
       'conflict.op.merge', 'conflict.op.rebase', 'conflict.op.am', 'conflict.op.revert', 'conflict.op.cherryPick', 'conflict.op.squash',
       'flow.init.production', 'flow.init.develop', 'flow.init.staging', 'flow.init.main', 'flow.init.feature', 'flow.init.bugfix', 'flow.init.release', 'flow.init.hotfix', 'flow.init.support',
       'bisect.banner.title', 'bisect.banner.good', 'bisect.banner.bad', 'bisect.banner.skip', 'bisect.banner.reset',
-      'userDetails.sourceLocal', 'userDetails.sourceGlobal', 'manageRemotes.fetchPushUrls', 'graph.otherWorktree', 'details.staged', 'details.unstaged',
+      'userDetails.sourceLocal', 'userDetails.sourceGlobal', 'manageRemotes.fetchPushUrls', 'graph.otherWorktree', 'graph.worktreeState.detached', 'details.staged', 'details.unstaged',
     ],
     zh: [
       'toolbar.history', 'toolbar.pipelines', 'pipelines.menu', 'toolbar.log',

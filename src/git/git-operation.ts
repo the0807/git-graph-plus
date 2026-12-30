@@ -2,7 +2,7 @@ import { literalPaths } from './pathspec';
 import { pathBatches } from '../utils/path-batches';
 import { logWarning } from '../utils/log';
 import type { RepoHost } from './repo-host';
-import type { OperationState } from './types';
+import type { OperationState, RebaseInProgress } from './types';
 import { parseBatchCheck } from './cat-file';
 
 /** Refs git keeps while a merge, cherry-pick or revert waits to be finished. */
@@ -81,6 +81,24 @@ export class GitOperation {
     if (sequence) return { type: sequence, betweenCommits: true };
     if (squash) return { type: 'squash' };
     return { type: null };
+  }
+
+  /** The rebase in progress. HEAD is detached until it ends, so that git lists
+   *  its worktree without a branch. */
+  async rebase(): Promise<RebaseInProgress | null> {
+    const { repoHost } = this.git;
+    const gitDir = await this.git.gitDir();
+    for (const dir of ['rebase-merge', 'rebase-apply']) {
+      let name: string;
+      try {
+        name = (await repoHost.readFile(repoHost.path.join(gitDir, dir, 'head-name'))).toString('utf8').trim();
+      } catch {
+        continue; // none in progress, or `git am`, which has no such file
+      }
+      // `detached HEAD` for one that started without a branch.
+      return { branch: name.startsWith('refs/heads/') ? name.slice('refs/heads/'.length) : null };
+    }
+    return null;
   }
 
   /** Which command's remaining commits `.git/sequencer/todo` lists, read from

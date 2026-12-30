@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseStatusPorcelainZ, uncommittedFiles } from '../git-parser';
-import type { UncommittedChanges, WorktreeInfo } from '../types';
+import type { RebaseInProgress, UncommittedChanges, WorktreeInfo } from '../types';
 import { isUncommittedRow, isWorktreeRow, UNCOMMITTED_HASH, worktreeRowHash } from '../uncommitted';
 import { changedWorktreeRows, insertWorktreeRows, worktreeRows } from '../worktree-rows';
 import { commit } from './commit-fixture';
@@ -27,10 +27,20 @@ describe('worktreeRows', () => {
     expect(rows[0].uncommitted).toEqual({ staged: 0, unstaged: 12, total: 12, modified: 12, added: 0, deleted: 0, worktree: { path: '/b', isMain: false, head: 'c2', name: 'b' } });
   });
 
-  it('names a worktree without a branch by its folder', () => {
-    const [a, detached] = [worktree('/a', 'c1'), worktree('/x/tmp', 'c2', { branch: '', detached: true })];
-    const rows = worktreeRows([{ worktree: a, changes: changes(1) }, { worktree: detached, changes: changes(1) }]);
-    expect(rows.map(r => r.uncommitted!.worktree!.name)).toEqual(['a', 'tmp']);
+  it('names a worktree without a branch by the one it rebases, else by its folder, and says why', () => {
+    const detached = worktree('/x/tmp', 'c2', { branch: '', detached: true });
+    const label = (w: WorktreeInfo, rebase: RebaseInProgress | null) => {
+      const { name, state } = worktreeRows([{ worktree: w, changes: changes(1), rebase }])[0].uncommitted!.worktree!;
+      return [name, state];
+    };
+    expect([
+      label(worktree('/a', 'c1'), null),
+      label(detached, null),
+      label(detached, { branch: 'feature/x' }),
+      label(detached, { branch: null }),
+      // Read before it ended: the branch is checked out again.
+      label(worktree('/a', 'c1'), { branch: 'feature/x' }),
+    ]).toEqual([['a', undefined], ['tmp', 'detached'], ['feature/x', 'rebase'], ['tmp', 'rebase'], ['a', undefined]]);
   });
 });
 

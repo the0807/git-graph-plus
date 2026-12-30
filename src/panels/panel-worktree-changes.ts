@@ -67,9 +67,9 @@ export class PanelWorktreeChanges {
     state.others = others;
     // What isn't committed stays so when its worktree moves to another commit;
     // the look that follows says what a commit took.
-    state.changes = state.changes.flatMap(({ worktree, changes }) => {
+    state.changes = state.changes.flatMap(({ worktree, ...read }) => {
       const now = others.find(({ path }) => path === worktree.path);
-      return now ? [{ worktree: now, changes }] : [];
+      return now ? [{ worktree: now, ...read }] : [];
     });
     this.host.graph.setWorktreeRows(this.rows(state));
     this.look();
@@ -169,19 +169,19 @@ export class PanelWorktreeChanges {
     const { state } = this;
     const startedAt = Date.now();
     try {
-      const found = new Map<string, { head: string; changes: WorktreeChanges['changes'] | null }>();
+      const found = new Map<string, { head: string; read: Omit<WorktreeChanges, 'worktree'> | null }>();
       // One after the other: they share a disk, or a connection.
       for (const worktree of state.others) {
-        const changes = await this.changesIn(state, worktree);
+        const read = await this.changesIn(state, worktree);
         if (state !== this.state) return;
-        found.set(worktree.path, { head: worktree.hash, changes });
+        found.set(worktree.path, { head: worktree.hash, read });
       }
       if (this.disposed) return;
       state.changes = state.others.flatMap((worktree) => {
-        const read = found.get(worktree.path);
+        const known = found.get(worktree.path);
         // It moved on since: the look that was asked for with that says more.
-        if (!read || read.head !== worktree.hash) return state.changes.filter(known => known.worktree.path === worktree.path);
-        return read.changes ? [{ worktree, changes: read.changes }] : [];
+        if (!known || known.head !== worktree.hash) return state.changes.filter(before => before.worktree.path === worktree.path);
+        return known.read ? [{ worktree, ...known.read }] : [];
       });
       this.host.graph.showWorktreeRows(this.rows(state));
       await this.updateDetails(state);
@@ -192,11 +192,14 @@ export class PanelWorktreeChanges {
     }
   }
 
-  private async changesIn(state: RepoState, { path }: WorktreeInfo): Promise<WorktreeChanges['changes'] | null> {
+  private async changesIn(state: RepoState, { path, branch }: WorktreeInfo): Promise<Omit<WorktreeChanges, 'worktree'> | null> {
     try {
-      const changes = await this.serviceOf(state, path).uncommittedChanges();
+      const service = this.serviceOf(state, path);
+      const changes = await service.uncommittedChanges();
+      // Only what a row will say.
+      const rebase = !branch && changes.files.length > 0 ? await service.rebaseInProgress() : null;
       state.unreadable.delete(path);
-      return changes;
+      return { changes, rebase };
     } catch (err) {
       // A bare repository, or a folder on a drive that isn't there: no row.
       if (!state.unreadable.has(path)) logWarning(`reading the changes in ${path} failed`, err);

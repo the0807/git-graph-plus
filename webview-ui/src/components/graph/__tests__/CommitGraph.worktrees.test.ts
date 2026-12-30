@@ -41,6 +41,15 @@ describe('the row of another worktree', () => {
     expect(main.querySelector('.codicon-home')).not.toBeNull();
   });
 
+  it('says why it has no branch', async () => {
+    const said = async (state: WorktreeRow['state']) => {
+      const changes = (await renderGraph({ state }))[1];
+      return [changes.querySelector('.worktree .truncate')!.textContent, changes.querySelector('.codicon-worktree')!.getAttribute('aria-label')];
+    };
+    expect(await said('rebase')).toEqual(['feature/login (rebasing)', 'Worktree feature/login (rebasing)']);
+    expect(await said('detached')).toEqual(['feature/login (detached)', 'Worktree feature/login (detached)']);
+  });
+
   it('is selected with a click, and opens its worktree with a double click', async () => {
     const [, changes] = await renderGraph();
     await fireEvent.click(changes);

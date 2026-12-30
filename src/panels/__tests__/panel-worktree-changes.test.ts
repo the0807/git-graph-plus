@@ -7,7 +7,7 @@ vi.mock('vscode', () => ({
 }));
 
 import type { GitService } from '../../git/git-service';
-import type { Commit, FileLines, UncommittedChanges, WorktreeInfo } from '../../git/types';
+import type { Commit, FileLines, RebaseInProgress, UncommittedChanges, WorktreeInfo } from '../../git/types';
 import { worktreeRowHash } from '../../git/uncommitted';
 import { LOOK_MS, PanelWorktreeChanges, type WorktreeChangesHost } from '../panel-worktree-changes';
 
@@ -21,27 +21,30 @@ describe('PanelWorktreeChanges', () => {
   let shown: string[][];
   let read: ReturnType<typeof vi.fn<(path: string) => Promise<UncommittedChanges>>>;
   let count: ReturnType<typeof vi.fn<(path: string) => Promise<FileLines[]>>>;
+  let rebase: ReturnType<typeof vi.fn<(path: string) => Promise<RebaseInProgress | null>>>;
   let panel: { visible: boolean };
   let post: ReturnType<typeof vi.fn>;
   let changes: PanelWorktreeChanges;
   let realPath: (path: string) => Promise<string>;
   const names = (rows: readonly Commit[]) => rows.map(r => `${r.uncommitted!.worktree!.path}@${r.uncommitted!.worktree!.head}:${r.uncommitted!.unstaged}`);
   let set: string[][];
+  let labels: string[][];
 
   beforeEach(() => {
     vi.useFakeTimers();
     for (const key of Object.keys(config)) delete config[key];
-    shown = []; set = [];
+    shown = []; set = []; labels = [];
     read = vi.fn(async () => edited());
     count = vi.fn(async () => []);
+    rebase = vi.fn(async () => null);
     panel = { visible: true };
     post = vi.fn();
     realPath = async path => path;
     changes = new PanelWorktreeChanges({
       gitService: { rootPath: '/repo', repoHost: { realPath: (p: string) => realPath(p) } } as unknown as GitService,
       panel,
-      graph: { setWorktreeRows: rows => { set.push(names(rows)); }, showWorktreeRows: rows => { shown.push(names(rows)); } },
-      createGitService: path => ({ uncommittedChanges: () => read(path), uncommittedLines: () => count(path) }) as unknown as GitService,
+      graph: { setWorktreeRows: rows => { set.push(names(rows)); }, showWorktreeRows: rows => { shown.push(names(rows)); labels.push(rows.map(r => r.uncommitted!.worktree!.name)); } },
+      createGitService: path => ({ uncommittedChanges: () => read(path), uncommittedLines: () => count(path), rebaseInProgress: () => rebase(path) }) as unknown as GitService,
       abbrev: async ref => ref,
       post,
     } satisfies WorktreeChangesHost);
@@ -53,6 +56,16 @@ describe('PanelWorktreeChanges', () => {
     await flush();
     expect(read.mock.calls).toEqual([['/a']]);
     expect(shown).toEqual([['/a@c1:1']]);
+  });
+
+  it('asks for a rebase only where there is a row without a branch', async () => {
+    read.mockImplementation(async path => edited(path === '/clean' ? 0 : 1));
+    rebase.mockResolvedValue({ branch: 'topic' });
+    const detached = { branch: '', detached: true };
+    await changes.onWorktrees([main, worktree('/a'), worktree('/clean', 'c1', detached), worktree('/b', 'c1', detached)]);
+    await flush();
+    expect(rebase.mock.calls).toEqual([['/b']]);
+    expect(labels).toEqual([['a', 'topic']]);
   });
 
   it('knows the open one also when its folder was opened through a link', async () => {

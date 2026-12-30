@@ -109,8 +109,16 @@ export interface WorktreeRow {
   isMain: boolean;
   /** The commit it has checked out. */
   head: string;
-  /** Its branch, or its folder without one. */
+  /** Its branch, also while that is being rebased, or its folder without one. */
   name: string;
+  /** Why it has no branch checked out; absent with one. */
+  state?: 'rebase' | 'detached';
+}
+
+/** A rebase that waits to be finished. */
+export interface RebaseInProgress {
+  /** The branch it moves at its end; null for one of a detached HEAD. */
+  branch: string | null;
 }
 
 /** What a worktree has that isn't committed. */

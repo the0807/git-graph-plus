@@ -59,6 +59,12 @@ describe('ChangesHoverCard', () => {
     expect(texts('.changes-card .counts > .line')).toEqual(['Changed files 1 D 1', 'Unstaged 1']);
   });
 
+  it('says that a branch is being rebased', async () => {
+    commitStore.replaceUncommittedRow({ ...other, uncommitted: { ...other.uncommitted!, worktree: { ...other.uncommitted!.worktree!, state: 'rebase' } } });
+    await hover(OTHER);
+    expect(texts('.changes-card .place')).toEqual(['payment (rebasing)']);
+  });
+
   it('shows at the text wherever on the row the mouse is', async () => {
     const text = row(OTHER).querySelector('.commit-subject')!;
     const at = new DOMRect(40, 60, 200, 20);

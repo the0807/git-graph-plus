@@ -62,7 +62,7 @@
     bind:offsetWidth={width}
     style={place.style}
   >
-    <div class="place"><RefBadge ref={where.ref} icon={where.icon} laneColor={where.color} /></div>
+    <div class="place"><RefBadge ref={where.ref} icon={where.icon} laneColor={where.color} />{#if changes.worktree?.state}<span class="state">{t(`graph.worktreeState.${changes.worktree.state}`)}</span>{/if}</div>
     {#if folder}
       <div class="path"><i class="codicon codicon-folder"></i><span class="parent truncate" class:long={folder.parent.length > 5}>{folder.parent}</span><span class="truncate">{folder.name}</span></div>
     {/if}
@@ -96,6 +96,13 @@
 
   .place {
     display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .state {
+    flex-shrink: 0;
+    color: var(--text-secondary);
   }
 
   .path, .sides { font-size: 0.9em; }

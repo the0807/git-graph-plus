@@ -126,6 +126,8 @@ export const en = {
   'graph.hiddenRefs.tag': '{count} more tag(s)',
   'graph.hiddenRefs.stash': '{count} more stash(es)',
   'graph.otherWorktree': 'Worktree {name}',
+  'graph.worktreeState.rebase': '(rebasing)',
+  'graph.worktreeState.detached': '(detached)',
   'graph.openLink': 'Open Link',
   'graph.noCommits': 'No commits found',
   'graph.notGitRepo': 'This folder is not a Git repository.',
