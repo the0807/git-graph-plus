@@ -8,6 +8,7 @@
   import { onHostMessage } from '../../lib/utils/host-request';
   import { followArrivals } from '../../lib/utils/list-motion.svelte';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
+  import { hashWidthSamples } from '../../lib/utils/hash-abbrev.svelte';
   import { ReflogEntries } from '../../lib/utils/reflog-entries.svelte';
   import { ReflogFilter } from '../../lib/utils/reflog-filter.svelte';
   import type { ExtensionMessage } from '../../lib/vscode-api';
@@ -38,6 +39,13 @@
     dateMeasureEl,
     [t('reflog.elapsed').toUpperCase(), ...dateFormatStore.relativeWidthSamples()],
     { min: scaled(60), max: scaled(200), fallback: scaled(100) },
+  ));
+  // As wide as the hashes, like the graph's.
+  let hashMeasureEl: HTMLDivElement | undefined = $state();
+  const hashColWidth = $derived(measureColumnWidth(
+    hashMeasureEl,
+    [t('graph.sha'), ...hashWidthSamples(log.entries.map(e => e.shortHash))],
+    { min: scaled(50), max: scaled(200), fallback: scaled(75) },
   ));
 
   // Only react to `active` toggling. Without untrack(), reading the
@@ -93,8 +101,9 @@
 {/snippet}
 
 <!-- ── Wrapper ───────────────────────────────────────────── -->
-<div class="reflog-wrapper" style="--date-col-width: {dateColWidth}px; --index-digits: {String(log.entries.length).length};">
-<div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
+<div class="reflog-wrapper" style="--hash-col-width: {hashColWidth}px; --date-col-width: {dateColWidth}px; --index-digits: {String(log.entries.length).length};">
+<div class="col-hash width-measure" aria-hidden="true" bind:this={hashMeasureEl}></div>
+<div class="col-date width-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
 
 <!-- ── Search bar and filters ──────────────────────────────────── -->
 <ReflogFilterBar
@@ -240,27 +249,25 @@
   }
 
   .reflog-wrapper :global(.col-hash) {
-    width: 7.5rem;
+    width: var(--hash-col-width, 7.5rem);
     flex-shrink: 0;
-    padding: 0 1rem;
+    padding: 0 0.6rem;
+    font-size: var(--text-sm);
     font-family: var(--vscode-editor-font-family, monospace);
-    color: var(--text-secondary);
-    /* Large repos abbreviate hashes to 10-12 chars; clip so they never spill
-       into the date column. */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .reflog-wrapper :global(.reflog-header .col-hash) {
-    font-family: inherit;
+  .reflog-wrapper :global(.reflog-header :is(.col-hash, .col-date)) {
+    font: inherit;
   }
 
   .reflog-wrapper :global(.col-date) {
     width: var(--date-col-width, 100px);
     flex-shrink: 0;
-    padding: 0 1rem;
-    color: var(--text-secondary);
+    padding: 0 1rem 0 0.6rem;
+    font-size: var(--text-sm);
     white-space: nowrap;
     /* Right-aligned like the graph's date column so times line up. */
     text-align: right;
@@ -269,8 +276,8 @@
     text-overflow: ellipsis;
   }
 
-  /* Hidden twin of an elapsed cell, used only to measure the column width. */
-  .reflog-wrapper :global(.col-date.date-measure) {
+  /* Hidden twin of a cell, used only to measure the column width. */
+  .reflog-wrapper > .width-measure {
     position: absolute;
     top: 0;
     left: 0;

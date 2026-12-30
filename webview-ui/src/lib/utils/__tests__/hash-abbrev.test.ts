@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setAbbrevLength, shortHash } from '../hash-abbrev.svelte';
+import { hashWidthSamples, setAbbrevLength, shortHash } from '../hash-abbrev.svelte';
 import { shortenRef } from '../git-ref';
 import { commitStore } from '../../stores/commits.svelte';
 import type { Commit } from '../../types';
@@ -31,5 +31,15 @@ describe('hash abbreviation', () => {
     expect(shortHash(FULL)).toBe('0123456789');
     expect(shortenRef(FULL)).toBe('0123456789');
     expect(shortenRef('feature/login')).toBe('feature/login');
+  });
+});
+
+describe('hashWidthSamples', () => {
+  it('is as long as the longest hash, so none is cut off', () => {
+    expect(hashWidthSamples(['0123456789', '', '012345678901'])).toEqual(['0'.repeat(12), 'd'.repeat(12)]);
+  });
+
+  it('is empty without hashes', () => {
+    expect(hashWidthSamples([])).toEqual(['', '']);
   });
 });

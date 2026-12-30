@@ -34,6 +34,7 @@
   import { resumeRebaseAfterCheckout } from '../../lib/rebase-resume';
   import { GraphScroll } from '../../lib/utils/graph-scroll.svelte';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
+  import { hashWidthSamples } from '../../lib/utils/hash-abbrev.svelte';
   import { afterTick } from '../../lib/utils/surface';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
@@ -184,6 +185,13 @@
   const dateCol = $derived({ min: scaled(60), max: scaled(300), fallback: scaled(150) });
   let dateMeasureEl: HTMLDivElement | undefined = $state();
   let dateColWidth = $derived(measureColumnWidth(dateMeasureEl, [t('graph.date'), ...dateFormatStore.widthSamples()], dateCol));
+  // Large repos abbreviate hashes to 10-12 characters.
+  let hashMeasureEl: HTMLDivElement | undefined = $state();
+  let hashColWidth = $derived(measureColumnWidth(
+    hashMeasureEl,
+    [t('graph.sha'), ...hashWidthSamples(commitStore.commits.map(c => c.abbreviatedHash))],
+    { min: scaled(50), max: scaled(200), fallback: scaled(75) },
+  ));
 
   // The pipeline icons end the message column, and get one of their own among
   // the pinned ones when the graph scrolls sideways. It is there before they
@@ -192,9 +200,13 @@
 
   const pads = $derived(columnPads(statusWidth > 0));
 
+  // The signature icon and the gap before it get their own room: a name shows as
+  // much with it as without.
+  const authorColWidth = $derived(scaled(uiStore.showSignatureStatus ? 117 : 100) + pads.author);
+
   // Right-side columns (author + sha + date) and the minimum width we always
-  // reserve for the commit message. Author/sha mirror the fixed CSS widths.
-  let metaWidth = $derived(statusWidth + scaled(110) + pads.author + scaled(75) + dateColWidth);
+  // reserve for the commit message.
+  let metaWidth = $derived(statusWidth + authorColWidth + hashColWidth + dateColWidth);
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present. Keyed on the commits
@@ -405,8 +417,9 @@
 
 <svelte:window onresize={scroll.handleResize} onkeydown={keyboard.onkeydown} />
 
-<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px; --message-pad: {pads.message}px; --author-pad: {pads.author}px;">
-  <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
+<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--author-col-width: {authorColWidth}px; --hash-col-width: {hashColWidth}px; --date-col-width: {dateColWidth}px; --message-pad: {pads.message}px; --author-pad: {pads.author}px;">
+  <div class="col-hash width-measure" aria-hidden="true" bind:this={hashMeasureEl}></div>
+  <div class="col-date width-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if reloading}
     <div class="reload-spinner motion-late"><span class="spinner" role="status" aria-label={t('common.loadingCommits')}></span></div>
   {/if}
@@ -532,7 +545,7 @@
   /* ---- Layout ---- */
   .commit-graph {
     /* Commits that aren't on the current branch. */
-    --other-branch-opacity: 0.55;
+    --other-branch-opacity: 0.5;
     height: 100%;
     overflow-y: auto;
     overflow-x: auto;
@@ -642,9 +655,10 @@
   }
 
   .commit-graph :global(.col-author) {
-    width: calc(11rem + var(--author-pad));
+    width: var(--author-col-width);
     flex-shrink: 0;
-    padding: 0 1rem 0 var(--author-pad);
+    padding: 0 0.6rem 0 var(--author-pad);
+    font-size: var(--text-sm);
     display: flex;
     align-items: center;
     gap: 0.4rem;
@@ -653,7 +667,8 @@
   .commit-graph :global(.col-date) {
     width: var(--date-col-width, 150px);
     flex-shrink: 0;
-    padding: 0 1rem;
+    padding: 0 1rem 0 0.6rem;
+    font-size: var(--text-sm);
     white-space: nowrap;
     /* Right-aligned so locale/relative dates of varying length line up. */
     text-align: right;
@@ -662,8 +677,23 @@
     text-overflow: ellipsis;
   }
 
-  /* Off-screen twin of a date cell, used only to measure the column width. */
-  .col-date.date-measure {
+  .commit-graph :global(.col-hash) {
+    width: var(--hash-col-width, 7.5rem);
+    flex-shrink: 0;
+    padding: 0 0.6rem;
+    font-size: var(--text-sm);
+    font-family: var(--vscode-editor-font-family, monospace);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .graph-header :is(.col-author, .col-hash, .col-date) {
+    font: inherit;
+  }
+
+  /* Off-screen twin of a cell, used only to measure the column width. */
+  .commit-graph > .width-measure {
     position: absolute;
     top: 0;
     left: 0;
@@ -671,22 +701,6 @@
     overflow: visible;
     visibility: hidden;
     pointer-events: none;
-  }
-
-  .commit-graph :global(.col-hash) {
-    width: 7.5rem;
-    flex-shrink: 0;
-    padding: 0 1rem;
-    font-family: var(--vscode-editor-font-family, monospace);
-    /* Large repos abbreviate hashes to 10-12 chars; clip so they never spill
-       into the date column. */
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .graph-header .col-hash {
-    font-family: inherit;
   }
 
   /* A font has more room below its letters than above, or the other way around:
@@ -699,6 +713,9 @@
       text-box: trim-both cap alphabetic;
       padding-block: 0.5em 0.54em;
     }
+
+    /* Smaller than the message, and on its line, as the badges are. */
+    .commit-graph :global(:is(.commit-row, .meta-row) :is(.col-author .truncate, .col-hash, .col-date)) { padding-bottom: 0.48em; }
 
     .commit-graph :global(.commit-row .count-pill) { padding-block: 0.4rem; }
   }
