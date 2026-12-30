@@ -118,6 +118,12 @@ export const messageX = (leftMargin: number): number => laneX(leftMargin) + scal
 /** Width always kept for the commit message column, as drawn. */
 export const MIN_MESSAGE_WIDTH = 120;
 
+/** The space at the end of the message and before the author. Smaller around the
+ *  column of the pipeline icons, which is a gap itself in a row without one. */
+export function columnPads(hasStatus: boolean): { message: number; author: number } {
+  return { message: scaled(hasStatus ? 4 : 10), author: scaled(hasStatus ? 8 : 10) };
+}
+
 export interface GraphColumns {
   /** The graph's full width, every lane included. */
   graphWidth: number;

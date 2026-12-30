@@ -6,7 +6,7 @@
   import { mergeFoldState, type Fold } from '../../lib/graph-fold';
   import { buildUncommittedMenu, buildWorktreeRowMenu } from '../../lib/graph-menus';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { graphColumns, rowHeight, type GraphColumns } from '../../lib/graph-viewport';
+  import { columnPads, graphColumns, rowHeight, type GraphColumns } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { badgeCard } from '../../lib/stores/badge-card.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -190,9 +190,11 @@
   // are, and without any: the messages would be cut anew when they come in.
   const statusWidth = $derived(uiStore.showPipelineStatus ? scaled(20) : 0);
 
+  const pads = $derived(columnPads(statusWidth > 0));
+
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message. Author/sha mirror the fixed CSS widths.
-  let metaWidth = $derived(statusWidth + scaled(120 + 75) + dateColWidth);
+  let metaWidth = $derived(statusWidth + scaled(110) + pads.author + scaled(75) + dateColWidth);
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present. Keyed on the commits
@@ -242,8 +244,8 @@
   );
 
   // In a view narrower than the columns the rows stick out of it, and what stays at
-  // the top has to cover them there too. The 2rem are the padding of the message's column.
-  const columnsWidth = $derived(`calc(${columns.graphWidth + metaWidth}px + 2rem)`);
+  // the top has to cover them there too. The rest is the padding of the message's column.
+  const columnsWidth = $derived(`calc(${columns.graphWidth + metaWidth}px + 1rem + ${pads.message}px)`);
 
   const scrollingCommits = $derived(pinnedCommit && range.start === 0 ? visibleCommits.slice(1) : visibleCommits);
   const isRendered = (hash: string) => hash === pinnedCommit?.hash || visibleCommits.some(v => v.commit.hash === hash);
@@ -403,7 +405,7 @@
 
 <svelte:window onresize={scroll.handleResize} onkeydown={keyboard.onkeydown} />
 
-<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px;">
+<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--date-col-width: {dateColWidth}px; --message-pad: {pads.message}px; --author-pad: {pads.author}px;">
   <div class="col-date date-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if reloading}
     <div class="reload-spinner motion-late"><span class="spinner" role="status" aria-label={t('common.loadingCommits')}></span></div>
@@ -595,7 +597,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0 1rem;
+    padding: 0 var(--message-pad) 0 1rem;
     overflow: hidden;
   }
 
@@ -638,9 +640,9 @@
   }
 
   .commit-graph :global(.col-author) {
-    width: 12rem;
+    width: calc(11rem + var(--author-pad));
     flex-shrink: 0;
-    padding: 0 1rem;
+    padding: 0 1rem 0 var(--author-pad);
     color: var(--text-secondary);
     display: flex;
     align-items: center;

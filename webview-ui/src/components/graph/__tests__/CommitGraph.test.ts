@@ -38,14 +38,17 @@ describe('CommitGraph smoke', () => {
     expect(container.querySelectorAll('.commit-row').length).toBe(3);
   });
 
-  it('has the column of the pipeline icons before they are here, unless they are off', async () => {
+  it('has the column of the pipeline icons before they are here, with less space around it, unless they are off', async () => {
     commitStore.setData(makeGraphData([makeCommit('h1', 'first')]));
     const { container } = renderCommitGraph();
     await tick();
+    const pads = () => ['--message-pad', '--author-pad'].map(name => container.querySelector<HTMLElement>('.commit-graph')!.style.getPropertyValue(name));
     expect(container.querySelector<HTMLElement>('.col-status')!.style.width).toBe('20px');
+    expect(pads()).toEqual(['4px', '8px']);
     uiStore.showPipelineStatus = false;
     await tick();
     expect(container.querySelector('.col-status')).toBeNull();
+    expect(pads()).toEqual(['10px', '10px']);
   });
 
   it('labels the UNCOMMITTED row with the number of files, and says what it is made of', async () => {

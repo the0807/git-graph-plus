@@ -4,12 +4,11 @@
   import type { GraphClicks } from '../../lib/graph-clicks';
   import { hiddenCommits } from '../../lib/graph-fold';
   import type { rowStateClasses } from '../../lib/graph-row-state';
-  import { messageX, rowHeight } from '../../lib/graph-viewport';
+  import { columnPads, messageX, rowHeight } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { uiStore } from '../../lib/stores/ui.svelte';
   import type { BranchInfo, Commit } from '../../lib/types';
-  import { scaled } from '../../lib/ui-scale.svelte';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import type { GraphFocus } from '../../lib/utils/graph-focus.svelte';
   import InlineMarkdown from '../common/InlineMarkdown.svelte';
@@ -82,7 +81,7 @@
     {:else if unpulled}
       <span class="remote-dot" role="img" aria-label={t('graph.remoteOnly')} use:tooltip={t('graph.remoteOnly')}></span>
     {/if}
-    <CommitRefBadges {commit} {nodeColor} {localBranches} {remoteFilter} {tabStop} {column} room={messageWidth - messageX(leftMargin) - scaled(10)} {beside} {clicks} {focus} {drag} />
+    <CommitRefBadges {commit} {nodeColor} {localBranches} {remoteFilter} {tabStop} {column} room={messageWidth - messageX(leftMargin) - columnPads(statusWidth > 0).message} {beside} {clicks} {focus} {drag} />
     {#if commit.uncommitted}
       <UncommittedLabel hash={commit.hash} changes={commit.uncommitted} />
     {:else}
