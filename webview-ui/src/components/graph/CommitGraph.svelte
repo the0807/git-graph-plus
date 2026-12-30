@@ -674,4 +674,18 @@
   .graph-header .col-hash {
     font-family: inherit;
   }
+
+  /* A font has more room below its letters than above, or the other way around:
+     centered by their capitals instead, the texts of a row are level with its
+     dot, badges and icons, as those in a badge are. The padding is for what
+     hangs below the line, which would be cut; the bit more of it puts them on
+     the line of the badges' smaller text, or rounding could part the two. */
+  @supports (text-box: trim-both cap alphabetic) {
+    .commit-graph :global(:is(.commit-row, .meta-row) :is(.truncate, .col-hash, .col-date, .count-pill)) {
+      text-box: trim-both cap alphabetic;
+      padding-block: 0.5em 0.54em;
+    }
+
+    .commit-graph :global(.commit-row .count-pill) { padding-block: 0.4rem; }
+  }
 </style>

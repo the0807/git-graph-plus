@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { graphColumns, laneX, rowHeight } from '../graph-viewport';
+import { badgeHeight, graphColumns, laneX, rowHeight } from '../graph-viewport';
 import { followFontSize, rem, scaled, scaledRow, unscaled } from '../ui-scale.svelte';
 
 const root = document.documentElement;
@@ -52,6 +52,14 @@ describe('the scale of the page', () => {
   it.each([[14, 1.0167], [16, 1.0333]])('at %s on a Mac is %s of what is drawn', (size, share) => {
     follow(size);
     expect(scaled(1)).toBeCloseTo(share, 4);
+  });
+
+  it.each([9, 12, 13, 14, 16, 20, 24, 40])('leaves as much of a row above a badge as below it, at %s', (size) => {
+    follow(size);
+    const around = rowHeight() - badgeHeight();
+    expect(around % 2).toBe(0);
+    expect(around).toBeGreaterThan(0);
+    expect(Math.abs(badgeHeight() - scaled(20))).toBeLessThanOrEqual(1);
   });
 
   it('gives rows whole pixels, so that they meet', () => {

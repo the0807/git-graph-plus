@@ -7,6 +7,10 @@ import { scaled, scaledRow } from './ui-scale.svelte';
 /** Height of a commit row, in pixels. */
 export const rowHeight = (): number => scaledRow(30);
 
+/** Height of a ref badge in a commit row, in pixels: 20, or what is next to it
+ *  and leaves the same whole number of them above and below. */
+export const badgeHeight = (): number => rowHeight() - 2 * Math.round((rowHeight() - scaled(20)) / 2);
+
 /** Rows per chunk of the path index. */
 export const PATH_CHUNK_ROWS = 64;
 

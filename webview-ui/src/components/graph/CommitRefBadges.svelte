@@ -4,6 +4,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import { badgeLabel, cloudLabel, cloudTip, withRemoteAddress } from '../../lib/remote-address';
   import type { GraphClicks } from '../../lib/graph-clicks';
+  import { badgeHeight } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { graphRefBadges, refBadgeColor, refBadgeIcons, refKey, refLabel, worktreeIconOf } from '../../lib/ref-badge';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -51,7 +52,7 @@
     {@const checkingOut = checkoutProgress.isFor(ref)}
     <span
       class="ref-badge"
-      style="--badge-color: {refBadgeColor(ref, worktree, nodeColor)};"
+      style="--badge-color: {refBadgeColor(ref, worktree, nodeColor)}; --badge-line: {badgeHeight() - 2}px;"
       class:badge-head={ref.type === 'head'}
       data-drop-branch={ref.type === 'branch' || ref.type === 'head' ? ref.name : undefined}
       class:drag-over={drag.over === ref.name && (ref.type === 'branch' || ref.type === 'head')}
@@ -78,9 +79,16 @@
   .ref-badge {
     font-size: 0.95em;
     flex-shrink: 0;
-    --badge-line: 1.9rem;
     cursor: pointer;
     transition: --badge-over var(--motion-hover);
+  }
+
+  /* The nearest size that leaves whole pixels, not the next larger one as in
+     shared.css: that would fill a badge this low. */
+  @supports (height: round(down, 1em, 1px)) {
+    .ref-badge .badge-mark .codicon {
+      font-size: calc(var(--badge-inner) - 2 * round((var(--badge-inner) - 1em) / 2, 1px));
+    }
   }
 
   /* No ring from :focus-visible, only from the keyboard (data-focus-ring).
