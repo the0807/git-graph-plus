@@ -38,18 +38,19 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
   <img src="resources/file_history.gif" alt="Stepping through the commits that changed a file" width="49%" />
 </p>
 
-![Pinning develop, which moves it to the lane next to main](resources/pin_branches.gif)
+![Pinning a release branch, which moves it to the lane next to develop](resources/pin_branches.gif)
 
 | Feature                 | Description                                                                                                           |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | **Simplify & Collapse Merges** | Simplify hides linear runs and keeps branch tips, merges, and fork points; fold any merge (click its dot or press ←/→) or all of them at once, with a `+N` badge for hidden commits |
 | **Badges That Fit** | A commit with more branches and tags than the column has room for shows the first ones and a count of the others by kind (`+3`), so its message stays in view; hover or click a count to see them and use them as on the row |
+| **Follow Messages**     | When the graph is wide, scrolling moves it sideways to keep the commit messages in view. The pin button in the search bar, shown for such graphs, turns this off |
 | **Pinned Branches**     | Keep branches such as `main` and `develop` in the leftmost lanes: right-click a branch and choose Pin to Left, then Move Left / Move Right to order them. A branch and its upstream are pinned as one. A pin above the node marks them; remembered per repository |
 | **Reflog Commits**      | Optionally show reflog-only commits (e.g. pre-rebase originals) in the graph, drawn with gray lines and dashed nodes |
 | **Commit Ordering**     | Topological ordering like Fork for clear branch history                                                               |
 | **Four Views**          | **Graph** for visual history, **Pipelines** for CI, **Reflog** for git reference log history, **Statistics** for analytics |
 | **Commit Details**      | Click any commit to view metadata, signature, changed files, lines added and deleted, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
-| **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too |
+| **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too, and can be followed by the start of the message body (`gitGraphPlus.showCommitBody`, off by default) |
 | **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from the remote, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
 | **Search**              | Find commits by message, author, hash, branch, tag, or `HEAD`, in the whole history and not just the loaded commits - with result highlighting and Enter / Shift+Enter navigation. Click the current branch at the top left to jump to HEAD |
@@ -57,19 +58,19 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Keyboard Navigation** | Move the graph selection with arrow keys; Ctrl/Cmd jumps to the first parent or newest child, remembering the path back. Ctrl/Cmd+1/2/3/4 switch views, Ctrl/Cmd+F searches, Ctrl/Cmd+R refreshes |
 | **Branch Filter**       | Show only commits reachable from the current branch or one or more selected ones, or filter by local/remote source                     |
 | **Uncommitted Changes** | Shows pending uncommitted changes as a virtual node with the number of files, which stays in view at the top while you scroll. Hover over it for how many are staged, modified, added and deleted. Clicking it opens the VS Code SCM view for staging/committing. |
-| **Changes in Worktrees** | Shows the uncommitted changes of the other worktrees above the commit each has checked out. Click to see the files and their diffs, double-click to open the worktree. |
+| **Changes in Worktrees** | Shows the uncommitted changes of the other worktrees above the commit each has checked out, and says when one is rebasing or on a detached HEAD. Click to see the files and their diffs, double-click to open the worktree. |
 | **Push Status**         | Blue dot for local-only commits (not pushed), gray dot for remote-only commits (remote ahead)                         |
 
 ### Branch & Tag Management
 
 <p>
   <img src="resources/interactively_rebase.gif" alt="Reordering commits in an interactive rebase" width="49%" />
-  <img src="resources/drag_merge.gif" alt="Dragging a branch onto another to merge it" width="49%" />
+  <img src="resources/drag_merge.gif" alt="Dragging a branch onto another to merge it, then undoing the merge" width="49%" />
 </p>
 
 <p>
   <img src="resources/reset.png" alt="The reset dialog with the commits that leave the branch" width="49%" />
-  <img src="resources/undo.png" alt="Undoing a merge, with the commits that leave the branch" width="49%" />
+  <img src="resources/clean_up_branches.png" alt="Cleaning up merged branches" width="49%" />
 </p>
 
 | Feature                  | Description                                                                                           |
@@ -91,10 +92,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 ### Remote Operations
 
-<p>
-  <img src="resources/remotes.png" alt="Managing remotes" width="49%" />
-  <img src="resources/clean_up_branches.png" alt="Cleaning up merged branches" width="49%" />
-</p>
+![The pull requests of branches on their badges, and the tags a badge count stands for](resources/pull_requests.png)
 
 | Feature                 | Description                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------ |
@@ -110,10 +108,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 ### Conflict Resolution
 
-<p>
-  <img src="resources/conflict_detect.png" alt="Files that would conflict, shown before a merge" width="49%" />
-  <img src="resources/conflict.png" alt="The conflict banner during a merge" width="49%" />
-</p>
+![Seeing which files will conflict, resolving them in the merge editor and continuing the merge](resources/conflict.gif)
 
 | Feature                | Description                                                     |
 | ---------------------- | --------------------------------------------------------------- |
@@ -126,8 +121,8 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 ![Diff Viewer](resources/diff.png)
 
 <p>
-  <img src="resources/diff_reverse.png" alt="Undoing selected lines of a diff" width="49%" />
-  <img src="resources/image_diff.png" alt="Comparing two versions of an image by swiping" width="49%" />
+  <img src="resources/diff_reverse.gif" alt="Undoing a single line of a commit" width="49%" />
+  <img src="resources/image_diff.gif" alt="Comparing two versions of an image by swiping and fading" width="49%" />
 </p>
 
 | Feature                 | Description                                                                              |
@@ -158,10 +153,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 ### Pipelines
 
-<p>
-  <img src="resources/pipelines.png" alt="The jobs, steps and log of a failed pipeline" width="49%" />
-  <img src="resources/pipelines_rerun.gif" alt="Rerunning the failed jobs of a pipeline" width="49%" />
-</p>
+![Going from a failed commit to the error in the log, and rerunning the failed jobs](resources/pipelines_rerun.gif)
 
 | Feature               | Description |
 | --------------------- | ----------- |
@@ -207,13 +199,13 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 ### Appearance & Layout
 
-| Rounded (`rounded`) | Angular (`angular`) |
+| Rounded, default colors (`rounded`, `default`) | Angular (`angular`) |
 | :---: | :---: |
-| <img src="resources/graph_rounded.png" alt="Rounded graph lines" /> | <img src="resources/graph_angular.png" alt="Angular graph lines" /> |
+| <img src="resources/graph_rounded.png" alt="Rounded graph lines in the default colors" /> | <img src="resources/graph_angular.png" alt="Angular graph lines" /> |
 
-| Default (`default`) | High Contrast (`highContrast`) | Colorblind (`colorblind`) |
-| :---: | :---: | :---: |
-| <img src="resources/graph_rounded.png" alt="Default colors" /> | <img src="resources/graph_high_contrast.png" alt="High-contrast colors" /> | <img src="resources/graph_colorblind.png" alt="Colorblind-friendly colors" /> |
+| High Contrast (`highContrast`) | Colorblind (`colorblind`) |
+| :---: | :---: |
+| <img src="resources/graph_high_contrast.png" alt="High-contrast colors" /> | <img src="resources/graph_colorblind.png" alt="Colorblind-friendly colors" /> |
 
 | Commit Details in Tabs (`tabs`) | Commit Details Combined (`combined`) |
 | :---: | :---: |
@@ -264,7 +256,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
 | **Auto fetch** | Built in, as Orca has none: it fetches the current branch's remote every 3 minutes while the graph is in view (**Auto Fetch** can take all remotes), and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with **Auto Fetch** and **Auto Fetch Period** in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn **Auto Fetch** off or make the period longer. |
 | **Pipelines** | There is no GitHub sign-in button: use `gh`, `glab` or the login Git has saved. `gh` and `glab` have to be on this computer, also for SSH and WSL workspaces. |
-| **Pull requests** | Opened or merged in the browser, they show up on the badges within about 30 seconds. VS Code looks as soon as you are back in its window, which Orca doesn't tell plugins about. |
+| **Pull requests** | Opened or merged in the browser, they show up on the badges within about 30 seconds, or 5 minutes without a login. VS Code looks as soon as you are back in its window, which Orca doesn't tell plugins about. |
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
@@ -300,9 +292,9 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.dateType`               | `absolute`    | Graph date column: `absolute` date/time or `relative` time (e.g. "5m ago"); hover shows the full date |
 | `gitGraphPlus.dateFormatPattern`      | `""`          | Pattern for absolute dates, e.g. `YYYY-MM-DD HH:mm` (tokens like `YYYY MM DD HH mm ss A`; `[text]` is literal); empty uses the locale's format |
 | `gitGraphPlus.dateLocale`             | `""`          | Locale for dates, e.g. `en-CA`; empty uses VS Code's default |
-| `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph               |
+| `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph: verified, unverified, or invalid (the commit was changed after signing, or the key was revoked) |
 | `gitGraphPlus.showPipelineStatus`      | `true`        | Show the CI status of commits in the graph. Asks the API of the remote's own GitHub or GitLab host; when off, only the Pipelines view does |
-| `gitGraphPlus.showPullRequests`        | `true`        | Show the pull or merge requests of branches on their badges in the graph. Asks the API of the remote's own GitHub or GitLab host every 30 seconds while the graph is in view |
+| `gitGraphPlus.showPullRequests`        | `true`        | Show the pull or merge requests of branches on their badges in the graph. Asks the API of the remote's own GitHub or GitLab host every 30 seconds while the graph is in view, or every 5 minutes without a login |
 | `gitGraphPlus.animations`              | `true`        | Animate the graph, menus, dialogs and panels as they open, close or change. Also off with the system's reduced motion setting |
 | `gitGraphPlus.renderMarkdownInGraph`   | `true`        | Render inline Markdown (`code`, bold, italic, strikethrough, links) in graph commit subjects |
 | `gitGraphPlus.showCommitBody`          | `false`       | Show the start of the message body after the subject in the graph, dimmed, where the row has room |

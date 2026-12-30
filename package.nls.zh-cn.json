@@ -86,7 +86,7 @@
   "config.avatars.enum.off": "只显示名称，不显示头像",
   "config.showSignatureStatus": "在图表中每个 commit 旁显示 GPG/SSH 签名状态图标。签名按需验证，只针对当前可见的 commit。无论此设置如何，Commit 详情面板始终按需显示签名状态。",
   "config.showPipelineStatus": "在对应的 commit 旁显示 CI pipeline（GitHub Actions、GitLab CI/CD）的状态。图表可见时，会使用你已有的登录（VS Code 的 GitHub 账户、`gh`、`glab` 或 git 保存的登录）向远程主机查询最近的 pipeline。Pipelines 标签页不受此设置影响。",
-  "config.showPullRequests": "在图表的分支徽章上显示该分支的 pull request（GitHub）和 merge request（GitLab）：打开、草稿、已 merge 或已关闭。图表可见时，会使用你已有的登录（VS Code 的 GitHub 账户、`gh`、`glab` 或 git 保存的登录）每 30 秒向远程主机查询一次。",
+  "config.showPullRequests": "在图表的分支徽章上显示该分支的 pull request（GitHub）和 merge request（GitLab）：打开、草稿、已 merge 或已关闭。图表可见时，会使用你已有的登录（VS Code 的 GitHub 账户、`gh`、`glab` 或 git 保存的登录）每 30 秒向远程主机查询一次。没有登录时，公开仓库每 5 分钟查询一次。",
   "config.dateType": "图表日期列中 commit 日期的显示方式。悬停日期、悬停卡片和 commit 详情始终显示带时区的完整日期和时间。",
   "config.dateType.enum.absolute": "绝对日期和时间，按 gitGraphPlus.dateFormat 格式化（默认）",
   "config.dateType.enum.relative": "相对时间，例如 5 分钟前、2 周前",
