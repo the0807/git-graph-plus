@@ -5,17 +5,18 @@
   import { REBASE_COMMITS_TIMEOUT_MS } from '../../lib/interactive-rebase';
   import { canFold, type TodoEntry } from '../../lib/rebase-todos';
   import type { Commit } from '../../lib/types';
-  import { requestDirtyState } from '../../lib/utils/dirty-check';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
-  import { onHostMessage, requestFromHost } from '../../lib/utils/host-request';
+  import { requestFromHost } from '../../lib/utils/host-request';
+  import { RebaseAutostash } from '../../lib/utils/rebase-autostash.svelte';
   import { RebasePlan } from '../../lib/utils/rebase-plan.svelte';
   import { RebaseRowDrag } from '../../lib/utils/rebase-row-drag';
   import { followReorder } from '../../lib/utils/reorder-motion.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
   import { surfaceFailure } from '../../lib/utils/surface';
-  import { getVsCodeApi, type ExtensionMessage } from '../../lib/vscode-api';
+  import { getVsCodeApi } from '../../lib/vscode-api';
   import Modal from '../common/Modal.svelte';
   import ModalWarning from '../common/ModalWarning.svelte';
+  import RebaseAutostashChoice from '../common/RebaseAutostashChoice.svelte';
   import AutosquashSwitch from './AutosquashSwitch.svelte';
   import RebaseActionMenu from './RebaseActionMenu.svelte';
   import RebaseTodoRow from './RebaseTodoRow.svelte';
@@ -45,34 +46,13 @@
   // The row whose actions are open, and the badge that opened them.
   let menu = $state.raw<{ index: number; opener: HTMLElement } | null>(null);
 
-  // Tracked uncommitted changes make `git rebase -i` refuse to start (#131).
-  // Autostash is checked by default: unchecked, the rebase cannot run at all.
-  let dirty = $state(false);
-  let autostash = $state(true);
+  const changes = new RebaseAutostash();
   let starting = false;
   let closed = false;
-  const blocked = $derived(dirty && !autostash);
-  const startTooltip = $derived(!plan.hasChanges ? t('rebase.noChanges') : blocked ? t('rebase.dirtyBlockedTooltip') : '');
-
-  // Only the newest check may update `dirty`, so a slow older answer cannot
-  // overwrite a newer one. A failed check counts as clean: git still refuses
-  // a dirty rebase and reports it.
-  let dirtySeq = 0;
-  // Never rejects (a failed check reads as clean), so callers can `void` it.
-  async function refreshDirty(): Promise<void> {
-    const seq = ++dirtySeq;
-    const result = await requestDirtyState().catch(() => false);
-    if (seq === dirtySeq) dirty = result;
-  }
+  const startTooltip = $derived(!plan.hasChanges ? t('rebase.noChanges') : changes.blocked ? t('rebase.dirtyBlockedTooltip') : '');
 
   onMount(() => {
-    function handleMessage(msg: ExtensionMessage) {
-      // The panel refreshes the graph after any working-tree change (logData)
-      // or ref change such as a commit or stash (fullRefresh), so changes made
-      // elsewhere update the warning live.
-      if (msg?.type === 'logData' || msg?.type === 'fullRefresh') { void refreshDirty(); return; }
-    }
-    const stopListening = onHostMessage(handleMessage);
+    const stopWatching = changes.watch();
     const req = requestFromHost('rebaseCommitsData', requestId => ({ type: 'getRebaseCommits', payload: { base, requestId } }), REBASE_COMMITS_TIMEOUT_MS);
     req.promise.then(({ commits, failed }) => {
       if (failed) { loading = false; loadFailed = true; return; }
@@ -88,7 +68,6 @@
       loading = false;
       plan.load(picks);
     }, () => { loading = false; loadFailed = true; });
-    void refreshDirty();
 
     function handleClickOutside() {
       menu = null;
@@ -99,7 +78,7 @@
     return () => {
       closed = true;
       rowDrag.end();
-      stopListening();
+      stopWatching();
       req.cancel();
       window.removeEventListener('click', handleClickOutside);
       window.removeEventListener('keydown', handleKeydown);
@@ -107,13 +86,13 @@
   });
 
   async function execute() {
-    if (starting || !plan.hasChanges || blocked) return;
+    if (starting || !plan.hasChanges || changes.blocked) return;
     starting = true;
     // Re-check right before starting: the last refresh may predate the click.
-    await refreshDirty();
+    await changes.refresh();
     // Cancelled while the check ran.
     if (closed) return;
-    if (blocked) { starting = false; return; }
+    if (changes.blocked) { starting = false; return; }
     const todos = plan.todos.map(t => ({
       action: t.action,
       hash: t.hash,
@@ -122,7 +101,7 @@
     }));
     vscode.postMessage({
       type: 'interactiveRebase',
-      payload: { base, todos, ...(dirty && autostash ? { autostash: true } : {}) },
+      payload: { base, todos, ...changes.payload },
     });
     onClose();
   }
@@ -205,22 +184,13 @@
         <ModalWarning text={t('rebase.dropWarning', { count: String(plan.dropCount) })} tone="danger" />
       {/if}
 
-      {#if dirty}
-        <div class="modal-form-group rebase-autostash">
-          <label class="modal-checkbox">
-            <input type="checkbox" bind:checked={autostash} />
-            <span>{t('rebase.autostash')}</span>
-            <span class="modal-flag-badge">--autostash</span>
-          </label>
-        </div>
-        <ModalWarning text={autostash ? t('rebase.dirtyAutostash') : t('rebase.dirtyBlocked')} />
-      {/if}
+      <RebaseAutostashChoice {changes} />
 
       <div class="form-actions">
         <button onclick={onClose}>{t('common.cancel')}</button>
         <button
           class="primary"
-          disabled={!plan.hasChanges || blocked}
+          disabled={!plan.hasChanges || changes.blocked}
           use:tooltip={startTooltip}
           onclick={() => { surfaceFailure(execute()); }}
         >{t('rebase.start')}</button>
@@ -259,11 +229,6 @@
 
   .rebase-kbd-hint .codicon {
     font-size: 1.4rem;
-  }
-
-  /* Same gap below the todo list as the context card leaves in other modals. */
-  .rebase-autostash {
-    margin-top: 1.4rem;
   }
 
   /* Takes whatever height the modal (max 80vh) has left, so only the list

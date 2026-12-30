@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { replyToLatest, postFromHost } from './host-reply';
+import { answerDirty, replyToLatest, postFromHost } from './host-reply';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import App from '../App.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
@@ -90,9 +90,10 @@ describe('App — modal callback payloads', () => {
     await waitFor(() => expect(document.querySelector<HTMLButtonElement>('.modal button.primary')!.disabled).toBe(false));
     globalThis.__postedMessages = [];
     await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    await answerDirty(true);
     const rebase = globalThis.__postedMessages.map(m => m.data as { type?: string; payload?: { base: string; squashCount: number } })
       .find(m => m.type === 'interactiveRebase');
-    expect(rebase?.payload).toMatchObject({ base: 'r', squashCount: 2 });
+    expect(rebase?.payload).toMatchObject({ base: 'r', squashCount: 2, autostash: true });
     expect(modalStore.squash.show).toBe(false);
   });
 

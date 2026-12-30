@@ -1,5 +1,6 @@
 <script lang="ts">
   import ModalWarning from '../common/ModalWarning.svelte';
+  import RebaseAutostashChoice from '../common/RebaseAutostashChoice.svelte';
   import { toCommitListItem } from '../../lib/utils/commit-list-item';
   import { requestFromHost } from '../../lib/utils/host-request';
   import { REBASE_COMMITS_TIMEOUT_MS } from '../../lib/interactive-rebase';
@@ -8,6 +9,8 @@
   import CommitList from '../common/CommitList.svelte';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
   import type { Commit } from '../../lib/types';
+  import { RebaseAutostash } from '../../lib/utils/rebase-autostash.svelte';
+  import { surfaceFailure } from '../../lib/utils/surface';
   import { buildDefaultSquashMessage, buildSquashTodos, type SquashTodo } from '../../lib/utils/squash';
 
   interface Props {
@@ -18,8 +21,9 @@
     /** True when any selected commit is already on the upstream. */
     hasPushedCommits: boolean;
     onClose: () => void;
-    /** The rebase todos that fold the selection into its oldest commit. */
-    onSquash: (todos: SquashTodo[]) => void;
+    /** The rebase todos that fold the selection into its oldest commit, and what
+     *  the rebase does with uncommitted changes. */
+    onSquash: (todos: SquashTodo[], options: { autostash?: true }) => void;
   }
 
   let { chain, base, hasPushedCommits, onClose, onSquash }: Props = $props();
@@ -33,25 +37,39 @@
   // `pick`. Fetched on mount so it is ready by the time the user confirms.
   let rebaseCommits = $state<Commit[] | null>(null);
 
-  const canSquash = $derived(rebaseCommits !== null && editedMessage.trim().length > 0);
+  const changes = new RebaseAutostash();
+  let starting = false;
+  let closed = false;
+
+  const canSquash = $derived(rebaseCommits !== null && editedMessage.trim().length > 0 && !changes.blocked);
 
   // The list couldn't be read (git failed or the host didn't answer).
   let loadFailed = $state(false);
 
   onMount(() => {
+    const stopWatching = changes.watch();
     const req = requestFromHost('rebaseCommitsData', requestId => ({ type: 'getRebaseCommits', payload: { base, requestId } }), REBASE_COMMITS_TIMEOUT_MS);
     req.promise.then(({ commits, failed }) => {
       if (failed) loadFailed = true;
       else rebaseCommits = commits;
     }, () => { loadFailed = true; });
-    return req.cancel;
+    return () => {
+      closed = true;
+      stopWatching();
+      req.cancel();
+    };
   });
 
-  function submit() {
-    if (!canSquash || !rebaseCommits) return;
+  async function submit() {
+    if (starting || !canSquash || !rebaseCommits) return;
+    starting = true;
+    // Check again right before starting: the last answer may predate the click.
+    await changes.refresh();
+    if (closed) return;
+    if (!canSquash) { starting = false; return; }
     const selectedHashes = chain.map(c => c.hash);
     const todos = buildSquashTodos(rebaseCommits, selectedHashes, chain[0].hash, editedMessage);
-    onSquash(todos);
+    onSquash(todos, changes.payload);
   }
 </script>
 
@@ -81,6 +99,8 @@
       <ModalWarning html={tHtml('squash.pushedWarning')} />
     {/if}
 
+    <RebaseAutostashChoice {changes} />
+
     <div class="form-actions">
       {#if loadFailed}
         <div class="modal-status">{t('common.commitsUnavailable')}</div>
@@ -91,7 +111,7 @@
         </div>
       {/if}
       <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="primary" onclick={submit} disabled={!canSquash}>{t('squash.squash')}</button>
+      <button class="primary" onclick={() => { surfaceFailure(submit()); }} disabled={!canSquash}>{t('squash.squash')}</button>
     </div>
   </div>
 </Modal>

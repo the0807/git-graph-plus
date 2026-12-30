@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { replyToLatest, settle } from '../../../__tests__/host-reply';
+import { answerDirty, postFromHost, replyToLatest, settle } from '../../../__tests__/host-reply';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import SquashModal from '../SquashModal.svelte';
@@ -71,11 +71,12 @@ describe('SquashModal', () => {
     await tick();
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    await answerDirty(false);
 
     expect(onSquash).toHaveBeenCalledWith([
       { action: 'pick', hash: 'a', subject: 'first', message: 'first\n\nsecond' },
       { action: 'fixup', hash: 'b', subject: 'second' },
-    ]);
+    ], {});
   });
 
   it('shows N commits → 1 commit in the context card, with no branch badge', () => {
@@ -86,5 +87,77 @@ describe('SquashModal', () => {
     expect(card.querySelector('.codicon-git-branch')).toBeNull();
     expect(card.textContent).toContain(`${chain.length} commits`);
     expect(card.textContent).toContain('1 commit');
+  });
+});
+
+describe('SquashModal - uncommitted changes', () => {
+  // `git rebase -i` refuses to start on them, and the squash is one.
+  async function setup(dirtyOnMount: boolean) {
+    const onSquash = vi.fn();
+    const { container, unmount } = render(SquashModal, { chain, base: 'r', hasPushedCommits: false, onClose: vi.fn(), onSquash });
+    await deliverRebaseCommits();
+    await answerDirty(dirtyOnMount);
+    const checkbox = () => container.querySelector<HTMLInputElement>('.modal-checkbox input[type="checkbox"]');
+    const squash = container.querySelector<HTMLButtonElement>('button.primary')!;
+    return { container, unmount, onSquash, checkbox, squash };
+  }
+
+  it('offers autostash, ticked, and says what happens to the changes', async () => {
+    const { container, checkbox, squash } = await setup(true);
+    expect(checkbox()?.checked).toBe(true);
+    expect(container.querySelector('.modal-warning')?.textContent).toContain('stashed before the rebase');
+    expect(squash.disabled).toBe(false);
+  });
+
+  it('says nothing on a clean tree', async () => {
+    const { container, checkbox } = await setup(false);
+    expect(checkbox()).toBeNull();
+    expect(container.querySelector('.modal-warning')).toBeNull();
+  });
+
+  it('squashes with autostash', async () => {
+    const { onSquash, squash } = await setup(true);
+    await fireEvent.click(squash);
+    await answerDirty(true);
+    expect(onSquash).toHaveBeenCalledWith(expect.any(Array), { autostash: true });
+  });
+
+  it('cannot squash with autostash unticked', async () => {
+    const { container, checkbox, squash } = await setup(true);
+    await fireEvent.click(checkbox()!);
+    expect(squash.disabled).toBe(true);
+    expect(container.querySelector('.modal-warning')?.textContent).toContain('Commit or stash them');
+  });
+
+  it('follows changes made while it is open', async () => {
+    const { checkbox } = await setup(true);
+    expect(checkbox()).not.toBeNull();
+    postFromHost('logData', { commits: [], hasMore: false, currentLimit: 100 });
+    await answerDirty(false);
+    expect(checkbox()).toBeNull();
+  });
+
+  it('looks again at the click, for changes made since', async () => {
+    const { onSquash, squash } = await setup(false);
+    await fireEvent.click(squash);
+    expect(onSquash).not.toHaveBeenCalled();
+    await answerDirty(true);
+    expect(onSquash).toHaveBeenCalledExactlyOnceWith(expect.any(Array), { autostash: true });
+  });
+
+  it('squashes once for two clicks', async () => {
+    const { onSquash, squash } = await setup(false);
+    await fireEvent.click(squash);
+    await fireEvent.click(squash);
+    await answerDirty(false);
+    expect(onSquash).toHaveBeenCalledOnce();
+  });
+
+  it('does nothing when closed while it looked', async () => {
+    const { onSquash, squash, unmount } = await setup(false);
+    await fireEvent.click(squash);
+    unmount();
+    await answerDirty(false);
+    expect(onSquash).not.toHaveBeenCalled();
   });
 });
