@@ -63,10 +63,14 @@ class PullRequestStore {
   }
 
   receiveFound(branches: readonly { remote: string; branch: string }[], requests: readonly PlacedRequest[] | null): void {
-    if (!requests) this.asks.stop();
+    // What is shown stays: nothing new is known.
+    if (!requests) {
+      this.asks.stop();
+      return;
+    }
     for (const { remote, branch } of branches) {
       const key = branchKey(remote, branch);
-      if (requests) this.found.set(key, requests.filter(request => request.remote === remote && request.branch === branch));
+      this.found.set(key, requests.filter(request => request.remote === remote && request.branch === branch));
       this.left.delete(key);
     }
   }

@@ -80,6 +80,32 @@ describe('PanelRemoteTags', () => {
     expect(posted.at(-1)).toEqual({ origin: [] });
   });
 
+  it('forgets a deleted tag, and asks for it when it is made again elsewhere', async () => {
+    await open();
+    remoteTags.onRefs(refs({ mine: 'b' }));
+    expect(posted.at(-1)).toEqual({ origin: [] });
+    expect(read).toHaveBeenCalledTimes(1);
+    read.mockResolvedValue(answer(['v1', 'mine'], { origin: [] }));
+    remoteTags.onRefs(refs({ v1: 'elsewhere', mine: 'b' }));
+    await flush();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(posted.at(-1)).toEqual({ origin: [] });
+  });
+
+  it('forgets a tag deleted during a look', async () => {
+    let release!: (value: Answer) => void;
+    read.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    remoteTags.onRefs(refs({ v1: 'a', mine: 'b' }));
+    remoteTags.onRefs(refs({ mine: 'b' }));
+    read.mockResolvedValue(answer(['mine'], { origin: [] }));
+    release(answer(['v1', 'mine'], { origin: ['v1'] }));
+    await flush();
+    expect(posted.at(-1)).toEqual({ origin: [] });
+    remoteTags.onRefs(refs({ v1: 'elsewhere', mine: 'b' }));
+    await flush();
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps what a remote had when it does not answer, and does not ask it on every refresh', async () => {
     await open();
     read.mockResolvedValue(answer(['v1', 'mine'], { origin: null, fork: null }));

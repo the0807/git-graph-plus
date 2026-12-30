@@ -167,8 +167,9 @@ export interface PullRequestsData {
 }
 
 export interface RequestApi {
-  /** The open ones that changed last; `complete` when there are no others. */
-  listOpen(): Promise<{ requests: ForgeRequest[]; complete: boolean }>;
+  /** The open ones that changed last; `complete` when there are no others.
+   *  `path` is the repository's as it is now, null when the answer doesn't say. */
+  listOpen(): Promise<{ path: string | null; requests: ForgeRequest[]; complete: boolean }>;
   /** Those of branches by these names, of forks too; null when
    *  the forge doesn't look them up without a login. */
   ofBranches: ((names: readonly string[]) => Promise<ForgeRequest[]>) | null;

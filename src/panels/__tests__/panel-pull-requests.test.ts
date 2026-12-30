@@ -8,6 +8,7 @@ vi.mock('vscode', () => ({
 
 import type { GitService } from '../../git/git-service';
 import type { BranchData } from '../../git/types';
+import type { Disconnected } from '../../pipelines/credentials';
 import { ForgeError } from '../../pipelines/http';
 import type { PlacedRequest } from '../../pipelines/types';
 import type { ExtensionMessage } from '../../utils/message-bus';
@@ -30,6 +31,14 @@ let open: Record<string, ReturnType<typeof node>[]>;
 let byName: ReturnType<typeof node>[];
 let decisions: Record<string, string>;
 let failure: ForgeError | null;
+/** Repositories that don't answer. */
+let down: string[];
+/** What the forge calls a repository that was renamed. */
+let renamed: Record<string, string>;
+/** Hosts without a login. */
+let anonymous: string[];
+/** When a list was asked for without a login. */
+let publicLists: number;
 let queries: string[];
 let posted: ExtensionMessage[];
 let visible: boolean;
@@ -49,20 +58,30 @@ beforeEach(() => {
   byName = [];
   decisions = {};
   failure = null;
+  down = [];
+  renamed = {};
+  anonymous = [];
+  publicLists = 0;
   queries = [];
   posted = [];
   visible = true;
   const connections = new PipelineConnections(async project => ({
-    missing: null,
+    missing: anonymous.includes(project.host) ? { missing: true } as unknown as Disconnected : null,
     send: async ({ body }) => {
-      const { query } = body!;
+      if (!body) {
+        publicLists++;
+        return '[]';
+      }
+      const { query } = body;
       queries.push(query);
       if (failure) throw failure;
+      if (down.includes(project.path)) throw new ForgeError('offline', project.host);
+      if (project.forge === 'gitlab') return JSON.stringify({ data: { project: { mergeRequests: { nodes: [], pageInfo: { hasNextPage: false } } } } });
       if (query.includes('reviewDecision')) {
         return JSON.stringify({ data: { repository: Object.fromEntries([...query.matchAll(/(r\d+): pullRequest\(number: (\d+)\)/g)].map(([, key, number]) => [key, { reviewDecision: decisions[number] ?? null }])) } });
       }
       if (query.includes('headRefName: ')) return JSON.stringify({ data: { repository: { b0: { nodes: project.path === 'o/r' ? byName : [] } } } });
-      return JSON.stringify({ data: { repository: { pullRequests: { nodes: open[project.path] ?? [], pageInfo: { hasNextPage: false } } } } });
+      return JSON.stringify({ data: { repository: { nameWithOwner: renamed[project.path] ?? project.path, pullRequests: { nodes: open[project.path] ?? [], pageInfo: { hasNextPage: false } } } } });
     },
   }));
   const git = { getRemoteWebSourceUrl: async (name: string) => urls[name], longLivedBranches: async () => new Set(['main', 'develop']) } as unknown as GitService;
@@ -86,6 +105,51 @@ describe('the open pull requests', () => {
     await show();
     expect(data()[0].searches).toBe(true);
     expect(brief(data()[0].open)).toEqual([['origin', 'pay', '#1', 'open'], ['fork', 'main', '#2', 'open']]);
+  });
+
+  it('are found where a remote still has the old name of its repository', async () => {
+    renamed = { 'o/r': 'new/app' };
+    open['o/r'] = [node(1, 'pay', { headRepository: { nameWithOwner: 'new/app' } })];
+    await show();
+    expect(brief(data()[0].open)).toEqual([['origin', 'pay', '#1', 'open']]);
+  });
+
+  it('are read rarely without a login, which holds up no forge that has one', async () => {
+    urls = { origin: 'https://github.com/o/r.git', fork: 'https://gitlab.com/o/r.git' };
+    anonymous = ['github.com'];
+    /** Asked so far: without a login, and with one. */
+    const asked = () => [publicLists, queries.length];
+    await show();
+    expect(asked()).toEqual([1, 1]);
+    await vi.advanceTimersByTimeAsync(270_000);
+    expect(asked()).toEqual([1, 10]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(asked()).toEqual([2, 11]);
+    // A push asks at once where that is allowed, and sooner than usual elsewhere.
+    await vi.advanceTimersByTimeAsync(10_000);
+    requests.onRefs(refs('b'));
+    await settle();
+    expect(asked()).toEqual([2, 12]);
+    await vi.advanceTimersByTimeAsync(150_000);
+    expect(publicLists).toBe(3);
+    requests.onRefs(refs('b'), true);
+    await settle();
+    expect(publicLists).toBe(4);
+  });
+
+  it('are read rarely where no forge has a login', async () => {
+    urls = { origin: 'https://github.com/o/r.git', fork: '' };
+    anonymous = ['github.com'];
+    await show();
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect(publicLists).toBe(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(publicLists).toBe(2);
+    requests.onRefs(refs('b'));
+    await vi.advanceTimersByTimeAsync(149_000);
+    expect(publicLists).toBe(2);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(publicLists).toBe(3);
   });
 
   it('are read once the graph is drawn, then every 30 seconds while it is in view', async () => {
@@ -191,5 +255,13 @@ describe('those of a branch in view', () => {
     failure = new ForgeError('offline', 'github.com');
     await requests.find([{ remote: 'origin', branch: 'pay' }]);
     expect(found()).toBeNull();
+  });
+
+  it('are left out for a branch that a repository without an answer may have one of', async () => {
+    await show();
+    byName = [node(1, 'pay', { state: 'MERGED' })];
+    down = ['Ann/r'];
+    await requests.find(['pay', 'other'].map(branch => ({ remote: 'origin', branch })));
+    expect(posted.at(-1)).toMatchObject({ type: 'branchRequests', payload: { branches: [{ remote: 'origin', branch: 'pay' }], requests: [{ number: '#1' }] } });
   });
 });

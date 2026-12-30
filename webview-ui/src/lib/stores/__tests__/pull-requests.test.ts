@@ -49,6 +49,8 @@ it('keeps showing one that left the list until it is known what became of it', (
   expect(shown('pay')).toEqual(['#1', 'open']);
   want('pay');
   expect(asked()).toEqual([['pay']]);
+  answer('pay', null);
+  expect(shown('pay')).toEqual(['#1', 'open']);
   answer('pay', [request(1, 'pay', { state: 'merged' })]);
   expect(shown('pay')).toEqual(['#1', 'merged']);
   // Closed, where nobody can be asked.

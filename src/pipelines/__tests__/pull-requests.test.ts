@@ -16,10 +16,10 @@ const PAY = { number: '#12', title: 'Pay', url: 'https://github.com/o/r/pull/12'
 
 describe('on GitHub', () => {
   it('lists the open ones, drafts and those of a deleted fork among them', async () => {
-    const { api: gh, query } = api('git@github.com:o/r.git', () => ({ data: { repository: { pullRequests: {
+    const { api: gh, query } = api('git@github.com:o/r.git', () => ({ data: { repository: { nameWithOwner: 'o/r', pullRequests: {
       nodes: [github(), github({ isDraft: true, mergeable: 'CONFLICTING' }), github({ headRepository: null })], pageInfo: { hasNextPage: true },
     } } } }));
-    expect(await gh.listOpen()).toEqual({ complete: false, requests: [PAY, { ...PAY, state: 'draft', notes: ['conflicts'] }, { ...PAY, repo: '' }] });
+    expect(await gh.listOpen()).toEqual({ path: 'o/r', complete: false, requests: [PAY, { ...PAY, state: 'draft', notes: ['conflicts'] }, { ...PAY, repo: '' }] });
     expect(query()).toContain('repository(owner: "o", name: "r")');
   });
 
@@ -40,9 +40,9 @@ describe('on GitHub', () => {
 
   it('lists them without a login too, but finds none by branch', async () => {
     const { send, api: gh } = api('git@github.com:o/r.git', () => [
-      { number: 12, title: 'Pay', html_url: PAY.url, draft: false, head: { ref: 'pay', sha: 'abc', repo: { full_name: 'o/r' } }, base: { ref: 'main' }, updated_at: 'u' },
+      { number: 12, title: 'Pay', html_url: PAY.url, draft: false, head: { ref: 'pay', sha: 'abc', repo: { full_name: 'o/r' } }, base: { ref: 'main', repo: { full_name: 'o/r' } }, updated_at: 'u' },
     ], false);
-    expect(await gh.listOpen()).toEqual({ complete: true, requests: [PAY] });
+    expect(await gh.listOpen()).toEqual({ path: 'o/r', complete: true, requests: [PAY] });
     expect(send.mock.calls[0][0]).toMatchObject({ method: 'GET', path: '/repos/o/r/pulls?state=open&sort=updated&direction=desc&per_page=100' });
     expect([gh.ofBranches, gh.reviews]).toEqual([null, null]);
   });
@@ -57,9 +57,9 @@ it('reads merge requests on GitLab', async () => {
   const requested = { nodes: [...node.reviewers.nodes, { mergeRequestInteraction: { reviewState: 'REQUESTED_CHANGES' } }] };
   const { api: gl, query } = api('git@gitlab.com:a/b/c.git', ({ body }) => ({ data: { project: body!.query.includes('sourceBranches')
     ? { opened: { nodes: [] }, merged: { nodes: [{ ...node, state: 'merged', conflicts: true }] }, closed: { nodes: [{ ...node, state: 'closed', draft: true }] } }
-    : { mergeRequests: { nodes: [node, { ...node, draft: true, conflicts: true, reviewers: requested }], pageInfo: { hasNextPage: false } } } } }));
-  const { requests, complete } = await gl.listOpen();
-  expect(complete).toBe(true);
+    : { fullPath: 'a/b/c', mergeRequests: { nodes: [node, { ...node, draft: true, conflicts: true, reviewers: requested }], pageInfo: { hasNextPage: false } } } } }));
+  const { path, requests, complete } = await gl.listOpen();
+  expect([path, complete]).toEqual(['a/b/c', true]);
   expect(requests.map(r => [r.number, r.state, r.notes, r.repo, r.branch])).toEqual([['!5', 'open', [], 'a/b/c', 'pay'], ['!5', 'draft', ['changes-requested', 'conflicts'], 'a/b/c', 'pay']]);
   expect((await gl.ofBranches!(['pay'])).map(r => [r.state, r.notes])).toEqual([['merged', []], ['closed', []]]);
   expect(query(1)).toContain('sourceBranches: ["pay"]');

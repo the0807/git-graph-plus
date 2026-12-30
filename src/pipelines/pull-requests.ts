@@ -42,7 +42,7 @@ interface GithubPull {
   html_url: string;
   draft?: boolean;
   head: { ref: string; sha: string; repo: { full_name: string } | null };
-  base: { ref: string };
+  base: { ref: string; repo: { full_name: string } };
   updated_at: string;
 }
 
@@ -76,6 +76,7 @@ function githubRequests(project: Project, send: Send, signedIn: boolean): Reques
         const path = `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}/pulls?state=open&sort=updated&direction=desc&per_page=${PER_PAGE}`;
         const pulls = JSON.parse(await send({ method: 'GET', path })) as GithubPull[];
         return {
+          path: pulls[0]?.base.repo.full_name ?? null,
           complete: pulls.length < PER_PAGE,
           requests: pulls.map(({ number, title, html_url: url, draft, head, base, updated_at: updatedAt }) => ({
             number: `#${number}`, title, url, state: draft ? 'draft' : 'open', notes: [], hash: head.sha, repo: head.repo?.full_name ?? '', branch: head.ref, base: base.ref, updatedAt,
@@ -87,9 +88,9 @@ function githubRequests(project: Project, send: Send, signedIn: boolean): Reques
   const latest = 'orderBy: { field: UPDATED_AT, direction: DESC }';
   return {
     async listOpen() {
-      const { pullRequests } = await query<{ pullRequests: { nodes: GithubNode[]; pageInfo: { hasNextPage: boolean } } }>(
-        `pullRequests(states: OPEN, first: ${PER_PAGE}, ${latest}) { ${GITHUB_FIELDS} pageInfo { hasNextPage } }`);
-      return { requests: pullRequests.nodes.map(fromGithub), complete: !pullRequests.pageInfo.hasNextPage };
+      const { nameWithOwner: path, pullRequests } = await query<{ nameWithOwner: string; pullRequests: { nodes: GithubNode[]; pageInfo: { hasNextPage: boolean } } }>(
+        `nameWithOwner pullRequests(states: OPEN, first: ${PER_PAGE}, ${latest}) { ${GITHUB_FIELDS} pageInfo { hasNextPage } }`);
+      return { path, requests: pullRequests.nodes.map(fromGithub), complete: !pullRequests.pageInfo.hasNextPage };
     },
     async ofBranches(names) {
       const found: ForgeRequest[] = [];
@@ -152,9 +153,9 @@ function gitlabRequests(project: Project, send: Send): RequestApi {
   return {
     reviews: null,
     async listOpen() {
-      const { mergeRequests } = await query<{ mergeRequests: { nodes: GitlabNode[]; pageInfo: { hasNextPage: boolean } } }>(
-        `mergeRequests(state: opened, sort: UPDATED_DESC, first: ${PER_PAGE}) { ${GITLAB_FIELDS} pageInfo { hasNextPage } }`);
-      return { requests: mergeRequests.nodes.map(fromGitlab), complete: !mergeRequests.pageInfo.hasNextPage };
+      const { fullPath: path, mergeRequests } = await query<{ fullPath: string; mergeRequests: { nodes: GitlabNode[]; pageInfo: { hasNextPage: boolean } } }>(
+        `fullPath mergeRequests(state: opened, sort: UPDATED_DESC, first: ${PER_PAGE}) { ${GITLAB_FIELDS} pageInfo { hasNextPage } }`);
+      return { path, requests: mergeRequests.nodes.map(fromGitlab), complete: !mergeRequests.pageInfo.hasNextPage };
     },
     async ofBranches(names) {
       const found: ForgeRequest[] = [];

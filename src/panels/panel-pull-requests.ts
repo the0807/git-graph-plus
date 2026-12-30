@@ -40,7 +40,14 @@ interface RepoState {
   open: Map<string, ForgeRequest[]>;
   /** Those that are asked by branch. */
   searchable: Set<string>;
+  /** Those asked without a login, by their URL: when they were, and when they
+   *  are to be again. The others don't wait for them. */
+  anonymous: Map<string, { askedAt: number; dueAt: number }>;
+  /** Some are asked with a login. */
   signedIn: boolean;
+  /** What the forge calls each repository, by its URL: a remote can still have
+   *  the name from before it was renamed or moved. */
+  names: Map<string, string>;
   /** What the reviews of a request said, by its URL, as long as it doesn't change. */
   reviews: Map<string, { updatedAt: string; note: RequestNote | null }>;
   posted: string;
@@ -48,7 +55,7 @@ interface RepoState {
 }
 
 const newState = (): RepoState => ({
-  refs: null, graphShown: false, remotes: new RemoteReader(), open: new Map(), searchable: new Set(), signedIn: true, reviews: new Map(), posted: '', loadedAt: 0,
+  refs: null, graphShown: false, remotes: new RemoteReader(), open: new Map(), searchable: new Set(), anonymous: new Map(), signedIn: true, names: new Map(), reviews: new Map(), posted: '', loadedAt: 0,
 });
 
 const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -74,7 +81,7 @@ export class PanelPullRequests {
     const { state } = this;
     const moved = !state.refs || remoteState(state.refs) !== remoteState(refs);
     state.refs = refs;
-    if (asked) this.look();
+    if (asked) this.look(true);
     else if (moved) this.lookSoon();
   }
 
@@ -101,7 +108,7 @@ export class PanelPullRequests {
   }
 
   onSettingChanged(): void {
-    if (this.wanted) this.look();
+    if (this.wanted) this.look(true);
     else clearTimeout(this.timer);
   }
 
@@ -117,16 +124,24 @@ export class PanelPullRequests {
     this.reset();
   }
 
-  private look(): void {
-    if (this.wanted) runInBackground(this.load(), 'pull requests');
+  /** `all`: those asked without a login too, due or not. */
+  private look(all = false): void {
+    if (this.wanted) runInBackground(this.load(all), 'pull requests');
   }
 
   /** Look now, or as soon as enough time has passed since the last look. */
   private lookSoon(): void {
     if (!this.wanted) return;
-    const wait = this.state.loadedAt + (this.state.signedIn ? MIN_GAP_MS : PUBLIC_MS) - Date.now();
+    const { state } = this;
+    for (const times of state.anonymous.values()) times.dueAt = Math.min(times.dueAt, times.askedAt + PUBLIC_MS);
+    const wait = state.signedIn ? state.loadedAt + MIN_GAP_MS - Date.now() : this.untilDue(state);
     if (wait <= 0) this.look();
     else this.lookIn(wait);
+  }
+
+  /** Until the first of those without a login is to be asked again. */
+  private untilDue({ anonymous }: RepoState): number {
+    return Math.min(...[...anonymous.values()].map(({ dueAt }) => dueAt)) - Date.now();
   }
 
   private lookIn(ms: number): void {
@@ -134,7 +149,7 @@ export class PanelPullRequests {
     this.timer = setTimeout(() => this.look(), ms);
   }
 
-  private async load(): Promise<void> {
+  private async load(all: boolean): Promise<void> {
     const { state } = this;
     const ticket = this.looks.issue();
     const current = () => state === this.state && this.looks.isCurrent(ticket) && !this.disposed;
@@ -145,21 +160,32 @@ export class PanelPullRequests {
     const known = new Set(targets.map(project => project.webUrl));
     for (const url of state.open.keys()) if (!known.has(url)) state.open.delete(url);
     for (const url of state.searchable) if (!known.has(url)) state.searchable.delete(url);
+    for (const url of state.anonymous.keys()) if (!known.has(url)) state.anonymous.delete(url);
 
-    const answers = await Promise.all(targets.map(async project => ({
-      project,
-      answer: await this.ask(project, async (api, signedIn) => ({ ...await api.listOpen(), signedIn, searches: api.ofBranches !== null })),
-    })));
+    const askedAt = Date.now();
+    const due = targets.filter(({ webUrl }) => all || (state.anonymous.get(webUrl)?.dueAt ?? 0) <= askedAt);
+    const answers = await Promise.all(due.map(async project => {
+      // Known without an answer too: a request that fails counts against the limit.
+      let login: boolean | null = null;
+      const answer = await this.ask(project, async (api, signedIn) => {
+        login = signedIn;
+        return { ...await api.listOpen(), searches: api.ofBranches !== null };
+      });
+      return { project, answer, login: login as boolean | null };
+    }));
     if (!current()) return;
-    for (const { project: { webUrl }, answer } of answers) {
+    for (const { project: { webUrl }, answer, login } of answers) {
+      if (login === false) state.anonymous.set(webUrl, { askedAt, dueAt: askedAt + PUBLIC_INTERVAL_MS });
+      else if (login) state.anonymous.delete(webUrl);
       if (!answer) continue;
       state.open.set(webUrl, answer.requests);
       if (answer.searches) state.searchable.add(webUrl);
       else state.searchable.delete(webUrl);
-      state.signedIn = answer.signedIn;
+      if (answer.path) state.names.set(webUrl, answer.path);
     }
+    state.signedIn = targets.some(({ webUrl }) => !state.anonymous.has(webUrl));
     this.postOpen(state, projects);
-    if (targets.length > 0 && this.wanted) this.lookIn(state.signedIn ? INTERVAL_MS : PUBLIC_INTERVAL_MS);
+    if (targets.length > 0 && this.wanted) this.lookIn(state.signedIn ? INTERVAL_MS : Math.max(0, this.untilDue(state)));
     // They take longer, and the icons needn't wait for them.
     if (await this.readReviews(state, projects, state.open) && current()) this.postOpen(state, projects);
   }
@@ -193,9 +219,10 @@ export class PanelPullRequests {
   private place(state: RepoState, projects: ReadonlyMap<string, Project>, webUrl: string, requests: readonly ForgeRequest[]): PlacedRequest[] {
     const host = [...projects.values()].find(project => project.webUrl === webUrl)?.host;
     const remotes = [...projects].filter(([, project]) => project.host === host);
+    const isOf = ({ path, webUrl: url }: Project, repo: string) => samePath(path, repo) || samePath(state.names.get(url) ?? path, repo);
     return requests.flatMap(({ repo, branch, number, title, url, state: standing, notes, hash }) => {
       const review = state.reviews.get(url)?.note;
-      return remotes.filter(([, project]) => samePath(project.path, repo)).map(([remote]): PlacedRequest => ({
+      return remotes.filter(([, project]) => isOf(project, repo)).map(([remote]): PlacedRequest => ({
         remote, branch, number, title, url, state: standing, notes: review && !isOver(standing) ? [review, ...notes] : notes, hash,
       }));
     });
@@ -225,7 +252,9 @@ export class PanelPullRequests {
     return news.includes(true);
   }
 
-  /** Post the requests, merged and closed ones too, of branches on screen that no open one on the list is of. */
+  /** Post the requests, merged and closed ones too, of branches on screen that
+   *  no open one on the list is of. A branch is left out when a repository that
+   *  may have one didn't answer: the webview keeps what it knows. */
   async find(branches: readonly { remote: string; branch: string }[]): Promise<void> {
     const { state } = this;
     const asked = branches.slice(0, MAX_FOUND).map(({ remote, branch }) => ({ remote: String(remote), branch: String(branch) }));
@@ -242,6 +271,9 @@ export class PanelPullRequests {
     const requests = [...lists].flatMap(([url, found]) => this.place(state, projects, url, found))
       .filter(request => asked.some(({ remote, branch }) => request.remote === remote && request.branch === branch))
       .filter(request => !isOver(request.state) || !goOn.has(request.branch));
-    this.host.post({ type: 'branchRequests', payload: { branches: asked, requests: answers.some(({ found }) => !found) && requests.length === 0 ? null : requests } });
+    const failed = answers.some(({ found }) => !found);
+    const known = failed && requests.length > 0
+      ? asked.filter(({ remote, branch }) => requests.some(request => request.remote === remote && request.branch === branch)) : asked;
+    this.host.post({ type: 'branchRequests', payload: { branches: known, requests: failed && requests.length === 0 ? null : requests } });
   }
 }

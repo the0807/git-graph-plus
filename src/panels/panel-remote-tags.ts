@@ -49,13 +49,21 @@ export class PanelRemoteTags {
     const remotesChanged = addresses(remotes) !== addresses(state.remotes);
     state.remotes = remotes;
 
-    // A tag that went to another commit is no longer what a remote has.
+    // A tag that went to another commit is no longer what a remote has. One that
+    // was deleted can come back on another, and is then as good as new.
     const moved = new Set(tags.filter(tag => before?.has(tag.name) && before.get(tag.name) !== tag.hash).map(tag => tag.name));
+    const deleted = new Set([...before?.keys() ?? []].filter(name => !state.tags?.has(name)));
+    const outdated = (name: string) => moved.has(name) || deleted.has(name);
+    if (deleted.size > 0) {
+      state.seen = new Set([...state.seen].filter(name => !deleted.has(name)));
+      // The answer on its way may still have them.
+      if (this.looking) this.lookAgain = true;
+    }
     const remoteNames = new Set(remotes.map(r => r.name));
-    const gone = state.found.some(({ remote, tags: names }) => !remoteNames.has(remote) || names.some(name => moved.has(name)));
+    const gone = state.found.some(({ remote, tags: names }) => !remoteNames.has(remote) || names.some(outdated));
     if (gone) {
       state.found = state.found.filter(({ remote }) => remoteNames.has(remote))
-        .map(({ remote, tags: names }) => ({ remote, tags: names.filter(name => !moved.has(name)) }));
+        .map(({ remote, tags: names }) => ({ remote, tags: names.filter(name => !outdated(name)) }));
       this.post();
     }
 
