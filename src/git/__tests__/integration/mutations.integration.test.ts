@@ -638,6 +638,19 @@ describe('GitService integration — state mutations', () => {
       expect(runGit(repo.path, ['rev-parse', 'topic']).trim()).toBe(topicTip);
     });
 
+    it('keeps the other branches with fetch.prune, whichever form the source has', async () => {
+      const init = commit(repo.path, 'init', { 'a.txt': 'a\n' });
+      runGit(repo.path, ['branch', 'topic', init]);
+      runGit(repo.path, ['branch', 'other', init]);
+      const mainTip = commit(repo.path, 'main second', { 'b.txt': 'b\n' });
+      runGit(repo.path, ['config', 'fetch.prune', 'true']);
+
+      await svc.fastForwardRef('topic', 'main');
+
+      expect(runGit(repo.path, ['rev-parse', 'topic']).trim()).toBe(mainTip);
+      expect(runGit(repo.path, ['rev-parse', 'other']).trim()).toBe(init);
+    });
+
     it('updates a branch whose name starts with tags/ instead of creating a tag', async () => {
       const init = commit(repo.path, 'init', { 'a.txt': 'a\n' });
       runGit(repo.path, ['branch', 'tags/v1', init]);

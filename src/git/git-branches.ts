@@ -207,11 +207,12 @@ export class GitBranches {
    *  commits are never clobbered. Works offline against an already-fetched
    *  remote-tracking ref and leaves the working tree / current branch untouched.
    *  The destination is the branch's full ref: git expands a short one, so a
-   *  branch named `tags/v1` would otherwise create the tag `v1`. */
+   *  branch named `tags/v1` would otherwise create the tag `v1`. Nor may the
+   *  user's fetch.prune apply: with a short source it deletes local branches. */
   async fastForwardRef(localBranch: string, sourceRef: string): Promise<void> {
     this.git.assertSafeRef(localBranch, 'fast-forward');
     this.git.assertSafeRef(sourceRef, 'fast-forward');
-    await this.git.exec(['fetch', '.', `${sourceRef}:${headRef(localBranch)}`]);
+    await this.git.exec(['fetch', '--no-prune', '.', `${sourceRef}:${headRef(localBranch)}`]);
   }
 
   async rebase(onto: string, options?: { autostash?: boolean }): Promise<void> {
