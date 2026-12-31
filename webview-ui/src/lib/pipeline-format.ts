@@ -1,6 +1,10 @@
-import type { PipelineJob, PipelineRun, PipelineState } from '../../../src/pipelines/types';
+import type { Hold, PipelineJob, PipelineRun, PipelineState } from '../../../src/pipelines/types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/** A state as it is shown: one that waits for somebody says for what. */
+export type ShownState = PipelineState | Hold;
+export const shownState = ({ state, onHold }: Pick<PipelineRun, 'state' | 'onHold'>): ShownState => onHold ?? state;
 
 /** The codicon and the color of each state. */
 export const STATE_ICONS = {
@@ -9,7 +13,9 @@ export const STATE_ICONS = {
   running: { icon: 'loading codicon-modifier-spin', color: 'var(--status-warning)' },
   pending: { icon: 'circle-filled', color: 'var(--text-secondary)' },
   canceled: { icon: 'circle-slash', color: 'var(--text-secondary)' },
-} as const satisfies Record<PipelineState, { icon: string; color: string }>;
+  manual: { icon: 'gear', color: 'var(--text-secondary)' },
+  approval: { icon: 'clockface', color: 'var(--status-warning)' },
+} as const satisfies Record<ShownState, { icon: string; color: string }>;
 
 /** Codicons of what a run is of. A branch is the remote's, which is where the
  *  pipelines run. */

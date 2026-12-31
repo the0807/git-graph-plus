@@ -3,7 +3,7 @@
   import type { PipelineRun } from '../../../../src/pipelines/types';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
-  import { runTime } from '../../lib/pipeline-format';
+  import { runTime, shownState } from '../../lib/pipeline-format';
   import { runTitle } from '../../lib/pipeline-title';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
@@ -64,7 +64,7 @@
     return [
       [run.name && `${run.name} #${run.number}`, run.ref].filter(Boolean).join(' · ') || nameOf(run),
       runTitle(run) || shortHash(run.hash),
-      [t(`pipelines.state.${run.state}`), timeOf(run), dateFormatStore.relative(run.startedAt), run.attempt && t('pipelines.attempt', { number: run.attempt })].filter(Boolean).join(' · '),
+      [t(`pipelines.state.${shownState(run)}`), timeOf(run), dateFormatStore.relative(run.startedAt), run.attempt && t('pipelines.attempt', { number: run.attempt })].filter(Boolean).join(' · '),
     ].join('\n');
   }
 
@@ -86,18 +86,18 @@
       {onkeydown}
     >
       {#if compact}
-        <PipelineIcon state={run.state} decorative />
+        <PipelineIcon state={shownState(run)} decorative />
         <span class="run-age truncate">{dateFormatStore.relative(run.startedAt)}</span>
       {:else}
         <span class="run-text">
           <span class="run-title">
-            <PipelineIcon state={run.state} />
+            <PipelineIcon state={shownState(run)} />
             <span class="run-name truncate" use:tooltip={ifCut(nameOf(run))}>{nameOf(run)}</span>
             <PipelineRef {run} />
           </span>
           <span class="run-commit truncate" use:tooltip={ifCut(runTitle(run))}>{runTitle(run) || shortHash(run.hash)}</span>
           <span class="run-when">
-            <span>{timeOf(run) || t(`pipelines.state.${run.state}`)}</span>
+            <span>{timeOf(run) || t(`pipelines.state.${shownState(run)}`)}</span>
             <span aria-hidden="true">·</span>
             <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt)}</span>
             {#if run.attempt}

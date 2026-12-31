@@ -40,7 +40,7 @@ describe('gitlabApi', () => {
 
   it('knows a pipeline that waits for somebody', async () => {
     const { api: gl } = api(() => [{ ...PIPE, status: 'manual' }, { ...PIPE, status: 'created' }]);
-    expect((await gl.listRuns({})).runs.map(r => [r.state, r.onHold ?? false])).toEqual([['pending', true], ['pending', false]]);
+    expect((await gl.listRuns({})).runs.map(r => [r.state, r.onHold])).toEqual([['pending', 'manual'], ['pending', undefined]]);
   });
 
   it('keeps a job that ran again in its stage, though its id is past the later ones', async () => {
@@ -56,7 +56,7 @@ describe('gitlabApi', () => {
     ]);
     expect(await gl.jobs('7')).toEqual([
       { id: '1', offers: 'rerun', name: 'lint', stage: 'test', state: 'failed', allowFailure: true, queuedAt: null, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [] },
-      { id: '3', name: 'deploy', stage: 'deploy', state: 'pending', onHold: true, allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: 'u', steps: [] },
+      { id: '3', offers: 'start', name: 'deploy', stage: 'deploy', state: 'pending', onHold: 'manual', allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: 'u', steps: [] },
     ]);
   });
 
@@ -110,15 +110,17 @@ describe('gitlabApi', () => {
     const { send, api: gl } = api(() => ({}));
     await gl.changeJob('5', 'rerun');
     await gl.changeJob('5', 'cancel');
+    await gl.changeJob('5', 'start');
     await expect(gl.changeJob('../5', 'cancel')).rejects.toThrow();
-    expect(send.mock.calls.map(([r]) => r)).toEqual([{ method: 'POST', path: `${P}/jobs/5/retry` }, { method: 'POST', path: `${P}/jobs/5/cancel` }]);
+    expect(send.mock.calls.map(([r]) => r)).toEqual([{ method: 'POST', path: `${P}/jobs/5/retry` }, { method: 'POST', path: `${P}/jobs/5/cancel` }, { method: 'POST', path: `${P}/jobs/5/play` }]);
   });
 
   it('knows what can be done with a job', async () => {
     const offers = async (...states: string[]) => (await api(() => states.map((status, id) => ({ id, name: `j${id}`, stage: 's', status, web_url: '' }))).api.jobs('7')).map(job => job.offers);
     expect(await offers('success', 'failed', 'canceled')).toEqual(['rerun', 'rerun', 'rerun']);
     expect(await offers('created', 'pending', 'preparing', 'waiting_for_resource', 'waiting_for_callback', 'running')).toEqual(Array(6).fill('cancel'));
-    expect(await offers('skipped', 'manual', 'scheduled', 'canceling')).toEqual(Array(4).fill(undefined));
+    expect(await offers('manual')).toEqual(['start']);
+    expect(await offers('skipped', 'scheduled', 'canceling')).toEqual(Array(3).fill(undefined));
   });
 
   it('refuses an id that is not a number before it asks', async () => {

@@ -5,10 +5,10 @@
   import { DEFAULT_UI_PREFS, PIPELINE_JOBS_WIDTH } from '../../../../src/utils/ui-prefs';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
-  import { elapsed, runTime } from '../../lib/pipeline-format';
+  import { elapsed, runTime, shownState } from '../../lib/pipeline-format';
   import { attemptMenu } from '../../lib/attempt-menu';
   import { stepLines } from '../../lib/log-steps';
-  import { ACTION_ICONS, headerActions, jobAction, rerunScopes, type ActionTarget } from '../../lib/pipeline-rerun';
+  import { ACTION_ICONS, headerActions, jobAction, rerunScopes, type ActionTarget, type HeaderAction } from '../../lib/pipeline-rerun';
   import { runTitle } from '../../lib/pipeline-title';
   import { showInGraph } from '../../lib/show-in-graph';
   import { modalStore } from '../../lib/stores/modals.svelte';
@@ -62,7 +62,7 @@
   const job = $derived(detail.job);
   const step = $derived(job?.steps.find(s => s.state === 'running'));
   /** The run as it is shown: an earlier attempt went its own way, and is over. */
-  const shownRun = $derived(detail.attempt ? { ...run, ...detail.attempt } : run);
+  const shownRun = $derived(detail.attempt ? { ...run, onHold: undefined, ...detail.attempt } : run);
   const active = $derived(detail.attempt === null && (goesOn(run) || detail.active));
 
   const clock = secondClock(() => active);
@@ -129,10 +129,10 @@
 
   const canChange = $derived(data.mayChange && data.remote !== null && detail.attempt === null);
   const actions = $derived(canChange ? headerActions(data.forge, run, scopes, job) : []);
-  const ACTION_LABELS = { rerun: 'rerunPipeline.rerun', cancel: 'common.cancel' } as const satisfies Record<JobAction, string>;
+  const ACTION_LABELS = { rerun: 'rerunPipeline.rerun', cancel: 'common.cancel' } as const satisfies Record<HeaderAction, string>;
   /** Whether the host was asked for it: a job's own is told from its row. */
-  const changes = (action: JobAction) => pipelineStore.changing === `${action}Pipeline`;
-  let menu = $state.raw<{ action: JobAction; x: number; y: number; items: MenuItem[] } | null>(null);
+  const changes = (action: HeaderAction) => pipelineStore.changing === `${action}Pipeline`;
+  let menu = $state.raw<{ action: HeaderAction; x: number; y: number; items: MenuItem[] } | null>(null);
   let attemptsAt = $state.raw<{ x: number; y: number } | null>(null);
   const attemptItems = $derived(attemptMenu(run, attempts.earlier, attempts.failed && t(`pipelines.problem.${attempts.failed}`, { host: data.host }), clock.now, attempt => detail.showAttempt(attempt)));
 
@@ -151,7 +151,7 @@
   }
 
   /** Open the modal that confirms it. */
-  function start(action: JobAction, target: ActionTarget) {
+  function start(action: HeaderAction, target: ActionTarget) {
     const { remote, forge } = data;
     if (remote === null) return;
     if (target === 'Job') {
@@ -160,7 +160,7 @@
     else modalStore.openRerunPipeline({ remote, forge, run, scopes, failed, total: detail.jobs?.length ?? 0 });
   }
 
-  function toggleMenu(action: JobAction, targets: ActionTarget[], button: HTMLElement) {
+  function toggleMenu(action: HeaderAction, targets: ActionTarget[], button: HTMLElement) {
     if (menu?.action === action) {
       menu = null;
       return;
@@ -195,7 +195,7 @@
     {#if onBack}<div class="to-list"><ListButton action="back" onclick={onBack} /></div>{/if}
     <div class="heading">
       <div class="title">
-        <PipelineIcon state={shownRun.state} />
+        <PipelineIcon state={shownState(shownRun)} />
         {#if run.name}<span class="run-name truncate" use:tooltip={ifCut(run.name)}>{run.name}</span>{/if}
         <span class:secondary={!!run.name}>#{run.number}</span>
         <PipelineRef {run} />
@@ -215,7 +215,7 @@
       </div>
       {#if runTitle(run)}<div class="commit-title truncate" use:tooltip={ifCut(runTitle(run))}>{runTitle(run)}</div>{/if}
       <div class="facts">
-        <span class="state {shownRun.state}">{t(`pipelines.state.${shownRun.state}`)}</span>
+        <span class="state {shownState(shownRun)}">{t(`pipelines.state.${shownState(shownRun)}`)}</span>
         {#if runTime(shownRun, clock.now)}<span class="time">{runTime(shownRun, clock.now)}</span>{/if}
         <span use:tooltip={dateFormatStore.long(shownRun.startedAt)}>{dateFormatStore.relative(shownRun.startedAt)}</span>
         {#if run.actor}<span class="truncate" use:tooltip={ifCut(run.actor)}>{run.actor}</span>{/if}
@@ -281,7 +281,20 @@
       {#if job && data.login}
         <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />
       {:else if job?.state === 'pending'}
-        <div class="wait"><PipelineIcon state="pending" /><div>{t('pipelines.notStarted')}</div></div>
+        <div class="wait">
+          <PipelineIcon state={shownState(job)} />
+          {#if !job.onHold}
+            <div>{t('pipelines.notStarted')}</div>
+          {:else if job.onHold === 'manual'}
+            <div>{t('pipelines.manualJob')}</div>
+            {#if canChange && jobAction(data.forge, run, job) === 'start'}
+              <button class="labelled primary" disabled={pipelineStore.changing !== null} onclick={() => changeJob(job, 'start')}><i class="codicon codicon-{ACTION_ICONS.start}"></i> {t('startJob.title')}</button>
+            {/if}
+          {:else}
+            <div>{t('pipelines.needsApproval')}</div>
+            <button class="labelled" onclick={() => openUrl(run.url)}><i class="codicon codicon-link-external"></i> {t('pipelines.openInBrowser')}</button>
+          {/if}
+        </div>
       {:else if job && !hasLog}
         <div class="wait">
           <PipelineIcon state="running" />
@@ -364,7 +377,7 @@
   .state { font-weight: 600; }
   .state.failed { color: var(--status-danger); }
   .state.passed { color: var(--status-success); }
-  .state.running { color: var(--status-warning); }
+  :is(.state.running, .state.approval) { color: var(--status-warning); }
 
   .commit {
     padding: 0;

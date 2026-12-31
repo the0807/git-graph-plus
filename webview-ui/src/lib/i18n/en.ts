@@ -834,6 +834,8 @@ export const en = {
   'pipelines.state.running': 'Running',
   'pipelines.state.pending': 'Pending',
   'pipelines.state.canceled': 'Canceled or skipped',
+  'pipelines.state.manual': 'Manual',
+  'pipelines.state.approval': 'Approval',
   'pipelines.iconLabel': 'Pipelines: {state}',
   'pipelines.summary': '{state}: {count} of {total}',
   'pipelines.menu': 'Pipeline',
@@ -887,6 +889,8 @@ export const en = {
   'pipelines.laterJobs': 'Jobs that depend on others appear once those finish.',
   'pipelines.allowedToFail': '{name} (allowed to fail)',
   'pipelines.notStarted': 'Waiting to start',
+  'pipelines.manualJob': 'Started by hand. It runs only once someone starts it.',
+  'pipelines.needsApproval': 'Waiting for approval or another deployment rule. Check it on GitHub.',
   'pipelines.logAfterEnd': 'GitHub provides a job\'s log once it ends. It will show here then.',
   'pipelines.liveInBrowser': 'Follow the live log in the browser',
   'pipelines.logNeedsLogin': 'Sign in to see logs',
@@ -925,6 +929,9 @@ export const en = {
   'rerunJob.tagWarning': 'The job runs again for the tag {tag}, which may deploy it once more.',
   'cancelJob.title': 'Cancel Job',
   'cancelJob.desc': 'This job is stopped. Jobs that depend on it may be skipped.',
+  'startJob.title': 'Start Job',
+  'startJob.desc': 'This manual job starts now.',
+  'startJob.start': 'Start',
 } satisfies Record<string, string>;
 
 /** A key of the webview string table. */

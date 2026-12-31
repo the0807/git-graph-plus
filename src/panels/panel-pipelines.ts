@@ -645,9 +645,9 @@ export class PanelPipelines {
     await this.change(remote, runId, api => api.cancel(runId));
   }
 
-  /** Run one job again, or cancel it, and follow its pipeline. */
+  /** Run one job again, cancel or start it, and follow its pipeline. */
   async changeJob(remote: string, runId: string, jobId: string, action: JobAction): Promise<void> {
-    if (action !== 'rerun' && action !== 'cancel') throw new Error('Unknown job action');
+    if (action !== 'rerun' && action !== 'cancel' && action !== 'start') throw new Error('Unknown job action');
     await this.change(remote, runId, api => api.changeJob(jobId, action));
   }
 

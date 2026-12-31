@@ -35,7 +35,7 @@ describe('RunList', () => {
 
   it('leaves one that waits for somebody as it was', () => {
     const list = new RunList();
-    const held = run(1, { state: 'pending', finishedAt: null, onHold: true });
+    const held = run(1, { state: 'pending', finishedAt: null, onHold: 'manual' });
     list.update([{ runs: [run(2), held], hasMore: true }], []);
     expect([list.unheard([run(2)]), list.unheard([run(2)], true).map(r => r.id)]).toEqual([[], ['1']]);
     list.update([{ runs: [run(2)], hasMore: true }], []);

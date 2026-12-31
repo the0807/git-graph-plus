@@ -44,7 +44,7 @@ describe('githubApi', () => {
 
   it('knows a run that waits for somebody', async () => {
     const { api: gh } = api(() => ({ workflow_runs: [{ ...RUN, status: 'waiting', conclusion: null }, { ...RUN, conclusion: 'action_required' }, { ...RUN, status: 'queued', conclusion: null }] }));
-    expect((await gh.listRuns({})).runs.map(r => [r.state, r.onHold ?? false])).toEqual([['pending', true], ['pending', true], ['pending', false]]);
+    expect((await gh.listRuns({})).runs.map(r => [r.state, r.onHold])).toEqual([['pending', 'approval'], ['pending', 'approval'], ['pending', undefined]]);
   });
 
   it('asks for the runs of one commit', async () => {
@@ -145,6 +145,7 @@ describe('githubApi', () => {
     const { send, api: gh } = api(() => ({}));
     await gh.changeJob('5', 'rerun');
     await expect(gh.changeJob('5', 'cancel')).rejects.toThrow();
+    await expect(gh.changeJob('5', 'start')).rejects.toThrow();
     await expect(gh.changeJob('../5', 'rerun')).rejects.toThrow();
     expect(send.mock.calls.map(([r]) => `${r.method} ${r.path}`)).toEqual(['POST /repos/o/r/actions/jobs/5/rerun']);
   });

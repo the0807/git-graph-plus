@@ -2,13 +2,13 @@ import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svel
 import { currentRuns } from '../../../src/pipelines/status';
 import type { PipelineRun } from '../../../src/pipelines/types';
 import { t } from './i18n/index.svelte';
-import { MAX_COMMIT_RUNS, REF_ICONS } from './pipeline-format';
+import { MAX_COMMIT_RUNS, REF_ICONS, shownState } from './pipeline-format';
 import { pipelineStore } from './stores/pipelines.svelte';
 import { getVsCodeApi } from './vscode-api';
 
 function runLabel(run: PipelineRun): string {
   const name = [run.name || `#${run.number}`, run.ref].filter(Boolean).join(' · ');
-  return `${name} (${t(`pipelines.state.${run.state}`)})`;
+  return `${name} (${t(`pipelines.state.${shownState(run)}`)})`;
 }
 
 /** The entry of a commit's menu for its pipelines: with several, a submenu for

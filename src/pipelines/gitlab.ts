@@ -41,7 +41,7 @@ interface PipelineNode {
 }
 
 /** A manual job, which may never be run, or a pipeline with only those left. */
-const onHold = (status: string) => status === 'manual' && { onHold: true };
+const onHold = (status: string) => status === 'manual' && { onHold: 'manual' as const };
 
 const toJob = (job: Job): PipelineJob => ({
   id: String(job.id),
@@ -57,9 +57,10 @@ const toJob = (job: Job): PipelineJob => ({
   steps: [],
 });
 
-/** The states GitLab retries or cancels a job in. Not in others: a skipped or
- *  manual one, one scheduled for later, one being canceled. */
+/** The states GitLab retries, cancels or starts a job in. Not in others: a
+ *  skipped one, one scheduled for later, one being canceled. */
 const JOB_ACTIONS: Readonly<Record<string, JobAction>> = {
+  manual: 'start',
   success: 'rerun', failed: 'rerun', canceled: 'rerun',
   created: 'cancel', waiting_for_resource: 'cancel', preparing: 'cancel', waiting_for_callback: 'cancel', pending: 'cancel', running: 'cancel',
 };
@@ -69,6 +70,9 @@ const queuedAt = ({ started_at: startedAt, queued_duration: seconds }: Job) =>
 
 /** gitlab.com refuses a query over a complexity of 200; this one takes 11 a commit. */
 const COMMITS_PER_QUERY = 15;
+
+/** What GitLab calls each action. */
+const ACTION_PATHS = { rerun: 'retry', cancel: 'cancel', start: 'play' } as const satisfies Record<JobAction, string>;
 
 /** The ref a merge request's pipeline runs on. */
 const REQUEST_REF = /^refs\/merge-requests\/(\d+)\//;
@@ -179,7 +183,7 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
       await send({ method: 'POST', path: `${root}/pipelines/${assertId(runId)}/cancel` });
     },
     async changeJob(jobId, action) {
-      await send({ method: 'POST', path: `${root}/jobs/${assertId(jobId)}/${action === 'rerun' ? 'retry' : 'cancel'}` });
+      await send({ method: 'POST', path: `${root}/jobs/${assertId(jobId)}/${ACTION_PATHS[action]}` });
     },
   };
 }

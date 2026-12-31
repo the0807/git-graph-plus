@@ -16,7 +16,7 @@
 
   let { run, forge, job, action, onClose, onConfirm }: Props = $props();
 
-  const desc = $derived(action === 'cancel' ? t('cancelJob.desc') : forge === 'github' ? t('rerunJob.descDependents') : t('rerunJob.desc'));
+  const desc = $derived(action !== 'rerun' ? t(`${action}Job.desc`) : forge === 'github' ? t('rerunJob.descDependents') : t('rerunJob.desc'));
 </script>
 
 <Modal title={t(`${action}Job.title`)} {onClose}>
@@ -33,7 +33,7 @@
         <button class="danger-btn" onclick={onConfirm}>{t('cancelJob.title')}</button>
       {:else}
         <button onclick={onClose}>{t('common.cancel')}</button>
-        <button class="primary" onclick={onConfirm}>{t('rerunPipeline.rerun')}</button>
+        <button class="primary" onclick={onConfirm}>{t(action === 'start' ? 'startJob.start' : 'rerunPipeline.rerun')}</button>
       {/if}
     </div>
   </div>

@@ -66,7 +66,7 @@ describe('PipelineDetail', () => {
 
   it('looks for jobs again only while something goes on by itself', async () => {
     const asked = () => of('getPipelineJobs').length;
-    const manual = job('2', { state: 'pending', onHold: true, finishedAt: null });
+    const manual = job('2', { state: 'pending', onHold: 'manual', finishedAt: null });
     const done = await show(run(1), [job('1'), manual]);
     await poll();
     expect(asked()).toBe(1);
@@ -266,10 +266,10 @@ describe('PipelineDetail', () => {
     try {
       const waiting = { state: 'pending', startedAt: null, finishedAt: null, queuedAt: '2026-01-01T00:00:00Z' } as const;
       const { container } = await show(run(1, RUNNING), [
-        job('1', { queuedAt: '2025-12-31T23:59:54Z' }), job('2', waiting), job('3', { ...waiting, onHold: true }), job('4', { ...waiting, queuedAt: null }),
+        job('1', { queuedAt: '2025-12-31T23:59:54Z' }), job('2', waiting), job('3', { ...waiting, onHold: 'approval' }), job('4', { ...waiting, queuedAt: null }),
       ]);
       const times = [...container.querySelectorAll('.job')].map(j => j.querySelector('.time'));
-      expect(times.map(time => time?.textContent ?? null)).toEqual(['1:00', 'Waiting 1:20', null, null]);
+      expect(times.map(time => time?.textContent ?? null)).toEqual(['1:00', 'Waiting 1:20', 'Approval', null]);
       await fireEvent.mouseEnter(times[0]!);
       vi.advanceTimersByTime(1000);
       expect(document.querySelector('.vsg-tooltip')?.textContent).toBe('Waited 0:06 · Ran 1:00');
@@ -366,6 +366,33 @@ describe('PipelineDetail', () => {
     await fireEvent.click(jobButtons(container)[0]);
     await fireEvent.click(modals.container.querySelector('.form-actions .danger-btn')!);
     expect(of('changeJob')).toEqual([{ remote: 'origin', runId: '1', jobId: '1', action: 'cancel' }]);
+  });
+
+  const MANUAL = { state: 'pending', onHold: 'manual', startedAt: null, finishedAt: null, offers: 'start' } as const;
+
+  it('starts a manual job of a GitLab pipeline', async () => {
+    const modals = render(ModalHost, { flowConfig: null });
+    const { container, text } = await show(run(1), [job('1', MANUAL)], { forge: 'gitlab' });
+    expect(text()).toContain('It runs only once someone starts it.');
+    expect(text()).not.toContain('Waiting to start');
+    expect(container.querySelector('.job .time')!.textContent).toBe('Manual');
+    expect(jobButtons(container).map(b => b.getAttribute('aria-label'))).toEqual(['Start Job: job 1']);
+    await fireEvent.click(container.querySelector('.wait .primary')!);
+    await fireEvent.click(modals.container.querySelector('.form-actions .primary')!);
+    expect(of('changeJob')).toEqual([{ remote: 'origin', runId: '1', jobId: '1', action: 'start' }]);
+  });
+
+  it('offers no start to someone who may not change pipelines', async () => {
+    const { container, text } = await show(run(1), [job('1', MANUAL)], { forge: 'gitlab', mayChange: false });
+    expect(text()).toContain('It runs only once someone starts it.');
+    expect([container.querySelector('.wait .primary'), ...jobButtons(container)]).toEqual([null]);
+  });
+
+  it('says that a GitHub job waits for an approval', async () => {
+    const { container, text } = await show(run(1, { state: 'pending', finishedAt: null, onHold: 'approval' }), [job('1', { ...MANUAL, onHold: 'approval', offers: undefined })]);
+    expect(container.querySelector('.state')!.textContent).toBe('Approval');
+    expect(text()).toContain('Waiting for approval');
+    expect(text()).not.toContain('Waiting to start');
   });
 
   it('stays on the picked job when it runs again under another id', async () => {

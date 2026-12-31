@@ -3,6 +3,10 @@
 
 export type PipelineState = 'passed' | 'failed' | 'running' | 'pending' | 'canceled';
 
+/** What somebody has to do before it goes on: start a manual job (GitLab), or
+ *  let a deployment or a new contributor's run go ahead (GitHub). */
+export type Hold = 'manual' | 'approval';
+
 export interface PipelineRun {
   id: string;
   /** Empty where the forge gives a pipeline no name (GitLab). */
@@ -10,8 +14,8 @@ export interface PipelineRun {
   /** The number people know it by. */
   number: string;
   state: PipelineState;
-  /** Pending until somebody acts: a manual job, an approval. */
-  onHold?: boolean;
+  /** Pending until somebody acts. */
+  onHold?: Hold;
   /** A branch, a tag, or for a merge request `!12`. A pull request has its
    *  branch, `owner:branch` in a fork. */
   ref: string;
@@ -40,8 +44,8 @@ export interface PipelineStep {
   finishedAt: string | null;
 }
 
-/** What can be done with one job. */
-export type JobAction = 'rerun' | 'cancel';
+/** What can be done with one job; `start` is for a manual one (GitLab). */
+export type JobAction = 'rerun' | 'cancel' | 'start';
 
 export interface PipelineJob {
   id: string;
@@ -49,7 +53,7 @@ export interface PipelineJob {
   stage: string | null;
   state: PipelineState;
   /** Pending until somebody acts, which may be never. */
-  onHold?: boolean;
+  onHold?: Hold;
   /** Its failure doesn't fail the pipeline. */
   allowFailure: boolean;
   /** Since when it could run but for a free runner; null where that isn't known. */
@@ -131,7 +135,7 @@ export interface PipelineApi {
   mayChange(): Promise<boolean>;
   rerun(run: PipelineRun, scope: RerunScope): Promise<void>;
   cancel(runId: string): Promise<void>;
-  /** GitHub can't cancel one, and runs those that depend on it again too. */
+  /** GitHub can only run one again, and runs those that depend on it again too. */
   changeJob(jobId: string, action: JobAction): Promise<void>;
 }
 

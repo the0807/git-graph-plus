@@ -2,7 +2,7 @@
   import { byAttention } from '../../../../src/pipelines/status';
   import { t } from '../../lib/i18n/index.svelte';
   import { leaveCopy } from '../../lib/leave-copy';
-  import { MAX_COMMIT_RUNS, runTime } from '../../lib/pipeline-format';
+  import { MAX_COMMIT_RUNS, runTime, shownState } from '../../lib/pipeline-format';
   import { problemText } from '../../lib/pipeline-problem';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { PIPELINE_CARD_ID, pipelineHover } from '../../lib/stores/pipeline-hover.svelte';
@@ -58,10 +58,10 @@
     </div>
     {#each runs.slice(0, MAX_COMMIT_RUNS) as run (run.id)}
       <div class="run-line">
-        <PipelineIcon state={run.state} />
+        <PipelineIcon state={shownState(run)} />
         <span class="run-title"><span class="truncate">{run.name}</span> <span class="secondary">#{run.number}</span></span>
         {#if !sameRef}<span class="ref"><PipelineRef {run} /></span>{/if}
-        <span class="time">{runTime(run, clock.now) || t(`pipelines.state.${run.state}`)}</span>
+        <span class="time">{runTime(run, clock.now) || t(`pipelines.state.${shownState(run)}`)}</span>
       </div>
     {/each}
     {#if runs.length > MAX_COMMIT_RUNS}

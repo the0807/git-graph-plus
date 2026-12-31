@@ -67,7 +67,7 @@ const isRequest = (event = '') => event.startsWith('pull_request');
 const offers = ({ status, conclusion }: Job) => status === 'completed' && conclusion !== 'skipped' && conclusion !== 'action_required' && { offers: 'rerun' as const };
 
 /** Waits for an approval; GitHub ends a run of a new contributor for that. */
-const onHold = (status: string, conclusion: string | null | undefined) => (status === 'waiting' || conclusion === 'action_required') && { onHold: true };
+const onHold = (status: string, conclusion: string | null | undefined) => (status === 'waiting' || conclusion === 'action_required') && { onHold: 'approval' as const };
 
 /** Each takes a request, and a run can have 50. */
 const MAX_EARLIER = 10;
@@ -201,7 +201,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
     rerun: async (run, scope) => post(`/runs/${assertId(run.id)}/${scope === 'failed' ? 'rerun-failed-jobs' : 'rerun'}`),
     cancel: async runId => post(`/runs/${assertId(runId)}/cancel`),
     async changeJob(jobId, action) {
-      if (action === 'cancel') throw new Error('GitHub can only cancel a whole run');
+      if (action !== 'rerun') throw new Error('GitHub can only run a job again');
       await post(`/jobs/${assertId(jobId)}/rerun`);
     },
   };

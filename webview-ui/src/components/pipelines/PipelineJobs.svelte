@@ -5,7 +5,7 @@
   import { foldSlide } from '../../lib/fold-slide';
   import { t } from '../../lib/i18n/index.svelte';
   import { hasOutput } from '../../lib/log-steps';
-  import { elapsed, jobTime, waited } from '../../lib/pipeline-format';
+  import { elapsed, jobTime, shownState, waited } from '../../lib/pipeline-format';
   import { ACTION_ICONS } from '../../lib/pipeline-rerun';
   import PipelineIcon from './PipelineIcon.svelte';
 
@@ -85,12 +85,14 @@
         use:tooltip={job.allowFailure ? t('pipelines.allowedToFail', { name: job.name }) : ifCut(job.name)}
         onclick={() => pick(job.id)}
       >
-        <PipelineIcon state={job.state} />
+        <PipelineIcon state={shownState(job)} />
         <span class="name truncate">{job.name}</span>
         {#if jobTime(job, now)}
           <span class="time" use:tooltip={timesOf(job)}>{jobTime(job, now)}</span>
         {:else if job.state === 'pending' && waited(job, now)}
           <span class="time">{t('pipelines.waiting', { time: waited(job, now) })}</span>
+        {:else if job.onHold}
+          <span class="time">{t(`pipelines.state.${job.onHold}`)}</span>
         {/if}
       </button>
       {#if action}

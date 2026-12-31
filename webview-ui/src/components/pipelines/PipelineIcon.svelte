@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { PipelineState } from '../../../../src/pipelines/types';
   import { t } from '../../lib/i18n/index.svelte';
-  import { STATE_ICONS } from '../../lib/pipeline-format';
+  import { STATE_ICONS, type ShownState } from '../../lib/pipeline-format';
 
   // The state of a run, a job or a step. Drawn without circles: those are the
-  // signature icon's, which can stand in the same row.
+  // signature icon's, which can stand in the same row. An approval's
+  // clock has one, as the graph doesn't tell it apart.
 
   interface Props {
-    state: PipelineState;
+    state: ShownState;
     /** The name is said elsewhere (the button around it). */
     decorative?: boolean;
   }
@@ -37,7 +37,7 @@
 
   /* A whole circle fills more of its box. As large as the signature icon,
      which can stand in the same row. */
-  .canceled { font-size: 1.3rem; }
+  .canceled, .approval { font-size: 1.3rem; }
 
   .pending { font-size: 0.9rem; }
 </style>
