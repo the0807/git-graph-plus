@@ -1,7 +1,7 @@
 import { execFileSync } from 'child_process';
-import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'fs';
 import { tmpdir } from 'os';
-import { delimiter, dirname, join } from 'path';
+import { delimiter, dirname, join, relative } from 'path';
 import { setGitBinaryPath } from '../../git-binary';
 
 /**
@@ -17,10 +17,12 @@ export interface TempRepo {
 
 /** No config file, on every platform: Git for Windows maps this name itself, and can't open os.devNull. */
 export const NO_CONFIG = '/dev/null';
+/** What vitest.config.mts gives the code under test as well. */
+const TEST_CONFIG = join(__dirname, 'test.gitconfig');
 
 const NOISY_ENV_OVERRIDES = {
   // Prevent CI / user config from interfering with deterministic repos.
-  GIT_CONFIG_GLOBAL: NO_CONFIG,
+  GIT_CONFIG_GLOBAL: TEST_CONFIG,
   GIT_CONFIG_SYSTEM: NO_CONFIG,
   GIT_AUTHOR_NAME: 'Test Author',
   GIT_AUTHOR_EMAIL: 'author@example.com',
@@ -88,17 +90,50 @@ const REPO_CONFIG = `[commit]
 	email = test@example.com
 `;
 
+/** What `git init` makes, by path in the gitdir; null is a folder. */
+type GitDir = Map<string, string | null>;
+const gitDirs = new Map<boolean, GitDir>();
+
+/**
+ * A new repository's gitdir, made by git once per test file. Writing its few
+ * files takes a tenth of the time of a `git init`, which most tests need.
+ */
+function newGitDir(bare: boolean): GitDir {
+  const known = gitDirs.get(bare);
+  if (known) return known;
+  const path = mkdtempSync(join(tmpdir(), 'ggp-init-'));
+  try {
+    // No template: its sample hooks are most of what would be written.
+    runGit(path, ['init', '--initial-branch=main', '--template=', ...(bare ? ['--bare'] : [])]);
+    const root = bare ? path : join(path, '.git');
+    const made: GitDir = new Map([['hooks', null], ['info', null], [join('info', 'exclude'), '']]);
+    for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+      const full = join(entry.parentPath, entry.name);
+      made.set(relative(root, full), entry.isDirectory() ? null : readFileSync(full, 'utf-8'));
+    }
+    if (!bare) made.set('config', made.get('config') + REPO_CONFIG);
+    gitDirs.set(bare, made);
+    return made;
+  } finally {
+    rmSync(path, { recursive: true, force: true });
+  }
+}
+
+function writeGitDir(gitDir: string, bare: boolean): void {
+  mkdirSync(gitDir, { recursive: true });
+  const entries = [...newGitDir(bare)];
+  for (const [name, content] of entries) if (content === null) mkdirSync(join(gitDir, name), { recursive: true });
+  for (const [name, content] of entries) if (content !== null) writeFileSync(join(gitDir, name), content);
+}
+
 /** Make `path` (created when missing) a repo on `main`, with an identity and without signing. */
 export function initRepo(path: string): void {
-  mkdirSync(path, { recursive: true });
-  runGit(path, ['init', '--initial-branch=main']);
-  // Written at once: a `git config` per key is four more processes per test.
-  appendFileSync(join(path, '.git', 'config'), REPO_CONFIG);
+  writeGitDir(join(path, '.git'), false);
 }
 
 export function createTempRepo(opts: { bare?: boolean } = {}): TempRepo {
   const path = mkdtempSync(join(tmpdir(), 'ggp-it-'));
-  if (opts.bare) runGit(path, ['init', '--bare', '--initial-branch=main']);
+  if (opts.bare) writeGitDir(path, true);
   else initRepo(path);
   return {
     path,
@@ -128,11 +163,20 @@ export function commit(repoPath: string, message: string, files?: Record<string,
   } else {
     runGit(repoPath, ['commit', '--allow-empty', '-m', message]);
   }
-  return runGit(repoPath, ['rev-parse', 'HEAD']).trim();
+  return head(repoPath);
 }
 
 /** Returns HEAD's full SHA. */
 export function head(repoPath: string): string {
+  // Read from the files where they have it, which a commit always leaves so:
+  // asking git is one more process per commit. Not in a linked worktree, with
+  // reftable or for a packed ref.
+  try {
+    const gitDir = join(repoPath, '.git');
+    const ref = /^ref: (.+)$/m.exec(readFileSync(join(gitDir, 'HEAD'), 'utf-8'))?.[1];
+    const hash = readFileSync(join(gitDir, ref ?? 'HEAD'), 'utf-8').trim();
+    if (/^[0-9a-f]{40,64}$/.test(hash)) return hash;
+  } catch { /* git knows */ }
   return runGit(repoPath, ['rev-parse', 'HEAD']).trim();
 }
 
@@ -155,4 +199,13 @@ export function seedBranches(repoPath: string): { mainTip: string; featureBase: 
   const featureTip = commit(repoPath, 'feature second', { 'feature2.txt': 'f2\n' });
   runGit(repoPath, ['checkout', 'main']);
   return { mainTip, featureBase: base, featureTip };
+}
+
+/** Whether `git flow` is git-flow-next: the older editions answer to the same command. */
+export function hasFlowNext(): boolean {
+  try {
+    return runGit(process.cwd(), ['flow', 'version']).includes('git-flow-next');
+  } catch {
+    return false;
+  }
 }

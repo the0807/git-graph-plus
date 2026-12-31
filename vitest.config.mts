@@ -2,9 +2,21 @@ import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 import { menus } from './orca/sidebar/menus-plugin.mjs';
+import { SlowestFirstSequencer } from './src/__tests__/test-sequencer';
+
+// The code under test spawns git with process.env, so without this it reads the
+// developer's own ~/.gitconfig and system config (pull.rebase, commit.gpgsign,
+// aliases, ...). A test that needs a global config points GitService at its own
+// file (setExtraEnv). '/dev/null' on Windows too, where git maps that name
+// itself: it can't open os.devNull (`\\.\nul`).
+const GIT_ENV = {
+  GIT_CONFIG_GLOBAL: fileURLToPath(new URL('./src/git/__tests__/integration/test.gitconfig', import.meta.url)),
+  GIT_CONFIG_SYSTEM: '/dev/null',
+};
 
 export default defineConfig({
   test: {
+    sequence: { sequencer: SlowestFirstSequencer },
     // JUnit output drives Codecov Test Analytics (flaky detection, slow-test
     // ranking, failure history). `default` keeps the local console output.
     reporters: ['default', ['junit', { outputFile: 'test-results.xml' }]],
@@ -52,18 +64,17 @@ export default defineConfig({
           include: ['src/**/*.test.ts'],
           setupFiles: process.env.GGP_TEST_HOST === 'ssh' ? ['orca/worker/__tests__/ssh/use-ssh-host.ts'] : [],
           environment: 'node',
+          // Most files take milliseconds, less than the new process each would
+          // get: see the webview's. Orca's stay in processes of their own, as
+          // its worker does.
+          pool: 'vmThreads',
+          vmMemoryLimit: '1GB',
           // Integration tests spawn real git/git-flow/git-lfs processes and
           // can exceed the default 5s budget on slower runners (CI). Raise
           // both the test timeout and the per-hook timeout for setup/cleanup.
           testTimeout: 30_000,
           hookTimeout: 30_000,
-          // The code under test spawns git with process.env, so without this
-          // it reads the developer's own ~/.gitconfig and system config
-          // (pull.rebase, commit.gpgsign, aliases, ...). A test that needs a
-          // global config points GitService at its own file (setExtraEnv).
-          // '/dev/null' on Windows too, where git maps that name itself: it
-          // can't open os.devNull (`\\.\nul`).
-          env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
+          env: GIT_ENV,
         },
       },
       {
@@ -80,7 +91,7 @@ export default defineConfig({
           environment: 'node',
           testTimeout: 30_000,
           hookTimeout: 30_000,
-          env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
+          env: GIT_ENV,
         },
       },
       {

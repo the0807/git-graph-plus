@@ -92,7 +92,7 @@ describe('RepoDiscoveryService', () => {
       for (let i = 0; i < 20; i++) {
         const p = join(root, `group${i % 4}`, `repo${i}`);
         mkdirSync(p, { recursive: true });
-        git(p, ['init', '--initial-branch=main']);
+        initEmptyRepo(p);
         paths.push(p);
       }
       const repos = await RepoDiscoveryService.discoverRepos([root]);

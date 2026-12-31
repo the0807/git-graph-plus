@@ -1,15 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GitService } from '../../git-service';
 import type { FlowInitOptions } from '../../types';
-import { commit, createTempRepo, runGit, type TempRepo } from './helpers';
-
-const hasFlowNext = (() => {
-  try {
-    return runGit(process.cwd(), ['flow', 'version']).includes('git-flow-next');
-  } catch {
-    return false;
-  }
-})();
+import { commit, createTempRepo, hasFlowNext, runGit, type TempRepo } from './helpers';
 
 const FLOW: FlowInitOptions = {
   workflow: 'classic',
@@ -142,21 +134,24 @@ describe.each([[['origin1']], [['origin1', 'origin2']]])('GitService integration
     expect(await svc.defaultBranch()).toBe('trunk');
   });
 
-  it.skipIf(!hasFlowNext)('sets up Git Flow on the remote picked, and starts and finishes a feature', async () => {
-    await svc.push(last, 'main');
-    await svc.flowInit({ ...FLOW, remote: last });
-    await svc.flowStart('feature', 'x');
-    commit(repo.path, 'work', { 'b.txt': '1\n' });
-    await svc.flowFinish('feature', 'x');
-    expect(runGit(repo.path, ['log', '--no-merges', '--format=%s', 'develop'])).toContain('work');
-  });
+  // Slow, and with several remotes git-flow meets all it does with one.
+  if (names.length > 1) describe.skipIf(!hasFlowNext())('Git Flow', () => {
+    it('sets up Git Flow on the remote picked, and starts and finishes a feature', async () => {
+      await svc.push(last, 'main');
+      await svc.flowInit({ ...FLOW, remote: last });
+      await svc.flowStart('feature', 'x');
+      commit(repo.path, 'work', { 'b.txt': '1\n' });
+      await svc.flowFinish('feature', 'x');
+      expect(runGit(repo.path, ['log', '--no-merges', '--format=%s', 'develop'])).toContain('work');
+    });
 
-  it.skipIf(!hasFlowNext)('starts and finishes in a repository git-flow was set up in without naming a remote', async () => {
-    runGit(repo.path, ['push', '-q', last, 'main']);
-    runGit(repo.path, ['flow', 'init', '-d']);
-    await svc.flowStart('feature', 'x');
-    commit(repo.path, 'work', { 'b.txt': '1\n' });
-    await svc.flowFinish('feature', 'x');
-    expect(runGit(repo.path, ['log', '--no-merges', '--format=%s', 'develop'])).toContain('work');
+    it('starts and finishes in a repository git-flow was set up in without naming a remote', async () => {
+      runGit(repo.path, ['push', '-q', last, 'main']);
+      runGit(repo.path, ['flow', 'init', '-d']);
+      await svc.flowStart('feature', 'x');
+      commit(repo.path, 'work', { 'b.txt': '1\n' });
+      await svc.flowFinish('feature', 'x');
+      expect(runGit(repo.path, ['log', '--no-merges', '--format=%s', 'develop'])).toContain('work');
+    });
   });
 });

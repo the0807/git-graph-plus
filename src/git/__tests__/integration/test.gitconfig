@@ -1,0 +1,9 @@
+# The only global config git reads in the tests (vitest.config.mts, helpers.ts).
+# After every commit, merge, fetch and rebase git starts another process to see
+# whether the repository needs a cleanup, which took 40% of a commit's time.
+[maintenance]
+	auto = false
+[gc]
+	auto = 0
+[receive]
+	autogc = false

@@ -3,48 +3,10 @@ import { flowWorkflowOf } from '../../flow-workflows';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
-import type { FlowConfig, FlowInitOptions } from '../../types';
-import { commit, createTempRepo, runGit, type TempRepo } from './helpers';
+import { CLASSIC, classicConfig, localBranches, sorted } from './git-flow.helpers';
+import { commit, createTempRepo, hasFlowNext, runGit, type TempRepo } from './helpers';
 
-/** The older git-flow editions answer to the same command. */
-const hasFlowNext = (() => {
-  try {
-    return runGit(process.cwd(), ['flow', 'version']).includes('git-flow-next');
-  } catch {
-    return false;
-  }
-})();
-
-const CLASSIC: FlowInitOptions = {
-  workflow: 'classic',
-  branches: { production: 'main', develop: 'develop' },
-  prefixes: { feature: 'feature/', bugfix: 'bugfix/', release: 'release/', hotfix: 'hotfix/', support: 'support/' },
-  versionTagPrefix: 'v',
-};
-
-/** What flowStatus reports for a classic setup with these names. */
-const classicConfig = (production: string, develop: string, [feature, release, hotfix, bugfix = 'bugfix/', support = 'support/']: string[], tagPrefix: string): FlowConfig => ({
-  bases: [
-    { name: production, parent: null, autoUpdate: false },
-    { name: develop, parent: production, autoUpdate: true },
-  ],
-  topics: {
-    feature: { prefix: feature, startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
-    release: { prefix: release, startPoint: develop, parent: production, tagPrefix, finishes: true },
-    hotfix: { prefix: hotfix, startPoint: production, parent: production, tagPrefix, finishes: true },
-    bugfix: { prefix: bugfix, startPoint: develop, parent: develop, tagPrefix: null, finishes: true },
-    support: { prefix: support, startPoint: production, parent: production, tagPrefix: null, finishes: false },
-  },
-});
-
-/** Branches in a fixed order: git config lists them as they were written. */
-const sorted = (config: FlowConfig | null) =>
-  config && { ...config, bases: [...config.bases].sort((a, b) => a.name.localeCompare(b.name)) };
-
-const localBranches = (path: string) =>
-  runGit(path, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']).trim().split('\n').sort();
-
-describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
+describe.skipIf(!hasFlowNext())('GitService integration — Git Flow', () => {
   let repo: TempRepo;
   let svc: GitService;
 
@@ -56,46 +18,6 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     commit(repo.path, 'init', { 'README.md': 'r\n' });
   });
   afterEach(() => repo.cleanup());
-
-  it('flowInit sets the branches and prefixes flowStatus then reports', async () => {
-    expect(await svc.flowStatus()).toEqual({ cli: 'next', initialized: false, config: null });
-    await svc.flowInit(CLASSIC);
-    const status = await svc.flowStatus();
-    expect(status).toMatchObject({ cli: 'next', initialized: true });
-    expect(flowWorkflowOf(status.config!)).toBe('classic');
-    expect(sorted(status.config)).toEqual(sorted(classicConfig('main', 'develop', ['feature/', 'release/', 'hotfix/'], 'v')));
-  });
-
-  it('flowInit fails clearly when production branch is missing', async () => {
-    const empty = createTempRepo();
-    try {
-      const emptySvc = new GitService(empty.path);
-      // No commits yet → `main` doesn't exist.
-      await expect(emptySvc.flowInit(CLASSIC)).rejects.toThrow(/does not exist/);
-    } finally {
-      empty.cleanup();
-    }
-  });
-
-  it('flowInit takes the names as given, creating no other branch, and a second init replaces the setup', async () => {
-    runGit(repo.path, ['branch', '-m', 'main', 'prod']);
-    const custom: FlowInitOptions = {
-      workflow: 'classic', branches: { production: 'prod', develop: 'Dev.1' },
-      prefixes: { feature: 'f/', bugfix: 'b/', release: 'r/', hotfix: 'h/', support: 's/' }, versionTagPrefix: 'v',
-    };
-    await svc.flowInit(custom);
-    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'Dev.1', ['f/', 'r/', 'h/', 'b/', 's/'], 'v')));
-    expect(localBranches(repo.path)).toEqual(['Dev.1', 'prod']);
-
-    await svc.flowInit({ ...custom, branches: { production: 'prod', develop: 'dev2' }, versionTagPrefix: '' });
-    expect(sorted((await svc.flowStatus()).config)).toEqual(sorted(classicConfig('prod', 'dev2', ['f/', 'r/', 'h/', 'b/', 's/'], '')));
-
-    await svc.flowInit({ workflow: 'github', branches: { main: 'prod' }, prefixes: { feature: 'feat/' }, versionTagPrefix: '' });
-    expect((await svc.flowStatus()).config).toEqual({
-      bases: [{ name: 'prod', parent: null, autoUpdate: false }],
-      topics: { feature: { prefix: 'feat/', startPoint: 'prod', parent: 'prod', tagPrefix: null, finishes: true } },
-    });
-  });
 
   it('GitHub Flow: a feature goes from main back into main', async () => {
     await svc.flowInit({ workflow: 'github', branches: { main: 'main' }, prefixes: { feature: 'feature/' }, versionTagPrefix: '' });
@@ -142,55 +64,6 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     expect(runGit(repo.path, ['tag', '-l'])).toBe('');
   });
 
-  it('flowInit starts develop from the remote one when only the remote has it', async () => {
-    const hash = runGit(repo.path, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'remote work']).trim();
-    runGit(repo.path, ['update-ref', 'refs/remotes/origin/develop', hash]);
-    await svc.flowInit(CLASSIC);
-    expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
-  });
-
-  it('flowInit takes the remote that stands in for a missing origin, and tells git-flow', async () => {
-    const hash = runGit(repo.path, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'remote work']).trim();
-    runGit(repo.path, ['remote', 'add', 'company', '/nowhere']);
-    runGit(repo.path, ['update-ref', 'refs/remotes/company/develop', hash]);
-    await svc.flowInit(CLASSIC);
-    expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
-    expect(runGit(repo.path, ['config', 'gitflow.origin']).trim()).toBe('company');
-  });
-
-  it('flowInit uses the remote the user picked, and tells git-flow', async () => {
-    const hash = runGit(repo.path, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'remote work']).trim();
-    runGit(repo.path, ['remote', 'add', 'origin', '/nowhere']);
-    runGit(repo.path, ['remote', 'add', 'upstream', '/nowhere']);
-    runGit(repo.path, ['update-ref', 'refs/remotes/upstream/develop', hash]);
-    await svc.flowInit({ ...CLASSIC, remote: 'upstream' });
-    expect(runGit(repo.path, ['rev-parse', 'develop']).trim()).toBe(hash);
-    expect((await svc.flowStatus()).remote).toBe('upstream');
-    // Back to git-flow's default, which the setting would otherwise hide.
-    await svc.flowInit({ ...CLASSIC, remote: 'origin' });
-    expect((await svc.flowStatus()).remote).toBe('origin');
-  });
-
-  it('flowInit refuses a remote the repository does not have', async () => {
-    await expect(svc.flowInit({ ...CLASSIC, remote: 'gone' })).rejects.toThrow("Remote 'gone' does not exist");
-    expect(localBranches(repo.path)).toEqual(['main']);
-  });
-
-  it("flowInit keeps the remote git-flow is already set to use", async () => {
-    runGit(repo.path, ['remote', 'add', 'company', '/nowhere']);
-    runGit(repo.path, ['remote', 'add', 'fork', '/nowhere']);
-    runGit(repo.path, ['config', 'gitflow.origin', 'fork']);
-    await svc.flowInit(CLASSIC);
-    expect(runGit(repo.path, ['config', 'gitflow.origin']).trim()).toBe('fork');
-  });
-
-  it("flowInit leaves git-flow's default remote alone when there is an origin", async () => {
-    runGit(repo.path, ['remote', 'add', 'company', '/nowhere']);
-    runGit(repo.path, ['remote', 'add', 'origin', '/nowhere']);
-    await svc.flowInit(CLASSIC);
-    expect(runGit(repo.path, ['config', '--get-regexp', '^gitflow\\.'])).not.toMatch(/^gitflow\.origin/m);
-  });
-
   it('starts and finishes a bugfix and a type the repository defines itself', async () => {
     await svc.flowInit(CLASSIC);
     runGit(repo.path, ['flow', 'config', 'add', 'topic', 'My.Task', 'develop', '--prefix=task/', '--tag=true']);
@@ -212,13 +85,6 @@ describe.skipIf(!hasFlowNext)('GitService integration — Git Flow', () => {
     await expect(svc.flowFinish('support', '1.x')).rejects.toThrow(/meant to stay/);
     expect(localBranches(repo.path)).toEqual(['develop', 'main', 'support/1.x']);
     expect(runGit(repo.path, ['log', '--format=%s', 'main'])).not.toContain('old version fix');
-  });
-
-  it('flowInit refuses to overwrite a setup it cannot read', async () => {
-    runGit(repo.path, ['config', 'gitflow.version', '9.0']);
-    const before = runGit(repo.path, ['config', '--local', '--list']);
-    await expect(svc.flowInit(CLASSIC)).rejects.toThrow(/cannot read/);
-    expect(runGit(repo.path, ['config', '--local', '--list'])).toBe(before);
   });
 
   it('works in a repository that git-flow AVH initialized', async () => {

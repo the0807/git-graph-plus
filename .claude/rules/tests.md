@@ -9,7 +9,8 @@ paths:
 
 Vitest with two projects in `vitest.config.mts`:
 - `backend`: `src/**/*.test.ts`, node env, runs against the **real `git` CLI**. Integration tests in `src/git/__tests__/integration/` create temp repos via `helpers.ts` and use the longer timeout set in `vitest.config.mts`. vscode-bound modules are tested with a vscode mock.
-  A test that runs real git imports `helpers.ts` (`runGit`, `createTempRepo`) instead of its own exec wrapper: it pins the git binary to an absolute path, since spawning a bare `git` costs ~80ms per call on macOS inside vitest (and skips Apple's `/usr/bin/git` launcher, another ~9ms).
+  A test that runs real git imports `helpers.ts` (`runGit`, `createTempRepo`) instead of its own exec wrapper: it pins the git binary to an absolute path, since spawning a bare `git` costs ~80ms per call on macOS inside vitest (and skips Apple's `/usr/bin/git` launcher, another ~9ms). Make repos with `createTempRepo` / `initRepo`, not `git init`: they write the files themselves, in a tenth of the time.
+  git's only global config there is `integration/test.gitconfig`, which turns off the cleanup check git starts after every commit.
 - `webview`: `webview-ui/src/**/*.test.ts`, happy-dom env, setup in `webview-ui/src/__tests__/setup.ts`.
 
 Coverage leaves out VS Code-bound wiring, the graph components and Shiki code; the list and the reason for each entry are in `vitest.config.mts`.
@@ -25,4 +26,4 @@ Coverage leaves out VS Code-bound wiring, the graph components and Shiki code; t
 - **Exercise the real code.** Don't re-implement the logic inside the test, or write to private state and read it back: such a test passes whatever the code does.
 - **Tests run on Windows and macOS too** (CI). Compare a real path from git after `path.resolve` (git prints `/` on Windows), build a `file://` URL with `pathToFileURL`, and skip a case only where the platform can't have it (`it.skipIf`, saying why).
 - **Shared helpers:** GitService unit tests take `mockExec` / `branch` from `git-service.helpers.ts`; real repos come from `integration/helpers.ts`. A component whose tests are split by topic (`CommitGraph.menu.test.ts`) keeps what they share in `<Component>.helpers.ts` next to them.
-- **Keep integration files balanced.** Vitest runs files in parallel, so an integration file that dominates the run's wall time is split by topic.
+- **Keep integration files balanced.** Vitest runs files in parallel, so an integration file that dominates the run's wall time is split by topic. The slowest start first, and CI's Windows jobs share them by time (`src/__tests__/test-sequencer.ts`): a file that is slow for its size, or outside the folders it knows, gets a line there.

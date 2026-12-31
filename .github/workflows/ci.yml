@@ -106,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The Git Flow tests (git-flow.integration.test.ts) skip themselves
+      # The Git Flow tests (git-flow*.integration.test.ts) skip themselves
       # without git-flow-next. A pinned release, the same on every platform.
       - name: Install git-flow-next
         shell: bash
