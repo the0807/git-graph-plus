@@ -22,7 +22,9 @@ export class PipelineSearch {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private request: HostRequest<unknown> | null = null;
 
+  /** Look for them, unless that was done: the view is back with the same filter. */
   start(remote: string, filter: RunsFilter): void {
+    if (!this.problem && JSON.stringify(this.asked) === JSON.stringify({ remote, filter })) return;
     this.cancel();
     this.asked = { remote, filter };
     this.loading = true;
@@ -52,7 +54,7 @@ export class PipelineSearch {
     this.known = new Map();
   }
 
-  cancel(): void {
+  private cancel(): void {
     clearTimeout(this.timer);
     this.request?.cancel();
     this.request = null;

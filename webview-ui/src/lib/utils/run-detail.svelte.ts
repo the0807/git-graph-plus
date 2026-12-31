@@ -1,5 +1,6 @@
 import { failedJobs, goesOn } from '../../../../src/pipelines/status';
 import type { ForgeErrorKind, JobLogText, PipelineJob } from '../../../../src/pipelines/types';
+import { pipelineStore } from '../stores/pipelines.svelte';
 import { requestFromHost, type HostRequest } from './host-request';
 
 // Longer than the host's own limits, which cover several requests.
@@ -15,7 +16,6 @@ export class RunDetail {
   log = $state.raw<JobLogText | null>(null);
   logFailed = $state<ForgeErrorKind | null>(null);
   loadingLog = $state(false);
-  private picked = $state.raw<{ id: string; name?: string } | null>(null);
 
   /** The job shown: the picked one, also under the new id it gets when it runs
    *  again, else the one that needs a look, which is then stayed with. */
@@ -35,8 +35,14 @@ export class RunDetail {
 
   constructor(private readonly remote: string, private readonly runId: string) {}
 
+  /** In the store, to be shown again when the view is back. */
+  private get picked() {
+    const { pickedJob } = pipelineStore;
+    return pickedJob?.remote === this.remote && pickedJob.runId === this.runId ? pickedJob : null;
+  }
+
   pick(jobId: string): void {
-    this.picked = { id: jobId, name: this.jobs?.find(job => job.id === jobId)?.name };
+    pipelineStore.pickedJob = { remote: this.remote, runId: this.runId, id: jobId, name: this.jobs?.find(job => job.id === jobId)?.name };
   }
 
   /** Stay with the job shown once it has started, however it and the others end:

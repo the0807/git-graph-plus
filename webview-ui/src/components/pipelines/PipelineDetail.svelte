@@ -98,16 +98,22 @@
   let gone = $state<{ jobId: string; step: number } | null>(null);
   const pickedStep = $derived(gone && gone.jobId === job?.id ? gone.step : null);
 
+  /** Its run is picked with it: a newer one is not to take its place. */
+  function pick(jobId: string) {
+    pipelineStore.selectedRunId = run.id;
+    detail.pick(jobId);
+  }
+
   function onPick(jobId: string) {
     gone = null;
-    detail.pick(jobId);
+    pick(jobId);
   }
 
   function onPickStep(jobId: string, step: number) {
     gone = { jobId, step };
     // The log of another job goes there once it is here.
     if (jobId === job?.id) jobLog?.showStep(step);
-    else detail.pick(jobId);
+    else pick(jobId);
   }
 
   // The jobs say what can be run again.

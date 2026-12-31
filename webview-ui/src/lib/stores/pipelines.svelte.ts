@@ -2,6 +2,9 @@ import { commitState } from '../../../../src/pipelines/status';
 import { isUncommittedRow } from '../../../../src/git/uncommitted';
 import type { PipelineRun, PipelinesData, PipelineState } from '../../../../src/pipelines/types';
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
+import { runTitle } from '../pipeline-title';
+import { PipelineFilter } from '../utils/pipeline-filter.svelte';
+import { PipelineSearch } from '../utils/pipeline-search.svelte';
 import { CommitRuns } from './commit-runs.svelte';
 import { uiStore } from './ui.svelte';
 
@@ -16,6 +19,12 @@ class PipelineStore {
   data = $state.raw<PipelinesData | null>(null);
   /** The run picked in the list, or opened from the graph. */
   selectedRunId = $state<string | null>(null);
+  /** The job shown last, of the run it is of. */
+  pickedJob = $state.raw<{ remote: string; runId: string; id: string; name?: string } | null>(null);
+  /** What the list is limited to, and what was found for that: kept while
+   *  another view is shown. */
+  readonly filter = new PipelineFilter();
+  readonly search = new PipelineSearch();
   /** Whether the host was asked to add the opened commit's runs to the list. */
   opening = $state(false);
   /** The runs of commits the list doesn't go back to. */
@@ -89,6 +98,8 @@ class PipelineStore {
   open(hash: string): void {
     const run = this.runBehind(hash);
     this.selectedRunId = run?.id ?? null;
+    // The list is to show it.
+    if (run && this.filter.apply([run], runTitle).length === 0) this.filter.reset();
     if (run && !this.byHash.get(hash)?.includes(run)) {
       this.opening = true;
       getVsCodeApi().postMessage({ type: 'getPipelines', payload: { hash } });
@@ -115,6 +126,9 @@ class PipelineStore {
     this.selectedRunId = null;
     this.changing = null;
     this.opening = false;
+    this.pickedJob = null;
+    this.filter.reset();
+    this.search.clear();
     this.commits.clear();
   }
 }

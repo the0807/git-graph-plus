@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { run } from '../../../../../src/pipelines/__tests__/run-fixture';
-import type { LoginOffer, PipelinesData } from '../../../../../src/pipelines/types';
+import type { LoginOffer, PipelineJob, PipelinesData } from '../../../../../src/pipelines/types';
 import { replyToLatest, settle } from '../../../__tests__/host-reply';
 import { ready } from '../../../__tests__/pipelines-fixture';
 import { branchStore } from '../../../lib/stores/branches.svelte';
@@ -317,6 +317,46 @@ describe('PipelinesView', () => {
     await fireEvent.click(view.button('Branch/Tag 2')!);
     await fireEvent.click(option('All')!);
     expect([ids(), view.container.querySelector('.detail-header')!.textContent!.includes('#3')]).toEqual([['9', '8'], true]);
+  });
+
+  it('is as it was left when another view was shown meanwhile, without asking again', async () => {
+    const data = ready([run(9), run(8, { state: 'failed' })], { hasMore: true });
+    const job = (id: string): PipelineJob => ({ id, name: `job ${id}`, stage: null, state: 'passed', allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: '', steps: [] });
+    const answerJobs = async () => {
+      replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [job('a'), job('b')] });
+      await settle();
+    };
+    const shown = (view: Awaited<ReturnType<typeof show>>) => [
+      view.rows().map(r => r.dataset.run), view.selected(), view.container.querySelector('.job[aria-pressed="true"] .name')?.textContent, view.container.querySelector('.dd-item'),
+    ];
+    const first = await show(data);
+    await fireEvent.input(first.container.querySelector('.search-input')!, { target: { value: 'fix' } });
+    pipelineStore.filter.toggleState('failed');
+    await vi.waitFor(() => expect(of('findPipelines')).toHaveLength(1));
+    // Left while it looks: the answer counts all the same.
+    first.unmount();
+    replyToLatest('findPipelines', 'foundPipelines', { runs: [run(3, { state: 'failed', title: 'fix a' }), run(2, { state: 'failed', title: 'fix b' })], hasMore: false });
+    await settle();
+    const second = await show(data);
+    await fireEvent.click(second.rows()[1]);
+    await answerJobs();
+    await fireEvent.click(second.container.querySelectorAll('.job')[1]);
+    await fireEvent.click(second.button('Branch/Tag')!);
+    second.unmount();
+    const third = await show(data);
+    await answerJobs();
+    expect(shown(third)).toEqual([['3', '2'], '2', 'job b', null]);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    expect(of('findPipelines')).toHaveLength(1);
+  });
+
+  it('stays with the run whose job was picked when a newer one comes in meanwhile', async () => {
+    const first = await show(ready([run(1)]));
+    replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [{ id: 'a', name: 'a', stage: null, state: 'passed', allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: '', steps: [] }] });
+    await settle();
+    await fireEvent.click(first.container.querySelector('.job')!);
+    first.unmount();
+    expect((await show(ready([run(2), run(1)]))).selected()).toBe('1');
   });
 
   it('calls pull requests what the forge does', async () => {

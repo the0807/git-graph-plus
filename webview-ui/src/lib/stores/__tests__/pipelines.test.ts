@@ -21,6 +21,15 @@ describe('pipelineStore', () => {
     expect([uiStore.viewMode, pipelineStore.selectedRunId]).toEqual(['pipelines', '3']);
   });
 
+  it('drops a filter that would hide the run it opens, and only then', () => {
+    pipelineStore.data = ready([run(4, { hash: A }), run(3, { hash: B, state: 'failed' })]);
+    pipelineStore.filter.toggleState('failed');
+    pipelineStore.open(B);
+    expect(pipelineStore.filter.active).toBe(true);
+    pipelineStore.open(A);
+    expect(pipelineStore.filter.active).toBe(false);
+  });
+
   it('lets go of a request that was interrupted', () => {
     pipelineStore.change({ type: 'cancelPipeline', payload: { remote: 'origin', runId: '1' } });
     pipelineStore.settled('push');
@@ -34,8 +43,10 @@ describe('pipelineStore', () => {
     expect(pipelineStore.stateOf(A)).toBeNull();
     pipelineStore.data = ready([run(1, { hash: A })]);
     pipelineStore.selectedRunId = '1';
+    pipelineStore.filter.query = 'x';
+    pipelineStore.pickedJob = { remote: 'origin', runId: '1', id: '7' };
     expect(pipelineStore.stateOf(A)).toBe('passed');
     pipelineStore.clear();
-    expect([pipelineStore.data, pipelineStore.selectedRunId, pipelineStore.stateOf(A)]).toEqual([null, null, null]);
+    expect([pipelineStore.data, pipelineStore.selectedRunId, pipelineStore.stateOf(A), pipelineStore.filter.query, pipelineStore.pickedJob]).toEqual([null, null, null, '', null]);
   });
 });

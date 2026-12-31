@@ -10,8 +10,6 @@
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { isNearBottom } from '../../lib/utils/auto-load';
   import { onHostMessage } from '../../lib/utils/host-request';
-  import { PipelineFilter } from '../../lib/utils/pipeline-filter.svelte';
-  import { PipelineSearch } from '../../lib/utils/pipeline-search.svelte';
   import { slideWidth } from '../../lib/utils/panel-resize-motion.svelte';
   import { afterTick } from '../../lib/utils/surface';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -32,8 +30,7 @@
   const RUN_WIDTH = 320;
 
   const vscode = getVsCodeApi();
-  const filter = new PipelineFilter();
-  const search = new PipelineSearch();
+  const { filter, search } = pipelineStore;
 
   const data = $derived(pipelineStore.data);
   const runs = $derived(data?.state === 'ready' ? data.runs : []);
@@ -89,15 +86,11 @@
     vscode.postMessage({ type: 'setPipelinesInView', payload: { inView: true } });
     const stopListening = onHostMessage(msg => {
       if (msg.type === 'error' && msg.payload.source === 'getPipelines') asking = false;
-      if (msg.type === 'repoChanged' && msg.payload.what === 'repo') {
-        filter.reset();
-        search.clear();
-        runOpen = false;
-      }
+      if (msg.type === 'repoChanged' && msg.payload.what === 'repo') runOpen = false;
     });
     return () => {
       stopListening();
-      search.cancel();
+      filter.closeMenus();
       vscode.postMessage({ type: 'setPipelinesInView', payload: { inView: false } });
     };
   });
