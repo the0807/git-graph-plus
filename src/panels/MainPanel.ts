@@ -633,15 +633,16 @@ export class MainPanel {
       payload: { what },
     });
 
-    // One that fails leaves nothing to go by.
-    this.refsRead = null;
-    await this.refreshAll(refreshScopeFor(what), { fromWatcher: true });
+    const refresh = async () => {
+      // One that fails leaves nothing to go by.
+      this.refsRead = null;
+      await this.refreshAll(refreshScopeFor(what), { fromWatcher: true });
+      return this.refsRead;
+    };
     // Commit-link rules derive from the remote URL, which a working-tree edit
-    // can't change; only re-derive when the config file did (a ref change
-    // such as a commit or fetch leaves it alone, and re-reading it costs a git call).
-    if (what !== 'status' && await this.linkRules.outdated()) {
-      runInBackground(this.linkRules.post(this.refsRead ?? undefined), 'commit link rules');
-    }
+    // can't change.
+    if (what === 'status') await refresh();
+    else await this.linkRules.around(refresh);
 
     await this.conflicts.sync();
   }

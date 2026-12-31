@@ -2,6 +2,7 @@ import type { GitService } from '../git/git-service';
 import type { BranchData } from '../git/types';
 import { mainRemote } from '../git/upstream-ref';
 import { resolveCommitLinkRules, webSourceUrl, type LinkRule } from '../git/commit-link-rules';
+import { runInBackground } from '../utils/background';
 import { readCommitLinkSettings } from '../utils/config';
 import type { ExtensionMessage } from '../utils/message-bus';
 
@@ -21,21 +22,33 @@ export class PanelLinkRules {
 
   constructor(private readonly host: LinkRulesHost) {}
 
-  /** `read`: the remotes, when they were read just now. */
-  async post(read?: RemotesRead): Promise<void> {
+  async post(): Promise<void> {
     const repoGeneration = this.host.repoToken;
     const mtime = await this.configMtime();
+    await this.postRules(repoGeneration, mtime);
+  }
+
+  /** Runs a refresh, which returns the remotes it read, and posts the rules
+   *  again when the git config changed since they were read. */
+  async around(refresh: () => Promise<RemotesRead | null>): Promise<void> {
+    const repoGeneration = this.host.repoToken;
+    // Before the remotes are read: a change that comes after that is then seen by
+    // the next refresh. The refresh itself says what is wrong with the repository.
+    const mtime = await this.configMtime().catch(() => null);
+    const read = await refresh();
+    // A repo switch posts the rules itself.
+    if (this.host.repoToken !== repoGeneration || mtime === this.postedConfigMtime) return;
+    runInBackground(read ? this.postRules(repoGeneration, mtime, read) : this.post(), 'commit link rules');
+  }
+
+  /** `mtime`: the config's, from before the remotes were read. */
+  private async postRules(repoGeneration: number, mtime: number | null, read?: RemotesRead): Promise<void> {
     const rules = await this.resolve(read);
     // A repo switch during the reads: the old origin's rules must not land
     // after the new repo's.
     if (this.host.repoToken !== repoGeneration) return;
     this.postedConfigMtime = mtime;
     this.host.post({ type: 'setCommitLinkRules', payload: { rules } });
-  }
-
-  /** Whether the git config changed since the rules were read. */
-  async outdated(): Promise<boolean> {
-    return (await this.configMtime()) !== this.postedConfigMtime;
   }
 
   // Resolve commit-message link rules from settings + the URL of the remote they name, else the main one.
