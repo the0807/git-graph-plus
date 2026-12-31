@@ -35,6 +35,11 @@
     return q ? uiStore.repos.filter(r => r.name.toLowerCase().includes(q)) : uiStore.repos;
   });
 
+  function typeIcon({ type }: (typeof uiStore.repos)[number]): string {
+    if (type === 'submodule') return 'codicon-archive';
+    return type === 'nested' ? 'codicon-folder-library' : 'codicon-repo';
+  }
+
   function toggleRepoDropdown() {
     if (uiStore.repos.length <= 1) return;
     dropdown.toggle();
@@ -100,11 +105,7 @@
       use:tooltip={ifCut(activeRepoInfo.name)}
       use:fadeOnChange={activeRepoInfo.path}
     >
-      <i class="codicon {
-        activeRepoInfo.type === 'submodule' ? 'codicon-archive' : 
-        activeRepoInfo.type === 'nested' ? 'codicon-folder-library' : 
-        'codicon-repo'
-      }"></i>
+      <i class="codicon {typeIcon(activeRepoInfo)}"></i>
       <span class="repo-name">
         {activeRepoInfo.name}
       </span>
@@ -139,12 +140,7 @@
               use:tooltip={repo.path}
               onmouseenter={() => { repoHighlight = i; }}
             >
-              <i class="codicon {
-                samePath(repo.path, uiStore.activeRepo) ? 'codicon-check' :
-                repo.type === 'submodule' ? 'codicon-archive' : 
-                repo.type === 'nested' ? 'codicon-folder-library' :
-                'codicon-repo'
-              }"></i>
+              <i class="codicon {samePath(repo.path, uiStore.activeRepo) ? 'codicon-check' : typeIcon(repo)}"></i>
               <span class="repo-dropdown-item-name">{repo.name}</span>
             </button>
           {:else}

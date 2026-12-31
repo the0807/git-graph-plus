@@ -20,61 +20,22 @@
   const dropdown = new Dropdown();
 </script>
 
+{#snippet item(icon: string, label: string, onPick: () => void, runsGit = true)}
+  {@const disabled = runsGit && uiStore.operating !== null}
+  <button class="flow-dropdown-item menu-row" class:disabled {disabled} role="menuitem" onclick={() => { dropdown.close(); onPick(); }}>
+    <i class="codicon codicon-{icon}"></i>{label}
+  </button>
+{/snippet}
+
 <ToolbarMenu {dropdown} kind="more">
   {#snippet trigger()}
     <ToolbarButton icon="menu" label={t('toolbar.moreMenu')} operation="refresh" alwaysEnabled onclick={dropdown.toggle} aria-haspopup="menu" aria-expanded={dropdown.open} />
   {/snippet}
-  <button
-    class="flow-dropdown-item menu-row"
-    class:disabled={uiStore.operating !== null}
-    disabled={uiStore.operating !== null}
-    role="menuitem"
-    onclick={() => { dropdown.close(); onRefresh(); }}
-  >
-    <i class="codicon codicon-refresh"></i>{t('toolbar.refresh')}
-  </button>
-  <button
-    class="flow-dropdown-item menu-row"
-    class:disabled={uiStore.operating !== null}
-    disabled={uiStore.operating !== null}
-    role="menuitem"
-    onclick={() => { dropdown.close(); modalStore.openUndo(); }}
-  >
-    <i class="codicon codicon-discard"></i>{t('undo.title')}
-  </button>
-  <button
-    class="flow-dropdown-item menu-row"
-    class:disabled={uiStore.operating !== null}
-    disabled={uiStore.operating !== null}
-    role="menuitem"
-    onclick={() => { dropdown.close(); modalStore.openCleanUpBranches(); }}
-  >
-    <i class="codicon codicon-clear-all"></i>{t('toolbar.cleanUpBranches')}
-  </button>
+  {@render item('refresh', t('toolbar.refresh'), onRefresh)}
+  {@render item('discard', t('undo.title'), () => modalStore.openUndo())}
+  {@render item('clear-all', t('toolbar.cleanUpBranches'), () => modalStore.openCleanUpBranches())}
   <div class="flow-dropdown-separator menu-line" role="separator"></div>
-  <button
-    class="flow-dropdown-item menu-row"
-    class:disabled={uiStore.operating !== null}
-    disabled={uiStore.operating !== null}
-    role="menuitem"
-    onclick={() => { dropdown.close(); modalStore.openManageRemotes(); }}
-  >
-    <i class="codicon codicon-cloud"></i>{t('toolbar.manageRemotes')}
-  </button>
-  <button
-    class="flow-dropdown-item menu-row"
-    class:disabled={uiStore.operating !== null}
-    disabled={uiStore.operating !== null}
-    role="menuitem"
-    onclick={() => { dropdown.close(); modalStore.openUserDetails(); }}
-  >
-    <i class="codicon codicon-account"></i>{t('toolbar.userDetails')}
-  </button>
-  <button
-    class="flow-dropdown-item menu-row"
-    role="menuitem"
-    onclick={() => { dropdown.close(); vscode.postMessage({ type: 'openExtensionSettings' }); }}
-  >
-    <i class="codicon codicon-settings-gear"></i>{t('toolbar.settings')}
-  </button>
+  {@render item('cloud', t('toolbar.manageRemotes'), () => modalStore.openManageRemotes())}
+  {@render item('account', t('toolbar.userDetails'), () => modalStore.openUserDetails())}
+  {@render item('settings-gear', t('toolbar.settings'), () => vscode.postMessage({ type: 'openExtensionSettings' }), false)}
 </ToolbarMenu>
