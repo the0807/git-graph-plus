@@ -39,7 +39,20 @@ export class GitLfs {
     );
   }
 
+  /** Whether a file has LFS's filter, by any of git's attribute files. Without
+   *  one `git lfs` isn't run: it writes `lfs.repositoryformatversion` to the
+   *  config of whatever repository it is asked about. */
+  private async isUsed(): Promise<boolean> {
+    try {
+      return await this.git.exec(['ls-files', '-z', '--', ':(attr:filter=lfs)']) !== '';
+    } catch {
+      // Git before 2.13 can't look for attributes: LFS itself has to tell.
+      return true;
+    }
+  }
+
   async lsFiles(): Promise<LfsFile[]> {
+    if (!await this.isUsed()) return [];
     try {
       const raw = await this.git.exec(['lfs', 'ls-files']);
       return parseLfsFiles(raw);

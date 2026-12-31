@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { writeFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { pathToFileURL } from 'url';
 import { GitService } from '../../git-service';
@@ -108,10 +108,15 @@ describe('GitService integration — LFS in a non-LFS repo', () => {
   afterEach(() => repo.cleanup());
 
   it('lists no LFS files and no locks', async () => {
-    // If git-lfs is installed, this exits 0 with empty output; if not, the
-    // catch fallback returns []. Either way: [].
     expect(await svc.lfsLsFiles()).toEqual([]);
     expect(await svc.lfsLocks()).toEqual([]);
+  });
+
+  it('leaves the config of the repository as it is', async () => {
+    const config = join(repo.path, '.git', 'config');
+    const before = readFileSync(config, 'utf8');
+    await svc.lfsLsFiles();
+    expect(readFileSync(config, 'utf8')).toBe(before);
   });
 });
 
@@ -131,6 +136,12 @@ describe.skipIf(!hasLfs)('GitService integration — Git LFS', () => {
     runGit(repo.path, ['commit', '-m', 'add binary']);
   });
   afterEach(() => repo.cleanup());
+
+  it('finds them by an attribute that is only in .git/info/attributes', async () => {
+    runGit(repo.path, ['rm', '-q', '.gitattributes']);
+    writeFileSync(join(repo.path, '.git', 'info', 'attributes'), '*.bin filter=lfs diff=lfs merge=lfs -text\n');
+    expect((await svc.lfsLsFiles()).map(f => f.path)).toEqual(['data.bin']);
+  });
 
   it('lists the tracked LFS files with their oid, and no locks without a server', async () => {
     const files = await svc.lfsLsFiles();
