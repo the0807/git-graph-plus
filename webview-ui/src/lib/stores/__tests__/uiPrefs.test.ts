@@ -28,10 +28,10 @@ describe('uiPrefs', () => {
     expect(p.fileSortKey).toBe('path');
   });
 
-  it('setFileSortKey persists and posts setUiPref', async () => {
+  it('set persists and posts setUiPref', async () => {
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
-    p.setFileSortKey('status');
+    p.set({ fileSortKey: 'status' });
     expect(p.fileSortKey).toBe('status');
     expect(state).toMatchObject({ uiPrefs: { fileSortKey: 'status' } });
     expect(postMessageMock).toHaveBeenCalledWith({ type: 'setUiPref', payload: { fileSortKey: 'status' } });
@@ -47,7 +47,7 @@ describe('uiPrefs', () => {
   it('persists diffMode to vscode state', async () => {
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
-    p.setDiffMode('side-by-side');
+    p.set({ diffMode: 'side-by-side' });
     expect(state).toMatchObject({ uiPrefs: { diffMode: 'side-by-side' } });
   });
 
@@ -72,14 +72,14 @@ describe('uiPrefs', () => {
     state = { someOther: 42 };
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
-    p.setFileViewMode('list');
+    p.set({ fileViewMode: 'list' });
     expect(state).toMatchObject({ someOther: 42, uiPrefs: { fileViewMode: 'list' } });
   });
 
-  it('setDiffMode posts setUiPref to extension', async () => {
+  it('set posts setUiPref to extension', async () => {
     const { createUiPrefs } = await import('../uiPrefs.svelte');
     const p = createUiPrefs();
-    p.setDiffMode('side-by-side');
+    p.set({ diffMode: 'side-by-side' });
     expect(postMessageMock).toHaveBeenCalledWith({ type: 'setUiPref', payload: { diffMode: 'side-by-side' } });
   });
 

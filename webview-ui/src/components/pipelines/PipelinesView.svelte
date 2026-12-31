@@ -145,7 +145,7 @@
     }
     const column = () => view?.querySelector<HTMLElement>(listShown ? '.list-side' : '.list-rail');
     const width = column()?.offsetWidth ?? 0;
-    uiPrefs.setPipelineListFolded(listShown);
+    uiPrefs.set({ pipelineListFolded: listShown });
     // The button pressed is gone; the other one is in its place.
     await tick();
     const shown = column();
@@ -260,7 +260,7 @@
             {...PIPELINE_LIST_WIDTH}
             column="left"
             label={t('pipelines.resizeList')}
-            onEnd={() => uiPrefs.setPipelineListWidth(uiPrefs.pipelineListWidth)}
+            onEnd={() => uiPrefs.set({ pipelineListWidth: uiPrefs.pipelineListWidth })}
           />
         {/if}
         {#if selected && (!narrow || runOpen)}

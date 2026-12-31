@@ -144,12 +144,12 @@
           <button
             class:active={diffMode === 'inline'}
             aria-pressed={diffMode === 'inline'}
-            onclick={() => { uiPrefs.setDiffMode('inline'); selection.clear(); }}
+            onclick={() => { uiPrefs.set({ diffMode: 'inline' }); selection.clear(); }}
           >{t('details.inline')}</button>
           <button
             class:active={diffMode === 'side-by-side'}
             aria-pressed={diffMode === 'side-by-side'}
-            onclick={() => { uiPrefs.setDiffMode('side-by-side'); selection.clear(); }}
+            onclick={() => { uiPrefs.set({ diffMode: 'side-by-side' }); selection.clear(); }}
           >{t('details.sideBySide')}</button>
         </div>
       {/if}

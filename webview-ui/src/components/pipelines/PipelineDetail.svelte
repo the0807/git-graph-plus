@@ -276,7 +276,7 @@
         {...PIPELINE_JOBS_WIDTH}
         column="left"
         label={t('pipelines.resizeJobs')}
-        onEnd={() => uiPrefs.setPipelineJobsWidth(uiPrefs.pipelineJobsWidth)}
+        onEnd={() => uiPrefs.set({ pipelineJobsWidth: uiPrefs.pipelineJobsWidth })}
       />
       {#if job && data.login}
         <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />

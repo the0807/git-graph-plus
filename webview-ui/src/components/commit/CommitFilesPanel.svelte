@@ -163,7 +163,7 @@
       aria-pressed={uiPrefs.showFileLines}
       aria-label={linesTip}
       use:tooltip={linesTip}
-      onclick={() => uiPrefs.setShowFileLines(!uiPrefs.showFileLines)}
+      onclick={() => uiPrefs.set({ showFileLines: !uiPrefs.showFileLines })}
     >
       <i class="codicon codicon-diff-single"></i>
     </button>
@@ -181,7 +181,7 @@
       class="files-header-btn icon-btn"
       aria-label={isList ? t('details.viewAsTree') : t('details.viewAsList')}
       use:tooltip={isList ? t('details.viewAsTree') : t('details.viewAsList')}
-      onclick={() => uiPrefs.setFileViewMode(isList ? 'tree' : 'list')}
+      onclick={() => uiPrefs.set({ fileViewMode: isList ? 'tree' : 'list' })}
     >
       <i class="codicon" class:codicon-list-flat={!isList} class:codicon-list-tree={isList}></i>
     </button>

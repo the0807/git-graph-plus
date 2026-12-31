@@ -77,7 +77,7 @@ describe('CommitDetails - lines added and deleted (#145)', () => {
     };
     expect(await tipOf('src/a.ts')).toBe('Modified\n1,200 line(s) added, 3 deleted');
     expect(await tipOf('pic.png')).toBe('Modified');
-    uiPrefs.setShowFileLines(true);
+    uiPrefs.set({ showFileLines: true });
     await settle();
     expect(await tipOf('src/a.ts')).toBe('Modified');
   });
@@ -361,7 +361,7 @@ describe('CommitDetails — keyboard file navigation', () => {
     { path: 'z.ts', status: 'M' },
   ];
 
-  beforeEach(() => { uiPrefs.setFileViewMode('tree'); });
+  beforeEach(() => { uiPrefs.set({ fileViewMode: 'tree' }); });
 
   async function setup() {
     const r = render(CommitDetails, { commit: commit({ hash: 'h1' }) });

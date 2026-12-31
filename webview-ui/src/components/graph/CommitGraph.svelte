@@ -109,7 +109,7 @@
     leftMargin: () => displayLeftMargin,
     pinnedRows: () => (pinnedCommit ? 1 : 0),
     following: () => uiPrefs.followMessages,
-    onLeave: () => uiPrefs.setFollowMessages(false),
+    onLeave: () => uiPrefs.set({ followMessages: false }),
     onFrame: () => {
       maybeAutoLoadMore();
       // Mid-drag wheel scroll: re-resolve the target once the rows re-render.

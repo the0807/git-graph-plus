@@ -348,7 +348,7 @@ describe('FileDiffView gutter line-selection', () => {
   it('selects the lines of one pane side by side', async () => {
     const onReverse = vi.fn();
     const onReverseLines = vi.fn();
-    uiPrefs.setDiffMode('side-by-side');
+    uiPrefs.set({ diffMode: 'side-by-side' });
     const { container } = render(FileDiffView, { diff: sampleDiff(), commitHash: 'deadbeef', onReverse, onReverseLines });
     // right: a, b2, c, d1, d2, e
     const right = container.querySelectorAll('.sbs-right .diff-line .sbs-gutter');
@@ -721,7 +721,7 @@ describe('FileDiffView long diff', () => {
   const linesIn = (el: Element) => el.querySelectorAll('.diff-line').length;
 
   it.each(['inline', 'side-by-side'] as const)('draws the lines near the view, and the height of the others (%s)', mode => {
-    uiPrefs.setDiffMode(mode);
+    uiPrefs.set({ diffMode: mode });
     const { container } = render(FileDiffView, { diff: hugeDiff(), commitHash: 'h1' });
     const pane = container.querySelector(mode === 'inline' ? '.diff-content' : '.sbs-left')!;
     const blocks = [...pane.querySelectorAll<HTMLElement>('.diff-rows')];
@@ -736,7 +736,7 @@ describe('FileDiffView long diff', () => {
   });
 
   it('keeps the ends of the selected text, and draws all of it to be copied', () => {
-    uiPrefs.setDiffMode('inline');
+    uiPrefs.set({ diffMode: 'inline' });
     const { container } = render(FileDiffView, { diff: hugeDiff(), commitHash: 'h1' });
     const blocks = [...container.querySelectorAll('.diff-rows')];
     show(blocks[5], true);
@@ -768,7 +768,7 @@ describe('FileDiffView missing final newline', () => {
   });
 
   it.each(['inline', 'side-by-side'] as const)('marks only the line without it (%s)', (mode) => {
-    uiPrefs.setDiffMode(mode);
+    uiPrefs.set({ diffMode: mode });
     const { container } = render(FileDiffView, { diff: diff(), commitHash: 'h1' });
     expect(container.querySelectorAll('.no-newline')).toHaveLength(1);
     expect(container.querySelector('.diff-delete .no-newline')).not.toBeNull();

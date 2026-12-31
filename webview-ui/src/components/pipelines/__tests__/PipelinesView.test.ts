@@ -155,7 +155,7 @@ describe('PipelinesView', () => {
   });
 
   it('leaves a column with the button where the list was', async () => {
-    uiPrefs.setPipelineListFolded(true);
+    uiPrefs.set({ pipelineListFolded: true });
     const { container } = await show(ready([run(1)]));
     const button = container.querySelector('.list-rail button')!;
     expect(button.getAttribute('aria-label')).toBe('Show the list');
@@ -165,7 +165,7 @@ describe('PipelinesView', () => {
   });
 
   it('has the state of each run in that column, to go from one to another', async () => {
-    uiPrefs.setPipelineListFolded(true);
+    uiPrefs.set({ pipelineListFolded: true });
     const { container } = await show(ready([run(3, { state: 'failed', ref: 'dev', title: 'break it' }), run(2), run(1)]));
     const rail = () => [...container.querySelectorAll<HTMLElement>('.list-rail [role="option"]')];
     const picked = () => rail().filter(r => r.getAttribute('aria-selected') === 'true').map(r => r.dataset.run);
@@ -185,7 +185,7 @@ describe('PipelinesView', () => {
   });
 
   it('loads older runs from that column too', async () => {
-    uiPrefs.setPipelineListFolded(true);
+    uiPrefs.set({ pipelineListFolded: true });
     uiStore.autoLoadHistory = true;
     const { container } = await show(ready([run(1)], { hasMore: true }));
     await fireEvent.scroll(container.querySelector('.list-rail .list-pane')!);
@@ -211,7 +211,7 @@ describe('PipelinesView', () => {
   });
 
   it('leaves the remotes to pick from when there is no run to show', async () => {
-    uiPrefs.setPipelineListFolded(true);
+    uiPrefs.set({ pipelineListFolded: true });
     const view = await show(ready([], { remotes: ['origin', 'fork'] }));
     expect(view.container.querySelector('.search-bar')).not.toBeNull();
     // Nothing to make room for.

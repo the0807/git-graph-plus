@@ -48,7 +48,7 @@ export class PipelineFilter {
   /** Hiding them is kept until the user changes it; the other is for now. */
   set requests(choice: 'only' | 'hide' | null) {
     this.requestsOnly = choice === 'only';
-    if ((choice === 'hide') !== uiPrefs.hidePipelineRequests) uiPrefs.setHidePipelineRequests(choice === 'hide');
+    if ((choice === 'hide') !== uiPrefs.hidePipelineRequests) uiPrefs.set({ hidePipelineRequests: choice === 'hide' });
   }
 
   get active(): boolean {

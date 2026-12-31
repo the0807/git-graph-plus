@@ -263,7 +263,7 @@
       items: options.map(([key, label]) => ({
         label,
         icon: uiPrefs.fileSortKey === key ? 'check' : 'blank',
-        action: () => { uiPrefs.setFileSortKey(key); menu = null; },
+        action: () => { uiPrefs.set({ fileSortKey: key }); menu = null; },
       })),
     };
   }

@@ -127,7 +127,7 @@
       class="square-btn follow-btn"
       class:active={uiPrefs.followMessages}
       aria-pressed={uiPrefs.followMessages}
-      onclick={() => uiPrefs.setFollowMessages(!uiPrefs.followMessages)}
+      onclick={() => uiPrefs.set({ followMessages: !uiPrefs.followMessages })}
       aria-label={followTooltip}
       use:tooltip={followTooltip}
       transition:barSlide
