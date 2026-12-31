@@ -27,7 +27,7 @@ describe('errorMessageOf', () => {
   it.each([
     ['remote-url-invalid', '', 'remoteUrlInvalid'], ['remote-url-unsupported', 'ext::', 'remoteUrlUnsupported|ext::'],
     ['flow-not-initialized', '', 'flowNotInitialized'], ['flow-type-missing', 'bugfix', 'flowTypeMissing|bugfix'],
-    ['flow-type-stays', 'support', 'flowTypeStays|support'], ['flow-branch-missing', 'feature/x', 'flowBranchMissing|feature/x'],
+    ['flow-type-stays', 'support', 'flowTypeStays|support'], ['worktree-diverged', 'feat', 'worktreeDiverged|feat'], ['worktree-gone', 'feat', 'worktreeGone|feat'], ['flow-branch-missing', 'feature/x', 'flowBranchMissing|feature/x'],
   ] as const)('says what was refused: %s', (reason, detail, text) => {
     expect(errorMessageOf(new RefusedError(reason, detail))).toBe(text);
   });

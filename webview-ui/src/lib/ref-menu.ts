@@ -8,6 +8,7 @@ import { MENU_SEPARATOR, joinMenuGroups } from './menu';
 import { t } from './i18n/index.svelte';
 import { branchStore } from './stores/branches.svelte';
 import { pinItems } from './pinned-branches';
+import { openPullFlow } from './pull-flow';
 import { openPushFlow } from './push-flow';
 import { remoteBranchLabel } from './remote-address';
 import { modalStore } from './stores/modals.svelte';
@@ -75,7 +76,7 @@ function rebaseOntoItem(onto: string, ctx: RefMenuContext): MenuAction {
 // copy, delete.
 
 /** A local branch's submenu. A branch checked out in another worktree offers
- *  to open or remove the worktree instead of creating one or setting its
+ *  to open, pull or remove the worktree instead of creating one or setting its
  *  upstream. The main worktree can't be removed, so neither can its branch. */
 function branchMenu(ref: Ref, commit: Commit, ctx: RefMenuContext): MenuAction {
   const branch = ref.name;
@@ -97,6 +98,7 @@ function branchMenu(ref: Ref, commit: Commit, ctx: RefMenuContext): MenuAction {
       ...(mergeable ? [mergeIntoItem(headRef(branch), ctx), rebaseOntoItem(headRef(branch), ctx)] : []),
     ], [
       ...(branchStore.remotes.length > 0 ? [
+        ...(worktree ? [{ label: t('pull.pull'), action: () => openPullFlow(branch) }] : []),
         { label: t('push.push'), action: () => openPushFlow(branch) },
         ...pullRequestItems(ref, commit),
       ] : []),

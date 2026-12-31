@@ -2,6 +2,7 @@
   import { checkoutProgress } from '../../../lib/stores/checkout-progress.svelte';
   import { headRef, REMOTES_PREFIX } from '../../../../../src/git/ref-names';
   import { t } from '../../../lib/i18n/index.svelte';
+  import { branchInWorktree } from '../../../lib/branch-in-worktree';
   import { startRef } from '../../../lib/start-ref';
   import { branchStore } from '../../../lib/stores/branches.svelte';
   import { modalStore } from '../../../lib/stores/modals.svelte';
@@ -133,6 +134,7 @@
     remote={modalStore.fastForward.remote}
     isCurrentBranch={modalStore.fastForward.localBranch === branchStore.currentBranch?.name}
     checkout={modalStore.fastForward.checkout}
+    worktree={branchInWorktree(modalStore.fastForward.localBranch)}
     onClose={() => { modalStore.closeFastForward(); }}
     onConfirm={(noCheckout) => {
       const { localBranch: local, remote, dirtyPayload } = modalStore.fastForward;

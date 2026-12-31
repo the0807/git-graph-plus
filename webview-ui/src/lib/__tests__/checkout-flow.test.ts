@@ -186,9 +186,13 @@ describe('checkoutRefBadge', () => {
     expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'main', pullAfter: false } }]);
   });
 
-  it('does not fast-forward a remote badge\'s tracking branch checked out in another worktree', () => {
-    setBranches([branch('main', { behind: 1, upstream: 'origin/main' })],
-      [{ path: '/wt', hash: 'h', branch: 'main', detached: false, locked: false, prunable: false, isMain: false }]);
+  it('fast-forwards a remote badge\'s tracking branch in the worktree that has it, which is offered to open when there is nothing to bring in', () => {
+    const worktrees = [{ path: '/wt', hash: 'h', branch: 'main', detached: false, locked: false, prunable: false, isMain: false }];
+    setBranches([branch('main', { behind: 1, upstream: 'origin/main' })], worktrees);
+    checkoutRefBadge({ type: 'remote-branch', name: 'main', remote: 'origin' });
+    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'main', remote: 'origin/main' });
+    modalStore.closeFastForward();
+    setBranches([branch('main', { upstream: 'origin/main' })], worktrees);
     checkoutRefBadge({ type: 'remote-branch', name: 'main', remote: 'origin' });
     expect(modalStore.fastForward.show).toBe(false);
     expect(modalStore.worktreeBlocked.show).toBe(true);

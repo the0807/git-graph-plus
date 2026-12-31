@@ -37,6 +37,7 @@ describe('remoteOfFailedOp', () => {
     const g = git([{ name: 'main', current: true, upstream: 'origin/main' }, { name: 'feat', upstream: 'fork/feat' }], ['origin', 'fork']);
     expect(await remoteOfFailedOp(g, { type: 'push', payload: { branch: 'feat' } })).toBe('fork');
     expect(await remoteOfFailedOp(g, { type: 'push', payload: {} })).toBe('origin');
+    expect(await remoteOfFailedOp(g, { type: 'pull', payload: { worktreeBranch: 'feat' } })).toBe('fork');
   });
 
   it("falls back to the current branch's upstream remote, even one with a slash", async () => {

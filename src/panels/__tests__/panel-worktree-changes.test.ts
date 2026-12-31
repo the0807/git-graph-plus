@@ -29,11 +29,12 @@ describe('PanelWorktreeChanges', () => {
   const names = (rows: readonly Commit[]) => rows.map(r => `${r.uncommitted!.worktree!.path}@${r.uncommitted!.worktree!.head}:${r.uncommitted!.unstaged}`);
   let set: string[][];
   let labels: string[][];
+  let listed: WorktreeInfo[];
 
   beforeEach(() => {
     vi.useFakeTimers();
     for (const key of Object.keys(config)) delete config[key];
-    shown = []; set = []; labels = [];
+    shown = []; set = []; labels = []; listed = [];
     read = vi.fn(async () => edited());
     count = vi.fn(async () => []);
     rebase = vi.fn(async () => null);
@@ -41,7 +42,7 @@ describe('PanelWorktreeChanges', () => {
     post = vi.fn();
     realPath = async path => path;
     changes = new PanelWorktreeChanges({
-      gitService: { rootPath: '/repo', repoHost: { realPath: (p: string) => realPath(p) } } as unknown as GitService,
+      gitService: { rootPath: '/repo', worktreeList: async () => listed, repoHost: { realPath: (p: string) => realPath(p) } } as unknown as GitService,
       panel,
       graph: { setWorktreeRows: rows => { set.push(names(rows)); }, showWorktreeRows: rows => { shown.push(names(rows)); labels.push(rows.map(r => r.uncommitted!.worktree!.name)); } },
       createGitService: path => ({ uncommittedChanges: () => read(path), uncommittedLines: () => count(path), rebaseInProgress: () => rebase(path) }) as unknown as GitService,
@@ -50,6 +51,12 @@ describe('PanelWorktreeChanges', () => {
     } satisfies WorktreeChangesHost);
   });
   afterEach(() => { changes.dispose(); vi.useRealTimers(); });
+
+  it('finds the other worktree that has a branch as git lists it now, never the open one or one that is gone', async () => {
+    listed = [main, worktree('/a'), worktree('/gone', 'c1', { prunable: true })];
+    expect((await changes.placeOf('a'))?.path).toBe('/a');
+    for (const branch of ['repo', 'gone', '', 'none']) expect(await changes.placeOf(branch), branch).toBeNull();
+  });
 
   it('reads the other worktrees, but not the open one or one that is gone', async () => {
     await changes.onWorktrees([main, worktree('/a'), worktree('/gone', 'c1', { prunable: true })]);

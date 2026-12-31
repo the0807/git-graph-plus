@@ -87,7 +87,7 @@ export class GitRemotes {
     return mainRemote(remotes, await readConfigValue(this.git, 'checkout.defaultRemote'))!;
   }
 
-  async pull(remote?: string, branch?: string, options?: { rebase?: boolean; autostash?: boolean }): Promise<string> {
+  async pull(remote?: string, branch?: string, options?: { rebase?: boolean; autostash?: boolean; ffOnly?: boolean }): Promise<string> {
     // git stashes the local changes and restores them once the pull is done,
     // after the user resolves any conflict it stops at.
     const args = ['pull', ...autostashArgs(options?.autostash)];
@@ -98,6 +98,7 @@ export class GitRemotes {
     } else if (options?.rebase === false) {
       args.push('--no-rebase');
     }
+    if (options?.ffOnly) args.push('--ff-only');
     if (remote) {
       this.git.assertSafeRef(remote, 'pull');
       args.push(remote);

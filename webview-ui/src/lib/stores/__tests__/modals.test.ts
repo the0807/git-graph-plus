@@ -38,9 +38,10 @@ describe('modalStore.open/close', () => {
     expect(modalStore.push).toEqual({ show: true, remote: 'upstream', commit: null, branch: '' });
   });
 
-  it('openPull defaults to rebase=true, stash=false', () => {
+  it('openPull is for the current branch unless it names one of a worktree', () => {
+    modalStore.openPull('feat');
     modalStore.openPull();
-    expect(modalStore.pull).toEqual({ show: true, rebase: true, stash: false });
+    expect(modalStore.pull).toEqual({ show: true, worktreeBranch: '' });
   });
 });
 

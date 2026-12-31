@@ -80,6 +80,23 @@ describe('App — modal callback payloads', () => {
     expect(modalStore.pull.show).toBe(false);
   });
 
+  it('pull modal of another worktree posts its branch, and closes once the worktree left that', async () => {
+    const other = { name: 'feat', current: false, ahead: 0, behind: 1, hash: 'h', upstream: 'origin/feat' };
+    branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' }, other];
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    branchStore.worktrees = [{ path: '/wt', hash: 'h', branch: 'feat', detached: false, locked: false, prunable: false, isMain: false }];
+    render(App);
+    modalStore.openPull('feat');
+    await waitFor(() => expect(document.querySelector('.folder-path')?.textContent).toBe('/wt'));
+    globalThis.__postedMessages = [];
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(globalThis.__postedMessages.map(m => m.data)).toContainEqual({ type: 'pull', payload: { worktreeBranch: 'feat' } });
+    expect(uiStore.operating).toBe('pull');
+    modalStore.openPull('feat');
+    branchStore.worktrees = [];
+    await waitFor(() => expect(modalStore.pull.show).toBe(false));
+  });
+
   it('squash modal posts the interactive rebase with its base and squash count', async () => {
     const mk = (hash: string, subject: string, parents: string[]) => makeCommit(hash, { subject, parents });
     const chain = [mk('a', 'first', ['r']), mk('b', 'second', ['a'])];

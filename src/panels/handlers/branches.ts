@@ -4,6 +4,7 @@ import { errorMessageOf } from '../../utils/error-message';
 import { runInBackground } from '../../utils/background';
 import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
+import { fastForwardInWorktree } from './in-worktree';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { pushNewTag } from './tag-remotes';
@@ -188,8 +189,12 @@ export const branchesHandlers = {
     if (message.payload.noCheckout) {
       // Update the (non-current) branch in place without switching to it.
       // Pure ref fast-forward — the working tree and current branch are
-      // untouched, so the local changes need no handling.
-      await ctx.gitService.fastForwardRef(message.payload.local, upstream);
+      // untouched, so the local changes need no handling. One that another
+      // worktree has checked out is moved there, along with its files.
+      const { local } = message.payload;
+      const place = await ctx.worktreeChanges.placeOf(local);
+      if (place) await fastForwardInWorktree(local, place, git => git.merge(upstream, { ffOnly: true }));
+      else await ctx.gitService.fastForwardRef(local, upstream);
     } else {
       // Fast-forward is a sync (like pull, and git's `merge --autostash`):
       // stash so the working tree is clean for the ff-merge, then pop to

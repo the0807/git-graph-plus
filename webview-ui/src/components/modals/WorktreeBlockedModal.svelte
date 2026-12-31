@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import ColorSelect from '../common/ColorSelect.svelte';
   import Modal from '../common/Modal.svelte';
+  import WorktreeFolder from './WorktreeFolder.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { worktreeIcon } from '../../lib/ref-badge';
@@ -20,9 +21,6 @@
 
   let picked = $state(untrack(() => branches[0].ref));
   const { ref, path, displayPath, isMain } = $derived(branches.find(b => b.ref === picked) ?? branches[0]);
-
-  // The folder's own name stands out from where it is.
-  const nameAt = $derived(Math.max(displayPath.lastIndexOf('/'), displayPath.lastIndexOf('\\')) + 1);
 </script>
 
 <Modal title={t('checkout.worktreeBlockedTitle')} {onClose}>
@@ -41,46 +39,9 @@
       />
     </div>
   {/if}
-  <div class="worktree-folder">
-    <i class="codicon codicon-folder"></i>
-    <div class="folder-text">
-      <div class="folder-name truncate" use:tooltip={ifCut(displayPath.slice(nameAt))}>{displayPath.slice(nameAt) || displayPath}</div>
-      <div class="folder-path truncate" use:tooltip={ifCut(displayPath)}>{displayPath}</div>
-    </div>
-    <button class="icon-btn" aria-label={t('file.copyPath')} use:tooltip={t('file.copyPath')} onclick={() => onCopyPath(path)}><i class="codicon codicon-copy"></i></button>
-    <button class="icon-btn" aria-label={t('file.revealInExplorer')} use:tooltip={t('file.revealInExplorer')} onclick={() => onReveal(path)}><i class="codicon codicon-folder-opened"></i></button>
-  </div>
+  <WorktreeFolder {displayPath} onCopyPath={() => onCopyPath(path)} onReveal={() => onReveal(path)} />
   <div class="form-actions">
     <button onclick={onClose}>{t('common.close')}</button>
     <button class="primary" onclick={() => onOpenInNewWindow(path)}>{t('checkout.openInNewWindow')}</button>
   </div>
 </Modal>
-
-<style>
-  .worktree-folder {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 1.4rem;
-    padding: 0.8rem 0.8rem 0.8rem 1.2rem;
-    border-radius: var(--radius-box);
-    background: var(--fill-soft);
-  }
-
-  .worktree-folder > .codicon { color: var(--text-secondary); }
-
-  .folder-text {
-    flex: 1;
-    min-width: 0;
-    margin: 0 0.6rem;
-    user-select: text;
-  }
-
-  .folder-name { font-weight: 600; }
-
-  .folder-path {
-    margin-top: 0.2rem;
-    font-size: var(--text-sm);
-    color: var(--text-secondary);
-  }
-</style>

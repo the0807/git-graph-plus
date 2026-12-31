@@ -416,6 +416,7 @@ export const ko: Record<I18nKey, string> = {
   'fastForward.desc': '로컬 브랜치로 전환하고 리모트 브랜치로 fast-forward합니다.',
   'fastForward.commits': '가져올 commit',
   'fastForward.descNoCheckout': 'Checkout하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward합니다.',
+  'fastForward.descWorktree': '이 브랜치를 사용하는 worktree에서 브랜치와 파일을 함께 fast-forward합니다. 현재 브랜치는 그대로 유지됩니다.',
   'fastForward.noCheckout': 'Checkout 없이 fast-forward',
 
   // Fetch modal
@@ -446,6 +447,7 @@ export const ko: Record<I18nKey, string> = {
   // Pull modal
   'pull.title': 'Pull',
   'pull.desc': '리모트 레포지토리에서 변경 사항을 pull합니다.',
+  'pull.descWorktree': 'Fetch한 뒤 이 브랜치를 사용하는 worktree에서 fast-forward합니다. 현재 브랜치는 그대로 유지됩니다.',
   'pull.rebase': 'Merge 대신 rebase',
   'pull.stash': '로컬 변경 사항을 stash 후 재적용',
   'pull.pull': 'Pull',

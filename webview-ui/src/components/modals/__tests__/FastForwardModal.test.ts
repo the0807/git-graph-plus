@@ -44,6 +44,17 @@ describe('FastForwardModal', () => {
     expect(onConfirm).toHaveBeenCalledWith(true);
   });
 
+  it('a branch of another worktree: shows its folder, and offers no checkout, which git would refuse', async () => {
+    const onConfirm = vi.fn();
+    const worktree = { ref: 'main', path: '/repo', displayPath: '/repo', isMain: true };
+    const { container } = render(FastForwardModal, { ...baseProps, isCurrentBranch: false, checkout: true, worktree, onConfirm });
+    expect(container.querySelector('.folder-path')?.textContent).toBe('/repo');
+    expect(container.querySelector('.modal-pill--target .codicon-home')).not.toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+    expect(onConfirm).toHaveBeenCalledWith(true);
+  });
+
   it('non-current branch opened by a checkout: starts with checkout on', async () => {
     const onConfirm = vi.fn();
     const { container } = render(FastForwardModal, { ...baseProps, isCurrentBranch: false, checkout: true, onConfirm });

@@ -21,13 +21,13 @@ describe('sidebarMenus', () => {
   it('gives each kind of row its own menu, in order', () => {
     expect(menuOf('branches', 'branch')).toEqual(['checkoutBranch', 'mergeBranch', 'rebaseBranch', 'pushBranch', 'createPullRequest', 'setUpstream', 'addWorktree', 'renameBranch', 'copyBranchName', 'deleteBranch']);
     expect(menuOf('branches', 'branch-current')).toEqual(['pushBranch', 'createPullRequest', 'setUpstream', 'addWorktree', 'renameBranch', 'copyBranchName']);
-    expect(menuOf('branches', 'branch-main-worktree')).toEqual(['openWorktree', 'checkoutBranch', 'mergeBranch', 'rebaseBranch', 'pushBranch', 'createPullRequest', 'renameBranch', 'copyBranchName']);
-    expect(menuOf('branches', 'branch-worktree-mr')).toEqual(['openWorktree', 'checkoutBranch', 'mergeBranch', 'rebaseBranch', 'pushBranch', 'createMergeRequest', 'renameBranch', 'copyBranchName', 'removeWorktree', 'deleteBranch']);
+    expect(menuOf('branches', 'branch-main-worktree')).toEqual(['openWorktree', 'checkoutBranch', 'mergeBranch', 'rebaseBranch', 'pullWorktree', 'pushBranch', 'createPullRequest', 'renameBranch', 'copyBranchName']);
+    expect(menuOf('branches', 'branch-worktree-mr')).toEqual(['openWorktree', 'checkoutBranch', 'mergeBranch', 'rebaseBranch', 'pullWorktree', 'pushBranch', 'createMergeRequest', 'renameBranch', 'copyBranchName', 'removeWorktree', 'deleteBranch']);
     expect(menuOf('branches', 'branch-folder')).toEqual([]);
     expect(menuOf('remotes', 'remote-branch')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'rebaseBranch', 'createPullRequest', 'copyBranchName', 'deleteRemoteBranch']);
     expect(menuOf('remotes', 'remote-branch-mr')).toEqual(['checkoutRemoteBranch', 'mergeBranch', 'rebaseBranch', 'createMergeRequest', 'copyBranchName', 'deleteRemoteBranch']);
     expect(menuOf('tags', 'tag')).toEqual(['showTagDetails', 'checkoutTag', 'mergeBranch', 'pushTag', 'copyTagName', 'deleteTag', 'deleteRemoteTag']);
-    expect(menuOf('worktrees', 'worktree-main')).toEqual(['openWorktree', 'openWorktreeInFileExplorer']);
+    expect(menuOf('worktrees', 'worktree-main')).toEqual(['openWorktree', 'openWorktreeInFileExplorer', 'pullWorktree']);
     expect(menus.item.filter(i => i.inline).map(i => [i.view, short(i.command), i.icon])).toEqual([['remotes', 'openRemoteInBrowser', 'link-external']]);
   });
 

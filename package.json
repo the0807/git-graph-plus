@@ -256,6 +256,12 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "gitGraphPlus.pullWorktree",
+        "title": "%command.pull%",
+        "category": "Git Graph+",
+        "icon": "$(repo-pull)"
+      },
+      {
         "command": "gitGraphPlus.openWorktreeInFileExplorer",
         "title": "%command.openWorktreeInFileExplorer%",
         "category": "Git Graph+",
@@ -488,6 +494,10 @@
           "when": "false"
         },
         {
+          "command": "gitGraphPlus.pullWorktree",
+          "when": "false"
+        },
+        {
           "command": "gitGraphPlus.openWorktreeInFileExplorer",
           "when": "false"
         },
@@ -598,6 +608,11 @@
           "command": "gitGraphPlus.rebaseBranch",
           "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(|-worktree|-main-worktree)(|-mr)$/",
           "group": "1_apply@3"
+        },
+        {
+          "command": "gitGraphPlus.pullWorktree",
+          "when": "view == gitGraphPlus.branches && viewItem =~ /^branch(-worktree|-main-worktree)(|-mr)$/",
+          "group": "2_remote@0"
         },
         {
           "command": "gitGraphPlus.pushBranch",
@@ -773,6 +788,11 @@
           "command": "gitGraphPlus.openWorktreeInFileExplorer",
           "when": "view == gitGraphPlus.worktrees && (viewItem == worktree || viewItem == worktree-main)",
           "group": "0_view@2"
+        },
+        {
+          "command": "gitGraphPlus.pullWorktree",
+          "when": "view == gitGraphPlus.worktrees && (viewItem == worktree || viewItem == worktree-main)",
+          "group": "2_remote@1"
         },
         {
           "command": "gitGraphPlus.removeWorktree",

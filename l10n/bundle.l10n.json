@@ -149,5 +149,8 @@
   "flowNotInitialized": "Git Flow is not initialized for this repository.",
   "flowTypeMissing": "This repository's workflow has no {0} branches.",
   "flowTypeStays": "A {0} branch is meant to stay and is not finished.",
-  "flowBranchMissing": "Git Flow reported success, but branch '{0}' was not created."
+  "flowBranchMissing": "Git Flow reported success, but branch '{0}' was not created.",
+  "pulledInWorktree": "Pulled '{0}' in its worktree",
+  "worktreeDiverged": "'{0}' has commits that its upstream doesn't, so it can't be fast-forwarded. Open its worktree to merge or rebase.",
+  "worktreeGone": "No other worktree has '{0}' checked out any more."
 }

@@ -30,6 +30,11 @@ export function stoppedAtConflict(stderr: string, stdout = ''): boolean {
   return CONFLICT_STOP_RE.test(stderr) || CONFLICT_STOP_RE.test(stdout);
 }
 
+/** True when git refused to merge as the branches have diverged (`--ff-only`). */
+export function cannotFastForward(stderr: string): boolean {
+  return /not possible to fast-forward/i.test(stderr);
+}
+
 /** Classify a remote URL's transport so the UI can show the right hint
  *  (SSH key vs HTTPS credential helper). */
 export function transportFromRemoteUrl(url: string): 'ssh' | 'https' | 'unknown' {

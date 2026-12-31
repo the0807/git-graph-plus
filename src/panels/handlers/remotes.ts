@@ -7,6 +7,8 @@ import type { MessageHandlers } from './context';
 import { pushCommitsOfTag, pushTagTo } from './tag-remotes';
 import { assertPushed } from '../../git/git-push';
 import { headRef } from '../../git/ref-names';
+import { RefusedError } from '../../git/git-service';
+import { fastForwardInWorktree } from './in-worktree';
 
 /** Fetch, pull, push and remote management. */
 export const remotesHandlers = {
@@ -48,9 +50,18 @@ export const remotesHandlers = {
   },
 
   pull: async (ctx, message) => {
-    await ctx.gitService.pull(message.payload.remote, message.payload.branch, { rebase: message.payload.rebase, autostash: message.payload.stash });
+    const { payload } = message;
+    if (payload.worktreeBranch !== undefined) {
+      const branch = payload.worktreeBranch;
+      const place = await ctx.worktreeChanges.placeOf(branch);
+      if (!place) throw new RefusedError('worktree-gone', branch);
+      await fastForwardInWorktree(branch, place, git => ctx.gitService.usingNetwork(
+        () => git.pull(undefined, undefined, { rebase: false, autostash: false, ffOnly: true })));
+    } else {
+      await ctx.gitService.pull(payload.remote, payload.branch, { rebase: payload.rebase, autostash: payload.stash });
+    }
     ctx.postOperationComplete('pull');
-    void vscode.window.showInformationMessage(t('pulled'));
+    void vscode.window.showInformationMessage(payload.worktreeBranch === undefined ? t('pulled') : t('pulledInWorktree', payload.worktreeBranch));
     ctx.maybeWriteCommitGraph();
     ctx.remoteTags.expectChange();
     await ctx.refreshAll();

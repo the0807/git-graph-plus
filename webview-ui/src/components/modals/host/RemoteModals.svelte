@@ -1,6 +1,7 @@
 <script lang="ts">
   import { headRef } from '../../../../../src/git/ref-names';
   import { fetchWithTags } from '../../../lib/fetch-flow';
+  import { branchInWorktree } from '../../../lib/branch-in-worktree';
   import { branchStore } from '../../../lib/stores/branches.svelte';
   import { modalStore } from '../../../lib/stores/modals.svelte';
   import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -26,9 +27,20 @@
   $effect(() => {
     if (modalStore.push.show && !pushedBranch) modalStore.closePush();
   });
-  // Pull likewise needs a branch with an upstream (openPullFlow).
+  // Pull likewise needs a branch with an upstream (openPullFlow), and one that
+  // isn't the current one a worktree that has it.
+  const pulled = $derived.by(() => {
+    const { worktreeBranch } = modalStore.pull;
+    if (!worktreeBranch) {
+      const upstream = branchStore.currentBranch?.upstream;
+      return upstream ? { upstream, branch: branchStore.currentBranchLabel, worktree: undefined } : null;
+    }
+    const worktree = branchInWorktree(worktreeBranch);
+    const upstream = branchStore.localBranches.find(b => b.name === worktreeBranch)?.upstream;
+    return worktree && upstream ? { upstream, branch: worktreeBranch, worktree } : null;
+  });
   $effect(() => {
-    if (modalStore.pull.show && !branchStore.currentBranch?.upstream) modalStore.closePull();
+    if (modalStore.pull.show && !pulled) modalStore.closePull();
   });
 </script>
 
@@ -45,15 +57,15 @@
   />
 {/if}
 
-{#if modalStore.pull.show && branchStore.currentBranch?.upstream}
+{#if modalStore.pull.show && pulled}
   <PullModal
-    upstream={branchStore.currentBranch.upstream}
-    currentBranch={branchStore.currentBranchLabel}
+    {...pulled}
     onClose={() => { modalStore.closePull(); }}
     onPull={({ rebase, stash }) => {
+      const { worktreeBranch } = modalStore.pull;
       modalStore.closePull();
       uiStore.operating = 'pull';
-      vscode.postMessage({ type: 'pull', payload: { rebase, stash } });
+      vscode.postMessage({ type: 'pull', payload: worktreeBranch ? { worktreeBranch } : { rebase, stash } });
     }}
   />
 {/if}

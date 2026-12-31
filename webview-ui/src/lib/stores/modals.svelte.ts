@@ -148,9 +148,10 @@ class ModalStore {
   closeFetch() { this.fetch = { show: false, remote: '' }; }
 
   // ── Pull ──
-  pull = $state({ show: false, rebase: true, stash: false });
-  openPull() { this.pull = { show: true, rebase: true, stash: false }; }
-  closePull() { this.pull = { show: false, rebase: true, stash: false }; }
+  /** `worktreeBranch`: the branch of another worktree; empty for the current one. */
+  pull = $state({ show: false, worktreeBranch: '' });
+  openPull(worktreeBranch = '') { this.pull = { show: true, worktreeBranch }; }
+  closePull() { this.pull = { show: false, worktreeBranch: '' }; }
 
   // ── Push ──
   /** `commit` set: "Push up to here", push the branch only up to it.

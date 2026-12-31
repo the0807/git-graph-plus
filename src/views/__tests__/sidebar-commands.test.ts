@@ -175,6 +175,9 @@ describe('sidebar commands that open a modal', () => {
     const cases: Array<[string, unknown, ShowModalPayload]> = [
       ['gitGraphPlus.fetch', undefined, { modal: 'fetch' }],
       ['gitGraphPlus.pull', undefined, { modal: 'pull' }],
+      ['gitGraphPlus.pullWorktree', { worktree: { path: '/wt', branch: 'dev' } }, { modal: 'pull', branch: 'dev' }],
+      ['gitGraphPlus.pullWorktree', { branch: { name: 'dev' } }, { modal: 'pull', branch: 'dev' }],
+      ['gitGraphPlus.pullWorktree', { worktree: { path: '/wt', branch: '' } }, { modal: 'pull', branch: '' }],
       ['gitGraphPlus.push', undefined, { modal: 'push' }],
       ['gitGraphPlus.pushBranch', { branch: { name: 'dev' } }, { modal: 'push', branch: 'dev' }],
       ['gitGraphPlus.publishBranch', undefined, { modal: 'push' }],
@@ -219,7 +222,7 @@ describe('sidebar commands that open a modal', () => {
       'gitGraphPlus.checkoutRemoteBranch', 'gitGraphPlus.deleteRemoteBranch', 'gitGraphPlus.mergeBranch', 'gitGraphPlus.rebaseBranch',
       'gitGraphPlus.deleteBranch', 'gitGraphPlus.renameBranch', 'gitGraphPlus.deleteTag',
       'gitGraphPlus.deleteRemoteTag', 'gitGraphPlus.stashPop', 'gitGraphPlus.stashDrop', 'gitGraphPlus.stashBranch',
-      'gitGraphPlus.removeWorktree', 'gitGraphPlus.pushBranch', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',
+      'gitGraphPlus.removeWorktree', 'gitGraphPlus.pullWorktree', 'gitGraphPlus.pushBranch', 'gitGraphPlus.pushTag', 'gitGraphPlus.showTagDetails', 'gitGraphPlus.setUpstream',
     ]) {
       await run(id, undefined);
       expect(H.showModalWithPanel, id).not.toHaveBeenCalled();

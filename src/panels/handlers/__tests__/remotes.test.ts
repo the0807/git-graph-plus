@@ -4,6 +4,9 @@ vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMoc
 
 import { V } from './handlers.vscode-mock';
 import { useHandlerHarness } from './handlers.helpers';
+import { GitError, type GitService } from '../../../git/git-service';
+import { setHostActions } from '../../../host/host-actions';
+import { vscodeHostActions } from '../../../host/vscode-host-actions';
 
 const { h, send, gitReturns } = useHandlerHarness();
 
@@ -73,6 +76,42 @@ describe('remotes handlers', () => {
     expect(h.git.stashSave).toBeUndefined();
     expect(h.git.stashPop).toBeUndefined();
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
+  });
+
+  describe('pull in another worktree', () => {
+    const inWorktree = (pull: Mock) => {
+      h.gitProxy.usingNetwork.mockImplementation((run: () => Promise<unknown>) => run());
+      h.ctxMocks.worktreeChanges.placeOf.mockResolvedValueOnce({ path: '/wt', gitService: { pull } as unknown as GitService });
+    };
+
+    it('only fast-forwards, whatever the config says, and leaves this worktree alone', async () => {
+      const pull = vi.fn(async () => '');
+      inWorktree(pull);
+      await send({ type: 'pull', payload: { worktreeBranch: 'feat' } });
+      expect(h.ctxMocks.worktreeChanges.placeOf).toHaveBeenCalledWith('feat');
+      expect(pull).toHaveBeenCalledWith(undefined, undefined, { rebase: false, autostash: false, ffOnly: true });
+      expect(h.git.pull).toBeUndefined();
+      expect(V.showInformationMessage).toHaveBeenCalledWith("Pulled 'feat' in its worktree");
+      expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('pull');
+    });
+
+    it('says that a branch has diverged, and offers to open its worktree', async () => {
+      const openWorktree = vi.fn(async () => {});
+      setHostActions({ ...vscodeHostActions, openWorktree });
+      V.showWarningMessage.mockResolvedValueOnce('Open Worktree');
+      inWorktree(vi.fn().mockRejectedValue(new GitError('fatal: Not possible to fast-forward, aborting.', 128, ['pull'])));
+      await expect(send({ type: 'pull', payload: { worktreeBranch: 'feat' } })).rejects.toMatchObject({ reason: 'worktree-diverged', detail: 'feat' });
+      await vi.waitFor(() => expect(openWorktree).toHaveBeenCalledWith('/wt'));
+      expect(h.ctxMocks.postOperationComplete).not.toHaveBeenCalled();
+    });
+
+    it('passes on any other failure, and refuses a branch no worktree has any more', async () => {
+      inWorktree(vi.fn().mockRejectedValue(new Error('offline')));
+      await expect(send({ type: 'pull', payload: { worktreeBranch: 'feat' } })).rejects.toThrow('offline');
+      await expect(send({ type: 'pull', payload: { worktreeBranch: 'gone' } })).rejects.toMatchObject({ reason: 'worktree-gone' });
+      expect(V.showWarningMessage).not.toHaveBeenCalled();
+      expect(h.git.pull).toBeUndefined();
+    });
   });
 
   it('push picks push-up-to-commit, the current branch, or an explicit remote/branch', async () => {

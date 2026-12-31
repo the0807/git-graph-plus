@@ -414,6 +414,7 @@ export const en = {
   'fastForward.desc': 'Checkout local branch and fast-forward it to remote branch.',
   'fastForward.commits': 'Commits to bring in',
   'fastForward.descNoCheckout': 'Update the local branch to match the remote without checking it out.',
+  'fastForward.descWorktree': 'Update the branch and the files of the worktree that has it. Your current branch stays as it is.',
   'fastForward.noCheckout': 'Fast-forward without checking out',
 
   // Fetch modal
@@ -444,6 +445,7 @@ export const en = {
   // Pull modal
   'pull.title': 'Pull',
   'pull.desc': 'Pull changes from the remote repository.',
+  'pull.descWorktree': 'Fetch, then fast-forward the branch in the worktree that has it. Your current branch stays as it is.',
   'pull.rebase': 'Rebase instead of Merge',
   'pull.stash': 'Stash and reapply local changes',
   'pull.pull': 'Pull',

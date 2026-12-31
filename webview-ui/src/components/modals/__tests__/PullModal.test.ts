@@ -5,7 +5,7 @@ import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 
 const baseProps = {
   upstream: 'origin/main',
-  currentBranch: 'main',
+  branch: 'main',
   onClose: vi.fn(),
   onPull: vi.fn(),
 };
@@ -45,6 +45,16 @@ describe('PullModal — initializes from defaultsStore', () => {
     const stashBox = findFlagBox(container, '--autostash');
     expect(rebaseBox.checked).toBe(false);
     expect(stashBox.checked).toBe(true);
+  });
+});
+
+describe('PullModal — a branch of another worktree', () => {
+  it('names the folder it changes, and has no choice but a fast-forward', () => {
+    const worktree = { ref: 'feat', path: '/home/u/wt/feat', displayPath: '~/wt/feat', isMain: false };
+    const { container } = render(PullModal, { ...baseProps, upstream: 'origin/feat', branch: 'feat', worktree });
+    expect(container.querySelector('.folder-path')?.textContent).toBe('~/wt/feat');
+    expect(container.querySelector('.modal-pill--target .codicon-worktree')).not.toBeNull();
+    expect(container.querySelectorAll('input, .icon-btn[aria-label="Copy Path"]')).toHaveLength(0);
   });
 });
 

@@ -318,6 +318,15 @@ function testActionsOn({ hostId, viewHost = hostId, machine, options }: Place): 
     const path = join(root, 'wt');
     await act({ type: 'worktreeAdd', payload: { path, newBranch: 'in-wt' } });
     expect(currentBranch(path)).toBe('in-wt');
+    git('push', '-q', '-u', 'origin', 'in-wt');
+    const pushed = runGit(repo, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'on the remote']).trim();
+    git('push', '-q', 'origin', `${pushed}:in-wt`);
+    git('update-ref', 'refs/remotes/origin/in-wt', head(repo));
+    await act({ type: 'pull', payload: { worktreeBranch: 'in-wt' } });
+    expect([head(path), currentBranch(repo)]).toEqual([pushed, 'main']);
+    runGit(path, ['reset', '-q', '--hard', 'HEAD~1']);
+    await act({ type: 'fastForward', payload: { local: 'in-wt', remote: 'origin/in-wt', noCheckout: true } });
+    expect(head(path)).toBe(pushed);
     state.workspaces.push({ id: 'w2', path, hostId });
     await act({ type: 'openWorktreeInNewWindow', payload: { path } });
     expect(calls).toContainEqual(['workspace.open', { workspaceId: 'w2' }]);

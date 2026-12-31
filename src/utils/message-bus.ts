@@ -121,7 +121,8 @@ export type WebviewMessage =
   | { type: 'undo'; payload: { plan: UndoPlan } }
   | { type: 'reset'; payload: { ref: string; mode: ResetMode } }
   | { type: 'push'; payload: { /** Left out: to where the branch's upstream or config says. */ remote?: string; /** Left out: the current branch. */ branch?: string; force?: ForceMode; setUpstream?: boolean; /** Push the branch only up to this commit. */ commit?: string; /** Then push all tags to this remote. */ allTagsTo?: string } }
-  | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean } }
+  /** `worktreeBranch`: the branch of another worktree, fast-forwarded there; else the current one. */
+  | { type: 'pull'; payload: { remote?: string; branch?: string; rebase?: boolean; stash?: boolean; worktreeBranch?: undefined } | { worktreeBranch: string } }
   | { type: 'fetch'; payload: { remote?: string; prune?: boolean; replaceTags?: TagReplacement[]; tagsChecked?: boolean } }
   | { type: 'getTagClashes'; payload: { requestId: string; remote?: string } }
   /** Whether `remotes` have the commit a tag is on, before the tag is pushed. */
@@ -377,6 +378,7 @@ export type ShowModalPayload =
   | { modal: 'addWorktree'; defaultPath: string; startPoint?: string }
   | { modal: 'manageRemotes' }
   | { modal: 'fetch' }
-  | { modal: 'pull' }
+  /** `branch`: one of a worktree; empty for a worktree without one. */
+  | { modal: 'pull'; branch?: string }
   /** `branch`: a local branch other than the current one. */
   | { modal: 'push'; branch?: string };

@@ -451,6 +451,9 @@ export class GitService {
   tagsOnRemotes(...args: Parameters<TagSync['onRemotes']>): ReturnType<TagSync['onRemotes']> { return this.tagSync.onRemotes(...args); }
   tagPushCheck(commit: string, remotes: readonly string[]): ReturnType<typeof checkTagPush> { return checkTagPush(this.host, commit, remotes); }
   replaceTags(...args: Parameters<TagSync['replace']>): ReturnType<TagSync['replace']> { return this.tagSync.replace(...args); }
+  /** Run a command of the user's in another worktree, which fetches into the
+   *  same refs, apart from this one's background fetch. */
+  usingNetwork<T>(run: () => Promise<T>): Promise<T> { return this.network.forUser(run); }
   pull(...args: Parameters<GitRemotes['pull']>): ReturnType<GitRemotes['pull']> { return this.remoteOps.pull(...args); }
   addRemote(...args: Parameters<GitRemotes['addRemote']>): ReturnType<GitRemotes['addRemote']> { return this.remoteOps.addRemote(...args); }
   getRemoteUrl(...args: Parameters<GitRemotes['getRemoteUrl']>): ReturnType<GitRemotes['getRemoteUrl']> { return this.remoteOps.getRemoteUrl(...args); }

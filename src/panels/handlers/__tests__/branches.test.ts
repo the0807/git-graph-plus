@@ -3,6 +3,7 @@ import { describe, it, expect, vi, type Mock } from 'vitest';
 vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMock);
 
 import { V } from './handlers.vscode-mock';
+import type { GitService } from '../../../git/git-service';
 import { useHandlerHarness } from './handlers.helpers';
 import { GitError } from '../../../git/git-error';
 import { setLogSink } from '../../../utils/log';
@@ -233,6 +234,14 @@ describe('local changes before switching the working tree', () => {
     expect(h.git.merge).toHaveBeenCalledWith('refs/remotes/origin/main', { ffOnly: true });
     await send({ type: 'fastForward', payload: { local: 'topic', remote: 'origin/topic', noCheckout: true } });
     expect(h.git.fastForwardRef).toHaveBeenCalledWith('topic', 'refs/remotes/origin/topic');
+  });
+
+  it('fast-forwards a branch of another worktree there, leaving this one alone', async () => {
+    const merge = vi.fn(async () => 'merged');
+    h.ctxMocks.worktreeChanges.placeOf.mockResolvedValueOnce({ path: '/wt', gitService: { merge } as unknown as GitService });
+    await send({ type: 'fastForward', payload: { local: 'topic', remote: 'origin/topic', noCheckout: true } });
+    expect(merge).toHaveBeenCalledWith('refs/remotes/origin/topic', { ffOnly: true });
+    expect([h.git.fastForwardRef, h.git.merge, h.git.checkout]).toEqual([undefined, undefined, undefined]);
   });
 });
 

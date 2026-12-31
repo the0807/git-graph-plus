@@ -36,7 +36,7 @@ export function openHostModal(payload: ShowModalPayload): void {
     case 'removeWorktree': modalStore.openRemoveWorktree(payload.path, payload.branch); break;
     case 'addWorktree': modalStore.openAddWorktree(payload.defaultPath, payload.startPoint); break;
     case 'fetch': openFetchFlow(); break;
-    case 'pull': openPullFlow(); break;
+    case 'pull': openPullFlow(payload.branch); break;
     case 'push': openPushFlow(payload.branch); break;
     case 'manageRemotes': modalStore.openManageRemotes(); break;
     default: {

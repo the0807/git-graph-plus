@@ -149,7 +149,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | ------------------ | -------------------------------------------------------------------------------- |
 | **Stash**          | Save, apply, pop, and drop - with untracked files and keep-index options; create a branch from a stash; restore individual files or folders from it; view it in VS Code's multi-diff editor |
 | **Stash in Graph** | Stash entries appear as badges in the commit graph with dedicated context menu   |
-| **Worktree**       | List, add (new or existing branch, defaulting to `<repo>-worktrees/`), remove, and prune worktrees, create one straight from the commit graph context menu, open them in a new window or reveal in the file explorer, with linked branch cleanup |
+| **Worktree**       | List, add (new or existing branch, defaulting to `<repo>-worktrees/`), remove, and prune worktrees, create one straight from the commit graph context menu, pull the branch of another worktree without opening it (fast-forward only), open them in a new window or reveal in the file explorer, with linked branch cleanup |
 
 ### Pipelines
 

@@ -2,13 +2,12 @@ import { branchStore } from './stores/branches.svelte';
 import { checkoutProgress } from './stores/checkout-progress.svelte';
 import { commitStore } from './stores/commits.svelte';
 import { modalStore } from './stores/modals.svelte';
-import { uiStore } from './stores/ui.svelte';
+import { branchInWorktree } from './branch-in-worktree';
 import { requestDirtyState } from './utils/dirty-check';
 import type { DirtyPayload } from './utils/dirty-payload';
 import { getVsCodeApi, type WebviewMessage } from './vscode-api';
 import type { Ref } from './types';
 import { tagRef } from '../../../src/git/ref-names';
-import { tildePath } from '../../../src/utils/path';
 
 /**
  * Checkout flows started from the graph (row/badge double-click, menus) and
@@ -35,10 +34,7 @@ export function checkoutDetached(hash: string): void {
 /** Say that other worktrees have the local branches `refs`, and offer to open
  *  one. Returns false, and does nothing, if none has. */
 function showWorktreesOf(refs: readonly string[]): boolean {
-  const branches = refs.flatMap(ref => {
-    const wt = branchStore.otherWorktreeOf(ref);
-    return wt ? [{ ref, path: wt.path, displayPath: tildePath(wt.path, uiStore.homeDir), isMain: wt.isMain }] : [];
-  });
+  const branches = refs.flatMap(ref => branchInWorktree(ref) ?? []);
   if (branches.length > 0) modalStore.openWorktreeBlocked(branches);
   return branches.length > 0;
 }
@@ -110,13 +106,12 @@ export function checkoutTag(name: string): void {
 }
 
 /** A remote branch badge double-clicked (or Enter): fast-forward the local
- *  branch tracking it when that is behind and free to move, else check the
- *  remote branch out (its tracking branch, if any). */
+ *  branch tracking it when that is behind (in its worktree, if another has it),
+ *  else check the remote branch out (its tracking branch, if any). */
 function checkoutRemoteBadge(remote: string, name: string): void {
   const full = `${remote}/${name}`;
   const tracking = branchStore.localBranches.find(b => b.upstream === full);
-  const inOtherWorktree = !!tracking && !!branchStore.otherWorktreeOf(tracking.name);
-  if (tracking && (tracking.behind ?? 0) > 0 && !inOtherWorktree) modalStore.openFastForward(tracking.name, full);
+  if (tracking && (tracking.behind ?? 0) > 0) modalStore.openFastForward(tracking.name, full);
   else checkoutRemoteBranch(full, name);
 }
 

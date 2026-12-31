@@ -119,6 +119,14 @@ export class PanelWorktreeChanges {
     };
   }
 
+  /** The other worktree that has `branch` checked out, as git lists it now. */
+  async placeOf(branch: string): Promise<{ path: string; gitService: GitService } | null> {
+    const { state } = this;
+    const others = await this.othersOf(state, await this.host.gitService.worktreeList());
+    const path = others.find(worktree => worktree.branch === branch)?.path;
+    return path === undefined ? null : { path, gitService: this.serviceOf(state, path) };
+  }
+
   /** A setting of git's changed: the next look makes them anew. */
   forgetServices(): void {
     this.state.services.clear();

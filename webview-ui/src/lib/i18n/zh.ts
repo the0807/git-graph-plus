@@ -416,6 +416,7 @@ export const zh: Record<I18nKey, string> = {
   'fastForward.desc': 'Checkout 本地分支并将其 fast-forward 到远程分支。',
   'fastForward.commits': '将引入的 commit',
   'fastForward.descNoCheckout': '不 checkout 本地分支，直接将其 fast-forward 到与远程一致。',
+  'fastForward.descWorktree': '在使用此分支的 worktree 中 fast-forward 该分支及其文件。当前分支保持不变。',
   'fastForward.noCheckout': '不 checkout，直接 fast-forward',
 
   // Fetch modal
@@ -446,6 +447,7 @@ export const zh: Record<I18nKey, string> = {
   // Pull modal
   'pull.title': 'Pull',
   'pull.desc': '从远程仓库 pull 更改。',
+  'pull.descWorktree': '先 fetch，再在使用此分支的 worktree 中 fast-forward。当前分支保持不变。',
   'pull.rebase': '使用 rebase 而不是 merge',
   'pull.stash': 'Stash 并重新应用本地更改',
   'pull.pull': 'Pull',

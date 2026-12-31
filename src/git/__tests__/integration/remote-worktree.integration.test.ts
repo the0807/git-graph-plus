@@ -2,7 +2,8 @@ import { LOCAL_SOURCE } from '../../source-filter';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { GitService } from '../../git-service';
+import { GitError, GitService } from '../../git-service';
+import { cannotFastForward } from '../../git-error-formatter';
 import { TempRepo, commit, createTempRepo, head, runGit } from './helpers';
 
 describe('GitService integration — remote operations (local bare)', () => {
@@ -202,6 +203,55 @@ describe('GitService integration — remote operations (local bare)', () => {
 
       const parents = runGit(workRepo.path, ['log', '-1', '--format=%P']).trim().split(/\s+/);
       expect(parents.length).toBe(2); // the "Merge" choice made a merge commit
+    });
+  });
+
+  describe('a branch checked out in another worktree', () => {
+    let path: string;
+    let there: GitService;
+    beforeEach(async () => {
+      runGit(workRepo.path, ['push', '-q', '-u', 'origin', 'main']);
+      runGit(workRepo.path, ['checkout', '-q', '-b', 'mine']);
+      path = `${workRepo.path}-wt`;
+      await svc.worktreeAdd(path, 'main');
+      there = new GitService(path);
+      // A pull there is not to rebase, or to put changes aside, because of these.
+      runGit(workRepo.path, ['config', 'pull.rebase', 'true']);
+      runGit(workRepo.path, ['config', 'rebase.autoStash', 'true']);
+    });
+    afterEach(() => rmSync(path, { recursive: true, force: true }));
+    const FF = { rebase: false, autostash: false, ffOnly: true };
+    const file = () => readFileSync(join(path, 'a.txt'), 'utf-8');
+
+    it('is fast-forwarded there with its files, by a pull or to a ref fetched before; other changed files stay', async () => {
+      const mine = head(workRepo.path);
+      writeFileSync(join(path, 'notes.txt'), 'wip\n');
+      const second = pushFromOtherClone('second', { 'a.txt': 'b\n' });
+      await there.pull(undefined, undefined, FF);
+      expect([runGit(path, ['rev-parse', 'HEAD']).trim(), file()]).toEqual([second, 'b\n']);
+
+      const third = pushFromOtherClone('third', { 'a.txt': 'c\n' });
+      await svc.fetch('origin');
+      // What a branch that no worktree has gets, git refuses here.
+      await expect(svc.fastForwardRef('main', 'refs/remotes/origin/main')).rejects.toThrow(/refusing to fetch into branch/);
+      await there.merge('refs/remotes/origin/main', { ffOnly: true });
+      expect([runGit(path, ['rev-parse', 'HEAD']).trim(), file()]).toEqual([third, 'c\n']);
+      expect(readFileSync(join(path, 'notes.txt'), 'utf-8')).toBe('wip\n');
+      expect([head(workRepo.path), runGit(workRepo.path, ['branch', '--show-current']).trim()]).toEqual([mine, 'mine']);
+    });
+
+    it('stays as it is when a changed file is in the way, or it has diverged', async () => {
+      const before = runGit(path, ['rev-parse', 'HEAD']);
+      pushFromOtherClone('second', { 'a.txt': 'b\n' });
+      writeFileSync(join(path, 'a.txt'), 'wip\n');
+      await expect(there.pull(undefined, undefined, FF)).rejects.toThrow(/would be overwritten by merge/);
+      expect([runGit(path, ['rev-parse', 'HEAD']), file()]).toEqual([before, 'wip\n']);
+
+      runGit(path, ['commit', '-qam', 'own']);
+      const own = runGit(path, ['rev-parse', 'HEAD']);
+      const failed = await there.pull(undefined, undefined, FF).catch((err: unknown) => err);
+      expect(failed instanceof GitError && cannotFastForward(failed.stderr)).toBe(true);
+      expect([runGit(path, ['rev-parse', 'HEAD']), file(), runGit(path, ['status', '--porcelain'])]).toEqual([own, 'wip\n', '']);
     });
   });
 

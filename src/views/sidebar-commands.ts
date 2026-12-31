@@ -317,6 +317,11 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       const path = wtItem?.worktree?.path;
       if (path) return hostActions().openWorktree(path).catch(showOpError);
     }),
+    // On a worktree, or on the branch one has.
+    vscode.commands.registerCommand('gitGraphPlus.pullWorktree', (item: WorktreeArg & BranchArg) => {
+      const branch = item?.worktree?.branch ?? item?.branch?.name;
+      if (branch !== undefined) showModal({ modal: 'pull', branch });
+    }),
     vscode.commands.registerCommand('gitGraphPlus.openWorktreeInFileExplorer', (wtItem: WorktreeArg) => {
       const path = wtItem?.worktree?.path;
       if (path) return hostActions().revealInFileManager(path).catch(showOpError);

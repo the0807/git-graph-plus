@@ -124,6 +124,16 @@ describe('buildRefMenuItems', () => {
     expect(globalThis.__postedMessages.map(m => m.data)).toEqual([{ type: 'openWorktreeInNewWindow', payload: { path: '/wt/feat' } }]);
   });
 
+  it('pulls the branch of another worktree, where there is a remote', () => {
+    branchStore.worktrees = [{ path: '/wt/feat', branch: 'feat', isMain: false } as WorktreeInfo];
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    branchStore.branches = [{ name: 'feat', current: false, upstream: 'origin/feat', ahead: 0, behind: 0, hash: 'c1' }];
+    const [feat] = buildRefMenuItems(commit, [{ type: 'branch', name: 'feat' }], ctx());
+    expect(menuLabels(feat.children)).toEqual(expect.arrayContaining(['Pull', 'Push']));
+    menuAction(feat.children, 'Pull').action();
+    expect(modalStore.pull).toEqual({ show: true, worktreeBranch: 'feat' });
+  });
+
   it('offers to open the main worktree, not to remove it or its branch', () => {
     branchStore.worktrees = [{ path: '/repo', branch: 'feat', isMain: true } as WorktreeInfo];
     const [{ icon, children }] = labels([{ type: 'branch', name: 'feat' }]);

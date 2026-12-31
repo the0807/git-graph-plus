@@ -149,5 +149,8 @@
   "flowNotInitialized": "이 레포지토리에는 Git Flow가 초기화되어 있지 않습니다.",
   "flowTypeMissing": "이 레포지토리의 워크플로에는 {0} 브랜치가 없습니다.",
   "flowTypeStays": "{0} 브랜치는 계속 남겨 두는 브랜치라 완료할 수 없습니다.",
-  "flowBranchMissing": "Git Flow는 성공했다고 했지만 '{0}' 브랜치가 생성되지 않았습니다."
+  "flowBranchMissing": "Git Flow는 성공했다고 했지만 '{0}' 브랜치가 생성되지 않았습니다.",
+  "pulledInWorktree": "'{0}'을(를) worktree에서 pull했습니다",
+  "worktreeDiverged": "'{0}'에 upstream에 없는 commit이 있어 fast-forward할 수 없습니다. Worktree를 열어 merge 또는 rebase하세요.",
+  "worktreeGone": "'{0}'을(를) checkout한 다른 worktree가 더 이상 없습니다."
 }

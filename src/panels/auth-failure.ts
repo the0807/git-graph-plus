@@ -15,13 +15,13 @@ import { copyCommand } from '../host/offer-command';
  * fetch or pull, the branch's upstream remote, else the main remote.
  */
 export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remotes'>, message: WebviewMessage): Promise<string> {
-  const payload = 'payload' in message ? message.payload as { remote?: unknown; branch?: unknown } | undefined : undefined;
+  const payload = 'payload' in message ? message.payload as { remote?: unknown; branch?: unknown; worktreeBranch?: unknown } | undefined : undefined;
   if (typeof payload?.remote === 'string' && payload.remote) return payload.remote;
   try {
     const [branches, remotes] = await Promise.all([git.branches(), git.remotes()]);
-    // A push can name another branch than the current one.
-    const pushed = message.type === 'push' ? payload?.branch : undefined;
-    const branch = branches.find(b => !b.remote && (pushed ? b.name === pushed : b.current));
+    // A push can name another branch than the current one, and a pull that of a worktree.
+    const named = message.type === 'push' ? payload?.branch : message.type === 'pull' ? payload?.worktreeBranch : undefined;
+    const branch = branches.find(b => !b.remote && (named ? b.name === named : b.current));
     if (message.type === 'push' && branch?.pushRemote) return branch.pushRemote;
     const names = remotes.map(r => r.name);
     return trackedOnRemote(branch, names)?.remote || (mainRemote(names) ?? 'origin');
