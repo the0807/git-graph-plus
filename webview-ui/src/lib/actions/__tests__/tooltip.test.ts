@@ -134,6 +134,13 @@ describe('tooltip action', () => {
     expect(getTooltipEl()!.textContent).toBe('second');
   });
 
+  it('update() doesn\'t measure for a tooltip that isn\'t shown', () => {
+    const action = tooltip(makeNode(), 'first');
+    const text = vi.fn(() => 'second');
+    action.update(text);
+    expect(text).not.toHaveBeenCalled();
+  });
+
   it('update(undefined) makes future hovers no-op', () => {
     const node = makeNode();
     const action = tooltip(node, 'first');

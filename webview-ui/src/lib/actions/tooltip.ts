@@ -172,6 +172,8 @@ export function tooltip(node: HTMLElement, text: TooltipText) {
   return {
     update(next: TooltipText) {
       text = next;
+      // Not shown nor about to be: what is cut is measured, which is slow.
+      if (!el && !timer) return;
       const t = current();
       // An emptied text hides the tooltip rather than leave an empty box.
       if (!t) hide();

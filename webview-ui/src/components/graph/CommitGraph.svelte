@@ -16,6 +16,7 @@
   import { graphColorsStore } from '../../lib/stores/graph-colors.svelte';
   import { graphViewStore } from '../../lib/stores/graph-view';
   import { modalStore } from '../../lib/stores/modals.svelte';
+  import { createShownRows } from '../../lib/utils/shown-rows';
   import { rowFlashStore } from '../../lib/stores/row-effects.svelte';
   import { scaled } from '../../lib/ui-scale.svelte';
   import { signatureStore } from '../../lib/stores/signatures.svelte';
@@ -250,12 +251,8 @@
   let contentWidth = $derived(columns.contentWidth);
 
   const range = $derived(scroll.range);
-  let visibleCommits = $derived(
-    displayCommits.slice(range.start, range.end).map((commit, i) => ({
-      commit,
-      index: range.start + i,
-    }))
-  );
+  const shownRows = createShownRows<Commit>();
+  const visibleCommits = $derived(shownRows(displayCommits, range));
 
   // In a view narrower than the columns the rows stick out of it, and what stays at
   // the top has to cover them there too. The rest is the padding of the message's column.
