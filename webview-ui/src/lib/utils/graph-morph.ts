@@ -1,4 +1,5 @@
 import { isUncommittedRow } from '../../../../src/git/uncommitted';
+import { dotTurns } from '../dot-turns';
 import { rowHeight } from '../graph-viewport';
 import { motionOff } from '../motion.svelte';
 import { clipPath, overtaken, pathWith, rowMorph } from '../row-morph';
@@ -26,7 +27,15 @@ function dropNames(copy: Element): void {
  *  where the message starts. */
 interface MessagePart { el: HTMLElement; left: number }
 
-const PART_KINDS = ['commit-subject', 'fold-count', 'local-dot', 'remote-dot'];
+/** Of a commit that isn't pushed, or not pulled. */
+const DOTS = ['local-dot', 'remote-dot'];
+const PART_KINDS = ['commit-subject', 'fold-count', ...DOTS];
+
+/** How long a row takes whose dot goes in turn (dot-turns.ts). */
+const TURN_MS = 120;
+
+/** What is dimmed in the row of a commit that is on another branch. */
+const DIMMED = '.commit-subject, .commit-body, .col-author, .col-hash, .col-date, .pipeline-status';
 
 /** The parts of a row's message by what they stand for, so that those of two
  *  graphs can be matched. `el` is taken from `copy`, which has no layout. */
@@ -77,8 +86,9 @@ export class GraphMorph {
   }
 
   /** Start moving; call once the new graph is on the page and scrolled. `place`
-   *  is where it was scrolled to before any jump that came with it. */
-  start(before: readonly string[], after: readonly string[], place: number): void {
+   *  is where it was scrolled to before any jump that came with it. On the
+   *  `sameBranch`, dots that go do so in turn: it was pushed or pulled. */
+  start(before: readonly string[], after: readonly string[], place: number, sameBranch: boolean): void {
     const { old, content } = this;
     const { container } = this.scroll;
     this.old = null;
@@ -107,16 +117,34 @@ export class GraphMorph {
     const newParts = new Map(newRows.map(row => [row.dataset.hash, messageParts(row)]));
     const first = after.indexOf(newRows[0]?.dataset.hash ?? '');
     const metas = metaOf(content);
+    const hasDot = (parts: Map<string, MessagePart> | undefined) => DOTS.some(dot => parts?.has(dot));
+    const turns = sameBranch ? dotTurns(newRows.map((row, i) => {
+      const hash = row.dataset.hash ?? '';
+      const y = contentTop + (first + i) * rowHeight() - container.scrollTop;
+      return {
+        hash,
+        dotGoes: morph.keeps(hash) && hasDot(oldParts.get(hash)) && !hasDot(newParts.get(hash)),
+        inView: y + rowHeight() > 0 && y < container.clientHeight,
+      };
+    })) : new Map<string, number>();
     newRows.forEach((row, i) => {
       const y = (first + i) * rowHeight();
       const hash = row.dataset.hash ?? '';
-      for (const el of [row, metas[i]]) if (el) this.move(el, startOf(y) - y, 0, morph.keeps(hash) ? undefined : 'in');
+      const turn = turns.get(hash);
+      for (const el of [row, metas[i]]) if (el) this.move(el, startOf(y) - y, 0, morph.keeps(hash) ? undefined : 'in', turn);
       const from = oldRows.get(hash);
       const [was, is] = [from && messageOf(from), messageOf(row)];
       if (was && is && was.style.paddingLeft !== is.style.paddingLeft) {
         this.animate(is, [{ paddingLeft: was.style.paddingLeft }, { paddingLeft: is.style.paddingLeft }]);
       }
-      if (from && morph.keeps(hash)) this.moveParts(oldParts.get(hash), newParts.get(hash));
+      if (from && morph.keeps(hash)) {
+        this.moveParts(oldParts.get(hash), newParts.get(hash), turn);
+        if (turn !== undefined && from.classList.contains('other-branch') && !row.classList.contains('other-branch')) {
+          for (const half of [row, metas[i]]) {
+            for (const el of half?.querySelectorAll(DIMMED) ?? []) this.animate(el, [{ opacity: 'var(--other-branch-opacity)' }, {}], turn);
+          }
+        }
+      }
     });
     const span = [first * rowHeight(), (first + newRows.length) * rowHeight()] as const;
     const lines = linesOf(content);
@@ -149,11 +177,16 @@ export class GraphMorph {
       const now = this.showLines(content, lines, oldLines, container.scrollLeft - old.left);
       this.moveLines(now, span, startOf, y => y);
       this.moveLines(oldLines, [firstOld * rowHeight(), (firstOld + oldRows.size) * rowHeight()], y => y + shift, morph.toNew);
-      this.animate(now, [{ opacity: 0 }, { opacity: 1 }]);
-      this.animate(oldLines, [{ opacity: Number(old.opacity) }, { opacity: 0 }]);
+      // HEAD's dot comes with its badge, unless rows come or go: the lines move with those.
+      const sameRows = [...newParts.keys(), ...oldRows.keys()].every(hash => morph.keeps(hash ?? ''));
+      const head = newRows.find(row => row.querySelector('.badge-head')) ?? newRows[0];
+      const turn = sameRows ? turns.get(head?.dataset.hash ?? '') : undefined;
+      this.animate(now, [{ opacity: 0 }, { opacity: 1 }], turn);
+      this.animate(oldLines, [{ opacity: Number(old.opacity) }, { opacity: 0 }], turn);
     }
-    // They all take the same time.
-    if (this.animations.length > 0) this.animations[0].onfinish = () => this.end();
+    // Those in turn end later than the others.
+    const endOf = (animation: Animation) => Number(animation.effect?.getComputedTiming().endTime ?? 0);
+    if (this.animations.length > 0) this.animations.reduce((last, a) => (endOf(a) > endOf(last) ? a : last)).onfinish = () => this.end();
     else this.end();
     // Rows on their way up from below the end must not make the graph longer.
     content.style.overflow = 'clip';
@@ -215,27 +248,29 @@ export class GraphMorph {
     return now;
   }
 
-  private animate(el: Element, frames: Keyframe[]): Animation {
-    const animation = el.animate(frames, { ...MORPH_TIMING, fill: 'forwards' });
+  /** `turn`: when it starts, for what changes in turn with the dots. */
+  private animate(el: Element, frames: Keyframe[], turn?: number): Animation {
+    const animation = el.animate(frames, turn === undefined ? { ...MORPH_TIMING, fill: 'forwards' } : { ...MORPH_TIMING, duration: TURN_MS, delay: turn, fill: 'both' });
     this.animations.push(animation);
     return animation;
   }
 
   /** Show an element only once there is room for it, or hide it before that is gone. */
-  private fade(el: Element, way: 'in' | 'out'): void {
-    this.animate(el, way === 'in'
+  private fade(el: Element, way: 'in' | 'out', turn?: number): void {
+    if (turn !== undefined) this.animate(el, way === 'in' ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }], turn);
+    else this.animate(el, way === 'in'
       ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, {}]
       : [{}, { opacity: 0, offset: 0.5 }, { opacity: 0 }]);
   }
 
   /** Move an element between two offsets. */
-  private move(el: Element, from: number, to: number, fade?: 'in' | 'out'): void {
+  private move(el: Element, from: number, to: number, fade?: 'in' | 'out', turn?: number): void {
     if (from !== 0 || to !== 0) this.animate(el, [{ translate: `0 ${from}px` }, { translate: `0 ${to}px` }]);
-    if (fade) this.fade(el, fade);
+    if (fade) this.fade(el, fade, turn);
   }
 
   /** Within a row that stays: badges come and go, and the rest makes room. */
-  private moveParts(before: Map<string, MessagePart> | undefined, after: Map<string, MessagePart> | undefined): void {
+  private moveParts(before: Map<string, MessagePart> | undefined, after: Map<string, MessagePart> | undefined, turn?: number): void {
     if (!before || !after) return;
     const lefts = (parts: Map<string, MessagePart>) => new Map([...parts].map(([key, { left }]) => [key, left]));
     // A badge goes over those it passes, and they step back meanwhile, or the
@@ -246,16 +281,21 @@ export class GraphMorph {
     }
     for (const [key, { el, left }] of after) {
       const from = before.get(key);
-      if (!from) this.fade(el, 'in');
-      else if (from.left !== left) {
-        this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }]);
+      if (!from) this.fade(el, 'in', turn);
+      else if (turn !== undefined && el.classList.contains('ref-badge') && from.el.innerHTML !== el.innerHTML) {
+        // The same name, now with the check mark or the cloud.
+        from.el.style.visibility = 'visible';
+        this.fade(from.el, 'out', turn);
+        this.fade(el, 'in', turn);
+      } else if (from.left !== left) {
+        this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }], turn);
         if (passed.size > 0 && !passed.has(key)) this.animate(el, [{ zIndex: 1 }, { zIndex: 1 }]);
       }
     }
     for (const [key, { el }] of before) {
       if (after.has(key)) continue;
       el.style.visibility = 'visible';
-      this.fade(el, 'out');
+      this.fade(el, 'out', turn);
     }
   }
 

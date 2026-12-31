@@ -4,6 +4,7 @@
   import { isUncommittedRow, UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { GRAPH_COLUMN_WIDTH } from '../../../../src/utils/ui-prefs';
   import { branchDropMenu, commitContextMenu } from '../../lib/commit-context-menu';
+  import { headBranch } from '../../lib/dot-turns';
   import { GraphClicks } from '../../lib/graph-clicks';
   import { mergeFoldState, type Fold } from '../../lib/graph-fold';
   import { buildUncommittedMenu, buildWorktreeRowMenu } from '../../lib/graph-menus';
@@ -152,7 +153,7 @@
     const place = scroll.container?.scrollTop ?? 0;
     rowsBefore = rows;
     // Once the rows of the new scroll position are drawn, still before a paint.
-    if (morphing) afterTick(() => morph.start(before.map(c => c.hash), rows.map(c => c.hash), place));
+    if (morphing) afterTick(() => morph.start(before.map(c => c.hash), rows.map(c => c.hash), place, headBranch(before) === headBranch(rows)));
   });
   // Before the jumps: one asked for while the graph was away starts from there.
   // Sized first, so that the size arriving later doesn't scroll it elsewhere.

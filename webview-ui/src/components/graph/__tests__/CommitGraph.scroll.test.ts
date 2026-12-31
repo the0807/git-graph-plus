@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { applyLog } from '../../../lib/apply-log';
+import { branchStore } from '../../../lib/stores/branches.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { rowFlashStore } from '../../../lib/stores/row-effects.svelte';
 import { uiStore } from '../../../lib/stores/ui.svelte';
@@ -398,6 +399,36 @@ describe('CommitGraph while its rows change', () => {
     const [frames] = animate.mock.calls.find((_, i) => animate.mock.contexts[i] === path)!;
     const startsAt = (frames as Keyframe[]).map(({ d }) => Number(/M \S+ (\S+)/.exec(String(d))![1]));
     expect(startsAt).toEqual([y - 30, y - 30]);
+  });
+
+  it.each([
+    // The branch goes up over them: from the lowest to its new badge.
+    ['one after another for a pull', 'main', { h2: 0, h1: 110, h0: 220 }],
+    ['all at once for a checkout of another branch', 'other', { h2: undefined, h1: undefined, h0: undefined }],
+  ])('takes the dots of the commits not pulled away %s', async (_name, next, starts) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    const show = (current: string, at: string, behind: number) => {
+      const chain = ['h0', 'h1', 'h2', 'h3', 'h4'].map((h, i, all) => makeCommit(h, h, all.slice(i + 1, i + 2)));
+      chain[0].refs = [{ type: 'remote-branch', name: 'main', remote: 'origin' }];
+      const head = chain.find(c => c.hash === at)!;
+      head.refs = [...head.refs, { type: 'head', name: current }];
+      branchStore.branches = [{ name: current, current: true, upstream: behind > 0 ? 'origin/main' : undefined, ahead: 0, behind, hash: at }];
+      applyLog(makeGraphData(chain));
+    };
+    show('main', 'h3', 3);
+    const { container } = renderCommitGraph();
+    await tick();
+    expect(container.querySelectorAll('.remote-dot')).toHaveLength(3);
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    show(next, next === 'main' ? 'h0' : 'h4', 0);
+    await tick();
+    await tick();
+    const going = [...container.querySelectorAll('.graph-ghost .remote-dot')];
+    const delays = going.map(dot => {
+      const [, timing] = animate.mock.calls[animate.mock.contexts.indexOf(dot)];
+      return [dot.closest('.commit-row')!.querySelector('.commit-subject')!.textContent, (timing as KeyframeAnimationOptions).delay];
+    });
+    expect(Object.fromEntries(delays)).toEqual(starts);
   });
 
   it('fades in another repository, with nothing moving from the one before', async () => {
