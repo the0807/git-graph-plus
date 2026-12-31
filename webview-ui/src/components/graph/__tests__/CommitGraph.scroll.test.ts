@@ -403,7 +403,7 @@ describe('CommitGraph while its rows change', () => {
 
   it.each([
     // The branch goes up over them: from the lowest to its new badge.
-    ['one after another for a pull', 'main', { h2: 0, h1: 110, h0: 220 }],
+    ['one after another for a pull', 'main', { h2: 73, h1: 147, h0: 220 }],
     ['all at once for a checkout of another branch', 'other', { h2: undefined, h1: undefined, h0: undefined }],
   ])('takes the dots of the commits not pulled away %s', async (_name, next, starts) => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
@@ -429,6 +429,41 @@ describe('CommitGraph while its rows change', () => {
       return [dot.closest('.commit-row')!.querySelector('.commit-subject')!.textContent, (timing as KeyframeAnimationOptions).delay];
     });
     expect(Object.fromEntries(delays)).toEqual(starts);
+  });
+
+  it("fills the branch's badge in the place of the remote's as the last dot goes", async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    const show = (at: string, behind: number) => {
+      const chain = ['h0', 'h1', 'h2', 'h3'].map((h, i, all) => makeCommit(h, h, all.slice(i + 1, i + 2)));
+      chain[0].refs = [{ type: 'remote-branch', name: 'main', remote: 'origin' }];
+      const head = chain.find(c => c.hash === at)!;
+      head.refs = [...head.refs, { type: 'head', name: 'main' }];
+      branchStore.branches = [{ name: 'main', current: true, upstream: 'origin/main', ahead: 0, behind, hash: at }];
+      applyLog(makeGraphData(chain));
+    };
+    show('h2', 2);
+    const { container } = renderCommitGraph();
+    await tick();
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    show('h0', 0);
+    await tick();
+    await tick();
+    const badge = container.querySelector<HTMLElement>('.visible-rows .badge-head')!;
+    expect([badge.querySelector('.ref-name')!.textContent, badge.classList.contains('motion-fill'), badge.style.animationDelay]).toEqual(['origin/main', true, '220ms']);
+    // Neither fades over the other.
+    const old = [...container.querySelectorAll('.graph-ghost .ref-badge')].find(el => el.textContent.trim() === 'origin/main')!;
+    const framesOf = (el: Element) => animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === el).map(([frames]) => frames);
+    for (const el of [old, badge]) {
+      expect(framesOf(el)).toContainEqual([{ opacity: 0 }, { opacity: 0 }]);
+      expect(framesOf(el)).not.toContainEqual([{}, { opacity: 0 }]);
+      expect(framesOf(el)).not.toContainEqual([{ opacity: 0 }, {}]);
+    }
+    // The next change ends it.
+    show('h0', 0);
+    applyLog(rows('h9', 'h0'));
+    await tick();
+    expect(container.querySelector('.motion-fill')).toBeNull();
+    expect(container.textContent).not.toContain('origin/main');
   });
 
   it('fades in another repository, with nothing moving from the one before', async () => {

@@ -1,13 +1,16 @@
 import { isUncommittedRow } from '../../../../src/git/uncommitted';
+import { takeOver } from '../badge-takeover';
 import { dotTurns } from '../dot-turns';
 import { rowHeight } from '../graph-viewport';
 import { motionOff } from '../motion.svelte';
 import { clipPath, overtaken, pathWith, rowMorph } from '../row-morph';
 import type { GraphScroll } from './graph-scroll.svelte';
 
+const MORPH_MS = 200;
+
 /** Also of what moves in a list (list-motion.svelte.ts). The duration is
  *  --motion-morph in styles/motion.css too, for the badges. */
-export const MORPH_TIMING: KeyframeAnimationOptions = { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+export const MORPH_TIMING: KeyframeAnimationOptions = { duration: MORPH_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
 
 const rowsOf = (content: Element) => [...content.querySelectorAll<HTMLElement>('.visible-rows > .commit-row')];
 const pinnedOf = (content: Element) => content.querySelector<HTMLElement>('.pinned-row');
@@ -64,6 +67,8 @@ export class GraphMorph {
   private ghost: HTMLElement | null = null;
   private both: HTMLElement | null = null;
   private animations: Animation[] = [];
+  /** What to put back at the end. */
+  private undos: (() => void)[] = [];
 
   constructor(private readonly scroll: Pick<GraphScroll, 'container'>) {}
 
@@ -195,6 +200,8 @@ export class GraphMorph {
   end(): void {
     for (const animation of this.animations) animation.cancel();
     this.animations = [];
+    for (const undo of this.undos) undo();
+    this.undos = [];
     this.ghost?.remove();
     this.ghost = null;
     this.both?.remove();
@@ -249,8 +256,8 @@ export class GraphMorph {
   }
 
   /** `turn`: when it starts, for what changes in turn with the dots. */
-  private animate(el: Element, frames: Keyframe[], turn?: number): Animation {
-    const animation = el.animate(frames, turn === undefined ? { ...MORPH_TIMING, fill: 'forwards' } : { ...MORPH_TIMING, duration: TURN_MS, delay: turn, fill: 'both' });
+  private animate(el: Element, frames: Keyframe[], turn?: number, duration = TURN_MS): Animation {
+    const animation = el.animate(frames, turn === undefined ? { ...MORPH_TIMING, fill: 'forwards' } : { ...MORPH_TIMING, duration, delay: turn, fill: 'both' });
     this.animations.push(animation);
     return animation;
   }
@@ -272,6 +279,7 @@ export class GraphMorph {
   /** Within a row that stays: badges come and go, and the rest makes room. */
   private moveParts(before: Map<string, MessagePart> | undefined, after: Map<string, MessagePart> | undefined, turn?: number): void {
     if (!before || !after) return;
+    const taken = turn === undefined ? undefined : this.takeOver(before, after, turn);
     const lefts = (parts: Map<string, MessagePart>) => new Map([...parts].map(([key, { left }]) => [key, left]));
     // A badge goes over those it passes, and they step back meanwhile, or the
     // names would run into each other.
@@ -281,6 +289,7 @@ export class GraphMorph {
     }
     for (const [key, { el, left }] of after) {
       const from = before.get(key);
+      if (key === taken?.now) continue;
       if (!from) this.fade(el, 'in', turn);
       else if (turn !== undefined && el.classList.contains('ref-badge') && from.el.innerHTML !== el.innerHTML) {
         // The same name, now with the check mark or the cloud.
@@ -288,15 +297,39 @@ export class GraphMorph {
         this.fade(from.el, 'out', turn);
         this.fade(el, 'in', turn);
       } else if (from.left !== left) {
-        this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }], turn);
+        this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }], turn, taken && MORPH_MS);
         if (passed.size > 0 && !passed.has(key)) this.animate(el, [{ zIndex: 1 }, { zIndex: 1 }]);
       }
     }
     for (const [key, { el }] of before) {
-      if (after.has(key)) continue;
+      if (after.has(key) || key === taken?.old) continue;
       el.style.visibility = 'visible';
       this.fade(el, 'out', turn);
     }
+  }
+
+  /** The current branch's badge comes in the place of the remote's, as after a
+   *  pull: it starts as that looks, and fills as on a checkout. Returns their keys. */
+  private takeOver(before: Map<string, MessagePart>, after: Map<string, MessagePart>, turn: number): { old: string; now: string } | undefined {
+    const now = [...after.keys()].find(key => !before.has(key) && after.get(key)!.el.classList.contains('badge-head'));
+    const old = now && [...before.keys()].find(key => key.endsWith(`/${now}`) && !after.has(key) && before.get(key)!.el.classList.contains('ref-badge'));
+    if (!now || !old) return undefined;
+    const [from, to] = [before.get(old)!, after.get(now)!];
+    const rest = [...after.values()].map(part => ({ part, left: part.el.offsetLeft }));
+    this.undos.push(takeOver({
+      badge: to.el, old: from.el, prefix: old.slice(0, -now.length), delay: turn, duration: MORPH_MS,
+      animate: (el, frames) => this.animate(el, frames, turn, MORPH_MS),
+    }));
+    // Where they start from, now that it has the old one's width.
+    for (const { part, left } of rest) part.left += part.el.offsetLeft - left;
+    if (from.left !== to.left) this.animate(to.el, [{ translate: `${from.left - to.left}px` }, { translate: '0px' }], turn, MORPH_MS);
+    // One goes at the moment the other comes: they look the same then.
+    from.el.style.visibility = 'visible';
+    this.animations.push(
+      from.el.animate([{ opacity: 0 }, { opacity: 0 }], { delay: turn, duration: 1, fill: 'forwards' }),
+      to.el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: turn }),
+    );
+    return { old, now };
   }
 
   private moveLines(svg: SVGSVGElement, [top, bottom]: readonly [number, number], from: (y: number) => number, to: (y: number) => number): void {
