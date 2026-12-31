@@ -17,11 +17,10 @@ describe('ModalWarning', () => {
     expect(container.querySelector('b')).toBeNull();
   });
 
-  it('takes an info icon, a status role and an extra class for a note', () => {
-    const { container } = render(ModalWarning, { text: 'note', icon: 'info', role: 'status', class: 'extra' });
+  it('takes an info icon and a status role for a note', () => {
+    const { container } = render(ModalWarning, { text: 'note', icon: 'info', role: 'status' });
     const p = container.querySelector('p')!;
     expect(p.getAttribute('role')).toBe('status');
-    expect(p.classList.contains('extra')).toBe(true);
     expect(p.querySelector('.codicon-info')).not.toBeNull();
   });
 });

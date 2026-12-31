@@ -18,6 +18,5 @@ export function autoresize(node: HTMLTextAreaElement) {
   node.addEventListener('input', resize);
   return {
     destroy() { node.removeEventListener('input', resize); },
-    update() { afterTick(resize); },
   };
 }

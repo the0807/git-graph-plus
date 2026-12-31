@@ -74,7 +74,6 @@ class UiStore {
   treeIndentGuides = $state<TreeIndentGuides>('onHover');
   bottomPanelRatio = $state(BOTTOM_PANEL_DEFAULT_RATIO);
   showBottomPanel = $state(true);
-  sidebarWidth = $state(220);
   errorMessage = $state<string | null>(null);
   repos = $state<RepoInfo[]>([]);
   activeRepo = $state('');

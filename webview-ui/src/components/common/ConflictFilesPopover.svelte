@@ -59,18 +59,13 @@
   }
 
   // A button's keys: Enter and Space toggle the list (focus already opened
-  // it, so this is how a keyboard user closes and reopens it); Esc closes it
-  // without also closing the modal around it.
+  // it, so this is how a keyboard user closes and reopens it).
   function handleKeydown(e: KeyboardEvent) {
     if (files.length === 0) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (open) close();
       else show();
-    } else if (e.key === 'Escape' && open) {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
     }
   }
 
