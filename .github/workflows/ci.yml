@@ -61,14 +61,9 @@ jobs:
       - name: Type check (Orca plugin)
         run: npm run typecheck:orca
 
-      - name: Build extension
-        run: npm run build:extension
-
-      - name: Build webview
-        run: npm run build:webview
-
-      # Catch .vscodeignore / manifest problems on every change instead of only
-      # when a release tag is pushed.
+      # Builds the extension and the webview first (vscode:prepublish). Catches
+      # .vscodeignore / manifest problems on every change instead of only when a
+      # release tag is pushed.
       - name: Package extension
         run: npx @vscode/vsce package
 
@@ -86,7 +81,7 @@ jobs:
   # On every platform the extension runs on: paths, line endings and git itself
   # differ there. Coverage is measured once, on Ubuntu.
   test:
-    name: test (${{ matrix.os }}${{ matrix.shard != '1/1' && format(', {0}', matrix.shard) || '' }})
+    name: test (${{ matrix.os }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -95,13 +90,18 @@ jobs:
         # GitHub can leave a macOS job waiting for a runner. The repository
         # variable SKIP_MACOS_CI, set to `true`, leaves macOS out until it is deleted.
         os: ${{ fromJSON(vars.SKIP_MACOS_CI == 'true' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
-        shard: ['1/1']
-        # Windows starts processes slowly, which the git tests do a lot: three
-        # jobs share its tests, or everything else would wait for it.
+        part: ['']
         include:
-          - { os: windows-latest, shard: '1/3' }
-          - { os: windows-latest, shard: '2/3' }
-          - { os: windows-latest, shard: '3/3' }
+          # Coverage doubles the webview tests' time, which made Ubuntu the
+          # slowest: they get a job of their own. The first line adds to the
+          # Ubuntu job from the lists above.
+          - { os: ubuntu-latest, part: '', args: '--project=!webview' }
+          - { os: ubuntu-latest, part: webview, args: '--project=webview' }
+          # Windows starts processes slowly, which the git tests do a lot: three
+          # jobs share its tests, or everything else would wait for it.
+          - { os: windows-latest, part: '1/3', args: '--shard=1/3' }
+          - { os: windows-latest, part: '2/3', args: '--shard=2/3' }
+          - { os: windows-latest, part: '3/3', args: '--shard=3/3' }
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,15 +143,16 @@ jobs:
         run: npm ci
         working-directory: webview-ui
 
+      # Not for a release's run: develop already reported that commit. Codecov
+      # puts the reports of the two Ubuntu jobs together.
       - name: Run tests with coverage
-        if: matrix.os == 'ubuntu-latest'
-        run: npx vitest run --coverage
+        if: matrix.os == 'ubuntu-latest' && github.ref_type != 'tag'
+        run: npx vitest run ${{ matrix.args }} --coverage
 
       - name: Run tests
-        if: matrix.os != 'ubuntu-latest'
-        run: npx vitest run --shard=${{ matrix.shard }}
+        if: matrix.os != 'ubuntu-latest' || github.ref_type == 'tag'
+        run: npx vitest run ${{ matrix.args }}
 
-      # Not for a release's run: develop already reported that commit.
       - name: Upload coverage to Codecov
         if: matrix.os == 'ubuntu-latest' && github.ref_type != 'tag'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

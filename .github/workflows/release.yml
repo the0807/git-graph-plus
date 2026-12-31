@@ -90,9 +90,7 @@ jobs:
       - name: Install webview dependencies
         run: cd webview-ui && npm ci
 
-      - name: Build
-        run: npm run build
-
+      # Builds it first (vscode:prepublish).
       - name: Package extension
         run: npx @vscode/vsce package
 
