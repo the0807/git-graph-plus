@@ -50,9 +50,15 @@ describe('deleteRemoteBranchTarget', () => {
   const local = (name: string, upstream?: string) => ({ name, upstream });
   const remote = (full: string, r: string) => ({ name: full, remote: r });
 
-  it('takes the upstream while it exists, on its own remote and name', () => {
-    expect(deleteRemoteBranchTarget('feat', [local('feat', 'my/fork/old'), remote('my/fork/old', 'my/fork')], ['origin', 'my/fork']))
-      .toEqual({ remote: 'my/fork', branch: 'old' });
+  it('takes the one on the remote of the upstream', () => {
+    expect(deleteRemoteBranchTarget('feat', [local('feat', 'my/fork/feat'), remote('origin/feat', 'origin'), remote('my/fork/feat', 'my/fork')], ['origin', 'my/fork']))
+      .toEqual({ remote: 'my/fork', branch: 'feat' });
+  });
+
+  it('leaves alone an upstream of another name, which other branches may track', () => {
+    const branches = [local('feat', 'origin/develop'), remote('origin/develop', 'origin')];
+    expect(deleteRemoteBranchTarget('feat', branches, ['origin'])).toBeNull();
+    expect(deleteRemoteBranchTarget('feat', [...branches, remote('origin/feat', 'origin')], ['origin'])).toEqual({ remote: 'origin', branch: 'feat' });
   });
 
   it('falls back to a same-named branch on the remote that has it, origin first', () => {

@@ -293,7 +293,7 @@ describe('GitService integration — remote operations (local bare)', () => {
       runGit(workRepo.path, ['branch', '-m', 'old', 'new']);
       await svc.pushBranch('new');
       expect(onRemote('refs/heads/new')).toBe(head(workRepo.path));
-      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', 'new@{upstream}']).trim()).toBe('origin/new');
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', 'new@{upstream}']).trim()).toBe('origin/old');
     });
   });
 
@@ -316,7 +316,7 @@ describe('GitService integration — remote operations (local bare)', () => {
       commit(workRepo.path, 'after rename', { 'r.txt': 'r\n' });
     }
 
-    it('publishes under the new name and retargets the upstream', async () => {
+    it('publishes under the new name, and again later, leaving the upstream as it is', async () => {
       publishAndRename('origin', 'feature', 'feature-renamed');
       // Sanity: the bare push the modal used to send is refused by git.
       expect(() => runGit(workRepo.path, ['push'])).toThrow();
@@ -324,8 +324,7 @@ describe('GitService integration — remote operations (local bare)', () => {
       await svc.pushCurrentBranch();
 
       expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/feature-renamed']).trim()).toBe(head(workRepo.path));
-      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', '@{upstream}']).trim()).toBe('origin/feature-renamed');
-      // Later bare pushes work again.
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', '@{upstream}']).trim()).toBe('origin/feature');
       commit(workRepo.path, 'next', { 'n.txt': 'n\n' });
       await svc.pushCurrentBranch();
       expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/feature-renamed']).trim()).toBe(head(workRepo.path));
@@ -338,7 +337,7 @@ describe('GitService integration — remote operations (local bare)', () => {
       await svc.pushCurrentBranch();
 
       expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/renamed']).trim()).toBe(head(workRepo.path));
-      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', '@{upstream}']).trim()).toBe('team/fork/renamed');
+      expect(runGit(workRepo.path, ['rev-parse', '--abbrev-ref', '@{upstream}']).trim()).toBe('team/fork/feature');
     });
 
     it('keeps pushing to the old upstream when push.default=upstream', async () => {
@@ -350,6 +349,28 @@ describe('GitService integration — remote operations (local bare)', () => {
       expect(runGit(bareRepo.path, ['rev-parse', 'refs/heads/feature']).trim()).toBe(head(workRepo.path));
       expect(() => runGit(bareRepo.path, ['rev-parse', '--verify', 'refs/heads/renamed'])).toThrow();
     });
+  });
+
+  it('says where a push goes when the upstream has another name, and sends it there from any branch', async () => {
+    await svc.push('origin', 'main', { setUpstream: true });
+    const shared = head(workRepo.path);
+    runGit(workRepo.path, ['checkout', '-q', '-b', 'topic', '--track', 'origin/main']);
+    const tip = commit(workRepo.path, 'work', { 'w.txt': 'w\n' });
+    runGit(workRepo.path, ['checkout', '-q', 'main']);
+    const targetWith = async (pushDefault: string) => {
+      runGit(workRepo.path, ['config', 'push.default', pushDefault]);
+      svc = new GitService(workRepo.path);
+      return (await svc.branches()).find(b => b.name === 'topic')?.pushTarget;
+    };
+    const onRemote = (name: string) => runGit(bareRepo.path, ['rev-parse', `refs/heads/${name}`]).trim();
+
+    expect(await targetWith('simple')).toBeUndefined();
+    expect(await targetWith('current')).toBe('origin/topic');
+    await svc.pushBranch('topic');
+    expect([onRemote('topic'), onRemote('main')]).toEqual([tip, shared]);
+    expect(await targetWith('upstream')).toBe('origin/main');
+    await svc.pushBranch('topic');
+    expect(onRemote('main')).toBe(tip);
   });
 
   // `git checkout -b feat --track feature/x`: the upstream is no remote branch.

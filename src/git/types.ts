@@ -278,6 +278,10 @@ export interface BranchInfo {
    *  `remote.pushDefault`, else its upstream's. Unset when none is configured
    *  or it is a bare URL. */
   pushRemote?: string;
+  /** Only for an upstream of another name: the remote branch a plain `git push`
+   *  goes to by `push.default`. Unset when git refuses that push, as it does
+   *  by default. */
+  pushTarget?: string;
   ahead: number;
   behind: number;
   hash: string;

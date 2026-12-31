@@ -407,6 +407,10 @@ export const zh: Record<I18nKey, string> = {
   'checkoutCommit.commit': '将 checkout 的 commit',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': '分支',
+  'checkoutCommit.tracking': '请选择一个跟踪 {remote} 的本地分支。',
+  'checkoutCommit.behind': '落后远程分支 {count} 个 commit',
+  'checkoutCommit.fastForward': 'Checkout 并 fast-forward',
+  'checkoutCommit.only': '仅 checkout',
   'checkoutCommit.checkoutRemote': 'Checkout {name}',
   'checkoutCommit.detachedWarning': '您将处于 Detached HEAD 状态。',
 
@@ -416,6 +420,7 @@ export const zh: Record<I18nKey, string> = {
   'fastForward.desc': 'Checkout 本地分支并将其 fast-forward 到远程分支。',
   'fastForward.commits': '将引入的 commit',
   'fastForward.descNoCheckout': '不 checkout 本地分支，直接将其 fast-forward 到与远程一致。',
+  'fastForward.descCurrent': '将当前分支 fast-forward 到与远程一致。',
   'fastForward.descWorktree': '在使用此分支的 worktree 中 fast-forward 该分支及其文件。当前分支保持不变。',
   'fastForward.noCheckout': '不 checkout，直接 fast-forward',
 
@@ -566,7 +571,7 @@ export const zh: Record<I18nKey, string> = {
   'deleteBranch.confirm': '确定要删除此分支吗？',
   'deleteBranch.onlyHere': '仅此分支拥有的 commit',
   'deleteBranch.force': '即使未完全 merge 也强制删除',
-  'deleteBranch.deleteRemote': '同时删除远程分支',
+  'deleteBranch.deleteRemote': '同时删除远程分支（{target}）',
   'deleteBranch.worktreeWarning': '关联的 worktree“{name}”也将被移除，其中未 commit 的更改也会<span class="modal-emph modal-emph--danger">丢失</span>。',
 
   // Delete tag confirmation

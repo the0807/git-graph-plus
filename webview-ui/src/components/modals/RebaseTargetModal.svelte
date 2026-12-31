@@ -69,6 +69,8 @@
     </div>
   {/if}
 
+  <!-- The modal opens with the choice below, not growing for it (modal-motion.ts). -->
+  {#if dirty === null}<span class="motion-wait" hidden></span>{/if}
   {#if dirty}
     <DirtyChoice value={option} onChange={(v) => { option = v; }} name="rebase-target-dirty" />
   {/if}

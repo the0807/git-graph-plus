@@ -226,7 +226,7 @@ export function shortBranchName(fullRef: string): string {
 }
 
 /** Parse `for-each-ref` lines in the format GitService.branches() asks for:
- *  `%(HEAD)%(refname)\0%(objectname:short)\0%(upstream)\0%(upstream:track,nobracket)`. */
+ *  `%(HEAD)%(refname)\0%(objectname:short)\0%(upstream)\0%(upstream:track,nobracket)\0%(push:remotename)\0%(symref)\0%(push)`. */
 export function parseBranches(raw: string, remoteNames?: readonly string[]): BranchInfo[] {
   if (!raw.trim()) {
     return [];
@@ -272,8 +272,9 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
     }
     const remote = isRemote ? splitUpstreamRef(fullRefname.slice(REMOTES_PREFIX.length), remoteNames).remote : undefined;
     const name = shortBranchName(fullRefname);
+    const pushTarget = upstream && upstream !== `${pushRemote}/${name}` ? shortBranchName(fields[6]?.trim() ?? '') : '';
 
-    return { ref: fullRefname, name, current, remote, upstream, ...(upstreamIsLocal && { upstreamIsLocal }), upstreamGone, pushRemote, ahead, behind, hash };
+    return { ref: fullRefname, name, current, remote, upstream, ...(upstreamIsLocal && { upstreamIsLocal }), upstreamGone, pushRemote, ...(pushTarget && { pushTarget }), ahead, behind, hash };
   });
   return branches.flatMap(found => {
     if (!found?.name) return [];

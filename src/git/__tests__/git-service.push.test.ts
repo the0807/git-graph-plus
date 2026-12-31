@@ -230,18 +230,18 @@ describe('GitService', () => {
       expect(pushCalls()[0].some(a => a.startsWith('refs/heads/'))).toBe(false);
     });
 
-    it('publishes the renamed branch and retargets upstream when the upstream ref name differs', async () => {
+    it('publishes the renamed branch, keeping its upstream, when the upstream ref name differs', async () => {
       // `git branch -m old new` keeps branch.new.merge = refs/heads/old, so a
       // bare `git push` fails with "The upstream branch of your current branch
       // does not match". The renamed branch must be published under its new
-      // name, with -u retargeting the upstream so later pushes work.
+      // name; the upstream stays, as it may be of another name on purpose.
       (service as any).branches = async () => [
         { name: 'feature-renamed', current: true, upstream: 'origin/feature', ahead: 1, behind: 0, hash: 'abc' },
       ];
       upstreamRef = 'origin\0refs/heads/feature';
       await service.pushCurrentBranch({ force: 'with-lease' });
       expect(pushCalls()).toHaveLength(1);
-      expect(pushCalls()[0]).toEqual(['push', '--force-with-lease', '--force-if-includes', '-u', 'origin', 'refs/heads/feature-renamed']);
+      expect(pushCalls()[0]).toEqual(['push', '--force-with-lease', '--force-if-includes', 'origin', 'refs/heads/feature-renamed']);
     });
 
     it('uses the remote name from git when it contains a slash', async () => {
@@ -250,7 +250,7 @@ describe('GitService', () => {
       ];
       upstreamRef = 'team/fork\0refs/heads/feature';
       await service.pushCurrentBranch();
-      expect(pushCalls()[0]).toEqual(['push', '-u', 'team/fork', 'refs/heads/renamed']);
+      expect(pushCalls()[0]).toEqual(['push', 'team/fork', 'refs/heads/renamed']);
     });
 
     it('treats push.default=simple like unset', async () => {
@@ -258,6 +258,15 @@ describe('GitService', () => {
         { name: 'renamed', current: true, upstream: 'origin/feature', ahead: 1, behind: 0, hash: 'abc' },
       ];
       pushDefault = 'simple';
+      upstreamRef = 'origin\0refs/heads/feature';
+      await service.pushCurrentBranch();
+      expect(pushCalls()[0]).toEqual(['push', 'origin', 'refs/heads/renamed']);
+    });
+
+    it('sets the upstream of a renamed branch whose old one is gone', async () => {
+      (service as any).branches = async () => [
+        { name: 'renamed', current: true, upstream: 'origin/feature', upstreamGone: true, ahead: 0, behind: 0, hash: 'abc' },
+      ];
       upstreamRef = 'origin\0refs/heads/feature';
       await service.pushCurrentBranch();
       expect(pushCalls()[0]).toEqual(['push', '-u', 'origin', 'refs/heads/renamed']);

@@ -40,9 +40,10 @@ interface BranchLike { name: string; remote?: string; upstream?: string; upstrea
 
 /**
  * The remote branch "also delete the remote branch" removes for local branch
- * `name`: its upstream while that still exists, else a remote branch of the
- * same name (on `origin` when it has one, else the first remote that does).
- * Null when there is none. Shared by the delete modal, which offers the
+ * `name`: the one of the same name, on its upstream's remote when that has
+ * one, else on `origin`, else on the first remote that does. An upstream of
+ * another name is left alone: it may be a branch others track too, such as
+ * `origin/develop`. Null when there is none. Shared by the delete modal, which offers the
  * option only when this finds one, and the handler that deletes it.
  */
 export function deleteRemoteBranchTarget(
@@ -53,7 +54,6 @@ export function deleteRemoteBranchTarget(
   const exists = (full: string) => branches.some(b => b.remote && b.name === full);
   const local = branches.find(b => !b.remote && b.name === name);
   const tracked = trackedOnRemote(local, remoteNames);
-  if (tracked && exists(`${tracked.remote}/${tracked.branch}`)) return tracked;
-  const remote = mainRemote(remoteNames.filter(r => exists(`${r}/${name}`)));
+  const remote = mainRemote(remoteNames.filter(r => exists(`${r}/${name}`)), tracked?.remote);
   return remote ? { remote, branch: name } : null;
 }

@@ -170,6 +170,52 @@ describe('checkoutRemoteBranch', () => {
   });
 });
 
+describe('a remote branch that several local ones track', () => {
+  const tracking = (name: string, over: Partial<BranchInfo> = {}) => branch(name, { upstream: 'origin/develop', ...over });
+  const doubleClick = () => checkoutRefBadge({ type: 'remote-branch', name: 'develop', remote: 'origin' });
+
+  it('asks which one, starting at the one named like it and leaving out the current one', () => {
+    setBranches([tracking('ahead', { ahead: 1, behind: 1 }), tracking('develop', { behind: 1 }), tracking('mine', { current: true, ahead: 1 }), branch('main')]);
+    const asked = (dirtyPayload: object) => {
+      expect(modalStore.checkoutCommit).toMatchObject({ show: true, preferred: 'develop', tracking: { remote: 'origin/develop', branches: ['ahead', 'develop'], dirtyPayload } });
+      expect(modalStore.fastForward.show).toBe(false);
+      modalStore.closeAll();
+    };
+    doubleClick();
+    asked({});
+    checkoutRemoteBranch('origin/develop', 'develop', { localChanges: 'stash' });
+    asked({ localChanges: 'stash' });
+  });
+
+  it('takes the current one without asking when it only lacks commits', () => {
+    setBranches([tracking('develop'), tracking('mine', { current: true, behind: 1 })]);
+    doubleClick();
+    expect(modalStore.checkoutCommit.show).toBe(false);
+    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'mine', remote: 'origin/develop' });
+  });
+
+  it('offers only those that no other worktree has', () => {
+    const wt = (name: string) => ({ path: `/wt/${name}`, hash: 'h', branch: name, detached: false, locked: false, prunable: false, isMain: false });
+    const branches = [tracking('develop', { behind: 1 }), tracking('used', { behind: 1 })];
+    setBranches(branches, [wt('used')]);
+    doubleClick();
+    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'develop', checkout: false });
+    modalStore.closeAll();
+    setBranches(branches, [wt('used'), wt('develop')]);
+    doubleClick();
+    expect(modalStore.worktreeBlocked.branches.map(b => b.ref)).toEqual(['develop', 'used']);
+  });
+
+  it('checks out a branch with commits of its own, which git would not fast-forward', async () => {
+    setBranches([tracking('diverged', { ahead: 1, behind: 1 })]);
+    dirty.request.mockResolvedValue(false);
+    doubleClick();
+    await flush();
+    expect(modalStore.fastForward.show).toBe(false);
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'diverged', pullAfter: false } }]);
+  });
+});
+
 describe('checkoutRefBadge', () => {
   it('offers a fast-forward of the branch tracking a remote badge, in place', () => {
     setBranches([branch('main', { behind: 1, upstream: 'origin/main' })]);

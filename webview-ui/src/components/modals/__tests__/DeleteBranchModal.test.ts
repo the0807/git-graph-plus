@@ -98,6 +98,16 @@ describe('DeleteBranchModal — remote-delete option', () => {
     expect(container.querySelectorAll('label.modal-checkbox').length).toBe(2);
   });
 
+  it('names the remote branch it deletes', () => {
+    branchStore.branches = [
+      { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h' },
+      { name: 'origin/feature/x', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
+    ];
+    branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
+    const { container } = render(DeleteBranchModal, baseProps);
+    expect(container.textContent).toContain('Also delete remote branch (origin/feature/x)');
+  });
+
   it('hides the "delete remote" checkbox when no matching remote branch exists', () => {
     branchStore.branches = [
       { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h' },
@@ -138,10 +148,10 @@ describe('DeleteBranchModal — commits only the branch has', () => {
     await waitFor(() => expect(wide(other)).toBe(true));
   });
 
-  it('leaves out the remote branch only when it is deleted too', async () => {
+  it('counts the remote branch in only when it is deleted too', async () => {
     branchStore.branches = [
-      { name: 'feature/x', current: false, hash: 'h1', upstream: 'fork/other', ahead: 0, behind: 0 },
-      { name: 'fork/other', current: false, remote: 'fork', hash: 'h1', ahead: 0, behind: 0 },
+      { name: 'feature/x', current: false, hash: 'h1', upstream: 'fork/feature/x', ahead: 0, behind: 0 },
+      { name: 'fork/feature/x', current: false, remote: 'fork', hash: 'h1', ahead: 0, behind: 0 },
     ];
     branchStore.remotes = [{ name: 'fork', fetchUrl: 'u', pushUrl: 'u' }];
     defaultsStore.current.deleteBranch = { force: false, deleteRemote: false };
@@ -149,7 +159,7 @@ describe('DeleteBranchModal — commits only the branch has', () => {
     await fireEvent.click(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1]);
     expect(rangeRequests()).toEqual([
       { kind: 'onlyOn', refs: ['refs/heads/feature/x'] },
-      { kind: 'onlyOn', refs: ['refs/heads/feature/x', 'refs/remotes/fork/other'] },
+      { kind: 'onlyOn', refs: ['refs/heads/feature/x', 'refs/remotes/fork/feature/x'] },
     ]);
   });
 });

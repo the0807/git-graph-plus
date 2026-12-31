@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import CheckoutCommitModal from '../CheckoutCommitModal.svelte';
+import { branchStore } from '../../../lib/stores/branches.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
 import { postFromHost, settle } from '../../../__tests__/host-reply';
 
@@ -20,12 +21,11 @@ async function respondToDirtyCheck(dirty: boolean) {
 describe('CheckoutCommitModal — target selection', () => {
   it('passes the chosen branch to onCheckout when multiple linked branches exist', async () => {
     const onCheckout = vi.fn();
-    const onClose = vi.fn();
     const { container } = render(CheckoutCommitModal, {
       hash: 'abc1234',
       linkedBranches: ['feature/x', 'feature/y'],
       currentBranch: 'main',
-      onCheckout, onClose,
+      onCheckout, onClose: vi.fn(),
     });
     await respondToDirtyCheck(false);
     await tick();
@@ -33,7 +33,6 @@ describe('CheckoutCommitModal — target selection', () => {
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     // Default selectedBranch = first item of (linkedBranches \ currentBranch).
     expect(onCheckout).toHaveBeenCalledWith('feature/x', {});
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('filters out the current branch from selectable branches', async () => {
@@ -95,6 +94,41 @@ describe('CheckoutCommitModal — defaults store', () => {
     await tick();
     const stashRadio = container.querySelector<HTMLInputElement>('input[type="radio"][value="stash"]')!;
     expect(stashRadio.checked).toBe(true);
+  });
+});
+
+describe('CheckoutCommitModal — a branch behind its upstream', () => {
+  const branch = (name: string, ahead: number, behind: number) => ({ name, current: false, hash: 'h', upstream: 'origin/develop', ahead, behind });
+  const pills = (c: HTMLElement) => [...c.querySelectorAll('.modal-pill')].map(p => p.textContent);
+
+  it('asks whether to bring the commits in, and says nothing of local changes where they stay', async () => {
+    branchStore.branches = [branch('develop', 0, 2)];
+    const onCheckout = vi.fn();
+    const { container } = render(CheckoutCommitModal, { hash: 'abc1234', linkedBranches: ['develop'], currentBranch: 'main', onCheckout, onClose: vi.fn() });
+    await respondToDirtyCheck(true);
+    await tick();
+    const button = container.querySelector<HTMLButtonElement>('button.primary')!;
+    const pick = (value: string) => fireEvent.click(container.querySelector(`input[name="co-behind"][value="${value}"]`)!);
+    await fireEvent.click(container.querySelector('input[value="stash"]')!);
+    await fireEvent.click(button);
+    expect(onCheckout).toHaveBeenLastCalledWith('develop', { localChanges: 'stash' }, 'fast-forward');
+    expect(pills(container)).toEqual(['main', 'develop']);
+    await pick('in-place');
+    expect(pills(container)).toEqual(['origin/develop', 'develop']);
+    expect(container.querySelector('input[name="co-dirty"]')).toBeNull();
+    await fireEvent.click(button);
+    expect(onCheckout).toHaveBeenLastCalledWith('develop', {}, 'in-place');
+    await pick('checkout');
+    await fireEvent.click(button);
+    expect(onCheckout).toHaveBeenLastCalledWith('develop', { localChanges: 'stash' }, 'checkout');
+    expect(button.textContent).toBe('Checkout');
+  });
+
+  it('does not ask for one that has commits of its own', async () => {
+    branchStore.branches = [branch('diverged', 1, 2)];
+    const { container } = render(CheckoutCommitModal, { hash: 'abc1234', linkedBranches: ['diverged'], currentBranch: 'main', onCheckout: vi.fn(), onClose: vi.fn() });
+    await respondToDirtyCheck(false);
+    expect(container.querySelector('input[name="co-behind"]')).toBeNull();
   });
 });
 
@@ -178,6 +212,15 @@ describe('CheckoutCommitModal — what the user asked for', () => {
     await fireEvent.click(fork);
     await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
     expect(onCheckout).toHaveBeenCalledWith('fork/y', {});
+  });
+
+  it('opens in its full size once it knows of local changes', async () => {
+    const { container } = render(CheckoutCommitModal, { hash: 'abc1234', linkedBranches: ['feature'], currentBranch: 'main', onCheckout: vi.fn(), onClose: vi.fn() });
+    const overlay = container.querySelector('.modal-overlay')!;
+    expect(overlay.classList.contains('motion-hold')).toBe(true);
+    await respondToDirtyCheck(true);
+    await waitFor(() => expect(overlay.classList.contains('motion-hold')).toBe(false));
+    expect(container.querySelector('input[name="co-dirty"]')).not.toBeNull();
   });
 
   it('cannot confirm before the host says whether the tree is dirty', async () => {

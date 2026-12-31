@@ -20,6 +20,10 @@ export interface RerunTarget { remote: string; forge: PipelineForge; run: Pipeli
 /** A job to run again or cancel; see ChangeJobModal. */
 export interface JobTarget { remote: string; forge: PipelineForge; run: PipelineRun; job: Pick<PipelineJob, 'id' | 'name'>; action: JobAction }
 
+/** The local branches that track remote branch `remote`, of which one is checked
+ *  out. `dirtyPayload`: how to handle local changes, where already asked. */
+export interface TrackingChoice { remote: string; branches: string[]; dirtyPayload: DirtyPayload }
+
 /** A branch that another worktree has checked out, and that worktree. */
 export interface BranchInWorktree { ref: string; path: string; displayPath: string; isMain: boolean }
 export interface PushUpToCommit { hash: string; abbreviatedHash: string; subject: string }
@@ -230,8 +234,10 @@ class ModalStore {
   /** `detached`: check out the commit itself (detached HEAD), so the branches
    *  at it are not offered. `preferred`: the branch the user asked to check
    *  out, preselected. */
-  checkoutCommit = $state({ show: false, hash: '', detached: false, preferred: '' });
+  checkoutCommit = $state<{ show: boolean; hash: string; detached: boolean; preferred: string; tracking?: TrackingChoice }>({ show: false, hash: '', detached: false, preferred: '' });
   openCheckoutCommit(hash: string, detached = false, preferred = '') { this.checkoutCommit = { show: true, hash, detached, preferred }; }
+  /** The same modal, to pick one of the local branches that track a remote branch. */
+  openCheckoutTracking(tracking: TrackingChoice, preferred: string) { this.checkoutCommit = { show: true, hash: '', detached: false, preferred, tracking }; }
   closeCheckoutCommit() { this.checkoutCommit = { show: false, hash: '', detached: false, preferred: '' }; }
 
   /** `dirtyPayload`: how the checkout that led here handles local changes.

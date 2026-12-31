@@ -310,6 +310,56 @@ describe('App — modal action callbacks (exhaustive)', () => {
     expect([...document.querySelectorAll('[role="option"]')].map(o => o.textContent?.trim())).toEqual(['a', 'b']);
   });
 
+  it('CheckoutCommitModal on a remote branch that several local ones track asks which, but not again about local changes', async () => {
+    const tracking = (name: string, ahead: number, behind: number) => ({ name, current: false, upstream: 'origin/develop', ahead, behind, hash: 'h1' });
+    branchStore.branches = [tracking('ahead', 1, 2), tracking('develop', 0, 0)];
+    branchStore.worktrees = [];
+    commitStore.commits = [{ ...makeCommit('h1'), refs: [{ type: 'remote-branch', remote: 'origin', name: 'develop' }] }];
+    render(App);
+    modalStore.openCheckoutCommit('h1');
+    const posted = () => globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string; ref?: string; localChanges?: string } }>;
+    const asked = await waitUntil(() => posted().findLast(p => p.type === 'checkDirty'));
+    postFromHost('dirtyState', { requestId: asked.payload!.requestId, dirty: true });
+    await fireEvent.click(await waitUntil(() => document.querySelector<HTMLInputElement>('.modal input[value="stash"]')));
+    globalThis.__postedMessages = [];
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    await fireEvent.click(await waitUntil(() => document.querySelector<HTMLElement>('.modal .color-select-btn')));
+    expect(document.querySelector('.modal-pill--target')!.textContent).toBe('develop');
+    expect(document.querySelector('.modal input[type="radio"]')).toBeNull();
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.map(o => o.textContent!.replace(/\s/g, ''))).toEqual(['ahead↑1↓2', 'develop']);
+    await fireEvent.click(options[0]);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.modal button.primary')!);
+    expect(posted().filter(p => p.type === 'checkDirty' || p.type === 'checkout')).toEqual([{ type: 'checkout', payload: { ref: 'ahead', pullAfter: false, localChanges: 'stash' } }]);
+    expect(modalStore.anyOpen).toBe(false);
+  });
+
+  it('CheckoutCommitModal does what was picked for a branch behind its upstream, without a second modal', async () => {
+    branchStore.worktrees = [];
+    branchStore.branches = [{ name: 'develop', current: false, upstream: 'origin/develop', ahead: 0, behind: 2, hash: 'h1' }];
+    commitStore.commits = [{ ...makeCommit('h1'), refs: [{ type: 'branch', name: 'develop' }] }];
+    render(App);
+    const actions = () => (globalThis.__postedMessages.map(m => m.data) as Array<{ type: string; payload?: { requestId?: string } }>);
+    const answerDirty = async (dirty: boolean) => {
+      const asked = await waitUntil(() => actions().findLast(p => p.type === 'checkDirty'));
+      postFromHost('dirtyState', { requestId: asked.payload!.requestId, dirty });
+    };
+    const run = async (choice: string) => {
+      globalThis.__postedMessages = [];
+      modalStore.openCheckoutCommit('h1');
+      await answerDirty(false);
+      await fireEvent.click(await waitUntil(() => document.querySelector(`.modal input[value="${choice}"]`)));
+      await fireEvent.click(await waitUntil(() => document.querySelector<HTMLElement>('.modal button.primary:not([disabled])')));
+      if (choice === 'checkout') { await waitUntil(() => actions().filter(p => p.type === 'checkDirty').length > 1); await answerDirty(false); }
+      const done = await waitUntil(() => actions().find(p => p.type === 'fastForward' || p.type === 'checkout'));
+      expect(modalStore.anyOpen).toBe(false);
+      return done;
+    };
+    expect(await run('fast-forward')).toEqual({ type: 'fastForward', payload: { local: 'develop', remote: 'origin/develop', noCheckout: false } });
+    expect(await run('in-place')).toEqual({ type: 'fastForward', payload: { local: 'develop', remote: 'origin/develop', noCheckout: true } });
+    expect(await run('checkout')).toEqual({ type: 'checkout', payload: { ref: 'develop', pullAfter: false } });
+  });
+
   it('FlowStartModal — onStart posts flowAction with action=start', async () => {
     render(App);
     // FlowStart requires flowConfig — seed via flowStatus message

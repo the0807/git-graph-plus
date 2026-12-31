@@ -268,19 +268,36 @@ describe('PushModal — choosing a remote (#68)', () => {
   });
 });
 
-describe('PushModal — renamed branch (#97)', () => {
-  it('shows the new-name target instead of the stale upstream', () => {
-    const { container } = render(PushModal, { ...baseProps, branchName: 'renamed', upstream: 'origin/main' });
-    const pill = container.querySelector('.modal-pill--target')!.textContent ?? '';
-    expect(pill).toContain('origin/renamed');
-    expect(pill).not.toContain('origin/main');
+describe('PushModal — an upstream of another name', () => {
+  const renamed = { ...baseProps, branchName: 'renamed', upstream: 'origin/main', remoteBranches: ['origin/main'] };
+  const push = async (props: object) => {
+    const onPush = vi.fn();
+    const { container } = render(PushModal, { ...renamed, ...props, onPush });
+    const box = [...container.querySelectorAll('label.modal-checkbox')].find(l => /set as upstream/i.test(l.textContent ?? ''))?.querySelector('input');
+    return { target: container.querySelector('.modal-pill--target')!.textContent!.trim(), box, confirm: async () => {
+      await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
+      return onPush.mock.calls[0][0] as object;
+    } };
+  };
+
+  it('is published under its own name (#97), and keeps its upstream if the user says so', async () => {
+    defaultsStore.current.push = { force: 'none', setUpstream: true, allTags: false };
+    const first = await push({});
+    expect([first.target, first.box?.checked]).toEqual(['new (origin/renamed)', true]);
+    expect(await first.confirm()).toMatchObject({ remote: 'origin', toUpstream: false, setUpstream: true });
+    const second = await push({});
+    await fireEvent.click(second.box!);
+    expect(await second.confirm()).toMatchObject({ remote: 'origin', toUpstream: false, setUpstream: false });
   });
 
-  it('still sends a bare upstream push (the backend publishes under the new name)', async () => {
-    const onPush = vi.fn();
-    const { container } = render(PushModal, { ...baseProps, branchName: 'renamed', upstream: 'origin/main', onPush });
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('button.primary')!);
-    expect(onPush.mock.calls[0][0]).toMatchObject({ remote: 'origin', toUpstream: true });
+  it('goes where push.default sends it, leaving the upstream alone', async () => {
+    const upstream = await push({ gitPushTarget: 'origin/main' });
+    expect([upstream.target, upstream.box]).toEqual(['origin/main', undefined]);
+    expect(rangeRequests().at(-1)).toEqual({ kind: 'between', from: 'refs/remotes/origin/main', to: 'HEAD' });
+    expect(await upstream.confirm()).toMatchObject({ toUpstream: true, setUpstream: false });
+    const current = await push({ gitPushTarget: 'origin/renamed' });
+    expect([current.target, current.box]).toEqual(['new (origin/renamed)', undefined]);
+    expect(await current.confirm()).toMatchObject({ toUpstream: true, setUpstream: false });
   });
 });
 

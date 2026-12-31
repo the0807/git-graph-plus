@@ -71,7 +71,7 @@
 {/if}
 
 {#if modalStore.push.show && pushedBranch}
-  {@const { name, upstream, upstreamIsLocal, upstreamGone, pushRemote, current } = pushedBranch}
+  {@const { name, upstream, upstreamIsLocal, upstreamGone, pushRemote, pushTarget, current } = pushedBranch}
   <PushModal
     branchName={name}
     source={current ? 'HEAD' : headRef(name)}
@@ -82,6 +82,7 @@
     remoteBranches={branchStore.remoteBranches.map(b => b.name)}
     initialRemote={modalStore.push.remote}
     {pushRemote}
+    gitPushTarget={pushTarget}
     commit={modalStore.push.commit}
     onClose={() => { modalStore.closePush(); }}
     onPush={({ forceMode, setUpstream, remote, allTags, toUpstream }) => {

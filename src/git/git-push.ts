@@ -88,8 +88,9 @@ export class GitPush {
    * `git branch -m old new` keeps the upstream config pointing at the old
    * branch (`branch.new.merge = refs/heads/old`), so a bare `git push` fails
    * with "The upstream branch of your current branch does not match". In that
-   * case publish the renamed branch under its real name and retarget the
-   * upstream (-u), which also makes later bare pushes work.
+   * case publish the branch under its real name. The upstream stays: a branch
+   * may track one of another name on purpose, so only the PushModal, where the
+   * user sees it, retargets it. One that is gone has nothing to keep.
    */
   async pushCurrentBranch(options?: { force?: ForceMode }): Promise<PushOutcome> {
     const current = (await this.git.branches()).find(b => b.current);
@@ -99,7 +100,7 @@ export class GitPush {
     if (current.upstream) {
       const renamedRemote = await this.renamedUpstreamRemote(current.name);
       if (renamedRemote) {
-        await this.push(renamedRemote, current.name, { force: options?.force, setUpstream: true });
+        await this.push(renamedRemote, current.name, { force: options?.force, setUpstream: !!current.upstreamGone });
         return { pushed: true };
       }
       if (current.upstreamIsLocal && !await this.upstreamTarget(current.name)) return this.pushToDefaultRemote(current.name, { force: options?.force });
@@ -154,9 +155,7 @@ export class GitPush {
    * Pushes the current branch, or `branch`, only up to `hash` (which it has),
    * leaving the later commits local: `git push <remote> <hash>:<ref>`.
    * With `remote` the target is `<remote>/<branch>`. Without it the
-   * target is the upstream, the way a plain push of the branch would resolve it
-   * (a renamed branch goes to its own name, see renamedUpstreamRemote, and so
-   * does one pushed to another remote than its upstream's), or the default
+   * target is where a plain push of the branch goes (upstreamTarget), or the default
    * remote when there is no upstream.
    * git ignores -u for a commit: the caller sets the upstream afterwards.
    */
@@ -185,15 +184,17 @@ export class GitPush {
     return { pushed: true };
   }
 
-  /** Where a plain push sends a branch that has an upstream: to the upstream,
-   *  or under its own name after a rename or when config picks another remote.
+  /** Where a plain push sends a branch that has an upstream: under its own
+   *  name, or to an upstream of another name when `push.default` says so and
+   *  config picks no other remote.
    *  Null for a local branch as upstream (remote `.`): a push there would move
    *  that branch and send nothing. */
   private async upstreamTarget(branch: string): Promise<{ remote: string; ref: string } | null> {
     const up = await this.upstreamOf(branch);
     if (!up || up.pushRemote === '.') return null;
-    const ownName = up.pushRemote !== up.remote || await this.renamedUpstreamRemote(branch) !== null;
-    return { remote: up.pushRemote, ref: ownName ? headRef(branch) : up.remoteRef };
+    const pushDefault = await readConfigValue(this.git, 'push.default');
+    const toUpstream = up.pushRemote === up.remote && (pushDefault === 'upstream' || pushDefault === 'tracking');
+    return { remote: up.pushRemote, ref: toUpstream ? up.remoteRef : headRef(branch) };
   }
 
   /**
@@ -202,11 +203,6 @@ export class GitPush {
    */
   async pushBranch(name: string, options?: { force?: ForceMode }): Promise<PushOutcome> {
     this.git.assertSafeRef(name, 'push');
-    const renamedRemote = await this.renamedUpstreamRemote(name);
-    if (renamedRemote) {
-      await this.push(renamedRemote, name, { force: options?.force, setUpstream: true });
-      return { pushed: true };
-    }
     const target = await this.upstreamTarget(name);
     if (!target) {
       const hasUpstream = await this.upstreamOf(name) !== null;

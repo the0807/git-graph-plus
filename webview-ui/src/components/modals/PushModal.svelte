@@ -28,13 +28,15 @@
     upstreamIsLocal?: boolean;
     /** The remote git pushes this branch to by its config, if it names one. */
     pushRemote?: string;
+    /** Where git pushes this branch when the upstream has another name (see BranchInfo). */
+    gitPushTarget?: string;
     /** "Push up to here": push only up to this commit; later commits stay local. */
     commit?: { hash: string; abbreviatedHash: string; subject: string } | null;
     onClose: () => void;
     onPush: (options: { forceMode: PushForceChoice; setUpstream: boolean; remote: string; allTags: boolean; toUpstream: boolean }) => void;
   }
 
-  let { branchName, source = 'HEAD', hasUpstream, upstream, upstreamIsLocal = false, remotes, remoteBranches = [], initialRemote, pushRemote, commit = null, onClose, onPush }: Props = $props();
+  let { branchName, source = 'HEAD', hasUpstream, upstream, upstreamIsLocal = false, remotes, remoteBranches = [], initialRemote, pushRemote, gitPushTarget, commit = null, onClose, onPush }: Props = $props();
 
   /** The remote part of `upstream`; remote names may contain '/'. */
   const upstreamRemote = $derived(hasUpstream && !upstreamIsLocal ? splitUpstreamRef(upstream, remotes.map(r => r.name)).remote : '');
@@ -46,29 +48,33 @@
     return remotes[0]?.name ?? initialRemote;
   }));
   let forceMode = $state<PushForceChoice>(defaultsStore.current.push.force);
-  // No upstream yet: honour the saved default for setting one.
-  // Pushing an already-tracked branch to another remote: never retarget the
-  // upstream unless the user opts in.
-  let setUpstream = $state(untrack(() => hasUpstream ? false : defaultsStore.current.push.setUpstream));
   let allTags = $state(defaultsStore.current.push.allTags);
 
   // Pushing to the tracked upstream stays a bare `git push`; any other remote
   // is an explicit `git push <remote> refs/heads/<branch>` (#68). So is the
   // upstream's remote when config pushes elsewhere (remote.pushDefault): a
   // bare push would go there instead.
-  const toUpstream = $derived(hasUpstream && !!upstreamRemote && selectedRemote === upstreamRemote
+  const onUpstreamRemote = $derived(hasUpstream && !!upstreamRemote && selectedRemote === upstreamRemote
     && (!pushRemote || pushRemote === upstreamRemote));
-  const pushTarget = $derived(toUpstream ? upstream : `${selectedRemote}/${branchName}`);
-  // Renamed since the upstream was set (#97): the backend publishes under the
-  // new name and retargets the upstream, so show that target, not the old one.
-  const upstreamRenamed = $derived(hasUpstream && !!upstreamRemote && upstream !== `${upstreamRemote}/${branchName}`);
+  // The upstream has another name: the branch was renamed since (#97), or
+  // tracks one it was made from. git refuses a bare push then, unless
+  // push.default says where it goes, so the branch is published under its own name.
+  const otherName = $derived(hasUpstream && !!upstreamRemote && upstream !== `${upstreamRemote}/${branchName}`);
+  const refusedByGit = $derived(onUpstreamRemote && otherName && !gitPushTarget);
+  const toUpstream = $derived(onUpstreamRemote && !refusedByGit);
+
+  let upstreamChoice = $state<boolean | null>(null);
+  // Until the user picks: the saved default for a branch without an upstream,
+  // and for one published under its own name, which it then usually follows.
+  // Pushing a tracked branch to another remote never retargets it by itself.
+  const setUpstream = $derived(upstreamChoice ?? ((!hasUpstream || refusedByGit) && defaultsStore.current.push.setUpstream));
 
   // The target pill as text around a ref path, so a long path is cut while
   // "new (" / " (upstream)" stay whole.
   function targetParts(remote: string): { pre: string; path: string; post: string } {
     // The tag tells the tracked branch apart from the other remotes' ones,
     // so with a single remote there is nothing to tell apart.
-    if (hasUpstream && remote === upstreamRemote && !upstreamRenamed) {
+    if (hasUpstream && remote === upstreamRemote && (!otherName || (onUpstreamRemote && gitPushTarget === upstream))) {
       return { pre: '', path: upstream, post: remotes.length > 1 ? ` (${t('push.upstreamTag')})` : '' };
     }
     const target = `${remote}/${branchName}`;
@@ -124,8 +130,8 @@
   {#if !toUpstream}
     <div class="modal-form-group">
       <label class="modal-checkbox">
-        <input type="checkbox" bind:checked={setUpstream} />
-        <span>{t('push.setUpstreamTo', { target: pushTarget })}</span>
+        <input type="checkbox" bind:checked={() => setUpstream, v => { upstreamChoice = v; }} />
+        <span>{t('push.setUpstreamTo', { target: `${selectedRemote}/${branchName}` })}</span>
       </label>
     </div>
   {/if}

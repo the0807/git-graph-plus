@@ -26,6 +26,15 @@ describe('FastForwardModal', () => {
     expect(text).toContain('origin/main');
   });
 
+  it('speaks of a checkout only when the branch is not the current one', () => {
+    const shown = (isCurrentBranch: boolean) => {
+      const { container } = render(FastForwardModal, { ...baseProps, isCurrentBranch, checkout: true });
+      return [container.querySelector('button.primary')!.textContent, container.querySelector('.modal-desc')!.textContent];
+    };
+    expect(shown(true)).toEqual(['Fast-forward', 'Fast-forward the current branch to match the remote.']);
+    expect(shown(false)).toEqual(['Checkout and Fast-forward', 'Checkout local branch and fast-forward it to remote branch.']);
+  });
+
   it('current branch: no "without checkout" checkbox, confirms with checkout', async () => {
     const onConfirm = vi.fn();
     const { container } = render(FastForwardModal, { ...baseProps, isCurrentBranch: true, onConfirm });

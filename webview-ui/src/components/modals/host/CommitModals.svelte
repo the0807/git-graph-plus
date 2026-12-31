@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { checkoutBranch, checkoutRemoteBranch, postCheckout } from '../../../lib/checkout-flow';
+  import { checkoutBranch, checkoutRemoteBranch, postCheckout, postFastForward } from '../../../lib/checkout-flow';
   import { isRemoteHead, remoteBranchName } from '../../../lib/ref-badge';
   import { branchStore } from '../../../lib/stores/branches.svelte';
   import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -148,21 +148,34 @@
   {@const m = modalStore.checkoutCommit}
   {@const commitForHash = commitStore.getCommit(m.hash)}
   <!-- Not those of other worktrees, which can't be checked out here. -->
-  {@const linkedBranches = commitForHash && !m.detached ? commitForHash.refs.filter(r => (r.type === 'branch' && !branchStore.otherWorktreeOf(r.name)) || (r.type === 'head' && r.name !== 'HEAD')).map(r => r.name) : []}
+  {@const linkedBranches = m.tracking ? m.tracking.branches : commitForHash && !m.detached ? commitForHash.refs.filter(r => (r.type === 'branch' && !branchStore.otherWorktreeOf(r.name)) || (r.type === 'head' && r.name !== 'HEAD')).map(r => r.name) : []}
   {@const linkedRemoteBranches = commitForHash && !m.detached ? commitForHash.refs.filter((r): r is RemoteBranchRef => r.type === 'remote-branch' && !isRemoteHead(r)).map(r => ({ remote: r.remote, name: r.name })) : []}
-  <CheckoutCommitModal
-    hash={m.hash}
-    {linkedBranches}
-    {linkedRemoteBranches}
-    currentBranch={branchStore.currentBranch?.name}
-    preferredBranch={m.preferred}
-    onCheckout={(ref, dirty) => {
-      const remote = linkedRemoteBranches.find(rb => remoteBranchName(rb) === ref);
-      // The commit itself: the modal already asked about local changes.
-      if (ref === m.hash) postCheckout({ ref, pullAfter: false, ...dirty });
-      else if (remote && !linkedBranches.includes(ref)) checkoutRemoteBranch(ref, remote.name, dirty);
-      else checkoutBranch(ref, false, dirty);
-    }}
-    onClose={() => { modalStore.closeCheckoutCommit(); }}
-  />
+  <!-- Anew when it opens again right after it closed. -->
+  {#key m}
+    <CheckoutCommitModal
+      hash={m.hash}
+      {linkedBranches}
+      {linkedRemoteBranches}
+      currentBranch={branchStore.currentBranch?.name}
+      preferredBranch={m.preferred}
+      trackedRemote={m.tracking?.remote}
+      changesSettled={!!m.tracking?.dirtyPayload.localChanges}
+      onCheckout={(ref, choice, behind) => {
+        const { hash, tracking } = modalStore.checkoutCommit;
+        const dirty = tracking?.dirtyPayload.localChanges ? tracking.dirtyPayload : choice;
+        const remote = linkedBranches.includes(ref) ? undefined : linkedRemoteBranches.find(rb => remoteBranchName(rb) === ref);
+        // Before going on: a remote branch may open this modal again, for its local ones.
+        modalStore.closeCheckoutCommit();
+        // The commit itself: the modal already asked about local changes.
+        if (ref === hash) postCheckout({ ref, pullAfter: false, ...dirty });
+        else if (remote) checkoutRemoteBranch(ref, remote.name, dirty);
+        else {
+          const upstream = branchStore.localBranches.find(b => b.name === ref)?.upstream;
+          if (upstream && (behind === 'fast-forward' || behind === 'in-place')) postFastForward(ref, upstream, behind === 'in-place', dirty);
+          else checkoutBranch(ref, false, dirty, behind === 'checkout');
+        }
+      }}
+      onClose={() => { modalStore.closeCheckoutCommit(); }}
+    />
+  {/key}
 {/if}

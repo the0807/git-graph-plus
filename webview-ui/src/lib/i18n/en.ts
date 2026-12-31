@@ -405,6 +405,10 @@ export const en = {
   'checkoutCommit.commit': 'Commit to check out',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': 'Branch',
+  'checkoutCommit.tracking': 'Several local branches track {remote}. Choose one.',
+  'checkoutCommit.behind': '{count} commits behind the remote branch',
+  'checkoutCommit.fastForward': 'Checkout and fast-forward',
+  'checkoutCommit.only': 'Checkout only',
   'checkoutCommit.checkoutRemote': 'Checkout {name}',
   'checkoutCommit.detachedWarning': 'You will be in detached HEAD state.',
 
@@ -414,6 +418,7 @@ export const en = {
   'fastForward.desc': 'Checkout local branch and fast-forward it to remote branch.',
   'fastForward.commits': 'Commits to bring in',
   'fastForward.descNoCheckout': 'Update the local branch to match the remote without checking it out.',
+  'fastForward.descCurrent': 'Fast-forward the current branch to match the remote.',
   'fastForward.descWorktree': 'Update the branch and the files of the worktree that has it. Your current branch stays as it is.',
   'fastForward.noCheckout': 'Fast-forward without checking out',
 
@@ -564,7 +569,7 @@ export const en = {
   'deleteBranch.confirm': 'Are you sure you want to delete this branch?',
   'deleteBranch.onlyHere': 'Commits only this branch has',
   'deleteBranch.force': 'Force delete even if not fully merged',
-  'deleteBranch.deleteRemote': 'Also delete remote branch',
+  'deleteBranch.deleteRemote': 'Also delete remote branch ({target})',
   'deleteBranch.worktreeWarning': 'Linked worktree "{name}" will also be removed, and any uncommitted changes in it will be <span class="modal-emph modal-emph--danger">lost</span>.',
 
   // Delete tag confirmation

@@ -407,6 +407,10 @@ export const ko: Record<I18nKey, string> = {
   'checkoutCommit.commit': 'Checkout될 commit',
   'checkoutCommit.checkout': 'Checkout',
   'checkoutCommit.selectBranch': '브랜치',
+  'checkoutCommit.tracking': '{remote}을(를) 추적하는 로컬 브랜치 중 하나를 선택하세요.',
+  'checkoutCommit.behind': '리모트보다 commit {count}개 뒤처져 있습니다',
+  'checkoutCommit.fastForward': 'Checkout 후 fast-forward',
+  'checkoutCommit.only': 'Checkout만',
   'checkoutCommit.checkoutRemote': '{name} Checkout',
   'checkoutCommit.detachedWarning': 'Detached HEAD 상태가 됩니다.',
 
@@ -416,6 +420,7 @@ export const ko: Record<I18nKey, string> = {
   'fastForward.desc': '로컬 브랜치로 전환하고 리모트 브랜치로 fast-forward합니다.',
   'fastForward.commits': '가져올 commit',
   'fastForward.descNoCheckout': 'Checkout하지 않고 로컬 브랜치를 리모트에 맞춰 fast-forward합니다.',
+  'fastForward.descCurrent': '현재 브랜치를 리모트에 맞춰 fast-forward합니다.',
   'fastForward.descWorktree': '이 브랜치를 사용하는 worktree에서 브랜치와 파일을 함께 fast-forward합니다. 현재 브랜치는 그대로 유지됩니다.',
   'fastForward.noCheckout': 'Checkout 없이 fast-forward',
 
@@ -566,7 +571,7 @@ export const ko: Record<I18nKey, string> = {
   'deleteBranch.confirm': '이 브랜치를 삭제하시겠습니까?',
   'deleteBranch.onlyHere': '이 브랜치에만 있는 commit',
   'deleteBranch.force': 'Merge되지 않은 브랜치도 강제 삭제',
-  'deleteBranch.deleteRemote': '리모트 브랜치도 함께 삭제',
+  'deleteBranch.deleteRemote': '리모트 브랜치도 함께 삭제 ({target})',
   'deleteBranch.worktreeWarning': '연결된 worktree "{name}"도 함께 삭제되며, 그 안의 commit하지 않은 변경도 <span class="modal-emph modal-emph--danger">사라집니다</span>.',
 
   // Delete tag confirmation

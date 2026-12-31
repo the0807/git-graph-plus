@@ -146,17 +146,17 @@ describe('branches handlers', () => {
     });
   });
 
-  it('deletes the upstream on its own remote and name, read before the local branch goes', async () => {
+  it('deletes the remote branch on the remote of the upstream, read before the local branch goes', async () => {
     const order: string[] = [];
     (h.gitProxy as Record<string, Mock>).branches.mockImplementationOnce(async () => {
       order.push('branches');
-      return [{ name: 'feat', remote: false, upstream: 'fork/team/feat-old' }, { name: 'fork/team/feat-old', remote: 'fork' }];
+      return [{ name: 'feat', remote: false, upstream: 'fork/feat' }, { name: 'origin/feat', remote: 'origin' }, { name: 'fork/feat', remote: 'fork' }];
     });
     gitReturns('remotes', [{ name: 'origin' }, { name: 'fork' }]);
     (h.gitProxy as Record<string, Mock>).deleteBranch.mockImplementationOnce(async () => { order.push('deleteBranch'); });
     await send({ type: 'deleteBranch', payload: { name: 'feat', deleteRemote: true } });
     expect(order).toEqual(['branches', 'deleteBranch']);
-    expect(h.git.deleteRemoteBranch).toHaveBeenCalledWith('team/feat-old', 'fork');
+    expect(h.git.deleteRemoteBranch).toHaveBeenCalledWith('feat', 'fork');
   });
 
   it('without an upstream deletes the same-named branch on the remote that has it, and reports a failure', async () => {

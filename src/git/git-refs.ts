@@ -94,7 +94,7 @@ export class GitRefs {
       const [raw, remoteNames] = await Promise.all([
         this.git.exec([
           'for-each-ref',
-          '--format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)%00%(push:remotename)%00%(symref)',
+          '--format=%(HEAD)%(refname)%00%(objectname:short)%00%(upstream)%00%(upstream:track,nobracket)%00%(push:remotename)%00%(symref)%00%(push)',
           'refs/heads', 'refs/remotes',
         ]),
         this.git.getRemoteNames(),

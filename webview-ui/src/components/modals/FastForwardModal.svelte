@@ -30,12 +30,17 @@
   // capturing the initial prop values is correct.
   let noCheckout = $state(untrack(() => !!worktree || (!isCurrentBranch && !checkout)));
 
+  const title = $derived(noCheckout || isCurrentBranch ? t('fastForward.titleNoCheckout') : t('fastForward.title'));
+  const desc = $derived(worktree ? t('fastForward.descWorktree')
+    : isCurrentBranch ? t('fastForward.descCurrent')
+    : noCheckout ? t('fastForward.descNoCheckout') : t('fastForward.desc'));
+
   /** Whether there are commits to list: a list takes the wide size. */
   let listed = $state(false);
 </script>
 
-<Modal title={noCheckout ? t('fastForward.titleNoCheckout') : t('fastForward.title')} {onClose} wide={listed}>
-  <p class="modal-desc">{worktree ? t('fastForward.descWorktree') : noCheckout ? t('fastForward.descNoCheckout') : t('fastForward.desc')}</p>
+<Modal {title} {onClose} wide={listed}>
+  <p class="modal-desc">{desc}</p>
   <div class="modal-context-card">
     <span use:tooltip={remoteBranchTip(remote)} class="modal-pill modal-pill--source"><i class="codicon codicon-cloud"></i><span class="modal-pill-text">{remoteBranchLabel(remote)}</span></span>
     <i class="codicon codicon-arrow-right modal-arrow"></i>
@@ -55,6 +60,6 @@
   {/if}
   <div class="form-actions">
     <button onclick={onClose}>{t('common.cancel')}</button>
-    <button class="primary" onclick={() => onConfirm(noCheckout)}>{noCheckout ? t('fastForward.titleNoCheckout') : t('fastForward.title')}</button>
+    <button class="primary" onclick={() => onConfirm(noCheckout)}>{title}</button>
   </div>
 </Modal>

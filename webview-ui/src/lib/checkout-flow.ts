@@ -6,7 +6,7 @@ import { branchInWorktree } from './branch-in-worktree';
 import { requestDirtyState } from './utils/dirty-check';
 import type { DirtyPayload } from './utils/dirty-payload';
 import { getVsCodeApi, type WebviewMessage } from './vscode-api';
-import type { Ref } from './types';
+import type { BranchInfo, Ref } from './types';
 import { tagRef } from '../../../src/git/ref-names';
 
 /**
@@ -61,7 +61,7 @@ export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: Dir
   // out carries the user's choice for them.
   const proceed = (payload: DirtyPayload) => {
     const branch = skipBehindCheck ? undefined : branchStore.localBranches.find(b => b.name === ref);
-    if (branch?.behind && branch.behind > 0 && branch.upstream) {
+    if (branch?.upstream && canFastForward(branch)) {
       modalStore.openFastForward(ref, branch.upstream, payload, true);
     } else {
       postCheckout({ ref, pullAfter, ...payload });
@@ -83,11 +83,53 @@ export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: Dir
   }).catch(() => { /* no reply: do nothing rather than check out blind */ });
 }
 
-/** Check out remote branch `remoteName` (`origin/x`): the local branch that
+/** Have the host fast-forward local branch `local` to remote branch `remote`,
+ *  checking it out first unless `noCheckout`. That leaves the working tree
+ *  alone, so there `dirtyPayload` doesn't matter. */
+export function postFastForward(local: string, remote: string, noCheckout: boolean, dirtyPayload: DirtyPayload): void {
+  if (!noCheckout) checkoutProgress.start(local, 'fastForward');
+  getVsCodeApi().postMessage({ type: 'fastForward', payload: { local, remote, noCheckout, ...(noCheckout ? {} : dirtyPayload) } });
+}
+
+/** What the checkout modal does with a branch that only lacks commits of its
+ *  upstream: check it out and bring them in, only bring them in, or only check it out. */
+export type BehindChoice = 'fast-forward' | 'in-place' | 'checkout';
+
+/** Whether `branch` only lacks commits of its upstream. One that also has its
+ *  own can't be fast-forwarded: git refuses that. */
+export function canFastForward(branch: BranchInfo): boolean {
+  return !!branch.upstream && !branch.upstreamIsLocal && branch.behind > 0 && branch.ahead === 0;
+}
+
+/** Go on with the local branch that tracks `remoteName`: the only one, the
+ *  current one if it can be fast-forwarded, else the user's choice in the
+ *  checkout modal, which starts at the one named like it. `inPlace`: a branch
+ *  that needs no asking is fast-forwarded without checking it out. Returns
+ *  false when none tracks it. */
+function withTrackingBranch(remoteName: string, branchName: string, inPlace: boolean, dirtyPayload: DirtyPayload = {}): boolean {
+  const tracking = branchStore.localBranches.filter(b => b.upstream === remoteName && !b.upstreamIsLocal);
+  if (tracking.length === 0) return false;
+  // Those of other worktrees can't be checked out here.
+  const here = tracking.filter(b => !branchStore.otherWorktreeOf(b.name));
+  const only = tracking.length === 1 ? tracking[0]
+    : here.find(b => b.current && canFastForward(b)) ?? (here.length === 1 && !here[0].current ? here[0] : undefined);
+  const others = here.filter(b => !b.current).map(b => b.name);
+  if (only) {
+    if (inPlace && canFastForward(only)) modalStore.openFastForward(only.name, remoteName, dirtyPayload);
+    else checkoutBranch(only.name, false, dirtyPayload);
+  } else if (others.length > 0) {
+    modalStore.openCheckoutTracking({ remote: remoteName, branches: others, dirtyPayload }, branchName);
+  } else {
+    showWorktreesOf(tracking.map(b => b.name));
+  }
+  return true;
+}
+
+/** Check out remote branch `remoteName` (`origin/x`): a local branch that
  *  tracks it or shares its name if there is one, else offer to create it. */
 export function checkoutRemoteBranch(remoteName: string, branchName: string, dirtyPayload: DirtyPayload = {}): void {
-  const locals = branchStore.localBranches;
-  const local = locals.find(b => b.upstream === remoteName) ?? locals.find(b => b.name === branchName);
+  if (withTrackingBranch(remoteName, branchName, false, dirtyPayload)) return;
+  const local = branchStore.localBranches.find(b => b.name === branchName);
   if (local) {
     checkoutBranch(local.name, false, dirtyPayload);
   } else if (Object.keys(dirtyPayload).length > 0) {
@@ -106,13 +148,11 @@ export function checkoutTag(name: string): void {
 }
 
 /** A remote branch badge double-clicked (or Enter): fast-forward the local
- *  branch tracking it when that is behind (in its worktree, if another has it),
- *  else check the remote branch out (its tracking branch, if any). */
+ *  branch tracking it when it only lacks commits (in its worktree, if another
+ *  has it), else check the remote branch out (its tracking branch, if any). */
 function checkoutRemoteBadge(remote: string, name: string): void {
   const full = `${remote}/${name}`;
-  const tracking = branchStore.localBranches.find(b => b.upstream === full);
-  if (tracking && (tracking.behind ?? 0) > 0) modalStore.openFastForward(tracking.name, full);
-  else checkoutRemoteBranch(full, name);
+  if (!withTrackingBranch(full, name, true)) checkoutRemoteBranch(full, name);
 }
 
 /**

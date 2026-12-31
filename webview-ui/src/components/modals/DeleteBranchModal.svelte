@@ -23,7 +23,6 @@
   // The same lookup the host deletes with, so the option is offered exactly
   // when there is a remote branch it will remove.
   const remoteTarget = $derived(deleteRemoteBranchTarget(branchName, branchStore.branches, branchStore.remotes.map(r => r.name)));
-  const hasRemote = $derived(remoteTarget !== null);
   const deletedRefs = $derived([
     headRef(branchName),
     ...(remoteTarget && deleteRemote ? [remoteBranchRef(remoteTarget.remote, remoteTarget.branch)] : []),
@@ -44,10 +43,10 @@
       <span>{t('deleteBranch.force')}</span>
       <span class="modal-flag-badge">-D</span>
     </label>
-    {#if hasRemote}
+    {#if remoteTarget}
       <label class="modal-checkbox modal-checkbox--danger">
         <input type="checkbox" bind:checked={deleteRemote} />
-        <span>{t('deleteBranch.deleteRemote')}</span>
+        <span>{t('deleteBranch.deleteRemote', { target: `${remoteTarget.remote}/${remoteTarget.branch}` })}</span>
       </label>
     {/if}
   </div>
@@ -55,7 +54,7 @@
     {#if force}
       <ModalWarning html={tHtml('deleteBranch.forceWarning')} />
     {/if}
-    {#if hasRemote && deleteRemote}
+    {#if remoteTarget && deleteRemote}
       <ModalWarning html={tHtml('deleteBranch.deleteRemoteWarning')} />
     {/if}
     {#if linkedWorktree}
@@ -63,7 +62,7 @@
     {/if}
     <div class="form-actions">
       <button onclick={onClose}>{t('common.cancel')}</button>
-      <button class="danger-btn" onclick={() => onDelete(force, linkedWorktree?.path, hasRemote && deleteRemote)}>{t('sidebar.delete')}</button>
+      <button class="danger-btn" onclick={() => onDelete(force, linkedWorktree?.path, !!remoteTarget && deleteRemote)}>{t('sidebar.delete')}</button>
     </div>
   </div>
 </Modal>
