@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 import { menus } from './orca/sidebar/menus-plugin.mjs';
+import { pathWithRealGit } from './src/__tests__/apple-git';
 import { SlowestFirstSequencer } from './src/__tests__/test-sequencer';
 
 // The code under test spawns git with process.env, so without this it reads the
@@ -12,6 +13,8 @@ import { SlowestFirstSequencer } from './src/__tests__/test-sequencer';
 const GIT_ENV = {
   GIT_CONFIG_GLOBAL: fileURLToPath(new URL('./src/git/__tests__/integration/test.gitconfig', import.meta.url)),
   GIT_CONFIG_SYSTEM: '/dev/null',
+  // Only there: on Windows the variable is `Path`, and this would add a second one.
+  ...(process.platform === 'darwin' ? { PATH: pathWithRealGit() } : {}),
 };
 
 export default defineConfig({
@@ -65,10 +68,10 @@ export default defineConfig({
           setupFiles: process.env.GGP_TEST_HOST === 'ssh' ? ['orca/worker/__tests__/ssh/use-ssh-host.ts'] : [],
           environment: 'node',
           // Most files take milliseconds, less than the new process each would
-          // get: see the webview's. Orca's stay in processes of their own, as
-          // its worker does.
-          pool: 'vmThreads',
-          vmMemoryLimit: '1GB',
+          // get. Not the webview's vmThreads: Node crashed in one of some 30
+          // runs with it, for 3 seconds less. Orca's stay in processes of their
+          // own, as its worker does.
+          pool: 'threads',
           // Integration tests spawn real git/git-flow/git-lfs processes and
           // can exceed the default 5s budget on slower runners (CI). Raise
           // both the test timeout and the per-hook timeout for setup/cleanup.

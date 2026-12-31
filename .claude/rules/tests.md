@@ -9,7 +9,7 @@ paths:
 
 Vitest with two projects in `vitest.config.mts`:
 - `backend`: `src/**/*.test.ts`, node env, runs against the **real `git` CLI**. Integration tests in `src/git/__tests__/integration/` create temp repos via `helpers.ts` and use the longer timeout set in `vitest.config.mts`. vscode-bound modules are tested with a vscode mock.
-  A test that runs real git imports `helpers.ts` (`runGit`, `createTempRepo`) instead of its own exec wrapper: it pins the git binary to an absolute path, since spawning a bare `git` costs ~80ms per call on macOS inside vitest (and skips Apple's `/usr/bin/git` launcher, another ~9ms). Make repos with `createTempRepo` / `initRepo`, not `git init`: they write the files themselves, in a tenth of the time.
+  A test that runs real git imports `helpers.ts` (`runGit`, `createTempRepo`) instead of its own exec wrapper: it pins the git binary to an absolute path, since spawning a bare `git` costs ~80ms per call on macOS inside vitest (Apple's `/usr/bin/git` launcher, another ~9ms, is skipped by the PATH that `vitest.config.mts` sets). Make repos with `createTempRepo` / `initRepo`, not `git init`: they write the files themselves, in a tenth of the time.
   git's only global config there is `integration/test.gitconfig`, which turns off the cleanup check git starts after every commit.
 - `webview`: `webview-ui/src/**/*.test.ts`, happy-dom env, setup in `webview-ui/src/__tests__/setup.ts`.
 

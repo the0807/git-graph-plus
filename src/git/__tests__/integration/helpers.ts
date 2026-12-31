@@ -55,17 +55,7 @@ function resolveGitOnPath(): string {
   return 'git';
 }
 
-/**
- * macOS's /usr/bin/git only looks up the developer tools' git and runs it,
- * which costs ~9ms on every call: run that one directly.
- */
-function skipAppleLauncher(git: string): string {
-  if (git !== '/usr/bin/git' || process.platform !== 'darwin') return git;
-  const real = join(execFileSync(git, ['--exec-path'], { encoding: 'utf-8' }).trim(), 'git');
-  return existsSync(real) ? real : git;
-}
-
-const GIT = skipAppleLauncher(resolveGitOnPath());
+const GIT = resolveGitOnPath();
 // GitService spawns getGitBinaryPath(); point it at the same resolved binary.
 setGitBinaryPath(GIT);
 
