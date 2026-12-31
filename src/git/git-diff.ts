@@ -393,13 +393,17 @@ export class GitDiff {
     const paths = renamePaths(file, oldPath);
     for (const p of paths) this.git.assertSafePath(p, 'diff');
     const read = (args: string[]) => this.git.exec(['diff', ...DIFF_OUTPUT_FLAGS, ...args, '--', ...literalPaths(paths)], { decode: 'content' });
+    const range = staged ? ['--cached'] : [];
+    // Read along with the check below, as few files are in conflict. A failure
+    // counts only where this diff is used, which then reads it again.
+    const early = read(range).then(raw => raw, () => null);
     // The index has no one version of a file in conflict.
     if (await this.git.exec(['ls-files', '--unmerged', '-z', '--', ...literalPaths([file])])) {
       return this.content.attach(parseDiff(await read(['HEAD'])), { kind: 'ref', ref: 'HEAD' }, { kind: 'working' });
     }
     const index: FileContentSource = { kind: 'index' };
-    if (staged) return this.content.attach(parseDiff(await read(['--cached'])), { kind: 'ref', ref: 'HEAD' }, index);
-    const tracked = parseDiff(await read([]));
+    const tracked = parseDiff(await early ?? await read(range));
+    if (staged) return this.content.attach(tracked, { kind: 'ref', ref: 'HEAD' }, index);
     return tracked.length > 0 ? this.content.attach(tracked, index, { kind: 'working' }) : this.untrackedDiff(file);
   }
 
