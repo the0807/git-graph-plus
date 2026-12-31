@@ -138,6 +138,11 @@ describe('PipelineDetail', () => {
     expect(text()).not.toContain('This is an earlier attempt.');
   });
 
+  it('heads the jobs of each stage with its name and how many there are', async () => {
+    const { container } = await show(run(1), [job('1', { stage: 'build' }), job('2', { stage: 'build' }), job('3', { stage: 'test' })], { forge: 'gitlab' });
+    expect([...container.querySelectorAll('.stage')].map(s => [...s.children].map(c => c.textContent))).toEqual([['build', '2'], ['test', '1']]);
+  });
+
   it('has no attempts to pick from for a run that ran once', async () => {
     const { container } = await show(run(1), [job('1')]);
     expect(container.querySelector('.attempt')).toBeNull();

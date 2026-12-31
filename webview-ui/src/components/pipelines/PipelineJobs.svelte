@@ -65,7 +65,12 @@
 <div class="jobs motion-content" class:has-actions={hasActions} role="group" aria-label={t('pipelines.jobs')}>
   {#each jobs as job, i (job.id)}
     {@const action = actionOf(job)}
-    {#if job.stage && job.stage !== jobs[i - 1]?.stage}<div class="stage truncate" use:tooltip={ifCut(job.stage)}>{job.stage}</div>{/if}
+    {#if job.stage && job.stage !== jobs[i - 1]?.stage}
+      <div class="stage">
+        <span class="name truncate" use:tooltip={ifCut(job.stage)}>{job.stage}</span>
+        <span class="count">{jobs.filter(({ stage }) => stage === job.stage).length}</span>
+      </div>
+    {/if}
     <div class="job-row" class:no-action={!action} class:shown={job.id === shown} class:selected={job.id === shown && (pickedStep === null || !isOpen(job))}>
       {#if foldable(job)}
         <button class="fold" aria-label={t(job.earlier ? 'pipelines.earlierOf' : 'pipelines.stepsOf', { name: job.name })} aria-expanded={isOpen(job)} onclick={() => chosen.set(job.id, !isOpen(job))}>
@@ -126,11 +131,20 @@
   }
 
   .stage {
-    padding: 0.6rem 1.2rem 0.2rem;
-    font-size: var(--text-xs);
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 0.8rem;
+    padding: 0.5rem 1.2rem;
+    font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--text-secondary);
+    border: solid var(--border-color);
+    border-width: 1px 0;
   }
+
+  /* The header above has a line of its own. */
+  .stage:first-child { margin-top: -0.6rem; border-top: none; }
+  .count { font-weight: 400; color: var(--text-secondary); }
 
   .later {
     padding: 0.8rem 1.2rem 0.4rem;
