@@ -37,6 +37,7 @@ describe.skipIf(!sh)('SSH repository host', () => {
   });
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -102,6 +103,21 @@ describe.skipIf(!sh)('SSH repository host', () => {
       const [remote, local] = await Promise.all([host.gitDirs(path), localRepoHost.gitDirs(path)]);
       expect(remote).toEqual(local);
     }
+  });
+
+  it('remembers the gitdirs for a while, but not that there are none', async () => {
+    const repo = join(dir, 'repo'), later = join(dir, 'later');
+    await Promise.all([host.gitDirs(repo), host.gitDirs(later)]);
+    const asked = vi.spyOn(pool, 'run');
+    git(repo, 'worktree', 'add', '-q', '../later');
+    expect(await host.gitDirs(repo)).toEqual(await localRepoHost.gitDirs(repo));
+    expect(asked).not.toHaveBeenCalled();
+    expect(await host.gitDirs(later)).toEqual(await localRepoHost.gitDirs(later));
+    expect(asked).toHaveBeenCalledTimes(1);
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 61_000);
+    await host.gitDirs(repo);
+    expect(asked).toHaveBeenCalledTimes(2);
   });
 
   it('finds folders with a .git, but not inside one, nor in heavy or hidden folders', async () => {

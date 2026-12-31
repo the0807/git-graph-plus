@@ -21,6 +21,9 @@ export interface RepoState { refs: string; operation: string; status: string }
 
 const digest = (...parts: string[]) => createHash('sha1').update(parts.join('\0')).digest('base64');
 
+/** What is known of a repository that something else looked at meanwhile. */
+const UNKNOWN: RepoState = { refs: '', operation: '', status: '' };
+
 /** An edit to a file that is modified already doesn't show: the graph has
  *  one row for all uncommitted changes, which stays the same. */
 export async function readRepoState(host: RepoHost, repoPath: string, refsOnly: boolean): Promise<RepoState> {
@@ -103,6 +106,13 @@ export class RepoPoller implements RepoWatcher {
     this.again = false;
     const absorb = this.absorbing;
     this.absorbing = false;
+    if (this.options.covered?.()) {
+      // The first look after it tells what it missed.
+      this.seen ??= UNKNOWN;
+      this.checking = false;
+      this.checkIn(POLL_MS);
+      return;
+    }
     const started = Date.now();
     let wait: number;
     try {

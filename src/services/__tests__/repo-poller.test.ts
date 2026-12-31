@@ -146,6 +146,23 @@ describe('RepoPoller', () => {
     expect(changes).toEqual(['status', 'refs']);
   });
 
+  it('leaves the server alone while another one looks, and tells what it missed', async () => {
+    let covered = true;
+    await start({ covered: () => covered });
+    await pass(POLL_MS * 3);
+    expect(server.checks).toBe(0);
+    covered = false;
+    await pass(POLL_MS);
+    expect(changes).toEqual(['refs']);
+    await pass(POLL_MS);
+    covered = true;
+    await pass(POLL_MS);
+    covered = false;
+    await pass(POLL_MS);
+    expect(changes).toEqual(['refs']);
+    expect(server.checks).toBe(3);
+  });
+
   it('does not report it either when a check was under way', async () => {
     server.took = 100;
     const watcher = await start();

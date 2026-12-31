@@ -60,7 +60,7 @@ export class RepoSidebar implements TreeHost {
     const git = this.git = createGitService(repo);
     this.sendState();
     const sidebar = this.sidebar = new Sidebar(git, repo);
-    const watcher = createRepoWatcher(repo, () => { if (!readByGraph()) sidebar.scheduleRefresh(); }, { refsOnly: true, visibility });
+    const watcher = createRepoWatcher(repo, () => { if (!readByGraph()) sidebar.scheduleRefresh(); }, { refsOnly: true, visibility, covered: readByGraph });
     watcher.enabled = readAutoRefresh();
     this.disposables.push(
       sidebar, watcher,

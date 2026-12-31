@@ -24,6 +24,9 @@ export interface RepoWatcherOptions {
   /** See FileWatcher. */
   refsOnly?: boolean;
   ignoredPaths?: IgnoredPathsCheck;
+  /** Whether another one looks at the same repository now, and its owner passes
+   *  on what it finds: then this one needn't ask a server too. */
+  covered?: () => boolean;
   visibility: Visibility;
 }
 

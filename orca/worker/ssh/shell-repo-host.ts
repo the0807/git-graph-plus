@@ -14,6 +14,9 @@ export class NoGitOnServerError extends Error {}
 export class UnsupportedServerError extends Error {}
 
 const FILE_TIMEOUT_MS = 30_000;
+/** How long the gitdirs of a repository are taken to stay where they are. Every
+ *  look at it, some seconds apart, starts with them. */
+const GIT_DIRS_MS = 60_000;
 
 /** What `stat` takes: GNU and busybox, or macOS and BSD. */
 const STAT = { gnu: "-c '%s %Y'", bsd: "-f '%z %m'" };
@@ -45,6 +48,8 @@ export async function connectShellHost(id: string, pool: ShellPool, says = SERVE
   const version = parseGitVersion(versionText);
   if (!version) throw new NoGitOnServerError();
   const stat = STAT[flavor as keyof typeof STAT];
+
+  const gitDirsOf = new Map<string, { at: number; dirs: Awaited<ReturnType<RepoHost['gitDirs']>> }>();
 
   // Files are often asked for several at a time (which operation is in
   // progress, ...): those go in one command, as each takes a round trip.
@@ -92,15 +97,22 @@ true`).then(out => {
     },
     gitVersion: () => Promise.resolve(version),
     gitDirs: async repoPath => {
+      const known = gitDirsOf.get(repoPath);
+      if (known && Date.now() - known.at < GIT_DIRS_MS) return known.dirs;
       // As resolveGitDirs reads them, in one round trip.
       const out = await sh(`r=${q(repoPath)}; g=$r/.git; t=
 if [ -f "$g" ]; then t=$(sed -n '1s/^gitdir:[[:space:]]*//p' "$g"); fi
 case $t in '') ;; /*) g=$t ;; *) g=$r/$t ;; esac
 printf '%s\\0' "$g"
+if [ -d "$g" ]; then echo 1; fi
+printf '\\0'
 if [ -f "$g/commondir" ]; then cat "$g/commondir"; fi`);
-      const [dir, common] = out.toString().split('\0');
+      const [dir, exists, common] = out.toString().split('\0');
       const gitDir = posix.normalize(dir);
-      return { gitDir, commonDir: common.trim() ? posix.resolve(gitDir, common.trim()) : gitDir };
+      const dirs = { gitDir, commonDir: common.trim() ? posix.resolve(gitDir, common.trim()) : gitDir };
+      // A folder without one can become a repository.
+      if (exists.trim()) gitDirsOf.set(repoPath, { at: Date.now(), dirs });
+      return dirs;
     },
     exists: async path => (await ask(`ggp_e ${q(path)}`)) === '1',
     stat: async path => info(await ask(`ggp_s ${q(path)}`)),
