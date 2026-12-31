@@ -80,6 +80,8 @@ export type { ModalDefaults };
 // Messages from Webview → Extension
 export type WebviewMessage =
   | { type: 'webviewReady' }
+  /** A log came that follows from one that didn't (LogReceiver). */
+  | { type: 'resendLog' }
   | { type: 'getLog'; payload: { branches?: string[]; limit?: number; remoteFilter?: string[] } }
   | { type: 'getBranches' }
   | { type: 'getRepoList'; payload?: { rescan?: boolean } }

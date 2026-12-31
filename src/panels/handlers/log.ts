@@ -110,9 +110,15 @@ async function revealCommit(ctx: PanelContext, reveal: MessageOf<'revealCommitIn
 /** The graph view: loading the log, folding and filtering it, search, reflog, stats, repo switching. */
 export const logHandlers = {
   webviewReady: (ctx) => {
+    ctx.logs.reset();
     ctx.pipelines.onWebviewReady();
     ctx.pullRequests.onWebviewReady();
     ctx.postInitialSettings();
+  },
+
+  resendLog: async (ctx) => {
+    ctx.logs.reset();
+    await ctx.refreshAll();
   },
 
   getLog: async (ctx, message) => {

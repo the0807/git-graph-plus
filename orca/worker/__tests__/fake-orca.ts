@@ -1,5 +1,5 @@
 import { gunzipSync } from 'zlib';
-import { unpackMessage, type SentMessage } from '../../../src/utils/log-transfer';
+import { LogReceiver, type SentMessage } from '../../../src/utils/log-transfer';
 import type { JsonValue, OrcaWorkerApi, OrcaWorkspace, PanelRequestContext, WorkspaceList } from '../orca-api';
 import { ChunkAssembler, type Chunk, type Events, type Requests } from '../protocol';
 
@@ -100,11 +100,12 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
   /** The messages a session's tab has received whole. */
   function messages(session: string): Message[] {
     const out: Message[] = [];
+    const logs = new LogReceiver();
     const assembler = new ChunkAssembler(() => { throw new Error('a post was lost'); });
     for (const chunk of eventsOf('gg.msg').flatMap(post => post.chunks)) {
       if (chunk.session !== session) continue;
       const whole = assembler.add(chunk);
-      if (whole) out.push(unpackMessage(JSON.parse(whole.gzip ? gunzipSync(Buffer.from(whole.text, 'base64')).toString() : whole.text) as SentMessage) as Message);
+      if (whole) out.push(logs.unpack(JSON.parse(whole.gzip ? gunzipSync(Buffer.from(whole.text, 'base64')).toString() : whole.text) as SentMessage) as Message);
     }
     return out;
   }

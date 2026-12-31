@@ -1,4 +1,4 @@
-import { unpackMessage } from '../../../../src/utils/log-transfer';
+import { LogReceiver } from '../../../../src/utils/log-transfer';
 import { applyLog, showHeadAfterOperation } from '../apply-log';
 import { conflictOpLabel } from '../conflict-op-label';
 import { endsConflict } from '../ends-conflict';
@@ -25,6 +25,8 @@ export class AppMessages {
   // A sidebar stash click before the first load, replayed once the graph is there.
   private pendingReveal: string | null = null;
   private readonly fill: GraphFill;
+  private readonly logs = new LogReceiver();
+  private askedForLog = false;
 
   constructor(
     private readonly filters: GraphFilters,
@@ -42,7 +44,14 @@ export class AppMessages {
 
   receive(sent: SentMessage): void {
     checkoutProgress.receive(sent);
-    const msg = unpackMessage(sent);
+    const msg = this.logs.unpack(sent);
+    if (!msg) {
+      // Those on their way follow from the lost one too: ask once.
+      if (!this.askedForLog) getVsCodeApi().postMessage({ type: 'resendLog' });
+      this.askedForLog = true;
+      return;
+    }
+    if (msg !== sent) this.askedForLog = false;
     if (applyStoreMessage(msg)) return;
     switch (msg.type) {
       case 'logData':

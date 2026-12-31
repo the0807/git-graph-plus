@@ -14,6 +14,7 @@ export type PanelContext = Pick<MainPanel,
   | 'gitService'
   | 'graph'
   | 'makeBranchColorResolver'
+  | 'logs'
   | 'maybeWriteCommitGraph'
   | 'onPushed'
   | 'panel'

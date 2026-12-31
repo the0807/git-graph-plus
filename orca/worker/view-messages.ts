@@ -8,7 +8,7 @@ import type { WebviewMessage } from '../../src/utils/message-bus';
  * action until it is listed here.
  */
 const VIEW_MESSAGES: ReadonlySet<string> = new Set<WebviewMessage['type']>([
-  'webviewReady', 'getLog', 'getBranches', 'getRepoList', 'checkDirty', 'getResetImpact',
+  'webviewReady', 'resendLog', 'getLog', 'getBranches', 'getRepoList', 'checkDirty', 'getResetImpact',
   'predictConflicts', 'predictCherryPickConflicts', 'cancelConflictPrediction',
   'getCommitDiff', 'getFileDiff', 'getGrammar', 'getCommitData', 'getCommitSignature', 'getSignatureStatuses',
   'getBranchCleanup', 'getTagClashes', 'checkTagPush', 'getUndoPlan', 'getCommitRange', 'getMergeMessage', 'getRebaseCommits', 'getReflog', 'revealCommitInGraph', 'searchHistory', 'getFileHistory',

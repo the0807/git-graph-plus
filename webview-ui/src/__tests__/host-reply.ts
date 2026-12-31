@@ -2,7 +2,7 @@
 // test payload can't miss a field the webview relies on (a branchData without
 // its head once threw in the Toolbar after the tests had passed).
 import type { ExtensionMessage, WebviewMessage } from '../lib/vscode-api';
-import { packMessage } from '../../../src/utils/log-transfer';
+import { LogSender } from '../../../src/utils/log-transfer';
 import { tick } from 'svelte';
 
 type HostType = ExtensionMessage['type'];
@@ -16,7 +16,7 @@ export function postFromHost<T extends HostType>(
   type: T,
   ...payload: HostPayload<T> extends undefined ? [] : [HostPayload<T>]
 ): void {
-  window.dispatchEvent(new MessageEvent('message', { data: packMessage({ type, payload: payload[0] } as ExtensionMessage) }));
+  window.dispatchEvent(new MessageEvent('message', { data: new LogSender().pack({ type, payload: payload[0] } as ExtensionMessage) }));
 }
 
 type Posted = { type?: string; payload?: { requestId?: string } };

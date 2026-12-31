@@ -11,7 +11,7 @@ import { createGitService } from '../services/git-service-factory';
 import { createRepoWatcher, type RepoWatcher } from '../services/repo-watcher';
 import { refreshScopeFor } from '../services/file-watcher-helpers';
 import { LfsCache } from './lfs-cache';
-import { packMessage } from '../utils/log-transfer';
+import { LogSender } from '../utils/log-transfer';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, CompletedOperation } from '../utils/message-bus';
 import {
   resolveRepoRelativePath as resolveRepoRelativePathUtil,
@@ -80,6 +80,8 @@ export class MainPanel {
    *  diff) are separate axes, so a file request must not invalidate a pending
    *  commit-files request and vice versa. */
   readonly sequences = createPanelSequences();
+  /** What the webview has of the logs. */
+  readonly logs = new LogSender();
   disposed = false;
   private readonly appearance: PanelAppearance;
   readonly graph: GraphLog;
@@ -103,7 +105,7 @@ export class MainPanel {
    *  in every async path that may resolve after the user closes the panel. */
   post(msg: ExtensionMessage): void {
     if (this.disposed) return;
-    const sent = packMessage(msg);
+    const sent = this.logs.pack(msg);
     try {
       void this.panel.webview.postMessage(sent);
     } catch {

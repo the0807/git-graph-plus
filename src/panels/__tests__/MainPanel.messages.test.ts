@@ -10,6 +10,7 @@ vi.mock('../../services/vscode-git-bridge', async orig => (await import('./MainP
 vi.mock('../../services/file-icon-theme', async () => (await import('./MainPanel.mocks')).fileIconThemeMock());
 
 import { MainPanel } from '../MainPanel';
+import type { SentMessage } from '../../utils/log-transfer';
 import { extUri, postedOfType, dispatch, useMainPanelHarness } from './MainPanel.helpers';
 import { H } from './MainPanel.mocks';
 import { commit } from '../../git/__tests__/commit-fixture';
@@ -45,6 +46,23 @@ it('getLog fetches log + branches and posts logData', async () => {
     const data = postedOfType('logData').at(-1)!;
     expect((data.payload!.commits as unknown[]).length).toBe(2);
     expect(data.payload!.hasMore).toBe(false);
+  });
+
+  it('sends only new commits, and all of them to a webview that starts over or lost a log', async () => {
+    const sent = () => {
+      const { payload } = H.panel!.webview.postMessage.mock.calls.map(c => c[0] as SentMessage).filter(m => m.type === 'logData').at(-1)!;
+      return payload.commits.added.subjects.length;
+    };
+    H.git.log.mockImplementation(async () => [commit('aaaaaaa1'), commit('bbbbbbb2')]);
+    await dispatch({ type: 'getLog', payload: {} });
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(sent()).toBe(0);
+    await dispatch({ type: 'webviewReady' });
+    await dispatch({ type: 'getLog', payload: {} });
+    expect(sent()).toBe(2);
+    H.panel!.webview.postMessage.mockClear();
+    await dispatch({ type: 'resendLog' });
+    expect((postedOfType('fullRefresh').at(-1)!.payload!.logData as { commits: unknown[] }).commits).toHaveLength(2);
   });
 
   it('getLog reports hasMore and trims to the requested limit', async () => {

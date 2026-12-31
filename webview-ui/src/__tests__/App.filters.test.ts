@@ -1,5 +1,6 @@
 import { NO_DOTS } from '../../../src/git/graph-dots';
 import { describe, it, expect, beforeEach } from 'vitest';
+import { LogSender } from '../../../src/utils/log-transfer';
 import { postFromHost } from './host-reply';
 import { render, fireEvent } from '@testing-library/svelte';
 import App from '../App.svelte';
@@ -14,6 +15,32 @@ import { makeCommit } from './commit-fixture';
 beforeEach(() => {
   // On by default; App tests that scroll would otherwise load more.
   uiStore.autoLoadHistory = false;
+});
+
+describe('App — a log that got lost', () => {
+  it('asks once for the whole log when one follows from a log that never came', async () => {
+    const { container } = render(App);
+    const host = new LogSender();
+    const deliver = (...hashes: string[]) => {
+      const data = host.pack({ type: 'logData', payload: { commits: hashes.map(h => makeCommit(h)), hasMore: false } });
+      return () => window.dispatchEvent(new MessageEvent('message', { data }));
+    };
+    const asked = () => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === 'resendLog').length;
+    const rows = () => container.querySelectorAll('.commit-row').length;
+    deliver('a')();
+    await waitUntil(() => rows() === 1);
+    deliver('b', 'a');
+    deliver('c', 'b', 'a')();
+    deliver('d', 'c', 'b', 'a')();
+    await tick();
+    expect([asked(), rows()]).toEqual([1, 1]);
+    host.reset();
+    deliver('d', 'c', 'b', 'a')();
+    await waitUntil(() => rows() === 4);
+    deliver('gone');
+    deliver('a')();
+    expect(asked()).toBe(2);
+  });
 });
 
 describe('App — filter change handlers', () => {
