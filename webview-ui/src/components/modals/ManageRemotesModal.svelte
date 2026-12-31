@@ -31,9 +31,11 @@
   let newUrl = $state('');
   let editing = $state<string | null>(null);
   let editUrl = $state('');
-  // The URL a saved edit replaces: the field closes once the remote has another
-  // (not the typed one: git shows it rewritten by url.<base>.insteadOf), so a
-  // refused URL keeps what was typed.
+  /** What an edit changes: the address in the config, not the one that
+   *  url.<base>.insteadOf makes of it. */
+  const configuredUrl = (remote: RemoteInfo) => remote.configuredUrl ?? remote.fetchUrl;
+  // The URL a saved edit replaces: the field closes once the remote has
+  // another, so a refused URL keeps what was typed.
   let savedFrom = $state<string | null>(null);
   let confirmRemove = $state<string | null>(null);
 
@@ -63,23 +65,23 @@
   function startEdit(remote: RemoteInfo) {
     confirmRemove = null;
     editing = remote.name;
-    editUrl = remote.fetchUrl;
+    editUrl = configuredUrl(remote);
     savedFrom = null;
   }
 
   function saveEdit(remote: RemoteInfo) {
     const url = editUrl.trim();
-    if (!url || url === remote.fetchUrl) {
+    if (!url || url === configuredUrl(remote)) {
       editing = null;
       return;
     }
-    savedFrom = remote.fetchUrl;
+    savedFrom = configuredUrl(remote);
     onSetUrl(remote.name, url);
   }
 
   $effect(() => {
     const remote = remotes.find(r => r.name === editing);
-    if (savedFrom !== null && remote?.fetchUrl !== savedFrom) {
+    if (savedFrom !== null && (!remote || configuredUrl(remote) !== savedFrom)) {
       savedFrom = null;
       editing = null;
     }

@@ -99,6 +99,28 @@ describe('ManageRemotesModal', () => {
     expect(onRemove).toHaveBeenCalledWith('gitlab');
   });
 
+  it('edits the address as configured, not as git rewrites it', async () => {
+    const onSetUrl = vi.fn();
+    const rewritten = { name: 'origin', fetchUrl: 'git@github.com:a/b.git', pushUrl: 'git@github.com:a/b.git', configuredUrl: 'gh:a/b.git' };
+    const { container, rerender } = render(ManageRemotesModal, props({ onSetUrl, remotes: [rewritten] }));
+    const edit = async () => {
+      await fireEvent.click(row(container, 'origin').querySelector('.codicon-edit')!.closest('button')!);
+      return row(container, 'origin').querySelector<HTMLInputElement>('.remote-edit-input')!;
+    };
+    let input = await edit();
+    expect(input.value).toBe('gh:a/b.git');
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSetUrl).not.toHaveBeenCalled();
+
+    input = await edit();
+    await fireEvent.input(input, { target: { value: 'git@github.com:a/b.git' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSetUrl).toHaveBeenCalledWith('origin', 'git@github.com:a/b.git');
+    // The address git uses is the same as before; the configured one is not.
+    await rerender(props({ onSetUrl, remotes: [{ ...rewritten, configuredUrl: undefined }] }));
+    expect(container.querySelector('.remote-edit-input')).toBeNull();
+  });
+
   it('editing a URL sends setRemoteUrl only when it changed', async () => {
     const onSetUrl = vi.fn();
     const { container, rerender } = render(ManageRemotesModal, props({ onSetUrl }));

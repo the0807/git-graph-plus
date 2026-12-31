@@ -364,6 +364,18 @@ describe('GitService integration — basic queries', () => {
       expect(remotes.map(r => [r.name, r.fetchUrl]).sort())
         .toEqual([['origin', 'https://example.com/r.git'], ['upstream', 'https://example.com/u.git']]);
     });
+
+    it('tells the configured address where git rewrites it', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['config', 'url.https://example.com/.insteadOf', 'ex:']);
+      runGit(repo.path, ['remote', 'add', 'short.url', 'ex:r.git']);
+      runGit(repo.path, ['remote', 'add', 'plain', 'https://example.com/p.git']);
+      const url = 'https://example.com/r.git';
+      expect(await svc.remotes()).toEqual([
+        { name: 'plain', fetchUrl: 'https://example.com/p.git', pushUrl: 'https://example.com/p.git' },
+        { name: 'short.url', fetchUrl: url, pushUrl: url, configuredUrl: 'ex:r.git' },
+      ]);
+    });
   });
 
   describe('isDirty / status', () => {

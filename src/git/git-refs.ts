@@ -2,7 +2,7 @@ import { logWarning } from '../utils/log';
 import { parseBatchCheck } from './cat-file';
 import { readConfigValue } from './config-value';
 import type { GitHost } from './git-host';
-import { parseBranches, parseRemotes, parseStashList, parseTags } from './git-parser';
+import { parseBranches, parseConfiguredUrls, parseRemotes, parseStashList, parseTags } from './git-parser';
 import { remoteBranchRef } from './ref-names';
 import { mainRemote } from './upstream-ref';
 import type { BranchInfo, HeadInfo, RemoteInfo, StashEntry, TagInfo } from './types';
@@ -159,8 +159,16 @@ export class GitRefs {
 
   async remotes(): Promise<RemoteInfo[]> {
     return this.git.dedupe('remotes', async () => {
-      const raw = await this.git.exec(['remote', '-v']);
-      return parseRemotes(raw);
+      const [raw, config] = await Promise.all([
+        this.git.exec(['remote', '-v']),
+        // Fails when there is none.
+        this.git.exec(['config', '-z', '--get-regexp', '^remote\\..*\\.url$']).catch(() => ''),
+      ]);
+      const configured = parseConfiguredUrls(config);
+      return parseRemotes(raw).map(remote => {
+        const configuredUrl = configured.get(remote.name);
+        return configuredUrl && configuredUrl !== remote.fetchUrl ? { ...remote, configuredUrl } : remote;
+      });
     });
   }
 

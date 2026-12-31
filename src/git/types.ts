@@ -337,6 +337,9 @@ export interface RemoteInfo {
   name: string;
   fetchUrl: string;
   pushUrl: string;
+  /** The address in the config, where it is another one than `fetchUrl`:
+   *  `url.<base>.insteadOf` rewrites it. */
+  configuredUrl?: string;
   /** Its host calls a pull request a merge request (GitLab). */
   mergeRequests?: boolean;
 }

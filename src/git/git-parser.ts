@@ -307,6 +307,17 @@ export function parseTags(raw: string): TagInfo[] {
   });
 }
 
+/** Each remote's address (the first, which git fetches from) in the output of
+ *  `git config -z --get-regexp` for `remote.<name>.url`. */
+export function parseConfiguredUrls(raw: string): Map<string, string> {
+  const urls = new Map<string, string>();
+  for (const entry of raw.split('\0')) {
+    const [, name, url] = /^remote\.(.+)\.url\n(.*)$/s.exec(entry) ?? [];
+    if (name && !urls.has(name)) urls.set(name, url);
+  }
+  return urls;
+}
+
 export function parseRemotes(raw: string): RemoteInfo[] {
   if (!raw.trim()) {
     return [];
