@@ -69,6 +69,54 @@
   });
 </script>
 
+{#snippet withSubmenu(item: MenuAction, children: MenuItem[], idx: number, level: number)}
+  {@const open = nav.isOpen(level, idx)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="submenu-wrapper" onmouseleave={() => nav.closeSubmenus(level)}>
+    <button
+      class="menu-item menu-row has-children"
+      class:submenu-active={open}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onmouseenter={(e) => {
+        const trigger = e.currentTarget as HTMLElement;
+        focusItem(trigger);
+        const wrapper = trigger.closest<HTMLElement>('.submenu-wrapper');
+        if (wrapper) nav.openSubmenu(level, idx, wrapper, children.length);
+      }}
+      onclick={(e) => surfaceFailure(nav.enterSubmenu(level, idx, e.currentTarget as HTMLElement, children.length))}
+      role="menuitem"
+    >
+      {#if item.icon}<i class="codicon codicon-{item.icon}"></i>{/if}
+      <span class="menu-label">{item.label}</span>
+      <i class="codicon codicon-chevron-right submenu-arrow"></i>
+    </button>
+    {#if open}
+      <div class="submenu menu-surface motion-popup {nav.onLeft(level + 1) ? 'on-left motion-to-left' : 'motion-to-right'}" out:leaveCopy use:nav.fit={level + 1} style={nav.style(level + 1)} data-level={level + 1} role="menu" tabindex="-1">
+        {#each children as child, childIdx}
+          {#if child.separator}
+            <div class="menu-line" role="separator"></div>
+          {:else if child.children}
+            {@render withSubmenu(child, child.children, childIdx, level + 1)}
+          {:else}
+            <button
+              class="menu-item menu-row"
+              class:danger={child.danger}
+              disabled={child.disabled}
+              onmouseenter={(e) => focusItem(e.currentTarget as HTMLElement)}
+              onclick={() => { child.action(); onClose(); }}
+              role="menuitem"
+            >
+              {#if child.icon}<i class="codicon codicon-{child.icon}"></i>{/if}
+              {child.label}
+            </button>
+          {/if}
+        {/each}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
 <div
   class="context-menu menu-surface motion-popup"
   out:leaveCopy
@@ -79,54 +127,13 @@
   role="menu"
   tabindex="-1"
   onkeydown={nav.onkeydown}
-  onscroll={() => { nav.activeSubmenu = null; }}
+  onscroll={() => nav.closeSubmenus(0)}
 >
   {#each items as item, idx}
     {#if item.separator}
       <div class="menu-line" role="separator"></div>
     {:else if item.children}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="submenu-wrapper" onmouseleave={() => { nav.activeSubmenu = null; }}>
-        <button
-          class="menu-item menu-row has-children"
-          class:submenu-active={nav.activeSubmenu === idx}
-          aria-haspopup="menu"
-          aria-expanded={nav.activeSubmenu === idx}
-          onmouseenter={(e) => {
-            const trigger = e.currentTarget as HTMLElement;
-            focusItem(trigger);
-            const wrapper = trigger.closest<HTMLElement>('.submenu-wrapper');
-            if (wrapper) nav.openSubmenu(idx, wrapper, item.children?.length ?? 0);
-          }}
-          onclick={(e) => surfaceFailure(nav.enterSubmenu(idx, e.currentTarget as HTMLElement, item.children?.length ?? 0))}
-          role="menuitem"
-        >
-          {#if item.icon}<i class="codicon codicon-{item.icon}"></i>{/if}
-          <span class="menu-label">{item.label}</span>
-          <i class="codicon codicon-chevron-right submenu-arrow"></i>
-        </button>
-        {#if nav.activeSubmenu === idx}
-          <div class="submenu menu-surface motion-popup {nav.submenuOnLeft ? 'on-left motion-to-left' : 'motion-to-right'}" out:leaveCopy style={nav.submenuStyle} role="menu" tabindex="-1">
-            {#each item.children as child}
-              {#if child.separator}
-                <div class="menu-line" role="separator"></div>
-              {:else}
-                <button
-                  class="menu-item menu-row"
-                  class:danger={child.danger}
-                  disabled={child.disabled}
-                  onmouseenter={(e) => focusItem(e.currentTarget as HTMLElement)}
-                  onclick={() => { child.action(); onClose(); }}
-                  role="menuitem"
-                >
-                  {#if child.icon}<i class="codicon codicon-{child.icon}"></i>{/if}
-                  {child.label}
-                </button>
-              {/if}
-            {/each}
-          </div>
-        {/if}
-      </div>
+      {@render withSubmenu(item, item.children, idx, 0)}
     {:else}
       <button
         class="menu-item menu-row"
@@ -134,7 +141,7 @@
         class:two-lines={item.detail}
         title={item.detail}
         disabled={item.disabled}
-        onmouseenter={(e) => { nav.activeSubmenu = null; focusItem(e.currentTarget as HTMLElement); }}
+        onmouseenter={(e) => { nav.closeSubmenus(0); focusItem(e.currentTarget as HTMLElement); }}
         onclick={() => { item.action(); onClose(); }}
         role="menuitem"
       >
@@ -237,7 +244,16 @@
     /* The menu's padding and border, then a little gap. */
     margin-left: 0.7rem;
     min-width: 18rem;
+    width: max-content;
+    max-width: min(40rem, calc(100vw - 0.8rem));
     z-index: 1001;
+  }
+
+  /* A name of any length wraps: what it ends with is to be read too. */
+  .submenu .menu-label {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .submenu.on-left {

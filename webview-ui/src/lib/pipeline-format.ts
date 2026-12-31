@@ -6,6 +6,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
  *  pipelines run. */
 export const REF_ICONS = { branch: 'cloud', tag: 'tag', request: 'git-pull-request' } as const satisfies Record<PipelineRun['refKind'], string>;
 
+/** A commit can have dozens of runs (scheduled ones): no more are listed. */
+export const MAX_COMMIT_RUNS = 10;
+
 /** How long a run, job or step took, or has been running by `now`: `1:19`,
  *  `1:02:03`. Empty before it starts. */
 export function elapsed({ startedAt, finishedAt }: { startedAt: string | null; finishedAt: string | null }, now: number): string {

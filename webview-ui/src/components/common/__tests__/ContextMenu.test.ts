@@ -372,6 +372,39 @@ describe('ContextMenu', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('goes into a submenu of a submenu and back, one level at a time', async () => {
+      const [deep, onClose] = [vi.fn(), vi.fn()];
+      const { container } = render(ContextMenu, { x: 0, y: 0, onClose, items: [
+        { label: 'More', action: vi.fn(), children: [
+          { label: 'Plain', action: vi.fn() },
+          { label: 'Run', action: vi.fn(), children: [{ label: 'View', action: vi.fn() }, { label: 'Browse', action: deep }] },
+        ] },
+      ] });
+      const focused = () => document.activeElement?.textContent?.trim();
+      const key = async (k: string) => { await fireEvent.keyDown(document.activeElement!, { key: k }); await tick2(); };
+      const open = () => container.querySelectorAll('.submenu').length;
+      const seen: unknown[] = [];
+      for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'Escape']) {
+        await key(k);
+        seen.push([k, focused(), open()]);
+      }
+      expect(seen).toEqual([
+        ['ArrowRight', 'Plain', 1], ['ArrowRight', 'Plain', 1], ['ArrowDown', 'Run', 1], ['ArrowRight', 'View', 2], ['ArrowDown', 'Browse', 2],
+        ['ArrowLeft', 'Run', 1], ['ArrowRight', 'View', 2], ['Escape', 'Run', 1], ['Escape', 'More', 0],
+      ]);
+      expect(onClose).not.toHaveBeenCalled();
+      // With the pointer: leaving the inner one keeps the outer one.
+      await fireEvent.mouseEnter(container.querySelector('.has-children')!);
+      const inner = container.querySelector<HTMLElement>('.submenu .submenu-wrapper')!;
+      await fireEvent.mouseEnter(inner.querySelector('.has-children')!);
+      expect(open()).toBe(2);
+      await fireEvent.mouseLeave(inner);
+      expect(open()).toBe(1);
+      await fireEvent.mouseEnter(inner.querySelector('.has-children')!);
+      await fireEvent.click(container.querySelectorAll('.submenu .submenu .menu-item')[1]);
+      expect([deep.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
+    });
+
     it('Enter on a submenu item runs it', async () => {
       const { key, sub1 } = setup();
       await key('ArrowDown');

@@ -2,7 +2,7 @@
   import { byAttention } from '../../../../src/pipelines/status';
   import { t } from '../../lib/i18n/index.svelte';
   import { leaveCopy } from '../../lib/leave-copy';
-  import { runTime } from '../../lib/pipeline-format';
+  import { MAX_COMMIT_RUNS, runTime } from '../../lib/pipeline-format';
   import { problemText } from '../../lib/pipeline-problem';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { PIPELINE_CARD_ID, pipelineHover } from '../../lib/stores/pipeline-hover.svelte';
@@ -14,8 +14,6 @@
 
   // The runs behind a graph icon. Outside the rows, which fade and clip.
 
-  /** A commit can have dozens of runs (scheduled ones). */
-  const MAX_RUNS = 10;
   const GAP = 6;
 
   const at = $derived(pipelineHover.at);
@@ -58,7 +56,7 @@
       <span class="secondary">{dateFormatStore.relative(summary.startedAt)}</span>
       {#if sameRef}<span class="ref"><PipelineRef run={runs[0]} /></span>{/if}
     </div>
-    {#each runs.slice(0, MAX_RUNS) as run (run.id)}
+    {#each runs.slice(0, MAX_COMMIT_RUNS) as run (run.id)}
       <div class="run-line">
         <PipelineIcon state={run.state} />
         <span class="run-title"><span class="truncate">{run.name}</span> <span class="secondary">#{run.number}</span></span>
@@ -66,8 +64,8 @@
         <span class="time">{runTime(run, clock.now) || t(`pipelines.state.${run.state}`)}</span>
       </div>
     {/each}
-    {#if runs.length > MAX_RUNS}
-      <div class="more">{t('pipelines.moreRuns', { count: runs.length - MAX_RUNS })}</div>
+    {#if runs.length > MAX_COMMIT_RUNS}
+      <div class="more">{t('pipelines.moreRuns', { count: runs.length - MAX_COMMIT_RUNS })}</div>
     {/if}
     {#if problem}<div class="problem"><i class="codicon codicon-warning"></i> <span>{problem}</span></div>{/if}
     <div class="hint">{t('pipelines.openHint')}</div>

@@ -5,7 +5,7 @@ import { t } from './i18n/index.svelte';
 import { amendPrefillMessage } from './autosquash';
 import { branchStore } from './stores/branches.svelte';
 import { modalStore } from './stores/modals.svelte';
-import { pipelineStore } from './stores/pipelines.svelte';
+import { pipelineMenu } from './pipeline-menu';
 import { uiStore } from './stores/ui.svelte';
 import { getVsCodeApi } from './vscode-api';
 import { openAmendFor } from './amend-flow';
@@ -251,14 +251,9 @@ export function buildCommitMenuGroups(commit: Commit, ctx: CommitMenuContext): M
     if (foldGroup.length > 0) groups.push(asSubmenu(t('graph.foldMerges'), foldGroup));
   }
 
-  // ── Pipelines ── what the row's icon opens, also when the icons are off.
-  const run = pipelineStore.runBehind(commit.hash);
-  if (run) {
-    groups.push(asSubmenu(t('pipelines.menu'), [
-      { label: t('pipelines.view'), action: () => pipelineStore.open(commit.hash) },
-      { label: t('pipelines.viewInBrowser'), action: () => vscode.postMessage({ type: 'openExternalUrl', payload: { url: run.url } }) },
-    ]));
-  }
+  // ── Pipelines ── also when the row's icons are off.
+  const pipelines = pipelineMenu(commit.hash);
+  if (pipelines.length > 0) groups.push(pipelines);
 
   // ── Export / Copy ──
   // Read-only ways to get this commit's content out: copy identifiers to the

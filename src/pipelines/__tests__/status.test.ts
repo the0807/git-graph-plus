@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commitState, failedJobs, githubState, gitlabState } from '../status';
+import { commitState, currentRuns, failedJobs, githubState, gitlabState } from '../status';
 import type { PipelineJob, PipelineRun, PipelineState } from '../types';
 
 const run = (id: string, state: PipelineState, over: Partial<PipelineRun> = {}): PipelineRun => ({
@@ -43,6 +43,15 @@ describe('commitState', () => {
     expect(commitState([run('1', 'failed'), run('2', 'passed')])).toBe('passed');
     expect(commitState([run('2', 'passed'), run('1', 'failed')])).toBe('passed');
     expect(commitState([run('1', 'failed', { ref: 'v1', refKind: 'tag' }), run('2', 'passed')])).toBe('failed');
+  });
+});
+
+describe('currentRuns', () => {
+  it('has the latest of each workflow and ref, what needs a look first and then the latest', () => {
+    const runs = [
+      run('1', 'failed', { workflow: 'lint' }), run('5', 'failed'), run('6', 'passed'), run('2', 'passed', { ref: 'v1', refKind: 'tag' }), run('3', 'passed', { ref: 'v2', refKind: 'tag' }),
+    ];
+    expect(currentRuns(runs).map(r => r.id)).toEqual(['1', '6', '3', '2']);
   });
 });
 

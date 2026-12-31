@@ -186,7 +186,7 @@ describe('New Worktree on a commit', () => {
   });
 });
 
-describe('View Pipeline on a commit', () => {
+describe('the pipelines of a commit', () => {
   afterEach(() => {
     pipelineStore.clear();
     uiStore.showPipelineStatus = true;
@@ -200,23 +200,40 @@ describe('View Pipeline on a commit', () => {
     const groups = buildCommitMenuGroups(commit(), x).map(g => g.map(i => i.label));
     const at = groups.findIndex(g => g.includes('Pipeline'));
     expect(groups[at]).toEqual(['Pipeline']);
-    expect(under(commit(), x, 'Pipeline')).toEqual(['View Pipeline', 'Open Pipeline in Browser']);
+    expect(under(commit(), x, 'Pipeline')).toEqual(['Open in Pipelines', 'Open in Browser']);
     expect(groups[at - 1]).toContain('Collapse Merge');
     expect(groups[at + 1]).toContain('Save as Patch');
 
-    item(commit(), x, 'View Pipeline').action();
+    item(commit(), x, 'Open in Pipelines').action();
     expect(pipelineStore.selectedRunId).toBe(shown.id);
     expect(uiStore.viewMode).toBe('pipelines');
   });
 
-  it('opens in the browser the run the icon stands for', () => {
-    pipelineStore.receive(ready([
-      run(2, { hash: 'c1', state: 'passed', url: 'https://ci.test/2' }),
-      run(1, { hash: 'c1', state: 'failed', workflow: '2', url: 'https://ci.test/1' }),
-    ]));
-    item(commit(), ctx(), 'Open Pipeline in Browser').action();
+  it('opens a run in the browser', () => {
+    pipelineStore.receive(ready([run(1, { hash: 'c1', url: 'https://ci.test/1' })]));
+    item(commit(), ctx(), 'Open in Browser').action();
     expect(globalThis.__postedMessages.at(-1)!.data).toEqual({ type: 'openExternalUrl', payload: { url: 'https://ci.test/1' } });
     expect(uiStore.viewMode).toBe('graph');
+  });
+
+  it('lets one of several be picked, the one the icon opens first', () => {
+    const tag = (n: number, name: string) => run(n, { hash: 'c1', ref: name, refKind: 'tag' });
+    // Its CI failed and passed since: only that counts.
+    pipelineStore.receive(ready([run(9, { hash: 'c1' }), run(8, { hash: 'c1', state: 'failed' }), tag(3, 'v2'), tag(2, 'v1'), run(1, { hash: 'c1', state: 'failed', workflow: '2', name: 'Lint' })]));
+    expect(under(commit(), ctx(), 'Pipeline')).toEqual(['Lint · main (Failed)', 'CI · main (Passed)', 'CI · v2 (Passed)', 'CI · v1 (Passed)']);
+    pipelineStore.open('c1');
+    expect(pipelineStore.selectedRunId).toBe('1');
+    const [view, browse] = (item(commit(), ctx(), 'CI · v1 (Passed)').children ?? []).flatMap(i => (i.separator ? [] : [i]));
+    expect([view.label, browse.label]).toEqual(['Open in Pipelines', 'Open in Browser']);
+    view.action();
+    expect(pipelineStore.selectedRunId).toBe('2');
+    browse.action();
+    expect(globalThis.__postedMessages.at(-1)!.data).toEqual({ type: 'openExternalUrl', payload: { url: tag(2, 'v1').url } });
+  });
+
+  it('lists only so many', () => {
+    pipelineStore.receive(ready(Array.from({ length: 12 }, (_, i) => run(i + 1, { hash: 'c1', workflow: String(i) }))));
+    expect(under(commit(), ctx(), 'Pipeline').slice(9)).toEqual(['CI · main (Passed)', '...and 2 more']);
   });
 
   it('is offered with the icons turned off too', () => {

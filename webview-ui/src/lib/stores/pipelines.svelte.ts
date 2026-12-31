@@ -1,4 +1,4 @@
-import { commitState } from '../../../../src/pipelines/status';
+import { commitState, currentRuns } from '../../../../src/pipelines/status';
 import { isUncommittedRow } from '../../../../src/git/uncommitted';
 import type { PipelineRun, PipelinesData, PipelineState } from '../../../../src/pipelines/types';
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
@@ -88,15 +88,8 @@ class PipelineStore {
     if (this.data?.remote === remote) this.commits.receive(hashes, runs);
   }
 
-  /** The run a commit's icon stands for: the first in the state it shows. */
-  runBehind(hash: string): PipelineRun | undefined {
-    const state = this.stateOf(hash);
-    return this.runsOf(hash).find(run => run.state === state);
-  }
-
-  /** Show the commit's run that its icon stands for. */
-  open(hash: string): void {
-    const run = this.runBehind(hash);
+  /** Show a run of the commit: the one its icon stands for, unless told. */
+  open(hash: string, run: PipelineRun | undefined = currentRuns(this.runsOf(hash))[0]): void {
     this.selectedRunId = run?.id ?? null;
     // The list is to show it.
     if (run && this.filter.apply([run], runTitle).length === 0) this.filter.reset();
