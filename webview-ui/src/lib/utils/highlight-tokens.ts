@@ -104,6 +104,8 @@ export interface FileLinesOptions {
   cursor?: FileCursor;
   /** Go on to this line, wanted or not, and no further. */
   to?: number;
+  /** Asked before the lines from this index on: what to wait for first. */
+  hold?: (line: number) => Promise<void> | null;
 }
 
 /**
@@ -120,7 +122,7 @@ export async function highlightFileLines(
   theme: string,
   wanted: ReadonlySet<number>,
   isCancelled: () => boolean,
-  { onSlice, cursor = { line: 0 }, to }: FileLinesOptions = {},
+  { onSlice, cursor = { line: 0 }, to, hold }: FileLinesOptions = {},
 ): Promise<Map<number, string> | null> {
   const out = new Map<number, string>();
   if (wanted.size === 0 && !to) return out;
@@ -138,6 +140,14 @@ export async function highlightFileLines(
   let sliceStart = performance.now();
   while (cursor.line < last) {
     if (isCancelled()) return null;
+    const held = hold?.(cursor.line);
+    if (held) {
+      onSlice?.(fresh);
+      fresh = new Map();
+      await held;
+      sliceStart = performance.now();
+      continue;
+    }
     const start = cursor.line;
     const end = Math.min(start + FILE_CHUNK_LINES, last);
     const chunk = lines.slice(start, end);

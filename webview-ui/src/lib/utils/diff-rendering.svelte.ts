@@ -3,6 +3,7 @@ import { syntaxStore } from '../stores/syntax.svelte';
 import { uiPrefs } from '../stores/uiPrefs.svelte';
 import type { DiffData } from '../types';
 import { highlightDiff, MAX_HIGHLIGHT_LINES } from './diff-highlight';
+import { DrawnLines } from './drawn-lines';
 import { requestGrammar } from './grammar-request';
 import { getHighlighter } from './highlighter';
 import { escapeHtml } from './html';
@@ -31,6 +32,14 @@ export class DiffRendering {
   // The object, not its lines: the same map comes again with more of them.
   private readonly shownHighlight = $derived.by(() =>
     this.highlighted && this.highlighted.diff === this.diff() ? this.highlighted : NOT_HIGHLIGHTED);
+
+  // Of this diff, however often its colours are done anew.
+  private readonly drawn = $derived.by(() => { void this.diff(); return new DrawnLines(); });
+  /** How many lines are above each hunk's first. */
+  private readonly linesAbove = $derived.by(() => {
+    let above = 0;
+    return this.hunks.map(h => (above += h.lines.length) - h.lines.length);
+  });
 
   // Inner (character-level) changes of each changed line, keyed by line index
   // per hunk, drawn over the line colour as VS Code's diff editor draws them.
@@ -82,14 +91,19 @@ export class DiffRendering {
     const languages = syntaxStore.languages;
     const mode = uiPrefs.diffMode;
     // The lines that have their colours show them already. Not in another theme
-    // or view: the old colours stay until all the new ones are there.
-    const colourless = untrack(() => this.highlighted?.diff !== target);
+    // or view: the old colours stay until the new ones are there for all that is
+    // drawn.
+    let colourless = untrack(() => this.highlighted?.diff !== target);
+    const { drawn } = this;
     let cancelled = false;
     const stale = () => cancelled || this.diff() !== target;
     getHighlighter()
       .then(h => stale() ? null : highlightDiff(h, target, {
-        hunks, mode, userTheme, fallbackTheme, languages, requestGrammar, stale,
-        onProgress: lines => { if (colourless) this.highlighted = { diff: target, lines }; },
+        hunks, mode, userTheme, fallbackTheme, languages, requestGrammar, stale, drawn,
+        onProgress: (lines, caughtUp) => {
+          colourless ||= caughtUp;
+          if (colourless) this.highlighted = { diff: target, lines };
+        },
       }))
       .then(map => { if (map && !stale()) this.highlighted = { diff: target, lines: map }; })
       // Highlighting is cosmetic: on failure the diff stays as plain text.
@@ -98,19 +112,21 @@ export class DiffRendering {
   }
 
   private highlight(
-    hunkStart: number,
+    hunkIdx: number,
     lineIdx: number,
     line: DiffLine,
     sideHint: 'old' | 'new',
   ): string {
+    const side = line.type === 'delete' ? 'old' : line.type === 'add' ? 'new' : sideHint;
+    const lineNumber = side === 'old' ? line.oldLineNumber : line.newLineNumber;
+    this.drawn.add(side, lineNumber ?? 0);
+    this.drawn.add('all', this.linesAbove[hunkIdx] + lineIdx + 1);
     if (this.diff().content) {
-      const side = line.type === 'delete' ? 'old' : line.type === 'add' ? 'new' : sideHint;
-      const lineNumber = side === 'old' ? line.oldLineNumber : line.newLineNumber;
       const html = this.shownHighlight.lines.get(`${side}:${lineNumber}`);
       if (html !== undefined) return html;
       // Far down a long file the lines were highlighted one by one: see below.
     }
-    const key = `${hunkStart}-${lineIdx}`;
+    const key = `${this.hunks[hunkIdx].oldStart}-${lineIdx}`;
     return this.shownHighlight.lines.get(key) ?? escapeHtml(line.content);
   }
 
@@ -121,7 +137,7 @@ export class DiffRendering {
     line: DiffLine,
     sideHint: 'old' | 'new',
   ): string {
-    const html = this.highlight(this.hunks[hunkIdx].oldStart, lineIdx, line, sideHint);
+    const html = this.highlight(hunkIdx, lineIdx, line, sideHint);
     const marks = this.wordRanges[hunkIdx]?.get(lineIdx);
     if (!marks || marks.full) return html;
     return markRanges(html, marks.ranges, line.type === 'delete' ? 'word-delete' : 'word-add');

@@ -1,6 +1,7 @@
 import type { HighlighterCore } from 'shiki';
 import type { DiffData, DiffMode } from '../types';
 import type { LanguageMaps, SyntaxTheme } from '../../../../src/utils/theme-types';
+import type { DrawnLines, LineCount } from './drawn-lines';
 import { FILE_CHUNK_LINES, highlightFileLines, highlightLineSync, sourceLines, yieldToEventLoop, type FileCursor } from './highlight-tokens';
 import { ensureFileLanguage, type GrammarRequester } from './highlighter-languages';
 import { ensureSyntaxTheme } from './highlighter-theme';
@@ -62,8 +63,12 @@ export interface DiffHighlightOptions {
   /** True once the result is no longer wanted (another file, a theme switch). */
   stale: () => boolean;
   /** Gets the lines done so far, from the top, every now and then: each time
-   *  the map that is returned in the end. */
-  onProgress?: (lines: ReadonlyMap<string, string>) => void;
+   *  the map that is returned in the end. `caughtUp`: all that is needed for
+   *  now is there. */
+  onProgress?: (lines: ReadonlyMap<string, string>, caughtUp: boolean) => void;
+  /** Go only as far as these need, and on when there are more. Else all lines
+   *  are done at once. */
+  drawn?: DrawnLines;
 }
 
 /**
@@ -79,6 +84,22 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
     if (!o.onProgress || stale() || performance.now() - reported < PROGRESS_MS) return false;
     reported = performance.now();
     return true;
+  };
+  // How many go through lines, and how many of them wait to go on.
+  let running = 1, held = 0;
+  const tellCaughtUp = (map: ReadonlyMap<string, string>) => {
+    if (held > 0 && held === running && !stale()) o.onProgress?.(map, true);
+  };
+  /** Before the lines from an index on: what to wait for. */
+  const holdFor = (counts: readonly LineCount[], map: ReadonlyMap<string, string>) => (line: number) => {
+    const wait = o.drawn?.hold(counts, line);
+    if (!wait) return null;
+    held++;
+    // Once the caller has added what it did so far.
+    return Promise.resolve().then(() => {
+      tellCaughtUp(map);
+      return wait;
+    }).then(() => { held--; });
   };
   const theme = o.userTheme ? await ensureSyntaxTheme(h, o.userTheme) : o.fallbackTheme;
   if (stale()) return null;
@@ -103,13 +124,13 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
       ]);
       if (stale()) return null;
       const map = new Map<string, string>();
-      const sides = [
+      const sides: Array<{ side: 'old' | 'new'; lang: string | null; text: string; wanted: Set<number> }> = [
         { side: 'old', lang: oldLang, text: diff.content.oldText, wanted: oldWanted },
         { side: 'new', lang: newLang, text: diff.content.newText, wanted: newWanted },
       ];
       // In turns, so that the top of the diff has its colours on both sides first.
       const add = (side: string, lines: ReadonlyMap<number, string>) => lines.forEach((html, n) => map.set(`${side}:${n}`, html));
-      const report = () => { if (due()) o.onProgress?.(map); };
+      const report = () => { if (due()) o.onProgress?.(map, false); };
       // What is above the first change is the same on both sides: coloured once.
       const top: FileCursor = { line: 0 };
       const shared = oldLang && oldLang === newLang ? sharedLines(diff.content, oldWanted, newWanted) : 0;
@@ -119,18 +140,20 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
         };
         const wanted = new Set([...oldWanted, ...newWanted].filter(n => n <= shared));
         const lines = await highlightFileLines(h, diff.content.newText, oldLang, theme, wanted, stale, {
-          onSlice: some => { addShared(some); report(); }, cursor: top, to: shared,
+          onSlice: some => { addShared(some); report(); }, cursor: top, to: shared, hold: holdFor(['old', 'new'], map),
         });
         if (!lines) return null;
         addShared(lines);
       }
+      running = sides.length;
       const done = await Promise.all(sides.map(async ({ side, lang, text, wanted }) => {
-        if (!lang) return true;
-        const lines = await highlightFileLines(h, text, lang, theme, wanted, stale, {
-          onSlice: some => { add(side, some); report(); }, cursor: { ...top },
-        });
+        const lines = lang ? await highlightFileLines(h, text, lang, theme, wanted, stale, {
+          onSlice: some => { add(side, some); report(); }, cursor: { ...top }, hold: holdFor([side], map),
+        }) : new Map<number, string>();
         // All of them: when a grammar gives up on the way, the first ones are plain too.
         if (lines) add(side, lines);
+        running--;
+        tellCaughtUp(map);
         return lines !== null;
       }));
       return done.every(Boolean) ? map : null;
@@ -146,12 +169,18 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
   for (const hunk of hunks) {
     hunk.lines.forEach((line, i) => flat.push({ key: `${hunk.oldStart}-${i}`, content: line.content }));
   }
+  const hold = holdFor(['all'], map);
   let sliceStart = performance.now();
-  for (const { key, content } of flat) {
+  for (const [index, { key, content }] of flat.entries()) {
+    for (let wait = hold(index); wait; wait = hold(index)) {
+      await wait;
+      if (stale()) return null;
+      sliceStart = performance.now();
+    }
     map.set(key, highlightLineSync(h, content, lang, theme));
     // Yield so user interaction (scroll, switch file) can interrupt mid-pass.
     if (performance.now() - sliceStart > SLICE_MS) {
-      if (due()) o.onProgress?.(map);
+      if (due()) o.onProgress?.(map, false);
       await yieldToEventLoop();
       if (stale()) return null;
       sliceStart = performance.now();
