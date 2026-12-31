@@ -9,6 +9,8 @@
     /** The git option it runs with, as the modals show theirs. */
     flag?: string;
     icon?: string;
+    /** A CSS color, for an icon that says a state. */
+    iconColor?: string;
     action: () => void;
     danger?: boolean;
     disabled?: boolean;
@@ -145,7 +147,7 @@
         onclick={() => { item.action(); onClose(); }}
         role="menuitem"
       >
-        {#if item.icon}<i class="codicon codicon-{item.icon}"></i>{/if}
+        {#if item.icon}<i class="codicon codicon-{item.icon}" style:color={item.iconColor}></i>{/if}
         {#if item.detail}
           <!-- Its full text is a title: tooltips are off while a menu is open. -->
           <span class="menu-lines"><span>{item.label}</span> <span class="menu-detail">{item.detail}</span></span>

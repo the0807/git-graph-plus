@@ -10,7 +10,7 @@ import { assertFilter, RunSearch } from '../pipelines/run-search';
 import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS, rateLimitEnd } from '../pipelines/schedule';
 import { goesOn } from '../pipelines/status';
 import { TextSearch } from '../pipelines/text-search';
-import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope, RunsFilter } from '../pipelines/types';
+import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope, RunAttempt, RunsFilter } from '../pipelines/types';
 import { runInBackground } from '../utils/background';
 import { readCommitLinkSettings, readShowPipelineStatus } from '../utils/config';
 import { t } from '../utils/l10n';
@@ -622,9 +622,13 @@ export class PanelPipelines {
     return state.shown?.remote === remote ? state.list.get(runId) ?? state.found.get(runId) : undefined;
   }
 
-  async jobs(remote: string, runId: string): Promise<PipelineJob[]> {
+  async jobs(remote: string, runId: string, attempt?: number): Promise<PipelineJob[]> {
     const { state } = this;
-    return this.withApi(state, remote, (api, project) => this.details.jobs(api, project.webUrl, runId, this.listed(state, remote, runId)));
+    return this.withApi(state, remote, (api, project) => this.details.jobs(api, project.webUrl, runId, this.listed(state, remote, runId), attempt));
+  }
+
+  async attempts(remote: string, runId: string, latest: number): Promise<RunAttempt[]> {
+    return this.withApi(this.state, remote, (api, project) => this.details.attempts(api, project.webUrl, runId, latest));
   }
 
   async log(remote: string, jobId: string): Promise<JobLogText> {

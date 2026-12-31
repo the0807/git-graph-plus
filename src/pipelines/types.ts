@@ -26,7 +26,12 @@ export interface PipelineRun {
   url: string;
   /** Tells the workflows of one commit apart. */
   workflow: string;
+  /** How often it ran, where that is more than once (GitHub). */
+  attempt?: number;
 }
+
+/** One time a run ran (GitHub). */
+export type RunAttempt = Pick<PipelineRun, 'state' | 'startedAt' | 'finishedAt' | 'url'> & { attempt: number };
 
 export interface PipelineStep {
   name: string;
@@ -56,6 +61,8 @@ export interface PipelineJob {
   offers?: JobAction;
   /** Empty where the forge doesn't report them (GitLab). */
   steps: PipelineStep[];
+  /** The jobs it ran as before it was retried, the latest first (GitLab). */
+  earlier?: PipelineJob[];
 }
 
 /** `all` runs it again as a whole; on GitLab, a new pipeline on the ref. */
@@ -114,7 +121,11 @@ export interface PipelineApi {
   /** Of many commits with few requests; for the graph, so it leaves out the
    *  title and actor, and on GitHub a tag's name. */
   runsOfCommits(hashes: readonly string[]): Promise<PipelineRun[]>;
-  jobs(runId: string): Promise<PipelineJob[]>;
+  /** Of the latest attempt, unless told. */
+  jobs(runId: string, attempt?: number): Promise<PipelineJob[]>;
+  /** How a run went before attempt `latest`, the last ones first; empty where
+   *  the forge has none (GitLab retries jobs). */
+  attempts(runId: string, latest: number): Promise<RunAttempt[]>;
   log(jobId: string): Promise<string>;
   /** Whether the user may run pipelines again and cancel them. */
   mayChange(): Promise<boolean>;

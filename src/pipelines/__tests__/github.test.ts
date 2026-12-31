@@ -104,6 +104,30 @@ describe('githubApi', () => {
     expect(jobs[0]).toEqual({ id: '1', offers: 'rerun', name: 'j1', stage: null, state: 'passed', allowFailure: false, queuedAt: 'q', startedAt: 'a', finishedAt: 'b', url: 'u', steps: [{ name: 's', state: 'pending', startedAt: null, finishedAt: null }] });
   });
 
+  it('says how often a run ran only when it ran again', async () => {
+    const { runs } = await api(() => ({ workflow_runs: [{ ...RUN, run_attempt: 1 }, { ...RUN, run_attempt: 3 }] })).api.listRuns({});
+    expect(runs.map(run => run.attempt)).toEqual([undefined, 3]);
+  });
+
+  it('reads the attempts before the latest, and the jobs of one', async () => {
+    const { send, api: gh } = api(r => {
+      if (r.path.endsWith('/attempts/1')) throw new ForgeError('not-found', 'x');
+      return r.path.includes('/jobs?') ? { jobs: [] } : { ...RUN, run_attempt: 2 };
+    });
+    // GitHub no longer has the first one.
+    expect(await gh.attempts('7', 3)).toEqual([{ attempt: 2, state: 'failed', startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:02:00Z', url: `${RUN.html_url}/attempts/2` }]);
+    await gh.jobs('7', 2);
+    expect(send.mock.calls.at(-1)![0].path).toBe('/repos/o/r/actions/runs/7/attempts/2/jobs?per_page=100&page=1');
+    await expect(gh.jobs('7', 1.5)).rejects.toThrow();
+  });
+
+  it('reads only the last attempts of a run with many, and fails when one can\'t be read', async () => {
+    const { send, api: gh } = api(() => RUN);
+    expect((await gh.attempts('7', 40)).map(a => a.attempt)).toEqual([39, 38, 37, 36, 35, 34, 33, 32, 31, 30]);
+    expect(send).toHaveBeenCalledTimes(10);
+    await expect(api(() => { throw new ForgeError('offline', 'x'); }).api.attempts('7', 2)).rejects.toThrow(ForgeError);
+  });
+
   it('reads a log, reruns and cancels', async () => {
     const { send, api: gh } = api(() => 'text');
     expect(await gh.log('5')).toBe('text');

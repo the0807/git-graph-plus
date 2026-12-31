@@ -36,9 +36,15 @@ export const pipelinesHandlers = {
   },
 
   getPipelineJobs: async (ctx, message) => {
-    const { requestId, remote, runId } = message.payload;
-    const answer = await ctx.pipelines.jobs(remote, runId).then(jobs => ({ jobs }), (err: unknown) => ({ jobs: [], failed: failureOf(err) }));
+    const { requestId, remote, runId, attempt } = message.payload;
+    const answer = await ctx.pipelines.jobs(remote, runId, attempt).then(jobs => ({ jobs }), (err: unknown) => ({ jobs: [], failed: failureOf(err) }));
     ctx.post({ type: 'pipelineJobs', payload: { requestId, ...answer } });
+  },
+
+  getRunAttempts: async (ctx, message) => {
+    const { requestId, remote, runId, latest } = message.payload;
+    const answer = await ctx.pipelines.attempts(remote, runId, latest).then(attempts => ({ attempts }), (err: unknown) => ({ attempts: [], failed: failureOf(err) }));
+    ctx.post({ type: 'runAttempts', payload: { requestId, ...answer } });
   },
 
   getJobLog: async (ctx, message) => {

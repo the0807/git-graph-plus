@@ -10,7 +10,8 @@
   import PipelineIcon from './PipelineIcon.svelte';
 
   // A run's jobs, by stage where it has some, and their steps: those of the
-  // shown one, and of what the user unfolds.
+  // shown one, and of what the user unfolds. A job that was retried has the
+  // times before there instead.
 
   interface Props {
     jobs: PipelineJob[];
@@ -36,9 +37,10 @@
 
   /** What the user folded or unfolded, by the job's id. */
   const chosen = new SvelteMap<string, boolean>();
-  const isOpen = (id: string) => chosen.get(id) ?? id === shown;
+  const isOpen = ({ id, earlier }: PipelineJob) => chosen.get(id) ?? (id === shown || !!earlier?.some(job => job.id === shown));
+  const foldable = ({ steps, earlier }: PipelineJob) => steps.length > 0 || earlier !== undefined;
   const hasActions = $derived(jobs.some(job => actionOf(job) !== null));
-  const canFold = $derived(jobs.some(job => job.steps.length > 0));
+  const canFold = $derived(jobs.some(foldable));
 
   function pick(id: string) {
     if (chosen.get(id) === false) chosen.delete(id);
@@ -54,7 +56,7 @@
   const canGoTo = (job: PipelineJob, step: number) => (job.id === shown ? stepLines[step] != null : hasOutput(job.steps[step]));
 </script>
 
-{#snippet stepRow(step: PipelineStep)}
+{#snippet stepRow(step: Pick<PipelineStep, 'name' | 'state' | 'startedAt' | 'finishedAt'>)}
   <PipelineIcon state={step.state} />
   <span class="name truncate" use:tooltip={ifCut(step.name)}>{step.name}</span>
   {#if jobTime(step, now)}<span class="time">{jobTime(step, now)}</span>{/if}
@@ -64,10 +66,10 @@
   {#each jobs as job, i (job.id)}
     {@const action = actionOf(job)}
     {#if job.stage && job.stage !== jobs[i - 1]?.stage}<div class="stage truncate" use:tooltip={ifCut(job.stage)}>{job.stage}</div>{/if}
-    <div class="job-row" class:no-action={!action} class:shown={job.id === shown} class:selected={job.id === shown && (pickedStep === null || !isOpen(job.id))}>
-      {#if job.steps.length > 0}
-        <button class="fold" aria-label={t('pipelines.stepsOf', { name: job.name })} aria-expanded={isOpen(job.id)} onclick={() => chosen.set(job.id, !isOpen(job.id))}>
-          <i class="codicon codicon-chevron-right motion-chevron" class:open={isOpen(job.id)}></i>
+    <div class="job-row" class:no-action={!action} class:shown={job.id === shown} class:selected={job.id === shown && (pickedStep === null || !isOpen(job))}>
+      {#if foldable(job)}
+        <button class="fold" aria-label={t(job.earlier ? 'pipelines.earlierOf' : 'pipelines.stepsOf', { name: job.name })} aria-expanded={isOpen(job)} onclick={() => chosen.set(job.id, !isOpen(job))}>
+          <i class="codicon codicon-chevron-right motion-chevron" class:open={isOpen(job)}></i>
         </button>
       {:else if canFold}
         <span class="no-fold"></span>
@@ -92,7 +94,7 @@
         </button>
       {/if}
     </div>
-    {#if isOpen(job.id)}
+    {#if isOpen(job)}
       <div transition:foldSlide>
         {#each job.steps as step, n (n)}
           {#if canGoTo(job, n)}
@@ -101,6 +103,11 @@
           {:else}
             <div class="step">{@render stepRow(step)}</div>
           {/if}
+        {/each}
+        {#each job.earlier ?? [] as before, n (before.id)}
+          <button class="step" class:selected={before.id === shown} aria-pressed={before.id === shown} onclick={() => onPick(before.id)}>
+            {@render stepRow({ ...before, name: t('pipelines.attempt', { number: job.earlier!.length - n }) })}
+          </button>
         {/each}
       </div>
     {/if}

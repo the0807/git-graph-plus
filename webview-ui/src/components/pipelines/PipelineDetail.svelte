@@ -6,6 +6,7 @@
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { elapsed, runTime } from '../../lib/pipeline-format';
+  import { attemptMenu } from '../../lib/attempt-menu';
   import { stepLines } from '../../lib/log-steps';
   import { ACTION_ICONS, headerActions, jobAction, rerunScopes, type ActionTarget } from '../../lib/pipeline-rerun';
   import { runTitle } from '../../lib/pipeline-title';
@@ -17,6 +18,7 @@
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { CommitPreview } from '../../lib/utils/commit-preview.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
+  import { RunAttempts } from '../../lib/utils/run-attempts.svelte';
   import { RunDetail } from '../../lib/utils/run-detail.svelte';
   import { secondClock } from '../../lib/utils/second-clock.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
@@ -45,18 +47,23 @@
 
   // svelte-ignore state_referenced_locally
   const detail = new RunDetail(data.remote ?? '', run.id);
+  // svelte-ignore state_referenced_locally
+  const attempts = new RunAttempts(data.remote ?? '', run.id);
   const preview = new CommitPreview();
   onMount(() => onHostMessage(msg => {
     if (msg.type === 'commitData') preview.receive(msg.payload.commit);
   }));
   onDestroy(() => {
     detail.cancel();
+    attempts.cancel();
     preview.leave();
   });
 
   const job = $derived(detail.job);
   const step = $derived(job?.steps.find(s => s.state === 'running'));
-  const active = $derived(goesOn(run) || detail.active);
+  /** The run as it is shown: an earlier attempt went its own way, and is over. */
+  const shownRun = $derived(detail.attempt ? { ...run, ...detail.attempt } : run);
+  const active = $derived(detail.attempt === null && (goesOn(run) || detail.active));
 
   const clock = secondClock(() => active);
 
@@ -64,13 +71,13 @@
   const hasLog = $derived(job !== null && data.login === null && job.state !== 'pending' && !(data.forge === 'github' && isActive(job.state)));
 
   // GitHub lists a job only once those it needs have ended.
-  const mayGrow = $derived(data.forge === 'github' && isActive(run.state) && detail.jobs !== null);
+  const mayGrow = $derived(data.forge === 'github' && detail.attempt === null && isActive(run.state) && detail.jobs !== null);
 
   // As text: an answer with nothing new must not ask again.
   const standing = $derived(`${run.state} ${run.startedAt} ${run.finishedAt}`);
   $effect(() => {
     void standing;
-    untrack(() => detail.loadJobs());
+    untrack(() => { if (!detail.attempt || !detail.jobs) detail.loadJobs(); });
   });
   const logKey = $derived(hasLog && job ? `${job.id} ${job.state} ${job.finishedAt}` : null);
   $effect(() => {
@@ -120,12 +127,24 @@
   const failed = $derived(failedJobs(detail.jobs ?? []).length);
   const scopes = $derived(detail.jobs ? rerunScopes(data.forge, run, failed) : []);
 
-  const canChange = $derived(data.mayChange && data.remote !== null);
+  const canChange = $derived(data.mayChange && data.remote !== null && detail.attempt === null);
   const actions = $derived(canChange ? headerActions(data.forge, run, scopes, job) : []);
   const ACTION_LABELS = { rerun: 'rerunPipeline.rerun', cancel: 'common.cancel' } as const satisfies Record<JobAction, string>;
   /** Whether the host was asked for it: a job's own is told from its row. */
   const changes = (action: JobAction) => pipelineStore.changing === `${action}Pipeline`;
   let menu = $state.raw<{ action: JobAction; x: number; y: number; items: MenuItem[] } | null>(null);
+  let attemptsAt = $state.raw<{ x: number; y: number } | null>(null);
+  const attemptItems = $derived(attemptMenu(run, attempts.earlier, attempts.failed && t(`pipelines.problem.${attempts.failed}`, { host: data.host }), clock.now, attempt => detail.showAttempt(attempt)));
+
+  function toggleAttempts(button: HTMLElement) {
+    if (attemptsAt) {
+      attemptsAt = null;
+      return;
+    }
+    attempts.load(run.attempt ?? 1);
+    const { left, bottom } = button.getBoundingClientRect();
+    attemptsAt = { x: left, y: bottom + 2 };
+  }
 
   function changeJob({ id, name }: PipelineJob, action: JobAction) {
     if (data.remote !== null) modalStore.openChangeJob({ remote: data.remote, forge: data.forge, run, job: { id, name }, action });
@@ -176,16 +195,29 @@
     {#if onBack}<div class="to-list"><ListButton action="back" onclick={onBack} /></div>{/if}
     <div class="heading">
       <div class="title">
-        <PipelineIcon state={run.state} />
+        <PipelineIcon state={shownRun.state} />
         {#if run.name}<span class="run-name truncate" use:tooltip={ifCut(run.name)}>{run.name}</span>{/if}
         <span class:secondary={!!run.name}>#{run.number}</span>
         <PipelineRef {run} />
+        {#if run.attempt}
+          <button
+            class="labelled attempt"
+            aria-haspopup="menu"
+            aria-expanded={attemptsAt !== null}
+            onmousedown={(e) => { if (attemptsAt) e.stopPropagation(); /* As with the others: the click closes it. */ }}
+            onclick={(e) => toggleAttempts(e.currentTarget)}
+          >
+            <i class="codicon codicon-history"></i>
+            {t('pipelines.attempt', { number: shownRun.attempt ?? run.attempt })}
+            <i class="codicon codicon-chevron-down menu-arrow motion-turn"></i>
+          </button>
+        {/if}
       </div>
       {#if runTitle(run)}<div class="commit-title truncate" use:tooltip={ifCut(runTitle(run))}>{runTitle(run)}</div>{/if}
       <div class="facts">
-        <span class="state {run.state}">{t(`pipelines.state.${run.state}`)}</span>
-        {#if runTime(run, clock.now)}<span class="time">{runTime(run, clock.now)}</span>{/if}
-        <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt)}</span>
+        <span class="state {shownRun.state}">{t(`pipelines.state.${shownRun.state}`)}</span>
+        {#if runTime(shownRun, clock.now)}<span class="time">{runTime(shownRun, clock.now)}</span>{/if}
+        <span use:tooltip={dateFormatStore.long(shownRun.startedAt)}>{dateFormatStore.relative(shownRun.startedAt)}</span>
         {#if run.actor}<span class="truncate" use:tooltip={ifCut(run.actor)}>{run.actor}</span>{/if}
         <button
           class="commit"
@@ -212,8 +244,16 @@
         {#if targets.length > 1}<i class="codicon codicon-chevron-down menu-arrow motion-turn"></i>{/if}
       </button>
     {/each}
-    <button class="icon-btn" aria-label={t('pipelines.openInBrowser')} use:tooltip={t('pipelines.openInBrowser')} onclick={() => openUrl(run.url)}><i class="codicon codicon-link-external"></i></button>
+    <button class="icon-btn" aria-label={t('pipelines.openInBrowser')} use:tooltip={t('pipelines.openInBrowser')} onclick={() => openUrl(shownRun.url)}><i class="codicon codicon-link-external"></i></button>
   </div>
+
+  {#if detail.attempt}
+    <div class="earlier" role="status">
+      <i class="codicon codicon-history"></i>
+      <span>{t('pipelines.earlierAttempt')}</span>
+      <button onclick={() => detail.showAttempt(null)}>{t('pipelines.showLatestAttempt')}</button>
+    </div>
+  {/if}
 
   <div class="detail-body" style="--jobs-width: {rem(uiPrefs.pipelineJobsWidth)};">
     {#if detail.jobs === null && detail.jobsFailed}
@@ -265,6 +305,7 @@
 
 <!-- Out of the container above, which older browsers place it in. -->
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} compact alignRight onClose={() => { menu = null; }} />{/if}
+{#if attemptsAt}<ContextMenu x={attemptsAt.x} y={attemptsAt.y} items={attemptItems} compact onClose={() => { attemptsAt = null; }} />{/if}
 {#if preview.shown}<CommitHoverCard commit={preview.shown.commit} at={preview.shown.at} onClose={preview.leave} />{/if}
 
 <style>
@@ -362,6 +403,23 @@
   }
 
   .menu-arrow { font-size: 1.2rem; }
+
+  .attempt {
+    gap: 0.4rem;
+    padding: 0.1rem 0.7rem;
+    font-size: var(--text-sm);
+  }
+
+  .earlier {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.5rem var(--gutter);
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .earlier button { margin-left: auto; flex-shrink: 0; }
 
   /* No room for the jobs beside the log. */
   @container (max-width: 48rem) {

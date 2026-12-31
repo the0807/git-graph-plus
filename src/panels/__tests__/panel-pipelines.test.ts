@@ -734,6 +734,24 @@ describe('PanelPipelines', () => {
     expect(count()).toBe(3);
   });
 
+  it('keeps the jobs of an earlier attempt apart from the latest ones', async () => {
+    await show();
+    const { send } = connection as Connection;
+    const asked: string[] = [];
+    (connection as Connection).send = async r => {
+      if (r.path.includes('/attempts/')) asked.push(r.path);
+      return r.path.includes('/attempts/1/jobs?') ? JSON.stringify({ jobs: [{ id: 3, name: 'old', status: 'completed', conclusion: 'success', html_url: '' }] })
+        : r.path.endsWith('/attempts/1') ? JSON.stringify({ id: 1, status: 'completed', conclusion: 'failure', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:01:00Z', html_url: 'u' })
+          : send(r);
+    };
+    for (let i = 0; i < 2; i++) {
+      expect(await pipelines.jobs('origin', '1', 1)).toMatchObject([{ id: '3' }]);
+      expect(await pipelines.jobs('origin', '1')).toMatchObject([{ id: '7' }]);
+      expect(await pipelines.attempts('origin', '1', 2)).toMatchObject([{ attempt: 1, state: 'failed' }]);
+    }
+    expect(asked).toHaveLength(2);
+  });
+
   it('starts a run again and follows it, also while the list still has the old state', async () => {
     await show();
     await pipelines.rerun('origin', '1', 'failed');

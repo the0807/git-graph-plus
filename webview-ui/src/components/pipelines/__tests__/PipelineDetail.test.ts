@@ -36,7 +36,7 @@ async function answerLog(text: JobLogText) {
 const poll = async () => { pipelineStore.polls++; await tick(); };
 const lines = (container: HTMLElement) => [...container.querySelectorAll('.log-line .text')].map(l => l.textContent);
 
-afterEach(() => { uiStore.animations = true; });
+afterEach(() => { uiStore.animations = true; pipelineStore.pickedAttempt = null; pipelineStore.pickedJob = null; });
 
 describe('PipelineDetail', () => {
   it('has the column of the jobs, and one spinner beside it, before they are here', async () => {
@@ -112,6 +112,45 @@ describe('PipelineDetail', () => {
     await poll();
     await answerJobs([job('1', waiting), job('2', RUNNING)]);
     expect(shown()).toBe('job 2');
+  });
+
+  it('shows an earlier attempt of a run, which nothing can be done with', async () => {
+    const again = run(1, { attempt: 2 });
+    const { getByRole, queryByRole, findByText, text, container } = await show(again, [job('2')], { mayChange: true });
+    expect(queryByRole('button', { name: /Rerun/ })).not.toBeNull();
+    await fireEvent.click(getByRole('button', { name: 'Attempt 2' }));
+    expect(of('getRunAttempts')).toEqual([{ requestId: expect.any(String), remote: 'origin', runId: '1', latest: 2 }]);
+    replyToLatest('getRunAttempts', 'runAttempts', { attempts: [{ attempt: 1, state: 'failed', startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:01:00Z', url: 'u1' }] });
+    await fireEvent.click(await findByText('Attempt 1'));
+    expect(of('getPipelineJobs').at(-1)).toMatchObject({ runId: '1', attempt: 1 });
+    await answerJobs([job('1', { name: 'old', state: 'failed' })]);
+    expect(of('getJobLog').at(-1)!.jobId).toBe('1');
+    expect(text()).toContain('This is an earlier attempt.');
+    expect(container.querySelector('.state')!.classList.contains('failed')).toBe(true);
+    expect(queryByRole('button', { name: /Rerun/ })).toBeNull();
+    // It is over: only the latest can change.
+    const asked = of('getPipelineJobs').length;
+    await poll();
+    expect(of('getPipelineJobs')).toHaveLength(asked);
+    await fireEvent.click(getByRole('button', { name: 'Show Latest Attempt' }));
+    expect(of('getPipelineJobs').at(-1)).not.toHaveProperty('attempt');
+    await answerJobs([job('2')]);
+    expect(text()).not.toContain('This is an earlier attempt.');
+  });
+
+  it('has no attempts to pick from for a run that ran once', async () => {
+    const { container } = await show(run(1), [job('1')]);
+    expect(container.querySelector('.attempt')).toBeNull();
+  });
+
+  it('shows the log of a GitLab job from before its retry, under the job', async () => {
+    const { container, getByRole } = await show(run(1), [job('9', { name: 'unit', earlier: [job('5', { name: 'unit', state: 'failed' })] })], { forge: 'gitlab' });
+    expect(getByRole('button', { name: 'Earlier attempts of unit' }).getAttribute('aria-expanded')).toBe('true');
+    await fireEvent.click(getByRole('button', { name: /Attempt 1/ }));
+    expect(of('getJobLog').at(-1)!.jobId).toBe('5');
+    expect(container.querySelector('.step.selected')).not.toBeNull();
+    await answerLog(log('old'));
+    expect(lines(container)).toEqual(['old']);
   });
 
   it('drops the log of a job the user has left', async () => {

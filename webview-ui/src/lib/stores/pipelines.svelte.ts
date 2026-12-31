@@ -1,6 +1,6 @@
 import { commitState, currentRuns } from '../../../../src/pipelines/status';
 import { isUncommittedRow } from '../../../../src/git/uncommitted';
-import type { PipelineRun, PipelinesData, PipelineState } from '../../../../src/pipelines/types';
+import type { PipelineRun, PipelinesData, PipelineState, RunAttempt } from '../../../../src/pipelines/types';
 import { getVsCodeApi, type WebviewMessage } from '../vscode-api';
 import { runTitle } from '../pipeline-title';
 import { PipelineFilter } from '../utils/pipeline-filter.svelte';
@@ -20,7 +20,9 @@ class PipelineStore {
   /** The run picked in the list, or opened from the graph. */
   selectedRunId = $state<string | null>(null);
   /** The job shown last, of the run it is of. */
-  pickedJob = $state.raw<{ remote: string; runId: string; id: string; name?: string } | null>(null);
+  pickedJob = $state.raw<{ remote: string; runId: string; id: string; name?: string; earlier: boolean } | null>(null);
+  /** The earlier attempt shown of a run; null for the latest. */
+  pickedAttempt = $state.raw<{ remote: string; runId: string; attempt: RunAttempt } | null>(null);
   /** What the list is limited to, and what was found for that: kept while
    *  another view is shown. */
   readonly filter = new PipelineFilter();
@@ -91,6 +93,7 @@ class PipelineStore {
   /** Show a run of the commit: the one its icon stands for, unless told. */
   open(hash: string, run: PipelineRun | undefined = currentRuns(this.runsOf(hash))[0]): void {
     this.selectedRunId = run?.id ?? null;
+    this.pickedAttempt = null;
     // The list is to show it.
     if (run && this.filter.apply([run], runTitle).length === 0) this.filter.reset();
     if (run && !this.byHash.get(hash)?.includes(run)) {
@@ -120,6 +123,7 @@ class PipelineStore {
     this.changing = null;
     this.opening = false;
     this.pickedJob = null;
+    this.pickedAttempt = null;
     this.filter.reset();
     this.search.clear();
     this.commits.clear();

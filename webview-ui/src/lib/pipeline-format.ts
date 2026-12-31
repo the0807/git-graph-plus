@@ -1,6 +1,15 @@
-import type { PipelineJob, PipelineRun } from '../../../src/pipelines/types';
+import type { PipelineJob, PipelineRun, PipelineState } from '../../../src/pipelines/types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The codicon and the color of each state. */
+export const STATE_ICONS = {
+  passed: { icon: 'check', color: 'var(--status-success)' },
+  failed: { icon: 'close', color: 'var(--status-danger)' },
+  running: { icon: 'loading codicon-modifier-spin', color: 'var(--status-warning)' },
+  pending: { icon: 'circle-filled', color: 'var(--text-secondary)' },
+  canceled: { icon: 'circle-slash', color: 'var(--text-secondary)' },
+} as const satisfies Record<PipelineState, { icon: string; color: string }>;
 
 /** Codicons of what a run is of. A branch is the remote's, which is where the
  *  pipelines run. */

@@ -2,8 +2,9 @@ import { assertId, FEW_RUNS, matchQuery, readAllPages, RUNS_PER_PAGE } from './a
 import { askCommits, quoted } from './graphql';
 import { isGithubCloud } from './project';
 import { searchQueries } from './run-search';
+import { ForgeError } from './http';
 import { githubState, isActive } from './status';
-import type { IsTag, PipelineApi, PipelineJob, PipelineRun, PipelineState, Project, RunsQuery, Send } from './types';
+import type { IsTag, PipelineApi, PipelineJob, PipelineRun, PipelineState, Project, RunAttempt, RunsQuery, Send } from './types';
 
 /** The fields we read of a workflow run. */
 interface Run {
@@ -17,6 +18,7 @@ interface Run {
   display_title: string;
   actor: { login: string } | null;
   run_started_at?: string;
+  run_attempt?: number;
   created_at: string;
   updated_at: string;
   html_url: string;
@@ -66,6 +68,17 @@ const offers = ({ status, conclusion }: Job) => status === 'completed' && conclu
 
 /** Waits for an approval; GitHub ends a run of a new contributor for that. */
 const onHold = (status: string, conclusion: string | null | undefined) => (status === 'waiting' || conclusion === 'action_required') && { onHold: true };
+
+/** Each takes a request, and a run can have 50. */
+const MAX_EARLIER = 10;
+
+function assertAttempt(attempt: number): number {
+  if (!Number.isInteger(attempt) || attempt < 1) throw new Error('Not an attempt');
+  return attempt;
+}
+
+/** Worth a word only for a run that ran again. */
+const attemptOf = (attempt = 1) => attempt > 1 && { attempt };
 
 const DAY_MS = 86_400_000;
 
@@ -128,6 +141,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
       finishedAt: endOf(state, run.run_started_at ?? run.created_at, run.updated_at),
       url: run.html_url,
       workflow: String(run.workflow_id),
+      ...attemptOf(run.run_attempt),
     };
   };
 
@@ -138,7 +152,7 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
       id: String(run.databaseId), name: run.workflow.name, number: String(run.runNumber), state, ...onHold(status.toLowerCase(), conclusion?.toLowerCase()), ref: branch?.name ?? '', refKind: isRequest(run.event) ? 'request' : 'branch', hash, title: '', actor: '',
       // When a rerun started isn't told, so how long it took isn't known. Nor
       // whether it is one, on a server.
-      startedAt: run.createdAt, finishedAt: run.runAttempt === 1 ? endOf(state, run.createdAt, run.updatedAt) : null, url: run.url, workflow: String(run.workflow.databaseId),
+      startedAt: run.createdAt, finishedAt: run.runAttempt === 1 ? endOf(state, run.createdAt, run.updatedAt) : null, url: run.url, workflow: String(run.workflow.databaseId), ...attemptOf(run.runAttempt),
     }];
   });
 
@@ -157,12 +171,27 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
     queriesFor({ refs, requestsOnly, states }) {
       return searchQueries(refs.map(branch => ({ branch })), requestsOnly ? { event: 'pull_request' } : {}, states.flatMap(state => STATUSES[state]).map(status => ({ status })));
     },
-    async jobs(runId) {
-      const id = assertId(runId);
-      const jobs = await readAllPages(async query => (await get<{ jobs: Job[] }>(`/runs/${id}/jobs?${query}`)).jobs);
+    async jobs(runId, attempt) {
+      const path = `/runs/${assertId(runId)}${attempt === undefined ? '' : `/attempts/${assertAttempt(attempt)}`}`;
+      const jobs = await readAllPages(async query => (await get<{ jobs: Job[] }>(`${path}/jobs?${query}`)).jobs);
       return jobs.map((job): PipelineJob => ({
         ...timed(job), ...onHold(job.status, job.conclusion), ...offers(job), id: String(job.id), stage: null, allowFailure: false, queuedAt: job.created_at ?? null, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
       }));
+    },
+    async attempts(runId, latest) {
+      const id = assertId(runId);
+      const last = assertAttempt(latest) - 1;
+      const numbers = Array.from({ length: Math.min(last, MAX_EARLIER) }, (_, i) => last - i);
+      const found = await Promise.all(numbers.map(attempt => get<Run>(`/runs/${id}/attempts/${attempt}`).then((run): RunAttempt => {
+        const state = githubState(run.status, run.conclusion);
+        const startedAt = run.run_started_at ?? run.created_at;
+        return { attempt, state, startedAt, finishedAt: endOf(state, startedAt, run.updated_at), url: `${run.html_url}/attempts/${attempt}` };
+      }).catch((err: unknown) => {
+        // GitHub keeps them for a time only.
+        if (err instanceof ForgeError && err.kind === 'not-found') return null;
+        throw err;
+      })));
+      return found.filter(attempt => attempt !== null);
     },
     log: async jobId => send({ method: 'GET', path: `${actions}/jobs/${assertId(jobId)}/logs` }),
     async mayChange() {

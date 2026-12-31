@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PipelineState } from '../../../../src/pipelines/types';
   import { t } from '../../lib/i18n/index.svelte';
+  import { STATE_ICONS } from '../../lib/pipeline-format';
 
   // The state of a run, a job or a step. Drawn without circles: those are the
   // signature icon's, which can stand in the same row.
@@ -13,18 +14,11 @@
 
   let { state, decorative = false }: Props = $props();
 
-  const ICONS = {
-    passed: 'check',
-    failed: 'close',
-    running: 'loading codicon-modifier-spin',
-    pending: 'circle-filled',
-    canceled: 'circle-slash',
-  } as const;
   const name = $derived(t(`pipelines.state.${state}`));
 </script>
 
 <span class="pipeline-icon" role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : name} aria-hidden={decorative ? 'true' : undefined}>
-  <i class="codicon codicon-{ICONS[state]} {state}"></i>
+  <i class="codicon codicon-{STATE_ICONS[state].icon} {state}" style:color={STATE_ICONS[state].color}></i>
 </span>
 
 <style>
@@ -46,9 +40,4 @@
   .canceled { font-size: 1.3rem; }
 
   .pending { font-size: 0.9rem; }
-
-  .passed { color: var(--status-success); }
-  .failed { color: var(--status-danger); }
-  .running { color: var(--status-warning); }
-  .pending, .canceled { color: var(--text-secondary); }
 </style>

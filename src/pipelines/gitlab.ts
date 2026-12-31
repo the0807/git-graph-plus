@@ -43,6 +43,20 @@ interface PipelineNode {
 /** A manual job, which may never be run, or a pipeline with only those left. */
 const onHold = (status: string) => status === 'manual' && { onHold: true };
 
+const toJob = (job: Job): PipelineJob => ({
+  id: String(job.id),
+  name: job.name,
+  stage: job.stage,
+  state: gitlabState(job.status),
+  ...onHold(job.status),
+  allowFailure: job.allow_failure ?? false,
+  queuedAt: queuedAt(job),
+  startedAt: job.started_at ?? null,
+  finishedAt: job.finished_at ?? null,
+  url: job.web_url,
+  steps: [],
+});
+
 /** The states GitLab retries or cancels a job in. Not in others: a skipped or
  *  manual one, one scheduled for later, one being canceled. */
 const JOB_ACTIONS: Readonly<Record<string, JobAction>> = {
@@ -128,25 +142,21 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
     },
     async jobs(runId) {
       const id = assertId(runId);
-      const jobs = await readAllPages(query => get<Job[]>(`/pipelines/${id}/jobs?${query}`));
-      // The newest job comes first; their ids follow the stages, but for a job
-      // that ran again, whose new one is past them all.
-      const stages = [...new Set(jobs.sort((a, b) => a.id - b.id).map(job => job.stage))];
-      return stages.flatMap(stage => jobs.filter(job => job.stage === stage)).map((job): PipelineJob => ({
-        id: String(job.id),
-        name: job.name,
-        stage: job.stage,
-        state: gitlabState(job.status),
-        ...onHold(job.status),
+      const jobs = (await readAllPages(query => get<Job[]>(`/pipelines/${id}/jobs?include_retried=true&${query}`))).sort((a, b) => a.id - b.id);
+      // A name is a job's own in its pipeline: others by it are the same one,
+      // before it was retried. The ids follow the stages, but a retried job's
+      // new one is past them all: it stays where it ran first.
+      const byName = new Map<string, Job[]>();
+      for (const job of jobs) byName.set(job.name, [job, ...(byName.get(job.name) ?? [])]);
+      const stages = [...new Set(jobs.map(job => job.stage))];
+      return stages.flatMap(stage => [...byName.values()].filter(([job]) => job.stage === stage)).map(([job, ...before]): PipelineJob => ({
+        ...toJob(job),
         ...(job.status in JOB_ACTIONS && { offers: JOB_ACTIONS[job.status] }),
-        allowFailure: job.allow_failure ?? false,
-        queuedAt: queuedAt(job),
-        startedAt: job.started_at ?? null,
-        finishedAt: job.finished_at ?? null,
-        url: job.web_url,
-        steps: [],
+        ...(before.length > 0 && { earlier: before.map(toJob) }),
       }));
     },
+    // Its jobs have them instead.
+    attempts: () => Promise.resolve([]),
     log: async jobId => send({ method: 'GET', path: `${root}/jobs/${assertId(jobId)}/trace` }),
     async mayChange() {
       // Whoever may push, also through a group. REST tells only some of those.

@@ -44,7 +44,7 @@ describe('pipelineStore', () => {
     pipelineStore.data = ready([run(1, { hash: A })]);
     pipelineStore.selectedRunId = '1';
     pipelineStore.filter.query = 'x';
-    pipelineStore.pickedJob = { remote: 'origin', runId: '1', id: '7' };
+    pipelineStore.pickedJob = { remote: 'origin', runId: '1', id: '7', earlier: false };
     expect(pipelineStore.stateOf(A)).toBe('passed');
     pipelineStore.clear();
     expect([pipelineStore.data, pipelineStore.selectedRunId, pipelineStore.stateOf(A), pipelineStore.filter.query, pipelineStore.pickedJob]).toEqual([null, null, null, '', null]);

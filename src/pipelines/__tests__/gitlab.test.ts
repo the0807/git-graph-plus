@@ -60,6 +60,16 @@ describe('gitlabApi', () => {
     ]);
   });
 
+  it('puts a retried job where it ran first, with how it went before', async () => {
+    const at = (id: number, name: string, stage: string, status: string) => ({ id, name, stage, status, web_url: 'u' });
+    const { send, api: gl } = api(() => [at(9, 'unit', 'test', 'success'), at(8, 'unit', 'test', 'failed'), at(3, 'deploy', 'deploy', 'success'), at(2, 'lint', 'test', 'success'), at(1, 'unit', 'test', 'failed')]);
+    const jobs = await gl.jobs('7');
+    expect(send.mock.calls[0][0].path).toBe(`${P}/pipelines/7/jobs?include_retried=true&per_page=100&page=1`);
+    expect(jobs.map(j => j.id)).toEqual(['9', '2', '3']);
+    expect(jobs[0].earlier?.map(j => [j.id, j.state, j.offers])).toEqual([['8', 'failed', undefined], ['1', 'failed', undefined]]);
+    expect(jobs[1]).not.toHaveProperty('earlier');
+  });
+
   it('says since when a job waits, which GitLab gives as a duration', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-01-01T00:10:00Z') });
     try {
@@ -105,7 +115,7 @@ describe('gitlabApi', () => {
   });
 
   it('knows what can be done with a job', async () => {
-    const offers = async (...states: string[]) => (await api(() => states.map((status, id) => ({ id, name: 'j', stage: 's', status, web_url: '' }))).api.jobs('7')).map(job => job.offers);
+    const offers = async (...states: string[]) => (await api(() => states.map((status, id) => ({ id, name: `j${id}`, stage: 's', status, web_url: '' }))).api.jobs('7')).map(job => job.offers);
     expect(await offers('success', 'failed', 'canceled')).toEqual(['rerun', 'rerun', 'rerun']);
     expect(await offers('created', 'pending', 'preparing', 'waiting_for_resource', 'waiting_for_callback', 'running')).toEqual(Array(6).fill('cancel'));
     expect(await offers('skipped', 'manual', 'scheduled', 'canceling')).toEqual(Array(4).fill(undefined));

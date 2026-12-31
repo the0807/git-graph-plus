@@ -18,9 +18,12 @@ describe('pipelines handlers', () => {
     h.ctxMocks.pipelines.jobs.mockRejectedValueOnce(new ForgeError('forbidden', 'x'));
     h.ctxMocks.pipelines.log.mockRejectedValueOnce(new Error('x'));
     await send({ type: 'getPipelineJobs', payload: { requestId: 'a', remote: 'origin', runId: '1' } });
+    h.ctxMocks.pipelines.attempts.mockRejectedValueOnce(new ForgeError('offline', 'x'));
+    await send({ type: 'getRunAttempts', payload: { requestId: 'c', remote: 'origin', runId: '1', latest: 2 } });
     await send({ type: 'getJobLog', payload: { requestId: 'b', remote: 'origin', jobId: '1' } });
     expect(h.posted).toEqual([
       { type: 'pipelineJobs', payload: { requestId: 'a', jobs: [], failed: 'forbidden' } },
+      { type: 'runAttempts', payload: { requestId: 'c', attempts: [], failed: 'offline' } },
       { type: 'jobLog', payload: { requestId: 'b', log: null, failed: 'failed' } },
     ]);
   });

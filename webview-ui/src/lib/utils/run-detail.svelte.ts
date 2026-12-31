@@ -1,5 +1,5 @@
 import { failedJobs, goesOn } from '../../../../src/pipelines/status';
-import type { ForgeErrorKind, JobLogText, PipelineJob } from '../../../../src/pipelines/types';
+import type { ForgeErrorKind, JobLogText, PipelineJob, RunAttempt } from '../../../../src/pipelines/types';
 import { pipelineStore } from '../stores/pipelines.svelte';
 import { requestFromHost, type HostRequest } from './host-request';
 
@@ -22,8 +22,9 @@ export class RunDetail {
   readonly job = $derived.by(() => {
     const jobs = this.jobs ?? [];
     const { picked } = this;
-    return jobs.find(job => job.id === picked?.id) ?? jobs.find(job => job.name === picked?.name)
-      ?? failedJobs(jobs)[0] ?? jobs.find(job => job.state === 'running') ?? jobs.at(0) ?? null;
+    const earlier = picked?.earlier && jobs.flatMap(job => job.earlier ?? []).find(job => job.id === picked.id);
+    return earlier || (jobs.find(job => job.id === picked?.id) ?? jobs.find(job => job.name === picked?.name)
+      ?? failedJobs(jobs)[0] ?? jobs.find(job => job.state === 'running') ?? jobs.at(0) ?? null);
   });
   /** Whether a job goes on by itself. */
   readonly active = $derived(this.jobs?.some(goesOn) ?? false);
@@ -41,8 +42,24 @@ export class RunDetail {
     return pickedJob?.remote === this.remote && pickedJob.runId === this.runId ? pickedJob : null;
   }
 
+  /** The earlier attempt shown; null for the latest. */
+  get attempt(): RunAttempt | null {
+    const { pickedAttempt } = pipelineStore;
+    return pickedAttempt?.remote === this.remote && pickedAttempt.runId === this.runId ? pickedAttempt.attempt : null;
+  }
+
+  showAttempt(attempt: RunAttempt | null): void {
+    pipelineStore.pickedAttempt = attempt && { remote: this.remote, runId: this.runId, attempt };
+    pipelineStore.pickedJob = null;
+    this.jobs = null;
+    this.jobsFailed = null;
+    this.dropLog();
+    this.loadJobs();
+  }
+
   pick(jobId: string): void {
-    pipelineStore.pickedJob = { remote: this.remote, runId: this.runId, id: jobId, name: this.jobs?.find(job => job.id === jobId)?.name };
+    const of = this.jobs?.find(({ id, earlier }) => id === jobId || earlier?.some(job => job.id === jobId));
+    pipelineStore.pickedJob = { remote: this.remote, runId: this.runId, id: jobId, name: of?.name, earlier: of !== undefined && of.id !== jobId };
   }
 
   /** Stay with the job shown once it has started, however it and the others end:
@@ -58,7 +75,8 @@ export class RunDetail {
 
   loadJobs(): void {
     this.jobsRequest?.cancel();
-    const request = requestFromHost('pipelineJobs', requestId => ({ type: 'getPipelineJobs', payload: { requestId, remote: this.remote, runId: this.runId } }), JOBS_TIMEOUT_MS);
+    const attempt = this.attempt?.attempt;
+    const request = requestFromHost('pipelineJobs', requestId => ({ type: 'getPipelineJobs', payload: { requestId, remote: this.remote, runId: this.runId, ...(attempt !== undefined && { attempt }) } }), JOBS_TIMEOUT_MS);
     this.jobsRequest = request;
     request.promise.then(({ jobs, failed }) => {
       this.jobsRequest = null;

@@ -64,7 +64,7 @@
     return [
       [run.name && `${run.name} #${run.number}`, run.ref].filter(Boolean).join(' · ') || nameOf(run),
       runTitle(run) || shortHash(run.hash),
-      [t(`pipelines.state.${run.state}`), timeOf(run), dateFormatStore.relative(run.startedAt)].filter(Boolean).join(' · '),
+      [t(`pipelines.state.${run.state}`), timeOf(run), dateFormatStore.relative(run.startedAt), run.attempt && t('pipelines.attempt', { number: run.attempt })].filter(Boolean).join(' · '),
     ].join('\n');
   }
 
@@ -100,6 +100,10 @@
             <span>{timeOf(run) || t(`pipelines.state.${run.state}`)}</span>
             <span aria-hidden="true">·</span>
             <span use:tooltip={dateFormatStore.long(run.startedAt)}>{dateFormatStore.relative(run.startedAt)}</span>
+            {#if run.attempt}
+              <span aria-hidden="true">·</span>
+              <span class="truncate">{t('pipelines.attempt', { number: run.attempt })}</span>
+            {/if}
           </span>
         </span>
       {/if}
