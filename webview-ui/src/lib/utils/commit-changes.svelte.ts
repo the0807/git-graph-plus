@@ -8,6 +8,9 @@ import { shortHash } from './hash-abbrev.svelte';
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/** Commits that follow each other faster are gone through with a key held down. */
+const REST_MS = 100;
+
 const commitKey = (commits: MultiCommitFileCommit[]): string => commits.map(c => `${c.commit}:${c.oldPath ?? ''}`).join(',');
 
 /** What the details panel shows as changed: a commit's files, a comparison's or
@@ -63,7 +66,14 @@ export class CommitChanges {
   readonly lfsFileSet = $derived(new Set(this.lfsFiles.map(f => f.path)));
   readonly lfsLockMap = $derived(new Map(this.lfsLocks.map(l => [l.path, l.owner])));
 
+  private loadedAt = -Infinity;
+  private asking: ReturnType<typeof setTimeout> | undefined;
+
   constructor(private readonly commit: () => Commit | undefined) {}
+
+  dispose(): void {
+    clearTimeout(this.asking);
+  }
 
   clear(): void {
     this.files = [];
@@ -88,7 +98,17 @@ export class CommitChanges {
     this.hash = hash;
     this.clear();
     this.signature = null;
+    clearTimeout(this.asking);
     if (!hash) return;
+    // The first one is asked for at once, then only the one that stays: each
+    // costs the host some git runs.
+    const passing = performance.now() - this.loadedAt < REST_MS;
+    this.loadedAt = performance.now();
+    if (passing) this.asking = setTimeout(() => this.ask(hash), REST_MS);
+    else this.ask(hash);
+  }
+
+  private ask(hash: string): void {
     const vscode = getVsCodeApi();
     vscode.postMessage({ type: 'getCommitDiff', payload: { hash } });
     // No commit, so there is nothing more to ask.

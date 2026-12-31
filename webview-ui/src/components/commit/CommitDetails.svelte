@@ -88,6 +88,7 @@
 
   onDestroy(() => {
     selection.cancelCollapse();
+    changes.dispose();
     // A hover-preview timer may still be pending when the panel closes; without
     // this it fires post-unmount and posts a now-pointless getCommitData.
     preview.leave();
