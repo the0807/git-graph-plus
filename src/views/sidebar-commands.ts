@@ -110,17 +110,13 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: BranchArg) => {
       const ref = item?.branch?.name;
-      if (ref) {
-        return runSidebarOp(git => git.checkout(ref));
-      }
+      return ref ? runSidebarOp(git => git.checkout(ref)) : undefined;
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutTag', (item: TagArg) => {
       // A tag checks out as a detached HEAD. The full ref keeps a same-named
       // branch from winning the lookup.
       const name = item?.tag?.name;
-      if (name) {
-        return runSidebarOp(git => git.checkout(tagRef(name)));
-      }
+      return name ? runSidebarOp(git => git.checkout(tagRef(name))) : undefined;
     }),
     vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: BranchArg) => {
       if (branchItem?.branch) {
@@ -315,7 +311,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     }),
     vscode.commands.registerCommand('gitGraphPlus.openWorktree', (wtItem: WorktreeArg) => {
       const path = wtItem?.worktree?.path;
-      if (path) return hostActions().openWorktree(path).catch(showOpError);
+      return path ? hostActions().openWorktree(path).catch(showOpError) : undefined;
     }),
     // On a worktree, or on the branch one has.
     vscode.commands.registerCommand('gitGraphPlus.pullWorktree', (item: WorktreeArg & BranchArg) => {
@@ -324,7 +320,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     }),
     vscode.commands.registerCommand('gitGraphPlus.openWorktreeInFileExplorer', (wtItem: WorktreeArg) => {
       const path = wtItem?.worktree?.path;
-      if (path) return hostActions().revealInFileManager(path).catch(showOpError);
+      return path ? hostActions().revealInFileManager(path).catch(showOpError) : undefined;
     }),
     vscode.commands.registerCommand('gitGraphPlus.removeWorktree', (wtItem: WorktreeArg) => {
       if (wtItem?.worktree) {

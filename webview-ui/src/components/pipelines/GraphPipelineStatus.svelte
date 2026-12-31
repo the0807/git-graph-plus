@@ -26,7 +26,7 @@
   const searched = $derived(uiStore.showPipelineStatus ? pipelineStore.searches(hash) : null);
   $effect(() => {
     void pipelineStore.commits.round;
-    if (searched !== null) return pipelineStore.commits.want(searched, hash);
+    return searched !== null ? pipelineStore.commits.want(searched, hash) : undefined;
   });
 
   const hide = () => pipelineHover.hide(hash);

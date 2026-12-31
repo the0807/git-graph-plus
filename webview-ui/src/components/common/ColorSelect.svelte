@@ -162,18 +162,17 @@
   }
 
   $effect(() => {
-    if (open) {
-      window.addEventListener('keydown', handleEscape, true);
-      window.addEventListener('scroll', handleScroll, true);
-      // The dropdown (z-index 2100) sits below hover tooltips (z-index 9999);
-      // suppress them while it's open so a stray hover can't cover it.
-      const releaseTooltips = suppressTooltips();
-      return () => {
-        window.removeEventListener('keydown', handleEscape, true);
-        window.removeEventListener('scroll', handleScroll, true);
-        releaseTooltips();
-      };
-    }
+    if (!open) return undefined;
+    window.addEventListener('keydown', handleEscape, true);
+    window.addEventListener('scroll', handleScroll, true);
+    // The dropdown (z-index 2100) sits below hover tooltips (z-index 9999);
+    // suppress them while it's open so a stray hover can't cover it.
+    const releaseTooltips = suppressTooltips();
+    return () => {
+      window.removeEventListener('keydown', handleEscape, true);
+      window.removeEventListener('scroll', handleScroll, true);
+      releaseTooltips();
+    };
   });
 </script>
 

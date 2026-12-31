@@ -453,7 +453,7 @@ export class MainPanel {
       current.panel.reveal();
       runInBackground(current.switchRepo(repoPath).then(() => {
         // Another switch may have come in meanwhile: this isn't for that repo.
-        if (samePath(current.repoPath, repoPath)) return deliver(current);
+        return samePath(current.repoPath, repoPath) ? deliver(current) : undefined;
       }), 'repo switch');
       return;
     }

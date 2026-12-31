@@ -51,13 +51,13 @@ export class SlowestFirstSequencer extends BaseSequencer {
   }
 
   /** By the estimate alone: the jobs must agree, and each has its own cache. */
-  async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
+  override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { index, count } = this.ctx.config.shard!;
     return splitEvenly(files.map(file => this.weigh(file)), count)[index - 1];
   }
 
   /** What failed last time first, then by the time it took then, if known. */
-  async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     const order = (spec: TestSpecification) => spec.project.config.sequence.groupOrder;
     return files.map(spec => {
       const last = this.ctx.cache.getFileTestResults(`${spec.project.name}:${relative(this.ctx.config.root, spec.moduleId)}`);

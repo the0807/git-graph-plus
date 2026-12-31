@@ -19,7 +19,7 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
   protected async read(): Promise<RemoteInfo[]> { return withForgeTerms(await this.gitService.remotes()); }
   protected pick(data: BranchData): RemoteInfo[] { return data.remotes; }
   protected apply(remotes: RemoteInfo[]): void { this.roots = remotes.map(r => new RemoteItem(r)); }
-  protected clearDetails(): void { this.branchCache.clear(); }
+  protected override clearDetails(): void { this.branchCache.clear(); }
 
   /** Also fill each remote's branches from what the panel read, so an
    *  expanded remote doesn't run `git branches` again on every refresh. */
