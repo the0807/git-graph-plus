@@ -25,4 +25,13 @@ describe('reflogDisplayMessage', () => {
     expect(reflogDisplayMessage('checkout: moving from a to b')).toBe('moving from a to b');
     expect(reflogDisplayMessage('no prefix')).toBe('no prefix');
   });
+
+  it('is not cut inside an address that was pulled from', () => {
+    const message = 'pull -q https://example.com/a.git main: Fast-forward';
+    expect(reflogDisplayMessage(message)).toBe('Fast-forward');
+    expect(reflogAction('pull --rebase https://example.com/a.git main (start): checkout abc').subType).toBe('start');
+    expect(reflogActionType('fetch https://example.com/a.git: storing head')).toBe('fetch https://example.com/a.git');
+    expect(reflogDisplayMessage('commit:')).toBe('');
+    expect(reflogAction('commit: fix (again)').subType).toBeUndefined();
+  });
 });
