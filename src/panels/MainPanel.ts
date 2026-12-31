@@ -9,7 +9,7 @@ import type { BranchData, RepoChange, SavedUiPrefs } from '../git/types';
 import { compileBranchColorRules, makeBranchColorResolver } from '../git/branch-color-resolver';
 import { createGitService } from '../services/git-service-factory';
 import { createRepoWatcher, type RepoWatcher } from '../services/repo-watcher';
-import { shouldRefreshGraph } from '../services/file-watcher-helpers';
+import { refreshScopeFor } from '../services/file-watcher-helpers';
 import { LfsCache } from './lfs-cache';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, CompletedOperation } from '../utils/message-bus';
 import {
@@ -601,12 +601,7 @@ export class MainPanel {
       payload: { what },
     });
 
-    if (shouldRefreshGraph(what)) {
-      // A pure working-tree/index edit ('status') only affects the log's
-      // uncommitted row — refs, remotes and the sidebar are untouched — so do a
-      // log-only partial refresh. 'unknown' stays full to be safe.
-      await this.refreshAll(what === 'status' ? 'status' : 'full', { fromWatcher: true });
-    }
+    await this.refreshAll(refreshScopeFor(what), { fromWatcher: true });
     // Commit-link rules derive from the remote URL, which a working-tree edit
     // can't change; only re-derive when the config file did (a ref change
     // such as a commit or fetch leaves it alone, and re-reading it costs a git call).

@@ -2,6 +2,7 @@ import * as path from 'path';
 import type { RepoHost } from '../git/repo-host';
 import { OPERATION_MARKERS } from '../git/git-operation';
 import type { RepoChange } from '../git/types';
+import type { RefreshScope } from '../panels/refresh-queue';
 
 /**
  * Classifies a filesystem change inside a git directory. Probes against both
@@ -73,19 +74,14 @@ export async function mayHaveOperationInProgress(host: RepoHost, gitDir: string,
 }
 
 /**
- * Whether a change warrants a graph refresh.
+ * How much a change makes the panel read again.
  *
- * 'refs'    — HEAD / branches / tags moved → graph changed.
- * 'status'  — index or working-tree edit → the "Uncommitted changes" summary
- *             row and staged/unstaged counts must be re-rendered. Without this
- *             the top-of-graph summary goes stale until the next refs change.
- * 'unknown' — anything we couldn't classify; refresh to stay safe.
- *
- * 'operation' (MERGE_HEAD / REBASE_HEAD appearing) is intentionally excluded:
- * it does not move HEAD and is handled separately by the conflict-state probe.
+ * 'status' and 'operation' leave the refs alone: only the "Uncommitted
+ * changes" row can differ. A merge that starts or is aborted changes the files
+ * too, and the watchers report the two as one 'operation'.
  */
-export function shouldRefreshGraph(what: RepoChange): boolean {
-  return what === 'refs' || what === 'status' || what === 'unknown';
+export function refreshScopeFor(what: RepoChange): RefreshScope {
+  return what === 'status' || what === 'operation' ? 'status' : 'full';
 }
 
 /** One change in the built-in git extension's repository state. */

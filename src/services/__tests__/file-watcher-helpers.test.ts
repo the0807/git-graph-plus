@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { classifyPath, shouldRefreshGraph, scmStateSignature, mayHaveOperationInProgress } from '../file-watcher-helpers';
+import { classifyPath, refreshScopeFor, scmStateSignature, mayHaveOperationInProgress } from '../file-watcher-helpers';
 import { localRepoHost } from '../../git/local-repo-host';
 
 describe('classifyPath', () => {
@@ -60,13 +60,13 @@ describe('classifyPath', () => {
   });
 });
 
-describe('shouldRefreshGraph', () => {
-  it('refreshes on every change but an operation one, which the conflict probe handles', () => {
-    expect(shouldRefreshGraph('refs')).toBe(true);
-    // Edits of the index or working tree move the "Uncommitted changes (N)" row.
-    expect(shouldRefreshGraph('status')).toBe(true);
-    expect(shouldRefreshGraph('unknown')).toBe(true);
-    expect(shouldRefreshGraph('operation')).toBe(false);
+describe('refreshScopeFor', () => {
+  it('reads everything again, except where only the uncommitted row can have changed', () => {
+    expect(refreshScopeFor('refs')).toBe('full');
+    expect(refreshScopeFor('unknown')).toBe('full');
+    expect(refreshScopeFor('status')).toBe('status');
+    // The watchers report a merge that also changed the files as this alone.
+    expect(refreshScopeFor('operation')).toBe('status');
   });
 });
 
