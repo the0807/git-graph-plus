@@ -48,7 +48,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **브랜치 고정**   | `main`, `develop` 같은 브랜치를 그래프 맨 왼쪽 레인에 고정: 브랜치 우클릭 후 왼쪽에 고정을 선택하고, 왼쪽으로 이동/오른쪽으로 이동으로 순서 변경. 로컬 브랜치와 업스트림은 하나로 고정. 노드 위에 핀으로 표시하고 저장소별로 기억 |
 | **Reflog 커밋**   | reflog에만 남은 커밋(rebase 전 원본 등)을 회색 선과 점선 노드로 그래프에 표시 (선택) |
 | **커밋 정렬**     | Fork와 같은 위상순 정렬로 명확한 브랜치 히스토리 표시                                     |
-| **네 가지 뷰**    | **그래프**로 시각적 히스토리, **Pipelines**로 CI, **Reflog**로 git 참조 로그 탐색, **통계**로 분석            |
+| **네 가지 뷰**    | 그래프로 시각적 히스토리, Pipelines로 CI, Reflog로 git 참조 로그 탐색, 통계로 분석            |
 | **커밋 상세**     | 커밋 클릭으로 메타데이터, 서명, 변경 파일, 추가·삭제된 줄 수, 전체 diff를 크기 조절 가능한 하단 패널에서 탭 또는 나란히 놓인 화면으로 확인, 부모 SHA에 마우스를 올리면 미리보기 카드 표시 |
 | **마크다운 메시지** | 마크다운이 포함된 커밋 메시지를 상세 패널에서 서식 렌더링, 마크다운/일반 텍스트 토글 제공, 그래프 커밋 제목도 inline 마크다운으로 렌더링하고, 제목 뒤에 본문 앞부분도 표시 가능 (`gitGraphPlus.showCommitBody`, 기본 꺼짐) |
 | **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - 리모트에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 및 사용자 정의 정규식 규칙 지원 |
@@ -77,7 +77,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | **브랜치 작업**          | 브랜치 생성, 이름 변경, 삭제, checkout; 커밋을 detached HEAD로 checkout; checkout하거나 하지 않고 브랜치를 리모트로 fast-forward. 삭제하기 전에 그 브랜치에만 있는 커밋을 표시 |
 | **브랜치 정리**          | 기본 브랜치에 merge되었거나 리모트 브랜치가 사라진 로컬 브랜치를 한꺼번에 삭제: 툴바 메뉴나 사이드바의 브랜치 뷰에서 실행 |
-| **브랜치 툴바**          | 버튼 하나로 여는 메뉴: 현재 브랜치를 기준으로 브랜치나 worktree 생성, 현재 커밋에 태그 생성, **Lean Sync** (현재 브랜치를 default 브랜치 위로 rebase), **Lean Finish** (default 브랜치에 merge), Git Flow, GitHub Flow, GitLab Flow용 하위 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
+| **브랜치 툴바**          | 버튼 하나로 여는 메뉴: 현재 브랜치를 기준으로 브랜치나 worktree 생성, 현재 커밋에 태그 생성, Lean Sync (현재 브랜치를 default 브랜치 위로 rebase), Lean Finish (default 브랜치에 merge), Git Flow, GitHub Flow, GitLab Flow용 하위 메뉴. Lean Sync와 Lean Finish는 Git Flow를 설정하지 않은 저장소에만 표시 |
 | **Amend**                | 컨텍스트 메뉴에서 마지막 커밋 수정(amend): 스테이징된 변경 포함, 메시지 편집, 날짜나 작성자 재설정 |
 | **Merge**                | Default (가능하면 fast-forward), `--no-ff`, squash merge 전략, merge 후 push 및 소스 브랜치 삭제 옵션 |
 | **Rebase**               | 브랜치나 커밋 위로 rebase하거나, 브랜치, 여러 커밋 선택 또는 root 커밋에서 interactive rebase 시작: 드래그 순서 변경, 커밋별 액션 (pick, reword, edit, squash, fixup, drop), drop 경고, `fixup!`/`squash!`/`amend!` 커밋을 대상에 접어 넣는 autosquash 토글을 갖춘 키보드 조작형 편집기. 선택적 classic 모드는 통합 터미널에서 `git rebase -i` 실행 (`gitGraphPlus.interactiveRebase.mode`) |
@@ -192,11 +192,11 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 ### 소스 제어 사이드바
 
-- VS Code 소스 제어 패널에 **Branches**, **Remotes**, **Tags**, **Stashes**, **Worktrees** 트리 뷰 제공
-- 전용 사이드바를 원하면 뷰 헤더를 액티비티 바로 드래그해 별도 컨테이너로 분리 가능
-- 브랜치, 리모트 브랜치, 태그, stash를 클릭하면 그래프에서 표시, 우클릭으로 전체 컨텍스트 메뉴
-- `main`, `master`, `develop`, `dev`, `trunk`를 먼저, 나머지 브랜치는 알파벳순으로 표시
-- 리모트 브랜치도 Branches 뷰처럼 `/` 기준 폴더로 그룹화
+- **트리 뷰** - VS Code 소스 제어 패널에 Branches, Remotes, Tags, Stashes, Worktrees 트리 뷰 제공
+- **전용 사이드바** - 뷰 헤더를 액티비티 바로 드래그해 별도 컨테이너로 분리 가능
+- **그래프에서 표시** - 브랜치, 리모트 브랜치, 태그, stash를 클릭하면 그래프에서 표시, 우클릭으로 전체 컨텍스트 메뉴
+- **브랜치 순서** - `main`, `master`, `develop`, `dev`, `trunk`를 먼저, 나머지 브랜치는 알파벳순으로 표시
+- **리모트 폴더** - 리모트 브랜치도 Branches 뷰처럼 `/` 기준 폴더로 그룹화
 
 ### 외관 & 레이아웃
 
@@ -241,7 +241,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 ### Orca
 
-1. [Orca Plugins](https://orca.dev/plugins/the0807/git-graph-plus)에서 설치: Orca의 **Settings > Plugins**에서 설치하거나 `orca plugin install the0807/git-graph-plus` 실행
+1. [Orca Plugins](https://orca.dev/plugins/the0807/git-graph-plus)에서 설치: Orca의 Settings > Plugins에서 설치하거나 `orca plugin install the0807/git-graph-plus` 실행
 2. Git 리포지토리가 있는 작업 공간 열기
 3. Git Graph+ 열기:
    - **명령 팔레트** - `Git Graph+: Open`
@@ -255,7 +255,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **SSH 작업 공간** | 사이드바 패널에서 `~/.ssh/config`의 서버를 한 번 선택합니다. 비밀번호 없이 로그인되는 키나 agent가 필요합니다. 외부 diff 도구와 파일 관리자에서 보기는 로컬 리포지토리에서만 됩니다. Windows 서버와 페어링한 Orca 서버는 지원하지 않습니다. |
 | **WSL 작업 공간** | 로컬처럼 설정 없이 열립니다. 배포판에 Git이 설치되어 있어야 합니다. 외부 diff 도구는 쓸 수 없고, Git Graph+ 밖에서 바뀐 내용은 약 5초 안에 표시됩니다. |
 | **리모트 로그인** | Git Graph+가 비밀번호를 물어볼 수 없으므로 Git credential helper나 SSH agent를 사용합니다 |
-| **자동 fetch** | Orca에는 없는 기능이라 내장되어 있습니다. 그래프가 보이는 동안 3분마다 현재 브랜치의 리모트에서 fetch하고(**Auto Fetch**에서 모든 리모트로 변경 가능), 리모트에서 삭제된 브랜치의 추적 브랜치도 정리합니다. 남겨 두려면 `git config --global fetch.prune false`를 실행합니다. 플러그인 설정의 **Auto Fetch**와 **Auto Fetch Period**에서 바꿀 수 있습니다. SSH agent가 키를 쓸 때마다 승인을 요청한다면 fetch할 때마다 승인 창이 뜨니, **Auto Fetch**를 끄거나 주기를 늘리세요. |
+| **자동 fetch** | Orca에는 없는 기능이라 내장되어 있습니다. 그래프가 보이는 동안 3분마다 현재 브랜치의 리모트에서 fetch하고(Auto Fetch에서 모든 리모트로 변경 가능), 리모트에서 삭제된 브랜치의 추적 브랜치도 정리합니다. 남겨 두려면 `git config --global fetch.prune false`를 실행합니다. 플러그인 설정의 Auto Fetch와 Auto Fetch Period에서 바꿀 수 있습니다. SSH agent가 키를 쓸 때마다 승인을 요청한다면 fetch할 때마다 승인 창이 뜨니, Auto Fetch를 끄거나 주기를 늘리세요. |
 | **Pipelines** | GitHub 로그인 버튼이 없으므로 `gh`, `glab` 또는 Git에 저장된 로그인을 사용합니다. SSH와 WSL 작업 공간에서도 `gh`와 `glab`은 이 컴퓨터에 있어야 합니다. |
 | **Pull request** | 브라우저에서 만들거나 merge하면 약 30초(로그인이 없으면 5분) 안에 배지에 표시됩니다. VS Code는 창으로 돌아오면 바로 확인하지만, Orca는 이를 플러그인에 알려주지 않습니다. |
 | **충돌** | 충돌 파일은 Orca 편집기에서 열리며, 3-way 병합 화면은 없습니다 |
@@ -318,23 +318,23 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 | 작업            | 옵션 (`gitGraphPlus.defaults.` 하위)                                                         |
 | --------------- | -------------------------------------------------------------------------------------------- |
-| Push            | `push.force`, `push.setUpstream`, `push.allTags`                                             |
-| Pull            | `pull.rebase`, `pull.stash`                                                                  |
-| Fetch           | `fetch.allRemotes`                                                                           |
-| Merge           | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
-| 드래그 Merge    | `dragMerge.mode`                                                                             |
-| Rebase          | `rebase.autostash`, `rebase.pushAfter`                                                       |
-| Amend           | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
-| Checkout        | `checkout.dirty`                                                                             |
-| Create Branch   | `createBranch.checkout`, `createBranch.publish`                                              |
-| Create Tag      | `createTag.push`                                                                             |
-| Cherry-pick     | `cherryPick.noCommit`, `cherryPick.pushAfter`                                                |
-| Revert          | `revert.noCommit`, `revert.pushAfter`                                                        |
-| Reset           | `reset.mode`                                                                                 |
-| Stash           | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
-| Delete Branch   | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
-| Delete Tag      | `deleteTag.deleteRemote`                                                                     |
-| Remove Worktree | `removeWorktree.deleteBranch`                                                                |
+| **Push**        | `push.force`, `push.setUpstream`, `push.allTags`                                             |
+| **Pull**        | `pull.rebase`, `pull.stash`                                                                  |
+| **Fetch**       | `fetch.allRemotes`                                                                           |
+| **Merge**       | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
+| **드래그 Merge** | `dragMerge.mode`                                                                             |
+| **Rebase**      | `rebase.autostash`, `rebase.pushAfter`                                                       |
+| **Amend**       | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
+| **Checkout**    | `checkout.dirty`                                                                             |
+| **Create Branch** | `createBranch.checkout`, `createBranch.publish`                                              |
+| **Create Tag**  | `createTag.push`                                                                             |
+| **Cherry-pick** | `cherryPick.noCommit`, `cherryPick.pushAfter`                                                |
+| **Revert**      | `revert.noCommit`, `revert.pushAfter`                                                        |
+| **Reset**       | `reset.mode`                                                                                 |
+| **Stash**       | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
+| **Delete Branch** | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
+| **Delete Tag**  | `deleteTag.deleteRemote`                                                                     |
+| **Remove Worktree** | `removeWorktree.deleteBranch`                                                                |
 
 </details>
 

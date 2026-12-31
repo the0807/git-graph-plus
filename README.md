@@ -48,7 +48,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Pinned Branches**     | Keep branches such as `main` and `develop` in the leftmost lanes: right-click a branch and choose Pin to Left, then Move Left / Move Right to order them. A branch and its upstream are pinned as one. A pin above the node marks them; remembered per repository |
 | **Reflog Commits**      | Optionally show reflog-only commits (e.g. pre-rebase originals) in the graph, drawn with gray lines and dashed nodes |
 | **Commit Ordering**     | Topological ordering like Fork for clear branch history                                                               |
-| **Four Views**          | **Graph** for visual history, **Pipelines** for CI, **Reflog** for git reference log history, **Statistics** for analytics |
+| **Four Views**          | Graph for visual history, Pipelines for CI, Reflog for git reference log history, Statistics for analytics |
 | **Commit Details**      | Click any commit to view metadata, signature, changed files, lines added and deleted, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too, and can be followed by the start of the message body (`gitGraphPlus.showCommitBody`, off by default) |
 | **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from the remote, plus custom regex rules |
@@ -77,7 +77,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |
 | **Branch Operations**    | Create, rename, delete, and checkout branches; checkout a commit in detached HEAD; fast-forward a branch to its remote, with or without checking it out. Before a delete, lists the commits only that branch has |
 | **Branch Cleanup**       | Delete the local branches merged into the default branch, or whose remote branch is gone, together: from the toolbar's menu or the sidebar's Branches view |
-| **Branch Toolbar**       | One button's menu: create a branch or worktree from the current branch, or a tag on the current commit, with **Lean Sync** (rebase the current branch onto the default branch), **Lean Finish** (merge it into the default branch) in repositories without a Git Flow setup, and a nested menu for Git Flow, GitHub Flow, or GitLab Flow |
+| **Branch Toolbar**       | One button's menu: create a branch or worktree from the current branch, or a tag on the current commit, with Lean Sync (rebase the current branch onto the default branch), Lean Finish (merge it into the default branch) in repositories without a Git Flow setup, and a nested menu for Git Flow, GitHub Flow, or GitLab Flow |
 | **Amend**                | Amend the last commit from its context menu: fold in the staged changes, edit the message, or reset the date or author |
 | **Merge**                | Default (fast-forward when possible), `--no-ff`, and squash merge strategies, with optional push after and source branch deletion |
 | **Rebase**               | Rebase onto a branch or commit, or interactively from a branch, a multi-commit selection, or the root commit: a keyboard-driven editor with drag-to-reorder, an action per commit (pick, reword, edit, squash, fixup, drop), drop warnings, and an autosquash toggle that folds `fixup!`/`squash!`/`amend!` commits into their targets. An optional classic mode runs `git rebase -i` in an integrated terminal (`gitGraphPlus.interactiveRebase.mode`) |
@@ -192,11 +192,11 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 ### Source Control Sidebar
 
-- Tree views for **Branches**, **Remotes**, **Tags**, **Stashes**, and **Worktrees** in VS Code's Source Control panel
-- Prefer a dedicated sidebar? Drag any view header onto the Activity Bar to give it its own container
-- Click a branch, remote branch, tag, or stash to show it in the graph; right-click for the full context menu
-- `main`, `master`, `develop`, `dev` and `trunk` come first, then the other branches alphabetically
-- Remote branches grouped into folders by `/`, like the Branches view
+- **Tree Views** - Branches, Remotes, Tags, Stashes, and Worktrees in VS Code's Source Control panel
+- **Own Container** - Drag any view header onto the Activity Bar for a dedicated sidebar
+- **Show in Graph** - Click a branch, remote branch, tag, or stash to show it in the graph; right-click for the full context menu
+- **Branch Order** - `main`, `master`, `develop`, `dev` and `trunk` come first, then the other branches alphabetically
+- **Remote Folders** - Remote branches grouped into folders by `/`, like the Branches view
 
 ### Appearance & Layout
 
@@ -241,7 +241,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 ### Orca
 
-1. Install from [Orca Plugins](https://orca.dev/plugins/the0807/git-graph-plus): open **Settings > Plugins** in Orca, or run `orca plugin install the0807/git-graph-plus`
+1. Install from [Orca Plugins](https://orca.dev/plugins/the0807/git-graph-plus): open Settings > Plugins in Orca, or run `orca plugin install the0807/git-graph-plus`
 2. Open a workspace with a Git repository
 3. Open Git Graph+ using any of:
    - **Command Palette** - `Git Graph+: Open`
@@ -255,7 +255,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers and paired Orca servers are not supported. |
 | **WSL workspaces** | Open like local ones, with nothing to set up. Git has to be installed in the distribution. The external diff tool is not available, and changes made outside Git Graph+ show up within about 5 seconds. |
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
-| **Auto fetch** | Built in, as Orca has none: it fetches the current branch's remote every 3 minutes while the graph is in view (**Auto Fetch** can take all remotes), and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with **Auto Fetch** and **Auto Fetch Period** in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn **Auto Fetch** off or make the period longer. |
+| **Auto fetch** | Built in, as Orca has none: it fetches the current branch's remote every 3 minutes while the graph is in view (Auto Fetch can take all remotes), and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with Auto Fetch and Auto Fetch Period in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn Auto Fetch off or make the period longer. |
 | **Pipelines** | There is no GitHub sign-in button: use `gh`, `glab` or the login Git has saved. `gh` and `glab` have to be on this computer, also for SSH and WSL workspaces. |
 | **Pull requests** | Opened or merged in the browser, they show up on the badges within about 30 seconds, or 5 minutes without a login. VS Code looks as soon as you are back in its window, which Orca doesn't tell plugins about. |
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |
@@ -318,23 +318,23 @@ Preset the default options for each operation dialog under `gitGraphPlus.default
 
 | Operation       | Options (under `gitGraphPlus.defaults.`)                                                     |
 | --------------- | -------------------------------------------------------------------------------------------- |
-| Push            | `push.force`, `push.setUpstream`, `push.allTags`                                             |
-| Pull            | `pull.rebase`, `pull.stash`                                                                  |
-| Fetch           | `fetch.allRemotes`                                                                           |
-| Merge           | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
-| Merge by dragging | `dragMerge.mode`                                                                             |
-| Rebase          | `rebase.autostash`, `rebase.pushAfter`                                                       |
-| Amend           | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
-| Checkout        | `checkout.dirty`                                                                             |
-| Create Branch   | `createBranch.checkout`, `createBranch.publish`                                              |
-| Create Tag      | `createTag.push`                                                                             |
-| Cherry-pick     | `cherryPick.noCommit`, `cherryPick.pushAfter`                                                |
-| Revert          | `revert.noCommit`, `revert.pushAfter`                                                        |
-| Reset           | `reset.mode`                                                                                 |
-| Stash           | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
-| Delete Branch   | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
-| Delete Tag      | `deleteTag.deleteRemote`                                                                     |
-| Remove Worktree | `removeWorktree.deleteBranch`                                                                |
+| **Push**        | `push.force`, `push.setUpstream`, `push.allTags`                                             |
+| **Pull**        | `pull.rebase`, `pull.stash`                                                                  |
+| **Fetch**       | `fetch.allRemotes`                                                                           |
+| **Merge**       | `merge.mode`, `merge.pushAfter`, `merge.deleteSource`                                        |
+| **Merge by dragging** | `dragMerge.mode`                                                                             |
+| **Rebase**      | `rebase.autostash`, `rebase.pushAfter`                                                       |
+| **Amend**       | `amend.keepMessage`, `amend.resetDate`, `amend.resetAuthor`, `amend.only`, `amend.pushAfter` |
+| **Checkout**    | `checkout.dirty`                                                                             |
+| **Create Branch** | `createBranch.checkout`, `createBranch.publish`                                              |
+| **Create Tag**  | `createTag.push`                                                                             |
+| **Cherry-pick** | `cherryPick.noCommit`, `cherryPick.pushAfter`                                                |
+| **Revert**      | `revert.noCommit`, `revert.pushAfter`                                                        |
+| **Reset**       | `reset.mode`                                                                                 |
+| **Stash**       | `stashSave.includeUntracked`, `stashSave.keepIndex`                                          |
+| **Delete Branch** | `deleteBranch.force`, `deleteBranch.deleteRemote`                                            |
+| **Delete Tag**  | `deleteTag.deleteRemote`                                                                     |
+| **Remove Worktree** | `removeWorktree.deleteBranch`                                                                |
 
 </details>
 
