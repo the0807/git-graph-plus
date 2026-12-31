@@ -5,6 +5,7 @@ import { worktreeRows, type WorktreeChanges } from '../git/worktree-rows';
 import { runInBackground } from '../utils/background';
 import { readAutoRefresh, readShowWorktreeChanges } from '../utils/config';
 import { logWarning } from '../utils/log';
+import { mapLimit } from '../utils/map-limit';
 import type { ExtensionMessage } from '../utils/message-bus';
 import { samePath } from '../utils/path';
 import { resolveRepoRelativePath } from '../utils/path-validation';
@@ -30,6 +31,10 @@ export const LOOK_MS = 5_000;
 /** A look that takes long is followed by a break this many times as long. */
 const REST_FACTOR = 10;
 const LONGEST_REST_MS = 300_000;
+
+/** Only a few: they share a disk, or a connection (4 shells to a server, which
+ *  what the user does needs too). */
+const READS_AT_ONCE = 2;
 
 /** What belongs to one repository; replaced as a whole on a switch. */
 interface RepoState {
@@ -170,13 +175,11 @@ export class PanelWorktreeChanges {
     const startedAt = Date.now();
     try {
       const found = new Map<string, { head: string; read: Omit<WorktreeChanges, 'worktree'> | null }>();
-      // One after the other: they share a disk, or a connection.
-      for (const worktree of state.others) {
-        const read = await this.changesIn(state, worktree);
+      await mapLimit(state.others, READS_AT_ONCE, async worktree => {
         if (state !== this.state) return;
-        found.set(worktree.path, { head: worktree.hash, read });
-      }
-      if (this.disposed) return;
+        found.set(worktree.path, { head: worktree.hash, read: await this.changesIn(state, worktree) });
+      });
+      if (state !== this.state || this.disposed) return;
       state.changes = state.others.flatMap((worktree) => {
         const known = found.get(worktree.path);
         // It moved on since: the look that was asked for with that says more.

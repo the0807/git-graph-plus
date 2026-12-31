@@ -114,6 +114,22 @@ describe('PanelWorktreeChanges', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('reads two worktrees at a time, and starts no more once the panel left the repository', async () => {
+    const ends: Array<() => void> = [];
+    read.mockImplementation(() => new Promise(resolve => { ends.push(() => resolve(edited())); }));
+    await changes.onWorktrees([main, ...['/a', '/b', '/c', '/d'].map(path => worktree(path))]);
+    await flush();
+    expect(read.mock.calls.flat()).toEqual(['/a', '/b']);
+    ends[1]();
+    await flush();
+    expect(read.mock.calls.flat()).toEqual(['/a', '/b', '/c']);
+    changes.reset();
+    ends[0](); ends[2]();
+    await flush();
+    expect(read.mock.calls.flat()).toEqual(['/a', '/b', '/c']);
+    expect(shown).toEqual([]);
+  });
+
   it('moves a row along with its worktree at once, and drops it with the worktree', async () => {
     await changes.onWorktrees([main, worktree('/a')]);
     await flush();
