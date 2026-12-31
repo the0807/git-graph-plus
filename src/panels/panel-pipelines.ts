@@ -28,7 +28,8 @@ export interface PipelinesHost {
   post(msg: ExtensionMessage): void;
 }
 
-/** Between two looks nobody asked for (the panel shown again, a fetch). */
+/** Between two looks nobody asked for (the panel or the tab shown again, a
+ *  fetch). */
 const MIN_GAP_MS = 5_000;
 /** Pushed commits that are followed. */
 const MAX_PUSHED = 5;
@@ -187,10 +188,17 @@ export class PanelPipelines {
       this.schedule(this.state);
       return;
     }
-    const { shown } = this.state;
+    const { state } = this;
+    if (this.firstLook) return;
+    // What the page already shows is good for as long as any other look.
+    if (state.shown?.connection && state.posted !== '') {
+      this.lookSoon();
+      runInBackground(this.askMayChangeNow(state), 'pipeline permissions');
+      return;
+    }
     // The user may have signed in elsewhere since.
-    if (shown && !shown.connection && !this.firstLook) this.connections.drop(shown.project);
-    this.lookUnlessFirst();
+    if (state.shown && !state.shown.connection) this.connections.drop(state.shown.project);
+    this.look();
   }
 
   /** The page was loaded, maybe again: it knows nothing and shows the graph. */
@@ -450,6 +458,12 @@ export class PanelPipelines {
       return;
     }
     if (state === this.state && state.shown?.connection === connection && this.mayChange.get(connection)) this.postState(state, names);
+  }
+
+  /** The same as the tab opens, without waiting for the next look. */
+  private async askMayChangeNow(state: RepoState): Promise<void> {
+    const { projects } = await this.remotes(state);
+    await this.askMayChange(state, [...projects.keys()]);
   }
 
   private problemOf(err: unknown, project: Project): PipelineProblem {

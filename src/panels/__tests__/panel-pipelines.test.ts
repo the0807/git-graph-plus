@@ -110,6 +110,34 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('PanelPipelines: the tab opened again and again', () => {
+  const reopen = async () => {
+    pipelines.setInView(false);
+    pipelines.setInView(true);
+    await settle();
+  };
+
+  it.each([['with', 5_000], ['without', 150_000]] as const)('looks again only once the last look is old enough, %s a login', async (login, gap) => {
+    if (login === 'without') connection = { ...connection as Connection, missing: { cli: 'gh', installed: true, canSignIn: true } };
+    await show();
+    sent = [];
+    for (let i = 0; i < 5; i++) await reopen();
+    await vi.advanceTimersByTimeAsync(gap - 1);
+    expect(lists()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lists()).toHaveLength(1);
+  });
+
+  it('looks at once for a page that was loaded again and knows nothing', async () => {
+    await show();
+    pipelines.onWebviewReady();
+    posted = [];
+    pipelines.setInView(true);
+    await settle();
+    expect(ready().runs).toHaveLength(1);
+  });
+});
+
 describe('PanelPipelines: who may run pipelines again', () => {
   const asked = () => sent.filter(r => r.path === '/repos/o/r');
 
