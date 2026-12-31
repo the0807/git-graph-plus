@@ -3,6 +3,7 @@
   import type { LoginOffer, PipelinesData } from '../../../../src/pipelines/types';
   import { DEFAULT_UI_PREFS, PIPELINE_LIST_WIDTH } from '../../../../src/utils/ui-prefs';
   import { t } from '../../lib/i18n/index.svelte';
+  import { bannerSlide } from '../../lib/banner-slide';
   import { problemText } from '../../lib/pipeline-problem';
   import { runTitle } from '../../lib/pipeline-title';
   import { pipelineStore } from '../../lib/stores/pipelines.svelte';
@@ -200,14 +201,14 @@
   {:else}
     {@const { problem } = data}
     {#if problem && runs.length > 0}
-      <div class="note" role="status">
+      <div class="note" role="status" transition:bannerSlide>
         <i class="codicon codicon-warning"></i>
         <span>{problemText(problem, data.host)}</span>
         {@render signIn(data.login)}
         {@render checkAgain()}
       </div>
     {:else if data.login && runs.length > 0}
-      <div class="note">
+      <div class="note" transition:bannerSlide>
         <i class="codicon codicon-info"></i>
         <span>{t('pipelines.publicNote')}</span>
         {@render signIn(data.login)}

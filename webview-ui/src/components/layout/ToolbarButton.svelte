@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import { tooltip } from '../../lib/actions/tooltip';
+  import { arrivalFade } from '../../lib/arrival-fade';
   import { uiStore } from '../../lib/stores/ui.svelte';
 
   interface Props extends HTMLButtonAttributes {
@@ -33,7 +34,7 @@
 >
   {#if busy}<span class="spinner"></span>{:else}<i class="codicon codicon-{icon}"></i>{/if}
   {#if arrow}<i class="codicon codicon-chevron-down menu-arrow motion-turn"></i>{/if}
-  {#if badge && badge.count > 0}<span class="btn-badge {badge.kind}-badge">{badge.count}</span>{/if}
+  {#if badge && badge.count > 0}<span class="btn-badge {badge.kind}-badge" transition:arrivalFade>{badge.count}</span>{/if}
 </button>
 
 <style>

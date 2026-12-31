@@ -252,6 +252,24 @@ describe('Toolbar — menu', () => {
 });
 
 describe('Toolbar — branch badges', () => {
+  it.each([[true, 'fades a number out as a pull takes it away'], [false, 'takes it away at once with motion off']])('animations %s: %s', async (on) => {
+    uiStore.animations = on;
+    const show = async (behind: number) => {
+      branchStore.branches = [{ name: 'main', current: true, ahead: 0, behind, hash: 'h', upstream: 'origin/main' }];
+      await tick();
+      await Promise.resolve();
+    };
+    await show(3);
+    render(Toolbar);
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    try {
+      await show(0);
+      expect(animate.mock.contexts.some(el => (el as Element).matches('.pull-badge'))).toBe(on);
+    } finally {
+      animate.mockRestore();
+    }
+  });
+
   it('badges show how far the current branch is behind and ahead', () => {
     branchStore.branches = [
       { name: 'main', current: true, ahead: 5, behind: 3, hash: 'h', upstream: 'origin/main' },

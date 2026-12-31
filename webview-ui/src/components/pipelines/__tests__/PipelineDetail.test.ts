@@ -115,6 +115,8 @@ describe('PipelineDetail', () => {
   });
 
   it('shows an earlier attempt of a run, which nothing can be done with', async () => {
+    // The bar that says so would slide away first.
+    uiStore.animations = false;
     const again = run(1, { attempt: 2 });
     const { getByRole, queryByRole, findByText, text, container } = await show(again, [job('2')], { mayChange: true });
     expect(queryByRole('button', { name: /Rerun/ })).not.toBeNull();

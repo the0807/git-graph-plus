@@ -6,6 +6,7 @@
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
   import { elapsed, runTime, shownState } from '../../lib/pipeline-format';
+  import { bannerSlide } from '../../lib/banner-slide';
   import { attemptMenu } from '../../lib/attempt-menu';
   import { stepLines } from '../../lib/log-steps';
   import { ACTION_ICONS, headerActions, jobAction, rerunScopes, type ActionTarget, type HeaderAction } from '../../lib/pipeline-rerun';
@@ -248,7 +249,7 @@
   </div>
 
   {#if detail.attempt}
-    <div class="earlier" role="status">
+    <div class="earlier" role="status" transition:bannerSlide>
       <i class="codicon codicon-history"></i>
       <span>{t('pipelines.earlierAttempt')}</span>
       <button onclick={() => detail.showAttempt(null)}>{t('pipelines.showLatestAttempt')}</button>
