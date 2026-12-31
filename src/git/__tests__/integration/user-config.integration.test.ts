@@ -55,6 +55,12 @@ describe.skipIf(process.env.GGP_TEST_HOST === 'ssh')('GitService integration —
     expect(d.global).toEqual({ name: null, email: null });
   });
 
+  it('setUserIdentity replaces a key that is set more than once', async () => {
+    runGit(repo.path, ['config', '--local', '--add', 'user.name', 'Second']);
+    await svc.setUserIdentity('local', 'Jane Doe', 'jane@example.com');
+    expect(runGit(repo.path, ['config', '--local', '--get-all', 'user.name']).trim()).toBe('Jane Doe');
+  });
+
   it('unsetUserIdentity removes both keys and tolerates already-unset keys', async () => {
     runGit(repo.path, ['config', '--local', '--unset-all', 'user.email']);
     await svc.unsetUserIdentity('local');

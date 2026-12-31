@@ -40,14 +40,15 @@ export class GitUserConfig {
 
   /** Writes `user.name` and `user.email` to the given scope. Both values are
    *  validated before anything is written, so a bad email can't leave the
-   *  scope with only the name changed. */
+   *  scope with only the name changed. git refuses to set a key that is there
+   *  more than once, unless it may replace them all. */
   async setIdentity(scope: UserConfigScope, name: string, email: string): Promise<void> {
     const n = name.trim();
     const e = email.trim();
     assertSafeConfigValue(n, 'user.name');
     assertSafeConfigValue(e, 'user.email');
-    await this.git.exec(['config', `--${scope}`, 'user.name', n]);
-    await this.git.exec(['config', `--${scope}`, 'user.email', e]);
+    await this.git.exec(['config', `--${scope}`, '--replace-all', 'user.name', n]);
+    await this.git.exec(['config', `--${scope}`, '--replace-all', 'user.email', e]);
   }
 
   /** Removes `user.name` and `user.email` from the given scope. A key that is
