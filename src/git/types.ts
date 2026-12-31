@@ -439,6 +439,13 @@ export interface BranchData {
   worktrees: WorktreeInfo[];
 }
 
+/** The refs as the webview gets them. It asks for a tag's details when it shows
+ *  them, and a repository can have tens of thousands. */
+export type ShownRefs = Omit<BranchData, 'tags'> & {
+  /** The names of the tags. */
+  tags: string[];
+};
+
 export interface WorktreeInfo {
   path: string;
   hash: string;

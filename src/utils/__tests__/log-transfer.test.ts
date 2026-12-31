@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVERY_FIELD } from '../../git/__tests__/every-field';
-import type { BranchData, Commit } from '../../git/types';
+import type { Commit, ShownRefs } from '../../git/types';
 import { LogReceiver, LogSender } from '../log-transfer';
 import type { ExtensionMessage } from '../message-bus';
 
@@ -11,7 +11,7 @@ describe('a log on its way to the webview', () => {
   it('arrives as it was, in every message that has one', () => {
     const sender = new LogSender(), receiver = new LogReceiver();
     const logData = { commits: [commit('b'), commit('a')], hasMore: false };
-    const branchData = { branches: [] } as unknown as BranchData;
+    const branchData = { branches: [] } as unknown as ShownRefs;
     const messages: ExtensionMessage[] = [
       log('a'), { type: 'worktreeRows', payload: { logData } }, { type: 'fullRefresh', payload: { logData, branchData, showHead: 'tint' } },
       { type: 'headMoved', payload: { logData, branches: [], head: { detached: false, hash: 'a' } } }, { type: 'notGitRepo' }, log(),

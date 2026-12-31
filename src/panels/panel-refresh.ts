@@ -8,7 +8,7 @@ import type { ExtensionMessage } from '../utils/message-bus';
 import type { GraphLog } from './graph-log';
 import { canSwapUncommittedRow } from './log-payload';
 import { isNotGitRepo, reportFailedLog } from './operation-error';
-import { fetchBranchData, readBisectState } from './ref-data';
+import { fetchBranchData, readBisectState, shownRefs } from './ref-data';
 import { RefreshQueue, type RefreshOptions, type RefreshScope } from './refresh-queue';
 
 export interface RefreshHost {
@@ -119,13 +119,13 @@ export class PanelRefresh {
             type: 'fullRefresh',
             payload: {
               logData: buildLogData(read.fetched, branchData.branches, read.filter),
-              branchData,
+              branchData: shownRefs(branchData),
               ...(options.showHead ? { showHead: options.showHead } : {}),
             },
           });
         } else {
           // A newer getLog owns the graph; the ref data is still fresh.
-          this.host.post({ type: 'branchData', payload: branchData });
+          this.host.post({ type: 'branchData', payload: shownRefs(branchData) });
         }
         // A bisect started, advanced or reset in a terminal moves HEAD, which
         // lands here: keep the banner in step with the repository.

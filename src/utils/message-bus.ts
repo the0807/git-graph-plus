@@ -1,4 +1,4 @@
-import type { FileLines, ShownChanges, CommitGraphData, BranchData, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, CommitRangeEnd, CommitRangePage, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, RemoteTags, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
+import type { FileLines, ShownChanges, CommitGraphData, ShownRefs, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, CommitRangeEnd, CommitRangePage, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, RemoteTags, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
 import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -255,8 +255,8 @@ export type ExtensionMessage =
   | { type: 'uncommittedRow'; payload: { row: Commit } }
   /** The same log, with other rows for the changes of other worktrees. */
   | { type: 'worktreeRows'; payload: { logData: CommitGraphData } }
-  | { type: 'branchData'; payload: BranchData }
-  | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: BranchData; showHead?: ShowHead } }
+  | { type: 'branchData'; payload: ShownRefs }
+  | { type: 'fullRefresh'; payload: { logData: CommitGraphData; branchData: ShownRefs; showHead?: ShowHead } }
   /** A checkout moved HEAD in the loaded graph: shown at once, ahead of the
    *  `fullRefresh` that follows. */
   | { type: 'headMoved'; payload: { logData: CommitGraphData; branches: BranchInfo[]; head: HeadInfo } }

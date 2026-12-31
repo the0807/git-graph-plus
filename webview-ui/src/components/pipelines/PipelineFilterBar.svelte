@@ -51,7 +51,7 @@
     const recent = [...refs.filter(ref => ref.kind === 'branch'), ...refs.filter(ref => ref.kind === 'tag')];
     const others = [
       ...branchStore.remoteBranches.filter(b => b.remote === remote).map(b => option(remoteBranchParts(b).branch, 'branch')),
-      ...branchStore.tags.map(tag => option(tag.name, 'tag')),
+      ...branchStore.tags.map(tag => option(tag, 'tag')),
     ];
     return [...new Map([...recent, ...others].map(ref => [ref.key, ref])).values()];
   });

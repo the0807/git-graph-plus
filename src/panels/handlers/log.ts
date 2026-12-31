@@ -9,7 +9,7 @@ import { logWarning } from '../../utils/log';
 import { samePath } from '../../utils/path';
 import { packGraph } from '../log-payload';
 import { panelStorage } from '../panel-storage';
-import { fetchBranchData, readBisectState } from '../ref-data';
+import { fetchBranchData, readBisectState, shownRefs } from '../ref-data';
 import { reportFailedLog } from '../operation-error';
 import type { MessageHandlers, MessageOf, PanelContext } from './context';
 
@@ -188,7 +188,7 @@ export const logHandlers = {
     // queued modal or reveal still shows: the webview asks for branches only
     // when it mounts, so this is its one chance.
     if (ctx.repoToken === repoToken) {
-      ctx.post({ type: 'branchData', payload: branchData });
+      ctx.post({ type: 'branchData', payload: shownRefs(branchData) });
       ctx.post({ type: 'bisectState', payload: { state: bisect } });
       ctx.pipelines.onRefs(branchData, true);
       ctx.pullRequests.onRefs(branchData, true);

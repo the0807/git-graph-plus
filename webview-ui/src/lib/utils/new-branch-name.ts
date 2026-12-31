@@ -29,7 +29,7 @@ export function newBranchNameError(name: string, renaming?: string): string | nu
   if (!trimmed) return null;
   const clash = refNameClash(trimmed, branchStore.localBranches.filter(b => b.name !== renaming).map(b => b.name));
   if (clash) return t(clash.kind === 'same' ? 'createBranch.branchExists' : 'createBranch.pathConflict', { name: clash.name });
-  if (branchStore.tags.some(tag => tag.name === trimmed)) return t('createBranch.tagConflict', { name: trimmed });
+  if (branchStore.tags.includes(trimmed)) return t('createBranch.tagConflict', { name: trimmed });
   const refError = validateGitRefName(trimmed);
   return refError ? t(refError) : null;
 }
@@ -42,7 +42,7 @@ export function newBranchNameError(name: string, renaming?: string): string | nu
 export function newTagNameError(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return null;
-  const clash = refNameClash(trimmed, branchStore.tags.map(tag => tag.name));
+  const clash = refNameClash(trimmed, branchStore.tags);
   if (clash) return t(clash.kind === 'same' ? 'createTag.tagExists' : 'createTag.pathConflict', { name: clash.name });
   if (branchStore.localBranches.some(b => b.name === trimmed)) return t('createTag.branchConflict', { name: trimmed });
   const refError = validateGitRefName(trimmed);

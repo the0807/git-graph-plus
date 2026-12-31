@@ -3,10 +3,10 @@ import { render, fireEvent } from '@testing-library/svelte';
 import CreateBranchModal from '../CreateBranchModal.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import type { BranchData, BranchInfo, LocalBranch, TagInfo } from '../../../lib/types';
+import type { ShownRefs, BranchInfo, LocalBranch } from '../../../lib/types';
 
-function setBranches(branches: BranchInfo[] = [], tags: TagInfo[] = []) {
-  const data: BranchData = { head: { detached: false, hash: '' }, branches, tags, remotes: [], stashes: [], worktrees: [] };
+function setBranches(branches: BranchInfo[] = [], tags: string[] = []) {
+  const data: ShownRefs = { head: { detached: false, hash: '' }, branches, tags, remotes: [], stashes: [], worktrees: [] };
   branchStore.setData(data);
 }
 
@@ -78,7 +78,7 @@ describe('CreateBranchModal', () => {
   });
 
   it('refuses a name a branch or tag already has, or that git would reject', async () => {
-    setBranches([makeBranch('feature/login')], [{ name: 'v1.0', hash: 'abc', isAnnotated: false }]);
+    setBranches([makeBranch('feature/login')], ['v1.0']);
     const { container } = render(CreateBranchModal, { startPoint: 'main', onClose: vi.fn(), onCreate: vi.fn() });
     for (const name of ['feature/login', 'v1.0', 'bad^name']) {
       await fireEvent.input(container.querySelector<HTMLInputElement>('#create-branch-name')!, { target: { value: name } });

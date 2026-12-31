@@ -28,7 +28,7 @@ describe('CreateTagModal', () => {
     branchStore.setData({
       head: { detached: false, hash: '' }, remotes: [], stashes: [], worktrees: [],
       branches: [{ name: 'release', current: false, ahead: 0, behind: 0, hash: 'abc' }],
-      tags: [{ name: 'v1.0', hash: 'abc', isAnnotated: false }],
+      tags: ['v1.0'],
     });
     const { container } = render(CreateTagModal, { startPoint: 'main', onClose: vi.fn(), onCreate: vi.fn() });
     for (const [name, why] of [['v1.0', 'already exists'], ['release', "A branch named 'release' already exists."], ['bad:name', '']]) {

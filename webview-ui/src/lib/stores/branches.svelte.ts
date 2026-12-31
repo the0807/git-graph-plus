@@ -1,7 +1,7 @@
 import { findCurrentBranch, isLocalBranch, isRemoteBranch } from '../../../../src/git/branch-kind';
 import { otherWorktreeOf } from '../../../../src/git/worktree-use';
 import { mainRemote, trackedOnRemote } from '../../../../src/git/upstream-ref';
-import type { BranchInfo, LocalBranch, RemoteBranch, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo, RemoteTags } from '../types';
+import type { BranchInfo, LocalBranch, RemoteBranch, RemoteInfo, StashEntry, WorktreeInfo, ShownRefs, HeadInfo, RemoteTags } from '../types';
 import { t } from '../i18n/index.svelte';
 import { resetToFresh } from './reset-store';
 
@@ -14,7 +14,8 @@ class BranchStore {
   // Raw: the lists are only ever replaced whole, and a repository can have
   // thousands of branches and tags, each of which a deep proxy would wrap.
   branches = $state.raw<BranchInfo[]>([]);
-  tags = $state.raw<TagInfo[]>([]);
+  /** The names of the tags. */
+  tags = $state.raw<string[]>([]);
   remotes = $state.raw<RemoteInfo[]>([]);
   /** Which tags are on which remote, as far as known: the host finds it out
    *  after the refs are shown. */
@@ -122,7 +123,7 @@ class BranchStore {
     return this._currentBranch?.name ?? t('common.currentBranch');
   }
 
-  setData(data: BranchData) {
+  setData(data: ShownRefs) {
     this.outdated = false;
     this.head = data.head;
     this.branches = data.branches;

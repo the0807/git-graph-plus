@@ -26,7 +26,7 @@ describe('RenameBranchModal', () => {
     branchStore.setData({
       head: { detached: false, hash: '' }, remotes: [], stashes: [], worktrees: [],
       branches: [{ name: 'feature/x', current: false, hash: 'a', ahead: 0, behind: 0 }, { name: 'dev', current: false, hash: 'b', ahead: 0, behind: 0 }],
-      tags: [{ name: 'v1', hash: 'a' } as never],
+      tags: ['v1'],
     });
     const { container } = render(RenameBranchModal, { oldName: 'feature/x', onClose: vi.fn(), onRename: vi.fn() });
     const input = container.querySelector<HTMLInputElement>('input')!;

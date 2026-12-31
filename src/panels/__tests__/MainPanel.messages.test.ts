@@ -69,6 +69,8 @@ it('getLog fetches log + branches and posts logData', async () => {
     H.git.tags.mockResolvedValue([{ name: 'v1', hash: 'a' }]);
     await MainPanel.currentPanel!.refreshAll();
     await vi.waitFor(() => expect(H.git.tagsOnRemotes).toHaveBeenCalledTimes(1));
+    // The webview gets their names.
+    expect(postedOfType('fullRefresh').at(-1)!.payload).toMatchObject({ branchData: { tags: ['v1'] } });
     H.git.tagsOnRemotes.mockClear();
     await dispatch({ type: 'push', payload: { remote: 'origin', branch: 'main', allTagsTo: 'origin' } });
     await new Promise(r => setTimeout(r, 0));

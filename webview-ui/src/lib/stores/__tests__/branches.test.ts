@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { branchStore } from '../branches.svelte';
-import type { LocalBranch, BranchData } from '../../types';
+import type { LocalBranch, ShownRefs } from '../../types';
 
 function makeBranch(overrides: Partial<LocalBranch>): LocalBranch {
   return {
@@ -14,7 +14,7 @@ function makeBranch(overrides: Partial<LocalBranch>): LocalBranch {
   };
 }
 
-const emptyData: BranchData = { head: { detached: false, hash: '' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] };
+const emptyData: ShownRefs = { head: { detached: false, hash: '' }, branches: [], tags: [], remotes: [], stashes: [], worktrees: [] };
 
 beforeEach(() => {
   branchStore.setData(emptyData);
@@ -25,7 +25,7 @@ describe('branchStore.setData', () => {
     branchStore.setData({
       head: { detached: false, hash: '' },
       branches: [makeBranch({ name: 'main', current: true })],
-      tags: [{ name: 'v1.0', hash: 'abc', isAnnotated: false }],
+      tags: ['v1.0'],
       remotes: [{ name: 'origin', fetchUrl: 'git@x', pushUrl: 'git@x' }],
       stashes: [{ index: 0, message: 'wip', date: '', hash: 's0' }],
       worktrees: [],
