@@ -1,3 +1,5 @@
+import type { FileStatus } from './file-status';
+
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
 
@@ -44,7 +46,7 @@ export type RepoChangeNotice = RepoChange | 'repo';
  *  path it had before. */
 export interface ChangedFile {
   path: string;
-  status: string;
+  status: FileStatus;
   oldPath?: string;
   /** Set only on uncommitted changes. */
   staged?: boolean;

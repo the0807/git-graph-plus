@@ -30,9 +30,9 @@
     return { ref: { type: 'branch', name }, icon: worktreeIcon({ isMain }), color: REF_COLORS.worktree };
   });
   const kinds = $derived(changes ? [
-    { status: 'M', count: changes.modified },
-    { status: 'A', count: changes.added },
-    { status: 'D', count: changes.deleted },
+    { status: 'M' as const, count: changes.modified },
+    { status: 'A' as const, count: changes.added },
+    { status: 'D' as const, count: changes.deleted },
   ].filter(({ count }) => count > 0) : []);
   const sides = $derived(changes ? [
     { label: t('details.staged'), count: changes.staged },

@@ -25,7 +25,7 @@ describe('toFlatFileList', () => {
   });
 
   it('does not mutate the input array', () => {
-    const input = [{ path: 'b', status: 'M' }, { path: 'a', status: 'M' }];
+    const input = [{ path: 'b', status: 'M' as const }, { path: 'a', status: 'M' as const }];
     toFlatFileList(input);
     expect(input.map(f => f.path)).toEqual(['b', 'a']);
   });

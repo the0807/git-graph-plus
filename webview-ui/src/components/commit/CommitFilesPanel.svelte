@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
+  import type { FileStatus } from '../../../../src/git/file-status';
   import { statusColor, statusLabel } from '../../lib/file-status';
   import { foldSlide } from '../../lib/fold-slide';
   import { t } from '../../lib/i18n/index.svelte';
@@ -75,7 +76,7 @@
   }
 
   /** What the letter stands for, and the lines while the row doesn't show them. */
-  const statusTip = (status: string, lines: FileLines | undefined): string =>
+  const statusTip = (status: FileStatus, lines: FileLines | undefined): string =>
     lines && !uiPrefs.showFileLines && lines.added + lines.deleted > 0 ? `${statusLabel(status)}\n${lineCountsText(lines)}` : statusLabel(status);
 
   /** What a click does, below the whole path of a file whose name is cut. */
@@ -205,7 +206,7 @@
         {/each}
       {/if}
     {/snippet}
-    {#snippet commitFileRow(tree: FileTreeState, node: { path: string; name: string; status?: string }, ancestors: string[], dir: string | null)}
+    {#snippet commitFileRow(tree: FileTreeState, node: { path: string; name: string; status?: FileStatus }, ancestors: string[], dir: string | null)}
       {@const key = tree.prefix + node.path}
       {@const lines = changes.linesOf(key)}
       <button

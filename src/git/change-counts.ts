@@ -1,3 +1,4 @@
+import type { FileStatus } from './file-status';
 import type { ChangeCounts, ChangedFile } from './types';
 
 /** Counts what `uncommittedFiles()` lists. `total` and the kinds take each file
@@ -5,7 +6,7 @@ import type { ChangeCounts, ChangedFile } from './types';
  *  is neither new nor gone counts as modified: also a renamed file and one
  *  with a conflict. */
 export function changeCounts(files: readonly ChangedFile[]): ChangeCounts {
-  const statuses = new Map<string, { staged?: string; unstaged?: string }>();
+  const statuses = new Map<string, { staged?: FileStatus; unstaged?: FileStatus }>();
   let staged = 0;
   for (const file of files) {
     const known = statuses.get(file.path) ?? {};
@@ -18,7 +19,7 @@ export function changeCounts(files: readonly ChangedFile[]): ChangeCounts {
   return counts;
 }
 
-function kindOf({ staged, unstaged }: { staged?: string; unstaged?: string }): 'modified' | 'added' | 'deleted' {
+function kindOf({ staged, unstaged }: { staged?: FileStatus; unstaged?: FileStatus }): 'modified' | 'added' | 'deleted' {
   if (staged === 'U' || unstaged === 'U') return 'modified';
   if (unstaged === 'D') return 'deleted';
   // Taken out of the index, and there again.

@@ -11,15 +11,14 @@ describe('statusColor', () => {
   it('colours a copy and a changed type exactly like a modification', () => {
     expect([statusColor('C'), statusColor('T')]).toEqual([statusColor('M'), statusColor('M')]);
   });
-  it('falls back to text-secondary for unknown status', () => {
-    expect(statusColor('?')).toBe('var(--text-secondary)');
+  it('leaves a repository inside this one without a color of its own', () => {
+    expect(statusColor('N')).toBe('var(--text-secondary)');
   });
 });
 
 describe('statusLabel', () => {
-  it('names each known status and leaves others blank', () => {
-    for (const s of ['A', 'M', 'D', 'R', 'C', 'T']) expect(statusLabel(s)).not.toBe('');
-    expect(statusLabel('?')).toBe('');
-    expect(statusLabel(undefined)).toBe('');
+  it('names each status but that of a repository inside this one', () => {
+    for (const s of ['A', 'M', 'D', 'R', 'C', 'T', 'U'] as const) expect(statusLabel(s)).not.toBe('');
+    expect(statusLabel('N')).toBe('');
   });
 });

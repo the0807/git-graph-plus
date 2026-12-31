@@ -6,6 +6,7 @@ import { MultiCommitDiff } from './multi-commit-diff';
 import { buildReversePatch } from './patch-builder';
 import { literalPaths } from './pathspec';
 import type { RepoHost } from './repo-host';
+import type { FileStatus } from './file-status';
 import type { ChangedFile, DiffData, StashEntry } from './types';
 
 /**
@@ -220,7 +221,7 @@ export class GitDiff {
    * failing with "file not found".
    */
   async getStashDiffEntries(hash: string): Promise<Array<{
-    path: string; status: string; oldPath?: string; leftRef: string; rightRef: string;
+    path: string; status: FileStatus; oldPath?: string; leftRef: string; rightRef: string;
   }>> {
     this.git.assertSafeRef(hash, 'getStashDiffEntries');
     const parents = await this.git.commitParents(hash);

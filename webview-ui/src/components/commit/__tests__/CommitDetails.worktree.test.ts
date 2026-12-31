@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { worktreeRowHash } from '../../../../../src/git/uncommitted';
-import type { DiffData } from '../../../lib/types';
+import type { ChangedFile, DiffData } from '../../../lib/types';
 import { postFromHost, settle } from '../../../__tests__/host-reply';
 import CommitDetails from '../CommitDetails.svelte';
 import { commit, deliverCommitDiff, deliverFileDiff } from './CommitDetails.helpers';
@@ -12,7 +12,7 @@ const row = () => commit({
   uncommitted: { staged: 0, unstaged: 2, total: 2, modified: 2, added: 0, deleted: 0, worktree: { path: '/wt', isMain: false, head: 'c1', name: 'feature' } },
 });
 const diff = (text: string): DiffData => ({ file: 'a.ts', isBinary: false, isImage: false, hunks: [{ header: '@@ -1 +1 @@', oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [{ type: 'add', content: text, newLineNumber: 1 }] }] });
-const files = [{ path: 'a.ts', status: 'M' }, { path: 'b.ts', status: 'A' }];
+const files: ChangedFile[] = [{ path: 'a.ts', status: 'M' }, { path: 'b.ts', status: 'A' }];
 const asked = (type: string) => globalThis.__postedMessages.filter(m => (m.data as { type?: string }).type === type).length;
 
 async function open() {

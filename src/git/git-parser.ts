@@ -1,5 +1,6 @@
 import { fullMessage } from './commit-message';
 import { splitUpstreamRef } from './upstream-ref';
+import { fileStatus } from './file-status';
 import type { ChangedFile, Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, LfsFile, LfsLock } from './types';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
 
@@ -187,8 +188,8 @@ export function splitStatus(entries: StatusEntry[]): { staged: ChangedFile[]; un
     let path = entryPath;
     const isNestedRepo = x === '?' && y === '?' && path.endsWith('/');
     if (isNestedRepo) path = path.slice(0, -1);
-    if (x !== ' ' && x !== '?') staged.push({ path, status: x });
-    if (y !== ' ' && y !== '?') unstaged.push({ path, status: y });
+    if (x !== ' ' && x !== '?') staged.push({ path, status: fileStatus(x) });
+    if (y !== ' ' && y !== '?') unstaged.push({ path, status: fileStatus(y) });
     if (x === '?' && y === '?') unstaged.push({ path, status: isNestedRepo ? 'N' : 'U' });
   }
   return { staged, unstaged };

@@ -1,31 +1,29 @@
 // Flat (list view) representation of changed files for the commit details
 // panel: file name plus its parent directory, matching VS Code's Changes
 // panel list view (issue #60). Sort keys mirror `scm.defaultViewSortKey`.
+import type { FileStatus } from '../../../../src/git/file-status';
 import type { FileSortKey } from '../types';
 
 export interface FlatFileEntry {
   path: string;
   name: string;
   dir: string;
-  status?: string;
+  status?: FileStatus;
 }
 
 export type { FileSortKey };
 
-// Added first, then edits, then removals; unknown statuses go last.
-const STATUS_ORDER = ['A', 'M', 'R', 'C', 'D', 'N'];
+// Added first, then edits, then removals, and what is neither last.
+const STATUS_RANK: Readonly<Record<FileStatus, number>> = { A: 0, M: 1, R: 2, C: 3, D: 4, N: 5, T: 6, U: 6 };
 
-function statusRank(status?: string): number {
-  const i = status ? STATUS_ORDER.indexOf(status) : -1;
-  return i === -1 ? STATUS_ORDER.length : i;
-}
+const statusRank = (status?: FileStatus): number => (status ? STATUS_RANK[status] : 6);
 
 // One collator for every comparison: localeCompare builds its own each call,
 // which a sort of tens of thousands of paths repeats millions of times.
 const collator = new Intl.Collator();
 
 export function toFlatFileList(
-  files: ReadonlyArray<{ path: string; status?: string }>,
+  files: ReadonlyArray<{ path: string; status?: FileStatus }>,
   sortKey: FileSortKey = 'path',
 ): FlatFileEntry[] {
   const byPath = (a: FlatFileEntry, b: FlatFileEntry) => collator.compare(a.path, b.path);

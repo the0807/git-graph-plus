@@ -7,7 +7,7 @@ import { postFromHost } from '../../../__tests__/host-reply';
 const base = { commit: 'abcdef1234567890', subject: 'Fix the thing' };
 
 function emitStaged(count: number) {
-  postFromHost('uncommittedDiffData', { staged: Array.from({ length: count }, (_, i) => ({ path: `f${i}.ts`, status: 'M' })), unstaged: [] });
+  postFromHost('uncommittedDiffData', { staged: Array.from({ length: count }, (_, i) => ({ path: `f${i}.ts`, status: 'M' as const })), unstaged: [] });
 }
 
 describe('AutosquashCommitModal', () => {

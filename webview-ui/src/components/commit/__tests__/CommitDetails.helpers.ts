@@ -1,5 +1,5 @@
 import { fireEvent } from '@testing-library/svelte';
-import type { Commit, CommitSignature, DiffData, FileLines } from '../../../lib/types';
+import type { ChangedFile, Commit, CommitSignature, DiffData, FileLines } from '../../../lib/types';
 import { postFromHost } from '../../../__tests__/host-reply';
 
 export function commit(over: Partial<Commit> = {}): Commit {
@@ -16,7 +16,7 @@ export function commit(over: Partial<Commit> = {}): Commit {
   };
 }
 
-export function deliverCommitDiff(hash: string, files: Array<{ path: string; status: string; oldPath?: string }>) {
+export function deliverCommitDiff(hash: string, files: ChangedFile[]) {
   postFromHost('commitDiffData', { hash, files });
 }
 

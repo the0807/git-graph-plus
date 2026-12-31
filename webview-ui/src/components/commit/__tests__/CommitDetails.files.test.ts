@@ -10,6 +10,7 @@ import { fileIconStore } from '../../../lib/stores/fileIcons.svelte';
 import { worktreeRowHash } from '../../../../../src/git/uncommitted';
 import { waitUntil } from '../../../__tests__/wait-until';
 import { settle } from '../../../__tests__/host-reply';
+import type { ChangedFile } from '../../../lib/types';
 import { commit, deliverCommitDiff, deliverFileDiff, deliverLfs, deliverLines, openChangesTab, openCommitTab } from './CommitDetails.helpers';
 
 afterEach(() => { uiStore.animations = true; });
@@ -42,7 +43,7 @@ describe('CommitDetails — files list', () => {
 
 describe('CommitDetails - lines added and deleted (#145)', () => {
   afterEach(() => { uiPrefs.reset(); });
-  const files = [{ path: 'src/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'A' }, { path: 'pic.png', status: 'M' }];
+  const files: ChangedFile[] = [{ path: 'src/a.ts', status: 'M' }, { path: 'src/b.ts', status: 'A' }, { path: 'pic.png', status: 'M' }];
   const lines = [{ path: 'src/a.ts', added: 1200, deleted: 3 }, { path: 'src/b.ts', added: 34, deleted: 0 }];
   const textOf = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
 
@@ -98,7 +99,7 @@ describe('CommitDetails - lines added and deleted (#145)', () => {
     const { container } = render(CommitDetails, { commit: commit({ hash, uncommitted: { staged: 0, unstaged: 1, total: 1, modified: 1, added: 0, deleted: 0, worktree: { path: '/a', isMain: false, head: 'c1', name: 'a' } } }) });
     const total = () => textOf(container.querySelector('.files-header .line-counts'));
     const count = (added: number) => ({ path: 'a.ts', staged: false, added, deleted: 0 });
-    const file = (path: string) => ({ path, status: 'M', staged: false });
+    const file = (path: string): ChangedFile => ({ path, status: 'M', staged: false });
     deliverCommitDiff(hash, [file('a.ts')]);
     deliverLines(hash, [count(1)]);
     await waitFor(() => expect(total()).toBe('+1'));
@@ -355,7 +356,7 @@ describe('CommitDetails - a file\'s history in the graph', () => {
 });
 
 describe('CommitDetails — keyboard file navigation', () => {
-  const tree = [
+  const tree: ChangedFile[] = [
     { path: 'src/a.ts', status: 'M' },
     { path: 'src/b.ts', status: 'A' },
     { path: 'z.ts', status: 'M' },
@@ -492,7 +493,7 @@ describe('CommitDetails — file context menu actions', () => {
 });
 
 describe('CommitDetails — file list/tree toggle', () => {
-  const twoFiles = [
+  const twoFiles: ChangedFile[] = [
     { path: 'src/b.ts', status: 'A' },
     { path: 'src/a.ts', status: 'M' },
   ];
@@ -624,7 +625,7 @@ describe('CommitDetails — file icons', () => {
 describe('CommitDetails — tree indentation and guides', () => {
   afterEach(() => { uiStore.treeIndent = 8; uiStore.treeIndentGuides = 'onHover'; });
 
-  async function openTree(container: HTMLElement, files: Array<{ path: string; status: string }>) {
+  async function openTree(container: HTMLElement, files: ChangedFile[]) {
     deliverCommitDiff('h1', files);
     await openChangesTab(container);
     await waitFor(() => expect(container.querySelector('.file-item')).not.toBeNull());

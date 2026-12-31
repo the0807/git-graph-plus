@@ -1,3 +1,4 @@
+import { fileStatus, type FileStatus } from './file-status';
 import { isImagePath } from './image-types';
 import type { ChangedFile, DiffData, DiffHunk, FileLines } from './types';
 
@@ -13,7 +14,7 @@ export function parseNameStatus(raw: string): ChangedFile[] {
   for (let i = 0; i < tokens.length;) {
     const field = tokens[i].trim();
     if (!field) { i++; continue; }
-    const status = field.charAt(0);
+    const status = fileStatus(field.charAt(0));
     // Renames/copies: `R<score>\0<old>\0<new>`.
     if (status === 'R' || status === 'C') {
       out.push({ path: tokens[i + 2] ?? '', status, oldPath: tokens[i + 1] ?? '' });
@@ -45,12 +46,12 @@ export function parseNumstat(raw: string): FileLines[] {
 /** The union of several file lists; of a file in more than one, the entry that
  *  says most (a rename over a change). */
 export function mergeNameStatus(lists: Array<ChangedFile[]>): ChangedFile[] {
-  const priority: Record<string, number> = { R: 5, C: 4, A: 3, D: 2, M: 1 };
+  const priority: Record<FileStatus, number> = { R: 5, C: 4, A: 3, D: 2, M: 1, T: 0, U: 0, N: 0 };
   const merged = new Map<string, ChangedFile>();
   for (const entries of lists) {
     for (const e of entries) {
       const existing = merged.get(e.path);
-      if (!existing || (priority[e.status] ?? 0) > (priority[existing.status] ?? 0)) {
+      if (!existing || priority[e.status] > priority[existing.status]) {
         merged.set(e.path, e);
       }
     }

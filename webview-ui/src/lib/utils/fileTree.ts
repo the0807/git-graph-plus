@@ -1,13 +1,15 @@
 // Tree (folder) representation of changed files for the commit details
 // panel's tree view; fileList.ts is the flat list view.
 
+import type { FileStatus } from '../../../../src/git/file-status';
+
 export interface FileTreeNode {
   name: string;
   /** Repo-relative path; for a compacted chain, the deepest folder's path. */
   path: string;
   children: FileTreeNode[];
   isFile: boolean;
-  status?: string;
+  status?: FileStatus;
 }
 
 // Shared, as in fileList.ts: localeCompare builds a collator per call.
@@ -17,7 +19,7 @@ const collator = new Intl.Collator();
  * Builds the changed-file tree: folders before files, each sorted by name,
  * with single-child folder chains compacted into one `a/b/c` node.
  */
-export function buildFileTree(commitFiles: ReadonlyArray<{ path: string; status?: string }>): FileTreeNode[] {
+export function buildFileTree(commitFiles: ReadonlyArray<{ path: string; status?: FileStatus }>): FileTreeNode[] {
   const root: FileTreeNode = { name: '', path: '', children: [], isFile: false };
   // Each folder's children by name and kind, so a folder of thousands of
   // files isn't scanned once per file.
