@@ -908,7 +908,6 @@ export const en = {
   'pipelines.attemptLatest': 'Attempt {number} (latest)',
   'pipelines.earlierAttempt': 'This is an earlier attempt.',
   'pipelines.showLatestAttempt': 'Show Latest Attempt',
-  'pipelines.earlierOf': 'Earlier attempts of {name}',
   'pipelines.collapseSteps': 'Collapse All Steps',
   'pipelines.expandSteps': 'Expand All Steps',
   'pipelines.copyLog': 'Copy Log',

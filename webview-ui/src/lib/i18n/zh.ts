@@ -908,7 +908,6 @@ export const zh: Record<I18nKey, string> = {
   'pipelines.attemptLatest': '第 {number} 次尝试（最新）',
   'pipelines.earlierAttempt': '正在查看之前的尝试。',
   'pipelines.showLatestAttempt': '查看最新尝试',
-  'pipelines.earlierOf': '{name} 之前的尝试',
   'pipelines.collapseSteps': '折叠所有步骤',
   'pipelines.expandSteps': '展开所有步骤',
   'pipelines.copyLog': '复制日志',

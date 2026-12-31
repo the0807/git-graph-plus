@@ -908,7 +908,6 @@ export const ko: Record<I18nKey, string> = {
   'pipelines.attemptLatest': '{number}번째 시도 (최신)',
   'pipelines.earlierAttempt': '이전 시도를 보고 있습니다.',
   'pipelines.showLatestAttempt': '최신 시도 보기',
-  'pipelines.earlierOf': '{name}의 이전 시도',
   'pipelines.collapseSteps': '모든 단계 접기',
   'pipelines.expandSteps': '모든 단계 펼치기',
   'pipelines.copyLog': '로그 복사',

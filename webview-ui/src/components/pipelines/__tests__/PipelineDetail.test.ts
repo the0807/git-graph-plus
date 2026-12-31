@@ -148,12 +148,17 @@ describe('PipelineDetail', () => {
     expect(container.querySelector('.attempt')).toBeNull();
   });
 
-  it('shows the log of a GitLab job from before its retry, under the job', async () => {
-    const { container, getByRole } = await show(run(1), [job('9', { name: 'unit', earlier: [job('5', { name: 'unit', state: 'failed' })] })], { forge: 'gitlab' });
-    expect(getByRole('button', { name: 'Earlier attempts of unit' }).getAttribute('aria-expanded')).toBe('true');
-    await fireEvent.click(getByRole('button', { name: /Attempt 1/ }));
-    expect(of('getJobLog').at(-1)!.jobId).toBe('5');
-    expect(container.querySelector('.step.selected')).not.toBeNull();
+  it('lists a retried GitLab job as it went before too, right after it', async () => {
+    const earlier = [job('5', { name: 'unit', state: 'failed', stage: 'test' }), job('2', { name: 'unit', state: 'failed', stage: 'test' })];
+    const { container } = await show(run(1), [job('9', { name: 'unit', stage: 'test', earlier }), job('3', { stage: 'test' })], { forge: 'gitlab' });
+    const rows = [...container.querySelectorAll('.job-row')];
+    expect(rows.map(r => [r.querySelector('.name')!.textContent, r.querySelector('.codicon-history')?.getAttribute('aria-label')])).toEqual([
+      ['unit', undefined], ['unit', 'Attempt 2'], ['unit', 'Attempt 1'], ['job 3', undefined],
+    ]);
+    expect([...container.querySelectorAll('.stage .count')].map(c => c.textContent)).toEqual(['2']);
+    await fireEvent.click(rows[2].querySelector('.job')!);
+    expect(of('getJobLog').at(-1)!.jobId).toBe('2');
+    expect(rows.map(r => r.classList.contains('selected'))).toEqual([false, false, true, false]);
     await answerLog(log('old'));
     expect(lines(container)).toEqual(['old']);
   });
