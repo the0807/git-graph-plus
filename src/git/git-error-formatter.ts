@@ -107,8 +107,10 @@ export function formatGitError(output: string): string {
     return rejectionLine.trim().replace(/^!\s*/, '').replace(/\]\s+/, '] ');
   }
 
-  // 4. Find first error/fatal/warning line
-  const firstErrorIdx = rawLines.findIndex(l => /^(error|fatal|warning):/i.test(l));
+  // 4. The first error/fatal line, else a warning: git also warns about what
+  //    didn't stop it (an ambiguous name, line endings) before the real error.
+  const errorIdx = rawLines.findIndex(l => /^(error|fatal):/i.test(l));
+  const firstErrorIdx = errorIdx !== -1 ? errorIdx : rawLines.findIndex(l => /^warning:/i.test(l));
   if (firstErrorIdx === -1) {
     const fallback = rawLines.find(l => l.trim() && !/^hint:/i.test(l));
     return (fallback ?? rawLines[0]).trim();

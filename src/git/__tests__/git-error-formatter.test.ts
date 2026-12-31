@@ -17,6 +17,18 @@ describe('formatGitError', () => {
       expect(formatGitError('warning: LF will be replaced by CRLF in file.ts.'))
         .toBe('LF will be replaced by CRLF in file.ts.');
     });
+
+    it('shows the error rather than a warning before it', () => {
+      const stderr = [
+        "warning: refname 'x' is ambiguous.",
+        'error: Your local changes to the following files would be overwritten by checkout:',
+        '\ta.txt',
+        'Please commit your changes or stash them before you switch branches.',
+        'Aborting',
+      ].join('\n');
+      expect(formatGitError(stderr))
+        .toBe('Your local changes to the following files would be overwritten by checkout:\na.txt');
+    });
   });
 
   describe('hint filtering', () => {
