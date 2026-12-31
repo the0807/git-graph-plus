@@ -7,7 +7,7 @@ vi.mock('vscode', () => ({
 }));
 
 import type { GitService } from '../../git/git-service';
-import type { BranchData, BranchInfo } from '../../git/types';
+import type { BranchData, LocalBranch, RemoteBranch } from '../../git/types';
 import { setHostActions } from '../../host/host-actions';
 import { vscodeHostActions } from '../../host/vscode-host-actions';
 import type { Connection, Disconnected } from '../../pipelines/credentials';
@@ -29,11 +29,12 @@ const raw = (id: number, change: Record<string, unknown> = {}) => ({
 });
 const RUNNING = { status: 'in_progress', conclusion: null };
 
-const branch = (name: string, n: number, change: Partial<BranchInfo> = {}): BranchInfo =>
+const branch = (name: string, n: number, change: Partial<LocalBranch> = {}): LocalBranch =>
   ({ name, current: false, ahead: 0, behind: 0, hash: hash(n).slice(-7), ...change });
+const remoteBranch = (name: string, n: number, remote: string): RemoteBranch => ({ name, remote, hash: hash(n).slice(-7) });
 const refs = (head = 1, change: Partial<BranchData> = {}): BranchData => ({
   head: { detached: false, hash: hash(head) },
-  branches: [branch('main', head, { current: true, upstream: 'origin/main' }), branch('origin/main', head, { remote: 'origin' })],
+  branches: [branch('main', head, { current: true, upstream: 'origin/main' }), remoteBranch('origin/main', head, 'origin')],
   tags: [], remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }], preferredRemote: null, stashes: [], worktrees: [], ...change,
 });
 
@@ -463,7 +464,7 @@ describe('PanelPipelines', () => {
     (connection as Connection).send = async request => { await new Promise<void>(resolve => { answer = resolve; }); return send(request); };
     pipelines.onRefs(refs(1), true);
     await settle();
-    pipelines.onRefs(refs(1, { tags: [], branches: [branch('main', 1, { current: true, upstream: 'origin/main' }), branch('origin/main', 2, { remote: 'origin' })] }));
+    pipelines.onRefs(refs(1, { tags: [], branches: [branch('main', 1, { current: true, upstream: 'origin/main' }), remoteBranch('origin/main', 2, 'origin')] }));
     (connection as Connection).send = send;
     answer();
     await settle();
@@ -501,7 +502,7 @@ describe('PanelPipelines', () => {
   const started = (id: number, after: number) => raw(id, { ...RUNNING, run_started_at: new Date(NOW + after).toISOString() });
 
   it.each([
-    ['a branch', () => refs(1, { branches: [branch('main', 1, { current: true, upstream: 'origin/main' }), branch('origin/main', 1, { remote: 'origin' }), branch('origin/topic', 9, { remote: 'origin' })] })],
+    ['a branch', () => refs(1, { branches: [branch('main', 1, { current: true, upstream: 'origin/main' }), remoteBranch('origin/main', 1, 'origin'), remoteBranch('origin/topic', 9, 'origin')] })],
     ['a tag', () => refs(1, { tags: [{ name: 'v9', hash: hash(9).slice(-7), isAnnotated: false }] })],
   ])('finds the run of %s pushed in a terminal, which starts only after the push', async (_name, pushed) => {
     await show();
@@ -568,7 +569,7 @@ describe('PanelPipelines', () => {
 
   it('asks about the pushed commit, not the one that is only here', async () => {
     runs = Array.from({ length: 50 }, (_, i) => raw(200 - i));
-    pipelines.onRefs(refs(1, { branches: [branch('main', 2, { current: true, upstream: 'origin/main', ahead: 1 }), branch('origin/main', 1, { remote: 'origin' })] }));
+    pipelines.onRefs(refs(1, { branches: [branch('main', 2, { current: true, upstream: 'origin/main', ahead: 1 }), remoteBranch('origin/main', 1, 'origin')] }));
     pipelines.onGraphShown();
     await settle();
     expect(lists().at(-1)?.path).toContain(`head_sha=${hash(1)}`);
@@ -683,7 +684,7 @@ describe('PanelPipelines', () => {
     pipelines.onGraphShown();
     await settle();
     expect(last()).toMatchObject({ remotes: ['fork', 'up'], remote: 'fork' });
-    pipelines.onRefs(refs(2, { remotes, branches: [branch('main', 2, { current: true, upstream: 'up/main' }), branch('up/main', 2, { remote: 'up' })] }));
+    pipelines.onRefs(refs(2, { remotes, branches: [branch('main', 2, { current: true, upstream: 'up/main' }), remoteBranch('up/main', 2, 'up')] }));
     await vi.advanceTimersByTimeAsync(5_000);
     expect(last().remote).toBe('up');
     await pipelines.load({ remote: 'fork' });

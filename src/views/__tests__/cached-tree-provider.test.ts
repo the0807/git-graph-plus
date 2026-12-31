@@ -11,7 +11,7 @@ import { RemotesViewProvider } from '../remotes-view';
 import { TagsViewProvider } from '../tags-view';
 import { StashesViewProvider } from '../stashes-view';
 import { WorktreesViewProvider } from '../worktrees-view';
-import { branch, mockSvc } from './view-fixtures';
+import { branch, mockSvc, remoteBranch } from './view-fixtures';
 
 /** A view over git's tag names: the smallest real subclass. */
 class NamesProvider extends CachedTreeProvider<string[], vscode.TreeItem> {
@@ -185,7 +185,7 @@ describe.each(lifecycleCases)('$name provider lifecycle', ({ make, data }) => {
 describe('show (data the graph panel just read)', () => {
   const data = {
     head: { detached: false, hash: 'h' },
-    branches: [branch('main', { current: true }), branch('origin/main', { remote: 'origin' })],
+    branches: [branch('main', { current: true }), remoteBranch('origin/main', 'origin')],
     tags: [{ name: 'v1', hash: 'h', isAnnotated: false }],
     remotes: [{ name: 'origin', fetchUrl: 'u', pushUrl: 'u' }],
     stashes: [{ index: 0, message: 'wip', hash: 's' } as StashEntry],

@@ -5,7 +5,7 @@ import { commitContextMenu } from '../commit-context-menu';
 import { branchStore } from '../stores/branches.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { modalStore } from '../stores/modals.svelte';
-import type { BranchInfo } from '../types';
+import type { LocalBranch } from '../types';
 import type { BisectPick } from '../utils/bisect-pick.svelte';
 import { computeBranchSets } from '../utils/branch-sets';
 
@@ -15,10 +15,10 @@ const commits = [
   makeCommit('B', { parents: ['A'] }),
   makeCommit('A', { parents: [], refs: [{ type: 'remote-branch', remote: 'origin', name: 'main' }] }),
 ];
-const FEAT: BranchInfo = { name: 'feat', current: true, ahead: 0, behind: 0, hash: 'C' };
+const FEAT: LocalBranch = { name: 'feat', current: true, ahead: 0, behind: 0, hash: 'C' };
 const PUSH = "Push 'feat' up to Here";
 
-function menuOf(hash: string, branch: BranchInfo) {
+function menuOf(hash: string, branch: LocalBranch) {
   branchStore.branches = [branch];
   return commitContextMenu(commits.find(c => c.hash === hash)!, {
     branchSets: computeBranchSets(commits, branch), selectedSet: new Set(), bisect: { bad: null, start: vi.fn() } as unknown as BisectPick,
@@ -47,7 +47,7 @@ describe('Push up to Here', () => {
 
   describe('of a branch that is not checked out', () => {
     // main (HEAD) is A. topic: D - B - A, and side: B.
-    const branch = (name: string, hash: string, over: Partial<BranchInfo> = {}): BranchInfo => ({ name, hash, current: false, ahead: 0, behind: 0, ...over });
+    const branch = (name: string, hash: string, over: Partial<LocalBranch> = {}): LocalBranch => ({ name, hash, current: false, ahead: 0, behind: 0, ...over });
     const MAIN = branch('main', 'A', { current: true });
     function drawn(extra: { onB?: string; remoteOnB?: string }) {
       return [
@@ -59,7 +59,7 @@ describe('Push up to Here', () => {
         makeCommit('A', { parents: [], refs: [{ type: 'head', name: 'main' }, { type: 'remote-branch', remote: 'origin', name: 'main' }] }),
       ];
     }
-    function open(hash: string, shown: ReturnType<typeof drawn>, branches: BranchInfo[]) {
+    function open(hash: string, shown: ReturnType<typeof drawn>, branches: LocalBranch[]) {
       commitStore.commits = shown;
       branchStore.branches = [MAIN, ...branches];
       return commitContextMenu(shown.find(c => c.hash === hash)!, {
@@ -89,7 +89,7 @@ describe('Push up to Here', () => {
 
     it('leaves out a branch whose upstream, or without one any remote, has the commit', () => {
       const shown = drawn({ remoteOnB: 'other' });
-      const labels = (over: Partial<BranchInfo>) => pushes(open('B', shown, [branch('topic', 'D', over)]));
+      const labels = (over: Partial<LocalBranch>) => pushes(open('B', shown, [branch('topic', 'D', over)]));
       expect(labels({})).toEqual([]);
       expect(labels({ upstream: 'origin/other', ahead: 1 })).toEqual([]);
       expect(labels({ upstream: 'origin/main', ahead: 2 })).toEqual(["Push 'topic' up to Here"]);

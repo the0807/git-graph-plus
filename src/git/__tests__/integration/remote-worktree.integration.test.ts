@@ -1,3 +1,4 @@
+import { findCurrentBranch, findLocalBranch } from '../../branch-kind';
 import { LOCAL_SOURCE } from '../../source-filter';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
@@ -360,7 +361,7 @@ describe('GitService integration — remote operations (local bare)', () => {
     const targetWith = async (pushDefault: string) => {
       runGit(workRepo.path, ['config', 'push.default', pushDefault]);
       svc = new GitService(workRepo.path);
-      return (await svc.branches()).find(b => b.name === 'topic')?.pushTarget;
+      return findLocalBranch(await svc.branches(), 'topic')?.pushTarget;
     };
     const onRemote = (name: string) => runGit(bareRepo.path, ['rev-parse', `refs/heads/${name}`]).trim();
 
@@ -420,7 +421,7 @@ describe('GitService integration — remote operations (local bare)', () => {
     it.each(['remote.pushDefault', 'branch.feature.pushRemote'])('pushCurrentBranch and pushCommit go to the one %s names, under the own name', async (key) => {
       runGit(workRepo.path, ['config', key, 'fork']);
       svc = new GitService(workRepo.path);
-      expect((await svc.branches()).find(b => b.current)?.pushRemote).toBe('fork');
+      expect(findCurrentBranch(await svc.branches())?.pushRemote).toBe('fork');
 
       await svc.pushCurrentBranch();
       expect(runGit(fork.path, ['rev-parse', 'refs/heads/feature']).trim()).toBe(head(workRepo.path));

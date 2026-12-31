@@ -9,9 +9,9 @@ import { checkoutProgress } from '../stores/checkout-progress.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
-import type { BranchInfo, WorktreeInfo } from '../types';
+import type { BranchInfo, LocalBranch, WorktreeInfo } from '../types';
 
-function branch(name: string, over: Partial<BranchInfo> = {}): BranchInfo {
+function branch(name: string, over: Partial<LocalBranch> = {}): LocalBranch {
   return { name, current: false, hash: 'abc', ahead: 0, behind: 0, ...over };
 }
 
@@ -171,7 +171,7 @@ describe('checkoutRemoteBranch', () => {
 });
 
 describe('the remote branch of the current one, with local changes', () => {
-  const current = (over: Partial<BranchInfo>) => {
+  const current = (over: Partial<LocalBranch>) => {
     setBranches([branch('develop', { current: true, upstream: 'origin/develop', ...over }), branch('other')]);
     dirty.request.mockResolvedValue(true);
   };
@@ -194,7 +194,7 @@ describe('the remote branch of the current one, with local changes', () => {
 });
 
 describe('a remote branch that several local ones track', () => {
-  const tracking = (name: string, over: Partial<BranchInfo> = {}) => branch(name, { upstream: 'origin/develop', ...over });
+  const tracking = (name: string, over: Partial<LocalBranch> = {}) => branch(name, { upstream: 'origin/develop', ...over });
   const doubleClick = () => checkoutRefBadge({ type: 'remote-branch', name: 'develop', remote: 'origin' });
 
   it('asks which one, starting at the one named like it and leaving out the current one', () => {

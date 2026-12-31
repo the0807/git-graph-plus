@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { branchesToPush, commitsOnRemotes, computeBranchSets } from '../branch-sets';
-import type { BranchInfo, Commit } from '../../types';
+import type { LocalBranch, Commit } from '../../types';
 
 const person = { name: 'a', email: 'a@x', date: '2026-01-01' };
 function commit(hash: string, parents: string[], refs: Commit['refs'] = []): Commit {
   return { hash, abbreviatedHash: hash, author: person, committer: person, subject: hash, body: '', parents, refs };
 }
-function branch(over: Partial<BranchInfo>): BranchInfo {
+function branch(over: Partial<LocalBranch>): LocalBranch {
   return { name: 'main', current: true, ahead: 0, behind: 0, hash: '', ...over };
 }
 

@@ -1,7 +1,7 @@
 import { fullMessage } from './commit-message';
 import { splitUpstreamRef } from './upstream-ref';
 import { fileStatus } from './file-status';
-import type { ChangedFile, Commit, Ref, SignatureStatus, BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, LfsFile, LfsLock } from './types';
+import type { ChangedFile, Commit, Ref, SignatureStatus, BranchInfo, LocalBranch, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, LfsFile, LfsLock } from './types';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
 
 /** What gpg, gpgsm and ssh-keygen say once they have checked a signature. The
@@ -235,53 +235,52 @@ export function parseBranches(raw: string, remoteNames?: readonly string[]): Bra
 
   // The full refs that a `<remote>/HEAD` points to, and the local ones of that name.
   const defaults = new Set<string>();
-  const branches = raw.trim().split('\n').filter(Boolean).map((line): (BranchInfo & { ref: string }) | null => {
+  const branches: { ref: string; branch: BranchInfo }[] = [];
+  for (const line of raw.trim().split('\n')) {
     const current = line.startsWith('*');
-    const rest = current ? line.substring(1) : line;
-    const fields = rest.split(FIELD_SEP);
+    const fields = (current ? line.substring(1) : line).split(FIELD_SEP).map(field => field.trim());
 
     // Full ref names, not `%(refname:short)`: git makes a short name
     // unambiguous by prefixing it (`remotes/origin/x` when a local `origin/x`
     // exists), so it could neither be shown nor be told from a branch that is
     // really called `heads/x`.
-    const fullRefname = fields[0]?.trim() ?? '';
-    const hash = fields[1]?.trim() ?? '';
-    const upstreamRef = fields[2]?.trim() ?? '';
-    const upstream = shortBranchName(upstreamRef) || undefined;
-    const upstreamIsLocal = upstreamRef.startsWith(HEADS_PREFIX);
-    const trackStr = fields[3]?.trim() ?? '';
-    const pushRemote = remoteNames?.find(name => name === fields[4]?.trim());
-
-    let ahead = 0;
-    let behind = 0;
-    const aheadMatch = trackStr.match(/ahead (\d+)/);
-    const behindMatch = trackStr.match(/behind (\d+)/);
-    if (aheadMatch) { ahead = parseInt(aheadMatch[1], 10); }
-    if (behindMatch) { behind = parseInt(behindMatch[1], 10); }
-    // git reports "gone" when the upstream config still points at a remote
-    // branch that no longer exists (e.g. after deleting the remote branch).
-    const upstreamGone = trackStr === 'gone';
-
-    const isRemote = fullRefname.startsWith(REMOTES_PREFIX);
+    const [ref, hash = '', upstreamRef = '', track = '', pushTo = '', symref = '', pushRef = ''] = fields;
+    const name = shortBranchName(ref);
+    if (!name) continue;
+    if (!ref.startsWith(REMOTES_PREFIX)) {
+      branches.push({ ref, branch: { name, current, hash, ...parseTracking(name, { upstreamRef, track, pushTo, pushRef }, remoteNames) } });
+      continue;
+    }
     // The symbolic `refs/remotes/<remote>/HEAD` (the remote's default branch)
     // is not a branch: left out here, so no list shows a branch named `<remote>`.
-    if (isRemote && fullRefname.endsWith('/HEAD')) {
-      const target = fields[5]?.trim() ?? '';
-      const remotePrefix = fullRefname.slice(0, -'HEAD'.length);
-      if (target.startsWith(remotePrefix)) defaults.add(target).add(HEADS_PREFIX + target.slice(remotePrefix.length));
-      return null;
+    if (ref.endsWith('/HEAD')) {
+      const remotePrefix = ref.slice(0, -'HEAD'.length);
+      if (symref.startsWith(remotePrefix)) defaults.add(symref).add(HEADS_PREFIX + symref.slice(remotePrefix.length));
+      continue;
     }
-    const remote = isRemote ? splitUpstreamRef(fullRefname.slice(REMOTES_PREFIX.length), remoteNames).remote : undefined;
-    const name = shortBranchName(fullRefname);
-    const pushTarget = upstream && upstream !== `${pushRemote}/${name}` ? shortBranchName(fields[6]?.trim() ?? '') : '';
+    branches.push({ ref, branch: { name, remote: splitUpstreamRef(name, remoteNames).remote, hash } });
+  }
+  return branches.map(({ ref, branch }) => (defaults.has(ref) ? { ...branch, isDefault: true } : branch));
+}
 
-    return { ref: fullRefname, name, current, remote, upstream, ...(upstreamIsLocal && { upstreamIsLocal }), upstreamGone, pushRemote, ...(pushTarget && { pushTarget }), ahead, behind, hash };
-  });
-  return branches.flatMap(found => {
-    if (!found?.name) return [];
-    const { ref, ...branch } = found;
-    return [defaults.has(ref) ? { ...branch, isDefault: true } : branch];
-  });
+/** Where a local branch pulls from and pushes to, and how far it is from there. */
+function parseTracking(
+  name: string, { upstreamRef, track, pushTo, pushRef }: { upstreamRef: string; track: string; pushTo: string; pushRef: string }, remoteNames?: readonly string[],
+): Omit<LocalBranch, 'name' | 'hash' | 'current'> {
+  const upstream = shortBranchName(upstreamRef) || undefined;
+  const pushRemote = remoteNames?.find(remote => remote === pushTo);
+  const pushTarget = upstream && upstream !== `${pushRemote}/${name}` ? shortBranchName(pushRef) : '';
+  return {
+    upstream,
+    ...(upstreamRef.startsWith(HEADS_PREFIX) && { upstreamIsLocal: true }),
+    // git reports "gone" when the upstream config still points at a remote
+    // branch that no longer exists (e.g. after deleting the remote branch).
+    upstreamGone: track === 'gone',
+    pushRemote,
+    ...(pushTarget && { pushTarget }),
+    ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0),
+    behind: Number(/behind (\d+)/.exec(track)?.[1] ?? 0),
+  };
 }
 
 export function parseTags(raw: string): TagInfo[] {

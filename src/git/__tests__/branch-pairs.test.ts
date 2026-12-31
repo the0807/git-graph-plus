@@ -3,7 +3,7 @@ import { branchPairs } from '../branch-pairs';
 import type { BranchInfo } from '../types';
 
 const local = (name: string, upstream?: string): BranchInfo => ({ name, upstream, current: false, ahead: 0, behind: 0, hash: '' });
-const remote = (on: string, name: string): BranchInfo => ({ ...local(`${on}/${name}`), remote: on });
+const remote = (on: string, name: string): BranchInfo => ({ name: `${on}/${name}`, remote: on, hash: '' });
 
 describe('branchPairs', () => {
   it('pairs a branch with its upstream both ways, whatever its name', () => {

@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { isRemoteBranch, remoteBranchParts } from '../git/branch-kind';
 import { MainPanel } from '../panels/MainPanel';
 import type { GitService } from '../git/git-service';
-import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
+import type { BranchInfo, LocalBranch, RemoteBranch, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
 import type { ShowModalPayload } from '../utils/message-bus';
 import { headRef, REMOTES_PREFIX, stashLabel, tagRef } from '../git/ref-names';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
@@ -15,6 +15,8 @@ import { runInBackground } from '../utils/background';
 // What a sidebar command receives: the clicked tree item, or undefined when it
 // runs from the command palette. Only the field each command reads is typed.
 type BranchArg = { branch?: BranchInfo } | undefined;
+type LocalBranchArg = { branch?: LocalBranch } | undefined;
+type RemoteBranchArg = { branch?: RemoteBranch } | undefined;
 type TagArg = { tag?: TagInfo } | undefined;
 type StashArg = { stash?: StashEntry } | undefined;
 type RemoteArg = { remote?: RemoteInfo } | undefined;
@@ -95,14 +97,14 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     vscode.commands.registerCommand('gitGraphPlus.push', () => {
       showModal({ modal: 'push' });
     }),
-    vscode.commands.registerCommand('gitGraphPlus.pushBranch', (branchItem: BranchArg) => {
+    vscode.commands.registerCommand('gitGraphPlus.pushBranch', (branchItem: LocalBranchArg) => {
       const branch = branchItem?.branch?.name;
       if (branch) showModal({ modal: 'push', branch });
     }),
     vscode.commands.registerCommand('gitGraphPlus.publishBranch', () => {
       showModal({ modal: 'push' });
     }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: BranchArg) => {
+    vscode.commands.registerCommand('gitGraphPlus.checkoutBranch', (item: LocalBranchArg) => {
       const ref = item?.branch?.name;
       return ref ? runSidebarOp(git => git.checkout(ref)) : undefined;
     }),
@@ -112,14 +114,14 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
       const name = item?.tag?.name;
       return name ? runSidebarOp(git => git.checkout(tagRef(name))) : undefined;
     }),
-    vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: BranchArg) => {
+    vscode.commands.registerCommand('gitGraphPlus.checkoutRemoteBranch', (branchItem: RemoteBranchArg) => {
       if (branchItem?.branch) {
         const ref = branchItem.branch.name; // e.g. origin/main
         const localName = remoteBranchParts(branchItem.branch).branch;
         showModal({ modal: 'checkoutRemote', remoteName: ref, localName });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranch', (branchItem: BranchArg) => {
+    vscode.commands.registerCommand('gitGraphPlus.deleteRemoteBranch', (branchItem: RemoteBranchArg) => {
       const branch = branchItem?.branch;
       if (branch?.name) {
         const { remote, branch: name } = remoteBranchParts(branch);
@@ -176,7 +178,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
         showModal({ modal: 'tagDetails', tagName });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.setUpstream', (branchItem: BranchArg) => {
+    vscode.commands.registerCommand('gitGraphPlus.setUpstream', (branchItem: LocalBranchArg) => {
       const branch = branchItem?.branch;
       if (branch?.name) {
         showModal({ modal: 'setUpstream', branchName: branch.name, upstream: branch.upstreamIsLocal ? undefined : branch.upstream });
@@ -201,13 +203,13 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
         showModal({ modal: 'deleteRemoteTag', tagName });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.deleteBranch', (branchItem: BranchArg) => {
+    vscode.commands.registerCommand('gitGraphPlus.deleteBranch', (branchItem: LocalBranchArg) => {
       const branchName = branchItem?.branch?.name;
       if (branchName) {
         showModal({ modal: 'deleteBranch', branchName });
       }
     }),
-    vscode.commands.registerCommand('gitGraphPlus.renameBranch', (branchItem: BranchArg) => {
+    vscode.commands.registerCommand('gitGraphPlus.renameBranch', (branchItem: LocalBranchArg) => {
       const oldName = branchItem?.branch?.name;
       if (oldName) {
         showModal({ modal: 'renameBranch', branchName: oldName });

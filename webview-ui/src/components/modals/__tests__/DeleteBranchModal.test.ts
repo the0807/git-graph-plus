@@ -63,7 +63,7 @@ describe('DeleteBranchModal — defaults store', () => {
     // Set up store so deleteRemote option is visible
     branchStore.branches = [
       { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h', upstream: 'origin/feature/x' },
-      { name: 'origin/feature/x', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
+      { name: 'origin/feature/x', remote: 'origin', hash: 'h' },
     ];
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     defaultsStore.current.deleteBranch = { force: false, deleteRemote: true };
@@ -91,7 +91,7 @@ describe('DeleteBranchModal — remote-delete option', () => {
   it('detects an unconfigured remote via name fallback', () => {
     branchStore.branches = [
       { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h' },
-      { name: 'origin/feature/x', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
+      { name: 'origin/feature/x', remote: 'origin', hash: 'h' },
     ];
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const { container } = render(DeleteBranchModal, baseProps);
@@ -101,7 +101,7 @@ describe('DeleteBranchModal — remote-delete option', () => {
   it('names the remote branch it deletes', () => {
     branchStore.branches = [
       { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h' },
-      { name: 'origin/feature/x', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
+      { name: 'origin/feature/x', remote: 'origin', hash: 'h' },
     ];
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const { container } = render(DeleteBranchModal, baseProps);
@@ -120,7 +120,7 @@ describe('DeleteBranchModal — remote-delete option', () => {
   it('checking the deleteRemote box propagates into payload', async () => {
     branchStore.branches = [
       { name: 'feature/x', current: false, ahead: 0, behind: 0, hash: 'h', upstream: 'origin/feature/x' },
-      { name: 'origin/feature/x', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
+      { name: 'origin/feature/x', remote: 'origin', hash: 'h' },
     ];
     branchStore.remotes = [{ name: 'origin', fetchUrl: '', pushUrl: '' }];
     const onDelete = vi.fn();
@@ -151,7 +151,7 @@ describe('DeleteBranchModal — commits only the branch has', () => {
   it('counts the remote branch in only when it is deleted too', async () => {
     branchStore.branches = [
       { name: 'feature/x', current: false, hash: 'h1', upstream: 'fork/feature/x', ahead: 0, behind: 0 },
-      { name: 'fork/feature/x', current: false, remote: 'fork', hash: 'h1', ahead: 0, behind: 0 },
+      { name: 'fork/feature/x', remote: 'fork', hash: 'h1' },
     ];
     branchStore.remotes = [{ name: 'fork', fetchUrl: 'u', pushUrl: 'u' }];
     defaultsStore.current.deleteBranch = { force: false, deleteRemote: false };

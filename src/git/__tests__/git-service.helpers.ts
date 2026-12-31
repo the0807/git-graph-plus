@@ -1,6 +1,6 @@
 import { GitRefs } from '../git-refs';
 import type { GitService } from '../git-service';
-import type { BranchInfo } from '../types';
+import type { LocalBranch } from '../types';
 
 type Exec = (args: string[], opts?: never) => Promise<string>;
 type SharedRemoteNames = { remoteNames: { cache: Map<string, unknown>; reads: Map<string, unknown> } };
@@ -36,6 +36,6 @@ export function seedRemoteNames(service: GitService, names: string[]): void {
   forgetRemoteNames(service);
 }
 
-export function branch(name: string, over: Partial<BranchInfo> = {}): BranchInfo {
+export function branch(name: string, over: Partial<LocalBranch> = {}): LocalBranch {
   return { name, current: false, ahead: 0, behind: 0, hash: 'abc1234', ...over };
 }

@@ -1,3 +1,4 @@
+import { findCurrentBranch, findLocalBranch } from '../../branch-kind';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GitService } from '../../git-service';
 import type { FlowInitOptions } from '../../types';
@@ -68,13 +69,13 @@ describe.each([[['origin1']], [['origin1', 'origin2']]])('GitService integration
   it('pushes, fetches and pulls on the remote named', async () => {
     await svc.push(last, 'main', { setUpstream: true });
     expect(refs(last)).toEqual(['refs/heads/main']);
-    expect((await svc.branches()).find(b => b.current)?.upstream).toBe(`${last}/main`);
+    expect(findCurrentBranch(await svc.branches())?.upstream).toBe(`${last}/main`);
 
     // Someone else's commit on that remote.
     const other = runGit(remotes[last].path, ['commit-tree', 'main^{tree}', '-p', 'main', '-m', 'theirs']).trim();
     runGit(remotes[last].path, ['update-ref', 'refs/heads/main', other]);
     await svc.fetch(last, { prune: true });
-    expect((await svc.branches()).find(b => b.current)?.behind).toBe(1);
+    expect(findCurrentBranch(await svc.branches())?.behind).toBe(1);
     await svc.pull();
     expect(runGit(repo.path, ['rev-parse', 'HEAD']).trim()).toBe(other);
 
@@ -95,7 +96,7 @@ describe.each([[['origin1']], [['origin1', 'origin2']]])('GitService integration
     runGit(repo.path, ['branch', 'topic']);
     expect(await svc.publishBranch('topic', last)).toEqual({ pushed: true });
     expect(refs(last)).toEqual(['refs/heads/topic']);
-    expect((await svc.branches()).find(b => b.name === 'topic')?.upstream).toBe(`${last}/topic`);
+    expect(findLocalBranch(await svc.branches(), 'topic')?.upstream).toBe(`${last}/topic`);
   });
 
   it('takes checkout.defaultRemote for the default branch', async () => {

@@ -5,7 +5,7 @@ import type { GitService } from '../git/git-service';
 import { otherWorktreeOf } from '../git/worktree-use';
 import { CachedTreeProvider } from './cached-tree-provider';
 import { runInBackground } from '../utils/background';
-import type { BranchData, BranchInfo, RemoteInfo, WorktreeInfo } from '../git/types';
+import type { BranchData, BranchInfo, LocalBranch, RemoteInfo, WorktreeInfo } from '../git/types';
 import { logWarning } from '../utils/log';
 import { getsMergeRequest, withForgeTerms } from '../utils/remote-forge';
 import { t } from '../utils/l10n';
@@ -66,12 +66,12 @@ export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, B
 }
 
 /** The local branches as a folder tree, and the item of the current one. */
-function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInfo[], remotes: readonly RemoteInfo[]): { items: BranchTreeItem[]; currentItem: BranchLeafItem | null } {
+function buildBranchTree(branches: LocalBranch[], worktrees: readonly WorktreeInfo[], remotes: readonly RemoteInfo[]): { items: BranchTreeItem[]; currentItem: BranchLeafItem | null } {
   // A branch checked out in another worktree (as the graph's branch menu
   // tells them apart): its menu opens that worktree instead of adding one.
   const current = findCurrentBranch(branches)?.name;
   let currentItem: BranchLeafItem | null = null;
-  const items = buildFolderTree<BranchInfo, BranchLeafItem, BranchFolderItem>(
+  const items = buildFolderTree<LocalBranch, BranchLeafItem, BranchFolderItem>(
     branches,
     b => b.name,
     (branch, name, parent) => {
@@ -99,7 +99,7 @@ class BranchFolderItem extends vscode.TreeItem {
 
 class BranchLeafItem extends vscode.TreeItem {
   constructor(
-    public readonly branch: BranchInfo,
+    public readonly branch: LocalBranch,
     displayName: string,
     mergeRequests: boolean,
     public readonly parent?: BranchFolderItem,

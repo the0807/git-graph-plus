@@ -21,7 +21,7 @@ describe('FlowInitModal', () => {
 
   it('asks for the remote when there are several, and shows what it has', async () => {
     setRemotes('company', 'origin');
-    branchStore.branches = [...branchStore.branches, { name: 'company/develop', remote: 'company', current: false, ahead: 0, behind: 0, hash: 'a' }];
+    branchStore.branches = [...branchStore.branches, { name: 'company/develop', remote: 'company', hash: 'a' }];
     const onInit = vi.fn();
     const { container } = render(FlowInitModal, { ...baseProps, onInit });
     expect(await submitted(container, onInit)).toBe('origin');

@@ -20,6 +20,8 @@ export type {
   CommitGraphData,
   GraphSlice,
   BranchInfo,
+  LocalBranch,
+  RemoteBranch,
   RemoteInfo,
   RemoteTags,
   TagInfo,

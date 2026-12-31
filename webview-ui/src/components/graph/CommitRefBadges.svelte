@@ -6,7 +6,7 @@
   import { badgeLabel } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
   import { slideBeside } from '../../lib/slide-beside';
-  import type { BranchInfo, Commit, Ref } from '../../lib/types';
+  import type { LocalBranch, Commit, Ref } from '../../lib/types';
   import { scaled } from '../../lib/ui-scale.svelte';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import type { GraphFocus } from '../../lib/utils/graph-focus.svelte';
@@ -20,7 +20,7 @@
     commit: Commit;
     /** The color of the commit's dot, which its branch badges take. */
     nodeColor: string;
-    localBranches: ReadonlyMap<string, BranchInfo>;
+    localBranches: ReadonlyMap<string, LocalBranch>;
     remoteFilter: string[];
     /** Whether the row is the graph's tab stop: then its badges are too. */
     tabStop: boolean;

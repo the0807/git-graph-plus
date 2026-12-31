@@ -6,7 +6,7 @@ import { branchInWorktree } from './branch-in-worktree';
 import { requestDirtyState } from './utils/dirty-check';
 import type { DirtyPayload } from './utils/dirty-payload';
 import { getVsCodeApi, type WebviewMessage } from './vscode-api';
-import type { BranchInfo, Ref } from './types';
+import type { LocalBranch, Ref } from './types';
 import { tagRef } from '../../../src/git/ref-names';
 
 /**
@@ -100,7 +100,7 @@ export type BehindChoice = 'fast-forward' | 'in-place' | 'checkout';
 
 /** Whether `branch` only lacks commits of its upstream. One that also has its
  *  own can't be fast-forwarded: git refuses that. */
-export function canFastForward(branch: BranchInfo): boolean {
+export function canFastForward(branch: LocalBranch): boolean {
   return !!branch.upstream && !branch.upstreamIsLocal && branch.behind > 0 && branch.ahead === 0;
 }
 

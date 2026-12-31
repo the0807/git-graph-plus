@@ -1,7 +1,7 @@
 import { findCurrentBranch, isLocalBranch, isRemoteBranch } from '../../../../src/git/branch-kind';
 import { otherWorktreeOf } from '../../../../src/git/worktree-use';
 import { mainRemote, trackedOnRemote } from '../../../../src/git/upstream-ref';
-import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo, RemoteTags } from '../types';
+import type { BranchInfo, LocalBranch, RemoteBranch, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo, RemoteTags } from '../types';
 import { t } from '../i18n/index.svelte';
 import { resetToFresh } from './reset-store';
 
@@ -46,23 +46,23 @@ class BranchStore {
   private _worktreeBranches = $derived(new Map(this.worktrees
     .filter(w => w.branch !== '' && w.branch !== this._currentBranch?.name).map(w => [w.branch, w])));
 
-  get localBranches(): BranchInfo[] {
+  get localBranches(): LocalBranch[] {
     return this._localBranches;
   }
 
-  localBranch(name: string): BranchInfo | undefined {
+  localBranch(name: string): LocalBranch | undefined {
     return this._localByName.get(name);
   }
 
-  get localByName(): ReadonlyMap<string, BranchInfo> {
+  get localByName(): ReadonlyMap<string, LocalBranch> {
     return this._localByName;
   }
 
-  get remoteBranches(): BranchInfo[] {
+  get remoteBranches(): RemoteBranch[] {
     return this._remoteBranches;
   }
 
-  get currentBranch(): BranchInfo | undefined {
+  get currentBranch(): LocalBranch | undefined {
     return this._currentBranch;
   }
 
@@ -111,7 +111,7 @@ class BranchStore {
     return this.trackedRemote(this.localBranch(branch));
   }
 
-  private trackedRemote(branch: BranchInfo | undefined | null): string | null {
+  private trackedRemote(branch: LocalBranch | undefined | null): string | null {
     const names = this.remotes.map(r => r.name);
     const remote = trackedOnRemote(branch, names)?.remote;
     return remote && names.includes(remote) ? remote : this.defaultRemote;

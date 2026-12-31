@@ -47,7 +47,7 @@ describe('flowInitStartPoint with a picked remote', () => {
   it('looks on that remote only', () => {
     branchStore.branches = [
       { name: 'main', current: true, ahead: 0, behind: 0, hash: 'a' },
-      { name: 'company/develop', remote: 'company', current: false, ahead: 0, behind: 0, hash: 'a' },
+      { name: 'company/develop', remote: 'company', hash: 'a' },
     ];
     expect(flowInitStartPoint({ ...defaults, remote: 'company' }, 'develop')).toBe('company/develop');
     expect(flowInitStartPoint({ ...defaults, remote: 'origin' }, 'develop')).toBe('main');

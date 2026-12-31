@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { remoteBranchParts } from '../../../../src/git/branch-kind';
   import type { PipelineForge, PipelineRun, PipelineState } from '../../../../src/pipelines/types';
   import { tooltip } from '../../lib/actions/tooltip';
   import { remoteAddress, withRemoteAddress } from '../../lib/remote-address';
@@ -49,7 +50,7 @@
   const branches = $derived.by(() => {
     const recent = [...refs.filter(ref => ref.kind === 'branch'), ...refs.filter(ref => ref.kind === 'tag')];
     const others = [
-      ...branchStore.branches.filter(b => b.remote && b.remote === remote).map(b => option(b.name.slice(b.remote!.length + 1), 'branch')),
+      ...branchStore.remoteBranches.filter(b => b.remote === remote).map(b => option(remoteBranchParts(b).branch, 'branch')),
       ...branchStore.tags.map(tag => option(tag.name, 'tag')),
     ];
     return [...new Map([...recent, ...others].map(ref => [ref.key, ref])).values()];

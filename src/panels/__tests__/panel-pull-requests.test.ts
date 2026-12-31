@@ -21,7 +21,7 @@ const node = (number: number, branch: string, change: Record<string, unknown> = 
   headRepository: { nameWithOwner: 'o/r' }, updatedAt: '1', mergeable: 'MERGEABLE', ...change,
 });
 const refs = (tip = 'a'): BranchData => ({
-  head: { detached: false, hash: tip }, branches: [{ name: 'origin/main', remote: 'origin', current: false, ahead: 0, behind: 0, hash: tip }],
+  head: { detached: false, hash: tip }, branches: [{ name: 'origin/main', remote: 'origin', hash: tip }],
   tags: [], remotes: ['origin', 'fork'].map(name => ({ name, fetchUrl: '', pushUrl: '' })), preferredRemote: null, stashes: [], worktrees: [],
 });
 

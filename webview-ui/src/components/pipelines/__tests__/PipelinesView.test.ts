@@ -285,7 +285,7 @@ describe('PipelinesView', () => {
   });
 
   it('looks for what the filters want among all pipelines, with those here shown at once', async () => {
-    branchStore.branches = [{ name: 'origin/old', remote: 'origin', current: false, ahead: 0, behind: 0, hash: 'a' }, { name: 'fork/x', remote: 'fork', current: false, ahead: 0, behind: 0, hash: 'a' }];
+    branchStore.branches = [{ name: 'origin/old', remote: 'origin', hash: 'a' }, { name: 'fork/x', remote: 'fork', hash: 'a' }];
     const view = await show(ready([run(9, { ref: 'dev' }), run(8)], { hasMore: true }));
     const ids = () => view.rows().map(r => r.dataset.run);
     const option = (text: string) => [...view.container.querySelectorAll<HTMLElement>('.dd-item')].find(o => o.textContent!.trim() === text);

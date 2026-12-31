@@ -1,3 +1,4 @@
+import { isLocalBranch } from '../branch-kind';
 import { describe, it, expect } from 'vitest';
 import { parseLog, parseStatusPorcelainZ, splitStatus, parseRefs, parseBranches, parseTags, parseRemotes, parseStashList, parseWorktreeList, parseLfsFiles, parseLfsLocks, mapSignatureStatus } from '../git-parser';
 
@@ -215,7 +216,7 @@ describe('parseBranches', () => {
       // git keeps the upstream config after the remote branch is deleted.
       ' refs/heads/gone\x00h5\x00refs/remotes/origin/gone\x00gone',
     ].join('\n');
-    expect(parseBranches(raw).map(b => [b.name, b.current, b.hash, b.upstream, b.ahead, b.behind, !!b.upstreamGone])).toEqual([
+    expect(parseBranches(raw).filter(isLocalBranch).map(b => [b.name, b.current, b.hash, b.upstream, b.ahead, b.behind, !!b.upstreamGone])).toEqual([
       ['main', true, 'abc1234', 'origin/main', 2, 1, false],
       ['ahead', false, 'h1', 'origin/ahead', 3, 0, false],
       ['behind', false, 'h2', 'origin/behind', 0, 5, false],
@@ -227,7 +228,7 @@ describe('parseBranches', () => {
 
   it('tells an upstream in this repository from a remote branch of the same name', () => {
     const raw = ' refs/heads/a\x00h\x00refs/heads/feature/x\x00\n refs/heads/b\x00h\x00refs/remotes/feature/x\x00';
-    expect(parseBranches(raw).map(b => [b.upstream, !!b.upstreamIsLocal])).toEqual([['feature/x', true], ['feature/x', false]]);
+    expect(parseBranches(raw).filter(isLocalBranch).map(b => [b.upstream, !!b.upstreamIsLocal])).toEqual([['feature/x', true], ['feature/x', false]]);
   });
 
   it('keeps heads/ that is really part of a branch name', () => {
@@ -253,12 +254,9 @@ describe('parseBranches', () => {
   describe('defensive fallbacks', () => {
     it('handles a line with only a name (other fields undefined)', () => {
       const raw = ' refs/heads/lonely';
-      const result = parseBranches(raw);
-      expect(result[0].name).toBe('lonely');
-      expect(result[0].hash).toBe('');
-      expect(result[0].upstream).toBeUndefined();
-      expect(result[0].ahead).toBe(0);
-      expect(result[0].behind).toBe(0);
+      const [branch] = parseBranches(raw);
+      expect(branch).toMatchObject({ name: 'lonely', hash: '', ahead: 0, behind: 0 });
+      expect(branch).toHaveProperty('upstream', undefined);
     });
   });
 });

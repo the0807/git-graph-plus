@@ -1,11 +1,11 @@
 import * as vscode from 'vscode';
-import { remoteBranchParts } from '../git/branch-kind';
+import { isRemoteBranch, remoteBranchParts } from '../git/branch-kind';
 import { buildFolderTree } from './folder-tree';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
 import { withForgeTerms } from '../utils/remote-forge';
 import { logWarning } from '../utils/log';
-import type { RemoteInfo, BranchInfo, BranchData } from '../git/types';
+import type { RemoteInfo, BranchInfo, RemoteBranch, BranchData } from '../git/types';
 import { safeRemoteUrl, shortRemoteUrl } from '../git/remote-address';
 import { t } from '../utils/l10n';
 
@@ -62,13 +62,13 @@ export class RemotesViewProvider extends CachedTreeProvider<RemoteInfo[], Remote
  *  configured remotes, so `a/b/x` on remote `a/b` is not also listed under a
  *  remote named `a`. */
 function remoteBranchItems(branches: BranchInfo[], remote: RemoteInfo): RemoteTreeItem[] {
-  return buildRemoteBranchTree(branches.filter(b => b.remote === remote.name), remote.mergeRequests === true);
+  return buildRemoteBranchTree(branches.filter(isRemoteBranch).filter(b => b.remote === remote.name), remote.mergeRequests === true);
 }
 
 /** A remote's branches as a folder tree, like the Branches view:
  *  `origin/feature/a` sits in a `feature` folder under `origin`. */
-function buildRemoteBranchTree(branches: BranchInfo[], mergeRequests: boolean): RemoteTreeItem[] {
-  return buildFolderTree<BranchInfo, RemoteBranchItem, RemoteFolderItem>(
+function buildRemoteBranchTree(branches: RemoteBranch[], mergeRequests: boolean): RemoteTreeItem[] {
+  return buildFolderTree<RemoteBranch, RemoteBranchItem, RemoteFolderItem>(
     branches,
     shortName,
     (branch, name) => new RemoteBranchItem(branch, mergeRequests, name),
@@ -89,7 +89,7 @@ class RemoteItem extends vscode.TreeItem {
 }
 
 /** The branch name without its `<remote>/` prefix. */
-function shortName(branch: BranchInfo): string {
+function shortName(branch: RemoteBranch): string {
   return remoteBranchParts(branch).branch;
 }
 
@@ -103,7 +103,7 @@ class RemoteFolderItem extends vscode.TreeItem {
 }
 
 class RemoteBranchItem extends vscode.TreeItem {
-  constructor(public readonly branch: BranchInfo, mergeRequests: boolean, displayName: string = shortName(branch)) {
+  constructor(public readonly branch: RemoteBranch, mergeRequests: boolean, displayName: string = shortName(branch)) {
     super(displayName, vscode.TreeItemCollapsibleState.None);
     // Which of the two names its menu gives a pull request.
     this.contextValue = mergeRequests ? 'remote-branch-mr' : 'remote-branch';

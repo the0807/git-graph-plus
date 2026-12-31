@@ -452,7 +452,7 @@ describe('SearchBar — branch filter', () => {
   const branches: BranchInfo[] = [
     { name: 'main', current: true, ahead: 0, behind: 0, hash: 'h' },
     { name: 'feature/login', current: false, ahead: 0, behind: 0, hash: 'h' },
-    { name: 'origin/main', current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' },
+    { name: 'origin/main', remote: 'origin', hash: 'h' },
   ];
 
   it('lists local and remote branches grouped', async () => {
@@ -476,7 +476,7 @@ describe('SearchBar — branch filter', () => {
 
   it('shows 200 branches per section and says how many more the search narrows', async () => {
     const many: BranchInfo[] = Array.from({ length: 250 }, (_, i) =>
-      ({ name: `origin/b${i}`, current: false, remote: 'origin', ahead: 0, behind: 0, hash: 'h' }));
+      ({ name: `origin/b${i}`, remote: 'origin', hash: 'h' }));
     const { container } = render(SearchBar, { ...baseProps, branches: many, remotes: ['origin'] });
     await fireEvent.click(container.querySelectorAll<HTMLButtonElement>('.filter-btn')[1]);
     // 200 branches plus "All" and "Current".

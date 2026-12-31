@@ -3,10 +3,11 @@ import { pinItems } from '../pinned-branches';
 import { branchStore } from '../stores/branches.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
-import type { BranchInfo } from '../types';
+import type { LocalBranch, RemoteBranch } from '../types';
 
 const [a, b, c] = ['refs/heads/a', 'refs/remotes/origin/b', 'refs/heads/c'];
-const branch = (name: string, remote?: string): BranchInfo => ({ name, remote, current: false, ahead: 0, behind: 0, hash: name });
+const branch = (name: string): LocalBranch => ({ name, current: false, ahead: 0, behind: 0, hash: name });
+const remoteBranch = (name: string, remote: string): RemoteBranch => ({ name, remote, hash: name });
 const labels = (ref: string) => pinItems(ref).map(i => i.label);
 function sent(ref: string, label: string): unknown {
   globalThis.__postedMessages = [];
@@ -18,7 +19,7 @@ const pinned = (...branches: string[]) => [{ type: 'setPinnedBranches', payload:
 describe('pinItems', () => {
   beforeEach(() => {
     uiStore.slice = null;
-    branchStore.branches = [branch('a'), branch('origin/b', 'origin'), branch('c')];
+    branchStore.branches = [branch('a'), remoteBranch('origin/b', 'origin'), branch('c')];
     commitStore.pinnedBranches = [a, b, c];
   });
 
@@ -48,7 +49,7 @@ describe('pinItems', () => {
   });
 
   it('treats a branch and its upstream as one', () => {
-    branchStore.branches = [branch('a'), { ...branch('b'), upstream: 'origin/b' }, branch('origin/b', 'origin'), branch('c')];
+    branchStore.branches = [branch('a'), { ...branch('b'), upstream: 'origin/b' }, remoteBranch('origin/b', 'origin'), branch('c')];
     expect(labels('refs/heads/b')).toEqual(['Unpin', 'Move Left', 'Move Right']);
     expect(sent('refs/heads/b', 'Move Left')).toEqual(pinned(b, a, c));
     expect(sent('refs/heads/b', 'Unpin')).toEqual(pinned(a, c));

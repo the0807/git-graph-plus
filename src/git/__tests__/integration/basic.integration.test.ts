@@ -1,3 +1,4 @@
+import { findCurrentBranch, isLocalBranch } from '../../branch-kind';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, writeFileSync, statSync, utimesSync } from 'fs';
 import { join } from 'path';
@@ -275,7 +276,7 @@ describe('GitService integration — basic queries', () => {
       runGit(repo.path, ['checkout', '--detach', base]);
       const branches = await svc.branches();
       expect(branches.some(b => b.name.startsWith('('))).toBe(false);
-      expect(branches.some(b => b.current)).toBe(false);
+      expect(findCurrentBranch(branches)).toBeUndefined();
     });
 
     it('head() reports detached state and the full hash', async () => {
@@ -307,7 +308,7 @@ describe('GitService integration — basic queries', () => {
       commit(repo.path, 'init');
       runGit(repo.path, ['branch', 'feature-a']);
       runGit(repo.path, ['branch', 'feature-b']);
-      expect((await svc.branches()).map(b => [b.name, b.current]).sort())
+      expect((await svc.branches()).filter(isLocalBranch).map(b => [b.name, b.current]).sort())
         .toEqual([['feature-a', false], ['feature-b', false], ['main', true]]);
     });
 
@@ -320,7 +321,7 @@ describe('GitService integration — basic queries', () => {
       runGit(repo.path, ['branch', 'heads/x']);
       await svc.setUpstream('heads/x', 'origin', 'foo');
       const branches = await svc.branches();
-      expect(branches.map(b => [b.name, b.remote ?? null, b.upstream ?? null]).sort()).toEqual([
+      expect(branches.map(b => [b.name, b.remote ?? null, (isLocalBranch(b) && b.upstream) || null]).sort()).toEqual([
         ['heads/x', null, 'origin/foo'],
         ['main', null, null],
         ['origin/foo', 'origin', null],

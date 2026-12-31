@@ -14,7 +14,7 @@ function setRemoteState(remotes: RemoteInfo[], remoteBranches: BranchInfo[] = []
 }
 
 function remoteBranch(remote: string, name: string): BranchInfo {
-  return { name: `${remote}/${name}`, current: false, remote, hash: 'abc', ahead: 0, behind: 0 };
+  return { name: `${remote}/${name}`, remote, hash: 'abc' };
 }
 
 beforeEach(() => {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { BranchesViewProvider } from '../branches-view';
-import { branch, mockSvc, themeId } from './view-fixtures';
+import { branch, mockSvc, remoteBranch, themeId } from './view-fixtures';
 
 vi.mock('vscode', async () => (await import('./view-fixtures')).vscodeTreeMock());
 
@@ -76,7 +76,7 @@ describe('BranchesViewProvider', () => {
   });
 
   it('excludes remote branches and returns [] on error', async () => {
-    const svc = mockSvc({ branches: [branch('local'), branch('origin/x', { remote: 'origin' })] });
+    const svc = mockSvc({ branches: [branch('local'), remoteBranch('origin/x', 'origin')] });
     expect((await new BranchesViewProvider(svc).getChildren()).map(i => i.label)).toEqual(['local']);
 
     const failing = mockSvc();

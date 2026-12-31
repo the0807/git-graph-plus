@@ -16,11 +16,11 @@ import { GitError } from '../../git/git-service';
 import { setHostActions } from '../../host/host-actions';
 import { vscodeHostActions } from '../../host/vscode-host-actions';
 import type { WebviewMessage } from '../../utils/message-bus';
-import type { BranchInfo, RemoteInfo } from '../../git/types';
+import type { BranchInfo, LocalBranch, RemoteInfo } from '../../git/types';
 
 setHostActions(vscodeHostActions);
 
-const git = (branches: Partial<BranchInfo>[], remotes: string[]) => ({
+const git = (branches: Partial<LocalBranch>[], remotes: string[]) => ({
   branches: vi.fn(async () => branches as BranchInfo[]),
   remotes: vi.fn(async () => remotes.map(name => ({ name }) as RemoteInfo)),
 });

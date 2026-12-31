@@ -1,5 +1,5 @@
 import { remoteForge } from '../git/commit-link-rules';
-import type { BranchInfo, RemoteInfo } from '../git/types';
+import type { LocalBranch, RemoteInfo } from '../git/types';
 import { mainRemote, trackedOnRemote } from '../git/upstream-ref';
 import { readCommitLinkSettings } from './config';
 
@@ -11,7 +11,7 @@ export function withForgeTerms(remotes: readonly RemoteInfo[]): RemoteInfo[] {
 }
 
 /** Whether a local branch would get a merge request: where it is pushed, else the main remote, decides. */
-export function getsMergeRequest(branch: Pick<BranchInfo, 'upstream' | 'upstreamIsLocal'>, remotes: readonly RemoteInfo[]): boolean {
+export function getsMergeRequest(branch: Pick<LocalBranch, 'upstream' | 'upstreamIsLocal'>, remotes: readonly RemoteInfo[]): boolean {
   const names = remotes.map(r => r.name);
   const remote = trackedOnRemote(branch, names)?.remote;
   const name = remote && names.includes(remote) ? remote : mainRemote(names);

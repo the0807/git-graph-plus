@@ -4,7 +4,7 @@ import { branchStore } from '../stores/branches.svelte';
 import { commitStore } from '../stores/commits.svelte';
 import { modalStore } from '../stores/modals.svelte';
 import { uiStore } from '../stores/ui.svelte';
-import type { BranchInfo, Commit } from '../types';
+import type { LocalBranch, Commit } from '../types';
 import type { MenuItem } from '../../components/common/ContextMenu.svelte';
 import { menuAction, menuLabels } from '../../__tests__/menu-items';
 
@@ -12,7 +12,7 @@ const person = { name: 'a', email: 'a@x', date: '' };
 function commit(hash: string, parents: string[], over: Partial<Commit> = {}): Commit {
   return { hash, abbreviatedHash: hash.slice(0, 7), author: person, committer: person, subject: `s-${hash}`, body: '', parents, refs: [], ...over };
 }
-function branch(name: string, hash: string, over: Partial<BranchInfo> = {}): BranchInfo {
+function branch(name: string, hash: string, over: Partial<LocalBranch> = {}): LocalBranch {
   return { name, current: false, ahead: 0, behind: 0, hash, ...over };
 }
 

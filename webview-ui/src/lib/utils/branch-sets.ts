@@ -1,7 +1,7 @@
 import { isLocalBranch } from '../../../../src/git/branch-kind';
 import { remoteBranchName } from '../ref-badge';
 import { rowsByHash } from './row-index';
-import type { BranchInfo, Commit } from '../types';
+import type { BranchInfo, Commit, LocalBranch } from '../types';
 
 /** Which drawn commits belong to the current branch and how they relate to its upstream. */
 export type BranchSets = {
@@ -59,7 +59,7 @@ function hashesOf({ marks, beyond }: Walked, commits: readonly Commit[], except?
  * hidden by Simplify/folds, #95). At most three walks; the upstream walks run
  * only when the branch is ahead or behind. `rows`: the row of each commit.
  */
-export function computeBranchSets(commits: readonly Commit[], current: BranchInfo | null | undefined, rows = rowsByHash(commits)): BranchSets {
+export function computeBranchSets(commits: readonly Commit[], current: LocalBranch | null | undefined, rows = rowsByHash(commits)): BranchSets {
   const sets: BranchSets = { currentBranchCommits: new Set(), currentBranchLocalOnly: new Set(), currentBranchRemoteAhead: new Set() };
   if (commits.length === 0) return sets;
 
@@ -153,7 +153,7 @@ export function branchesToPush(
  */
 export function createBranchSetsCache() {
   let cached: { key: string; value: BranchSets } | null = null;
-  return (commits: readonly Commit[], current: BranchInfo | null | undefined, headHash: string | null, hiddenCount: number, rows?: ReadonlyMap<string, number>): BranchSets => {
+  return (commits: readonly Commit[], current: LocalBranch | null | undefined, headHash: string | null, hiddenCount: number, rows?: ReadonlyMap<string, number>): BranchSets => {
     if (commits.length === 0) return computeBranchSets(commits, null);
     // HEAD's hash is part of the key: with a dirty tree the first row is always
     // UNCOMMITTED, so an amend (same length, same ends, same ahead count) would

@@ -3,14 +3,14 @@ import { render, fireEvent } from '@testing-library/svelte';
 import CreateBranchModal from '../CreateBranchModal.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { defaultsStore } from '../../../lib/stores/defaults.svelte';
-import type { BranchData, BranchInfo, TagInfo } from '../../../lib/types';
+import type { BranchData, BranchInfo, LocalBranch, TagInfo } from '../../../lib/types';
 
 function setBranches(branches: BranchInfo[] = [], tags: TagInfo[] = []) {
   const data: BranchData = { head: { detached: false, hash: '' }, branches, tags, remotes: [], stashes: [], worktrees: [] };
   branchStore.setData(data);
 }
 
-function makeBranch(name: string): BranchInfo {
+function makeBranch(name: string): LocalBranch {
   return { name, current: false, hash: 'abc123', ahead: 0, behind: 0 };
 }
 

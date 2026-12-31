@@ -263,10 +263,17 @@ export interface CommitGraphData {
   viewOnly?: boolean;
 }
 
-export interface BranchInfo {
+interface BranchBase {
   name: string;
+  hash: string;
+  /** A remote's default branch, as its `<remote>/HEAD` says, or the local
+   *  branch of that name. */
+  isDefault?: boolean;
+}
+
+export interface LocalBranch extends BranchBase {
+  remote?: undefined;
   current: boolean;
-  remote?: string;
   upstream?: string;
   /** The upstream is a branch of this repository (`branch.<name>.remote = .`),
    *  so its name holds no remote, also when it has a `/`. */
@@ -274,10 +281,7 @@ export interface BranchInfo {
   /** True when the branch still has upstream config but the tracked remote
    *  branch no longer exists (git reports the track field as "gone"). */
   upstreamGone?: boolean;
-  /** A remote's default branch, as its `<remote>/HEAD` says, or the local
-   *  branch of that name. */
-  isDefault?: boolean;
-  /** The remote git pushes this local branch to: `branch.<name>.pushRemote`,
+  /** The remote git pushes it to: `branch.<name>.pushRemote`,
    *  `remote.pushDefault`, else its upstream's. Unset when none is configured
    *  or it is a bare URL. */
   pushRemote?: string;
@@ -287,8 +291,16 @@ export interface BranchInfo {
   pushTarget?: string;
   ahead: number;
   behind: number;
-  hash: string;
 }
+
+/** Its name starts with that of its remote: `origin/main`. */
+export interface RemoteBranch extends BranchBase {
+  /** '' for a ref right under `refs/remotes/`, as git-svn makes them. */
+  remote: string;
+}
+
+/** Told apart with isLocalBranch() and isRemoteBranch() (branch-kind.ts). */
+export type BranchInfo = LocalBranch | RemoteBranch;
 
 /** What can be undone with GitUndo. */
 export type UndoableAction = 'commit' | 'amend' | 'merge' | 'cherry-pick' | 'revert' | 'pull' | 'rebase' | 'reset' | 'checkout';

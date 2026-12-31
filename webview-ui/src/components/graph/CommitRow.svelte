@@ -8,7 +8,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { parseInlineMarkdown } from '../../lib/inline-markdown';
   import { uiStore } from '../../lib/stores/ui.svelte';
-  import type { BranchInfo, Commit } from '../../lib/types';
+  import type { LocalBranch, Commit } from '../../lib/types';
   import type { BranchDrag } from '../../lib/utils/branch-drag.svelte';
   import type { GraphFocus } from '../../lib/utils/graph-focus.svelte';
   import InlineMarkdown from '../common/InlineMarkdown.svelte';
@@ -29,7 +29,7 @@
     /** On the current branch but not on its upstream, or the other way round. */
     unpushed: boolean;
     unpulled: boolean;
-    localBranches: ReadonlyMap<string, BranchInfo>;
+    localBranches: ReadonlyMap<string, LocalBranch>;
     remoteFilter: string[];
     /** Whether Tab stops at this row. */
     tabStop: boolean;

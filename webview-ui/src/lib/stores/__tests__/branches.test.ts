@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { branchStore } from '../branches.svelte';
-import type { BranchInfo, BranchData } from '../../types';
+import type { LocalBranch, BranchData } from '../../types';
 
-function makeBranch(overrides: Partial<BranchInfo>): BranchInfo {
+function makeBranch(overrides: Partial<LocalBranch>): LocalBranch {
   return {
     name: 'main',
     current: false,
-    remote: undefined,
     upstream: undefined,
     hash: 'abc123',
     ahead: 0,
@@ -93,8 +92,8 @@ describe('branchStore derived getters', () => {
       branches: [
         makeBranch({ name: 'main', current: true }),
         makeBranch({ name: 'feature/login' }),
-        makeBranch({ name: 'main', remote: 'origin' }),
-        makeBranch({ name: 'develop', remote: 'upstream' }),
+        { name: 'main', remote: 'origin', hash: 'abc123' },
+        { name: 'develop', remote: 'upstream', hash: 'abc123' },
       ],
     });
   });

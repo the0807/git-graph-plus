@@ -2,7 +2,7 @@
 // providers and the status bar use, and git data builders.
 import { vi } from 'vitest';
 import type { GitService } from '../../git/git-service';
-import type { BranchInfo, RemoteInfo, TagInfo, StashEntry, WorktreeInfo } from '../../git/types';
+import type { BranchInfo, LocalBranch, RemoteBranch, RemoteInfo, TagInfo, StashEntry, WorktreeInfo } from '../../git/types';
 
 /** The vscode module for `vi.mock('vscode', async () => (await import('./view-fixtures')).vscodeTreeMock())`. */
 export function vscodeTreeMock() {
@@ -39,8 +39,12 @@ export function vscodeTreeMock() {
   };
 }
 
-export function branch(name: string, over: Partial<BranchInfo> = {}): BranchInfo {
+export function branch(name: string, over: Partial<LocalBranch> = {}): LocalBranch {
   return { name, current: false, ahead: 0, behind: 0, hash: 'h'.repeat(40), ...over };
+}
+
+export function remoteBranch(name: string, remote: string): RemoteBranch {
+  return { name, remote, hash: 'h'.repeat(40) };
 }
 
 export function mockSvc(over: Partial<Record<keyof GitService, unknown>> & { rootPath?: string } = {}): GitService {

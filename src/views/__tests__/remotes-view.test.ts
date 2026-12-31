@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { RemotesViewProvider } from '../remotes-view';
-import { branch, mockSvc } from './view-fixtures';
+import { branch, mockSvc, remoteBranch } from './view-fixtures';
 
 vi.mock('vscode', async () => (await import('./view-fixtures')).vscodeTreeMock());
 
@@ -9,8 +9,8 @@ describe('RemotesViewProvider', () => {
     const svc = mockSvc({
       remotes: [{ name: 'origin', fetchUrl: 'f', pushUrl: 'p' }],
       branches: [
-        branch('origin/zeta', { remote: 'origin' }),
-        branch('origin/main', { remote: 'origin' }),
+        remoteBranch('origin/zeta', 'origin'),
+        remoteBranch('origin/main', 'origin'),
       ],
     });
     const p = new RemotesViewProvider(svc);
@@ -32,7 +32,7 @@ describe('RemotesViewProvider', () => {
   it('tells the branches of a GitLab remote apart, whose menu creates a merge request', async () => {
     const p = new RemotesViewProvider(mockSvc({
       remotes: [{ name: 'origin', fetchUrl: 'git@gitlab.com:o/r.git', pushUrl: 'p' }],
-      branches: [branch('origin/main', { remote: 'origin' })],
+      branches: [remoteBranch('origin/main', 'origin')],
     }));
     const [remote] = await p.getChildren();
     expect((await p.getChildren(remote))[0].contextValue).toBe('remote-branch-mr');
@@ -42,13 +42,13 @@ describe('RemotesViewProvider', () => {
     const svc = mockSvc({
       remotes: [{ name: 'origin', fetchUrl: 'f', pushUrl: 'p' }, { name: 'up/stream', fetchUrl: 'f', pushUrl: 'p' }],
       branches: [
-        branch('origin/feature/zeta', { remote: 'origin' }),
-        branch('origin/feature/deep/a', { remote: 'origin' }),
-        branch('origin/Bugfix/x', { remote: 'origin' }),
-        branch('origin/main', { remote: 'origin' }),
-        branch('origin/dev', { remote: 'origin' }),
-        branch('origin/alpha', { remote: 'origin' }),
-        branch('up/stream/release/1.0', { remote: 'up/stream' }),
+        remoteBranch('origin/feature/zeta', 'origin'),
+        remoteBranch('origin/feature/deep/a', 'origin'),
+        remoteBranch('origin/Bugfix/x', 'origin'),
+        remoteBranch('origin/main', 'origin'),
+        remoteBranch('origin/dev', 'origin'),
+        remoteBranch('origin/alpha', 'origin'),
+        remoteBranch('up/stream/release/1.0', 'up/stream'),
       ],
     });
     const p = new RemotesViewProvider(svc);
@@ -72,7 +72,7 @@ describe('RemotesViewProvider', () => {
   it('caches per-remote branch lookups', async () => {
     const svc = mockSvc({
       remotes: [{ name: 'origin', fetchUrl: 'f', pushUrl: 'p' }],
-      branches: [branch('origin/main', { remote: 'origin' })],
+      branches: [remoteBranch('origin/main', 'origin')],
     });
     const p = new RemotesViewProvider(svc);
     const [remote] = await p.getChildren();
@@ -88,7 +88,7 @@ describe('RemotesViewProvider', () => {
     const remote = { name: 'origin', fetchUrl: 'f', pushUrl: 'p' };
     p.show({
       head: { detached: false, hash: 'h' },
-      branches: [branch('main'), branch('origin/dev', { remote: 'origin' })],
+      branches: [branch('main'), remoteBranch('origin/dev', 'origin')],
       remotes: [remote], tags: [], stashes: [], worktrees: [],
     });
 
