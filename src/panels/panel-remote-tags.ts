@@ -80,8 +80,8 @@ export class PanelRemoteTags {
     this.state.outdated = true;
   }
 
-  /** Something was pushed, and no refresh has to follow. */
-  onPushed(): void {
+  /** Tags were pushed, and no refresh follows. */
+  lookNow(): void {
     this.look();
   }
 

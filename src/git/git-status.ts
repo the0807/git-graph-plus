@@ -3,6 +3,14 @@ import type { GitHost } from './git-host';
 import { parseStatusPorcelainZ, splitStatus, uncommittedFiles } from './git-parser';
 import type { ChangedFile, UncommittedChanges } from './types';
 
+/**
+ * Everything that isn't committed, each untracked file on its own. The graph's
+ * row and the lists of files ask for it at the same time.
+ */
+export function readStatus(git: Pick<GitHost, 'exec' | 'dedupe'>): Promise<ReturnType<typeof parseStatusPorcelainZ>> {
+  return git.dedupe('status', async () => parseStatusPorcelainZ(await git.exec(['status', '--porcelain', '-z', '-uall'])));
+}
+
 /** The working tree: what changed and what is ignored. */
 export class GitStatus {
   constructor(private readonly git: GitHost) {}
@@ -31,13 +39,12 @@ export class GitStatus {
   }
 
   async uncommitted(): Promise<{ staged: ChangedFile[]; unstaged: ChangedFile[] }> {
-    const raw = await this.git.exec(['status', '--porcelain', '-z', '-uall']);
-    return splitStatus(parseStatusPorcelainZ(raw));
+    return splitStatus(await readStatus(this.git));
   }
 
   /** uncommitted(), as one list with the counts. */
   async uncommittedChanges(): Promise<UncommittedChanges> {
-    const files = uncommittedFiles(parseStatusPorcelainZ(await this.git.exec(['status', '--porcelain', '-z', '-uall'])));
+    const files = uncommittedFiles(await readStatus(this.git));
     const staged = files.filter(f => f.staged).length;
     return { staged, unstaged: files.length - staged, files };
   }

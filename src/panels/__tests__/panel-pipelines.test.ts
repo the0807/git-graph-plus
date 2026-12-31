@@ -35,7 +35,7 @@ const remoteBranch = (name: string, n: number, remote: string): RemoteBranch => 
 const refs = (head = 1, change: Partial<BranchData> = {}): BranchData => ({
   head: { detached: false, hash: hash(head) },
   branches: [branch('main', head, { current: true, upstream: 'origin/main' }), remoteBranch('origin/main', head, 'origin')],
-  tags: [], remotes: [{ name: 'origin', fetchUrl: '', pushUrl: '' }], preferredRemote: null, stashes: [], worktrees: [], ...change,
+  tags: [], remotes: [{ name: 'origin', fetchUrl: urls.origin, pushUrl: '' }], preferredRemote: null, stashes: [], worktrees: [], ...change,
 });
 
 let urls: Record<string, string>;
@@ -100,7 +100,6 @@ beforeEach(() => {
   };
   const git = {
     searchSubjects: async () => [],
-    getRemoteWebSourceUrl: async (name: string) => urls[name],
     commitHashes: async (names: string[]) => names.map(n => (n === 'HEAD' || n.startsWith('refs/') ? hash(1) : n)),
   } as unknown as GitService;
   pipelines = new PanelPipelines({ gitService: git, panel: { get visible() { return visible; } }, post: m => { posted.push(m); } }, connectTo);
@@ -678,7 +677,7 @@ describe('PanelPipelines', () => {
 
   it('takes the current branch\'s remote, else the main one that has pipelines', async () => {
     urls = { origin: 'https://bitbucket.org/o/r', fork: 'https://gitlab.com/g/r', up: 'https://github.com/o/r' };
-    const remotes = Object.keys(urls).map(name => ({ name, fetchUrl: '', pushUrl: '' }));
+    const remotes = Object.keys(urls).map(name => ({ name, fetchUrl: urls[name], pushUrl: '' }));
     connection = { cli: 'gh', installed: false, canSignIn: false };
     pipelines.onRefs(refs(1, { remotes }));
     pipelines.onGraphShown();
@@ -695,7 +694,7 @@ describe('PanelPipelines', () => {
 
   it('looks again when another remote becomes the preferred one', async () => {
     urls = { a: 'https://bitbucket.org/o/r', b: 'https://git.example.com/o/r' };
-    const remotes = Object.keys(urls).map(name => ({ name, fetchUrl: '', pushUrl: '' }));
+    const remotes = Object.keys(urls).map(name => ({ name, fetchUrl: urls[name], pushUrl: '' }));
     pipelines.onRefs(refs(1, { remotes }));
     pipelines.onGraphShown();
     await settle();

@@ -140,6 +140,18 @@ describe('PanelAppearance.postFileIconTheme', () => {
   });
 });
 
+describe('PanelAppearance.postSyntaxTheme', () => {
+  it('sends a theme once, and again to a webview that starts afresh', async () => {
+    const { appearance, posted } = makeAppearance();
+    await appearance.postSyntaxTheme();
+    await appearance.postSyntaxTheme();
+    expect(posted).toHaveLength(1);
+    appearance.onWebviewReady();
+    await appearance.postSyntaxTheme();
+    expect(posted).toHaveLength(2);
+  });
+});
+
 describe('PanelAppearance.postGrammar', () => {
   it('answers with the request id and no registrations for an unknown language', async () => {
     const { appearance, posted } = makeAppearance();

@@ -53,6 +53,7 @@ export function useMainPanelHarness(): void {
     H.git.getEmptyTreeRef.mockResolvedValue('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
     H.git.lfsLsFiles.mockResolvedValue([]);
     H.git.lfsLocks.mockResolvedValue([]);
+    H.git.tagsOnRemotes.mockResolvedValue({ compared: [], remotes: [] });
     H.git.uncommittedRow.mockResolvedValue(null);
     H.git.diffFiles.mockResolvedValue([]);
     H.git.diffCommits.mockResolvedValue([]);

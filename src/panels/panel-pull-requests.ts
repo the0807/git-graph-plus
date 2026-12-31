@@ -156,7 +156,7 @@ export class PanelPullRequests {
     const current = () => state === this.state && this.looks.isCurrent(ticket) && !this.disposed;
     clearTimeout(this.timer);
     state.loadedAt = Date.now();
-    const projects = await this.projects(state);
+    const projects = this.projects(state);
     const targets = this.targets(state, projects);
     const known = new Set(targets.map(project => project.webUrl));
     for (const url of state.open.keys()) if (!known.has(url)) state.open.delete(url);
@@ -192,8 +192,8 @@ export class PanelPullRequests {
   }
 
   /** The remotes whose forge can be asked. */
-  private async projects(state: RepoState): Promise<ReadonlyMap<string, Project>> {
-    return (await state.remotes.read(this.host.gitService, state.refs ?? {}, readCommitLinkSettings().forgeHosts)).projects;
+  private projects(state: RepoState): ReadonlyMap<string, Project> {
+    return state.remotes.read(state.refs ?? {}, readCommitLinkSettings().forgeHosts).projects;
   }
 
   /** The repositories to ask, the main one first: a request is where it goes to,
@@ -260,7 +260,7 @@ export class PanelPullRequests {
     const { state } = this;
     const asked = branches.slice(0, MAX_FOUND).map(({ remote, branch }) => ({ remote: String(remote), branch: String(branch) }));
     const names = [...new Set(asked.map(({ branch }) => branch))];
-    const projects = await this.projects(state);
+    const projects = this.projects(state);
     const answers = await Promise.all(this.targets(state, projects).filter(({ webUrl }) => state.searchable.has(webUrl)).map(async project =>
       ({ webUrl: project.webUrl, found: await this.ask(project, async api => api.ofBranches?.(names) ?? null) })));
     const lists = new Map(answers.flatMap(({ webUrl, found }) => (found ? [[webUrl, found] as const] : [])));

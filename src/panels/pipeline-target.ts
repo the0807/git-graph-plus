@@ -1,9 +1,8 @@
 import { findCurrentBranch, isRemoteBranch } from '../git/branch-kind';
-import type { GitService } from '../git/git-service';
 import { REMOTES_PREFIX, tagRef } from '../git/ref-names';
-import type { BranchData } from '../git/types';
+import type { BranchData, RemoteInfo } from '../git/types';
 import { mainRemote, trackedOnRemote } from '../git/upstream-ref';
-import { parseRemoteHost } from '../git/commit-link-rules';
+import { parseRemoteHost, webSourceUrl } from '../git/commit-link-rules';
 import { projectFor } from '../pipelines/project';
 import type { IsTag, Project } from '../pipelines/types';
 
@@ -14,9 +13,9 @@ export interface PipelineRemotes {
   otherHost: string;
 }
 
-async function readPipelineRemotes(git: GitService, names: readonly string[], preferred: string | null | undefined, forgeHosts: unknown): Promise<PipelineRemotes> {
-  // A remote without a URL has no pipelines.
-  const urls = await Promise.all(names.map(name => git.getRemoteWebSourceUrl(name).catch(() => '')));
+function pipelineRemotes(remotes: readonly RemoteInfo[], preferred: string | null | undefined, forgeHosts: unknown): PipelineRemotes {
+  const names = remotes.map(r => r.name);
+  const urls = remotes.map(webSourceUrl);
   const projects = new Map<string, Project>();
   names.forEach((name, i) => {
     const project = projectFor(urls[i], forgeHosts);
@@ -27,15 +26,15 @@ async function readPipelineRemotes(git: GitService, names: readonly string[], pr
   return { projects, otherHost: parseRemoteHost(url)?.host ?? url };
 }
 
-/** Reads them again only when the remotes, the preferred one or the hosts the
- *  user named changed. One per repository. */
+/** Gives the same ones until the remotes, the preferred one or the hosts the
+ *  user named change. One per repository. */
 export class RemoteReader {
-  private last: { key: string; read: Promise<PipelineRemotes> } | null = null;
+  private last: { key: string; read: PipelineRemotes } | null = null;
 
-  read(git: GitService, { remotes = [], preferredRemote }: Partial<Pick<BranchData, 'remotes' | 'preferredRemote'>>, forgeHosts: unknown): Promise<PipelineRemotes> {
+  read({ remotes = [], preferredRemote }: Partial<Pick<BranchData, 'remotes' | 'preferredRemote'>>, forgeHosts: unknown): PipelineRemotes {
     const key = JSON.stringify([remotes, preferredRemote, forgeHosts]);
     if (this.last?.key !== key) {
-      this.last = { key, read: readPipelineRemotes(git, remotes.map(r => r.name), preferredRemote, forgeHosts) };
+      this.last = { key, read: pipelineRemotes(remotes, preferredRemote, forgeHosts) };
     }
     return this.last.read;
   }

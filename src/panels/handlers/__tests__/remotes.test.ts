@@ -192,6 +192,7 @@ describe('remotes handlers', () => {
     await send({ type: 'pushAllTags', payload: { remote: 'fork' } });
     expect(h.git.pushAllTags).toHaveBeenCalledWith('fork');
     expect(h.ctxMocks.onPushed).toHaveBeenCalledWith([]);
+    expect(h.ctxMocks.remoteTags.lookNow).toHaveBeenCalledTimes(1);
     expect(V.showInformationMessage).toHaveBeenCalledWith('Pushed all tags');
   });
 
@@ -201,7 +202,9 @@ describe('remotes handlers', () => {
     await send({ type: 'pushTag', payload });
     expect(h.git.pushCommit).toHaveBeenCalledWith('refs/tags/v1^{commit}', 'fork', { branch: 'topic' });
     expect(h.git.pushTag).toHaveBeenCalledTimes(1);
+    // The refresh brings the look at the remotes' tags.
     expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
+    expect(h.ctxMocks.remoteTags.lookNow).not.toHaveBeenCalled();
     gitReturns('pushCommit').mockRejectedValueOnce(new Error('non-fast-forward'));
     await expect(send({ type: 'pushTag', payload })).rejects.toThrow('non-fast-forward');
     expect(h.git.pushTag).toHaveBeenCalledTimes(1);
@@ -214,6 +217,7 @@ describe('remotes handlers', () => {
     expect(h.git.pushTagToAllRemotes).toHaveBeenCalledWith('v2');
     expect(V.showInformationMessage).toHaveBeenCalledWith("Pushed tag 'v1'");
     expect(h.ctxMocks.onPushed.mock.calls).toEqual([[['refs/tags/v1']], [['refs/tags/v2']]]);
+    expect(h.ctxMocks.remoteTags.lookNow).toHaveBeenCalledTimes(2);
 
     await send({ type: 'deleteRemoteTag', payload: { name: 'v1', remote: 'origin' } });
     await send({ type: 'deleteRemoteTag', payload: { name: 'v2' } });

@@ -48,7 +48,7 @@ describe('PanelRemoteTags', () => {
   it('asks nothing without tags or without a remote', async () => {
     remoteTags.onRefs(refs({}));
     remoteTags.onRefs(refs({ v1: 'a' }, []));
-    remoteTags.onPushed();
+    remoteTags.lookNow();
     await flush();
     expect(read).not.toHaveBeenCalled();
   });
@@ -58,7 +58,7 @@ describe('PanelRemoteTags', () => {
     remoteTags.onRefs(refs({ v1: 'a', mine: 'b', v2: 'c' }));
     await flush();
     expect(read).toHaveBeenCalledTimes(2);
-    remoteTags.onPushed();
+    remoteTags.lookNow();
     await flush();
     expect(read).toHaveBeenCalledTimes(3);
     remoteTags.expectChange();
@@ -133,7 +133,7 @@ describe('PanelRemoteTags', () => {
     let release!: (value: Answer) => void;
     read.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
     remoteTags.onRefs(refs({ v1: 'a' }));
-    remoteTags.onPushed();
+    remoteTags.lookNow();
     expect(read).toHaveBeenCalledTimes(1);
     release(answer(['v1'], { origin: [] }));
     await flush();

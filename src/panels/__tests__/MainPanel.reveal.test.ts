@@ -193,14 +193,14 @@ describe('MainPanel.revealInGraph (sidebar stash click)', () => {
 describe('MainPanel stale answers and leftovers', () => {
   it("drops the old repo's link rules when a repo switch lands while they are read", async () => {
     H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
-    let answerOld!: (url: string) => void;
-    H.git.getRemoteWebSourceUrl.mockImplementationOnce(() => new Promise<string>(r => { answerOld = r; }));
+    let answerOld!: (remotes: unknown[]) => void;
+    H.git.remotes.mockImplementationOnce(() => new Promise(r => { answerOld = r; }));
     await dispatch({ type: 'webviewReady' });
     await vi.waitFor(() => expect(answerOld).toBeDefined());
 
     await MainPanel.currentPanel!.switchRepo('/other');
     await vi.waitFor(() => expect(postedOfType('setCommitLinkRules').length).toBeGreaterThan(0));
-    answerOld('git@github.com:old/repo.git');
+    answerOld([{ name: 'origin', fetchUrl: 'git@github.com:old/repo.git' }]);
     await new Promise(r => setTimeout(r, 0));
 
     expect(postedOfType('setCommitLinkRules').at(-1)!.payload).toEqual({ rules: [] });

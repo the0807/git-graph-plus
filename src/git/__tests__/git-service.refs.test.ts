@@ -33,6 +33,18 @@ describe('GitService', () => {
       expect(calls()).toBe(1);
     });
 
+    it("asks for the status once for the graph's row and the list of files", async () => {
+      const calls: string[][] = [];
+      mockExec(service, async (args) => {
+        calls.push(args);
+        await new Promise(r => setTimeout(r, 5));
+        return ' M a.txt\0';
+      });
+      const [row, changes] = await Promise.all([service.uncommittedRow(), service.uncommittedChanges()]);
+      expect([row?.uncommitted?.total, changes.unstaged]).toEqual([1, 1]);
+      expect(calls).toHaveLength(1);
+    });
+
     // A sidebar refresh could start for-each-ref halfway through a rebase; the
     // panel's refresh after the rebase joined it and drew the refs from before.
     it('does not join a read started before invalidateReads', async () => {

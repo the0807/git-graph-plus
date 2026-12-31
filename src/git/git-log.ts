@@ -1,7 +1,8 @@
 import { changeCounts } from './change-counts';
 import { LOCAL_SOURCE } from './source-filter';
 import { GitError } from './git-error';
-import { parseLog, parseStatusPorcelainZ, uncommittedFiles } from './git-parser';
+import { parseLog, uncommittedFiles } from './git-parser';
+import { readStatus } from './git-status';
 import { markUnreachable } from './reachability';
 import { UNCOMMITTED_HASH } from './uncommitted';
 import { isFullHash, isHashLike } from './commit-hash';
@@ -34,6 +35,7 @@ export interface LogGitHost {
   exec(args: string[], options?: { stdin?: string }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   warn(what: string, err?: unknown): void;
+  dedupe<T>(key: string, fn: () => Promise<T>): Promise<T>;
   getRemoteNames(): Promise<string[]>;
   stashList(): Promise<StashEntry[]>;
 }
@@ -280,7 +282,7 @@ export class GitLog {
       // .gitignore is still honored, so on a normal repo this stays cheap; the
       // only pathological case is a large *non-ignored* untracked tree, which
       // is rare and which we accept in exchange for accurate counts.
-      const entries = parseStatusPorcelainZ(await this.git.exec(['status', '--porcelain', '-z', '-uall']));
+      const entries = await readStatus(this.git);
       if (entries.length === 0) return null;
       const counts = changeCounts(uncommittedFiles(entries));
       return {

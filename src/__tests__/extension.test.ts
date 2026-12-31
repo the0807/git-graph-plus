@@ -15,6 +15,7 @@ const H = vi.hoisted(() => ({
   serializer: null as null | { deserializeWebviewPanel(panel: unknown, state: unknown): Promise<void> },
   watcherOnChange: null as null | (() => void),
   sidebarRefreshes: 0,
+  watcherSuppressed: 0,
   onFoldersChanged: null as null | ((e: { added: unknown[]; removed: Array<{ uri: { fsPath: string } }> }) => void),
 }));
 
@@ -60,6 +61,7 @@ vi.mock('../panels/MainPanel', () => ({
     static setAvatarCacheDir = vi.fn();
     static setGlobalState = vi.fn();
     static createOrShow = vi.fn();
+    static refreshShowing = vi.fn(async () => {});
     static showModalWithPanel = vi.fn();
     static revealInGraph = vi.fn();
     static panelViewType = 'gitGraphPlus';
@@ -69,7 +71,7 @@ vi.mock('../panels/MainPanel', () => ({
   },
 }));
 vi.mock('../git/git-service', () => ({ GitService: class { setExtraEnv() {} setDefaultTimeout() {} setAuthRetryHandler() {} invalidateReads() {} get rootPath() { return '/repo'; } } }));
-vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; constructor(_repo: string, onChange: () => void) { H.watcherOnChange = onChange; } suppress() {} dispose() {} } }));
+vi.mock('../services/file-watcher', () => ({ FileWatcher: class { enabled = true; constructor(_repo: string, onChange: () => void) { H.watcherOnChange = onChange; } suppress() { H.watcherSuppressed++; } dispose() {} } }));
 vi.mock('../views/branches-view', () => ({ BranchesViewProvider: class { refresh() { H.sidebarRefreshes++; return Promise.resolve(); } dispose() {} setGitService() {} prefetch() { H.prefetches++; return Promise.resolve(); } getCurrentItem() { return null; } } }));
 vi.mock('../views/remotes-view', () => ({ RemotesViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
 vi.mock('../views/tags-view', () => ({ TagsViewProvider: class { refresh() {} dispose() {} setGitService() {} prefetch() { return Promise.resolve(); } } }));
@@ -323,6 +325,13 @@ describe('graph tab restore (webview panel serializer)', () => {
       H.watcherOnChange!();
       await vi.advanceTimersByTimeAsync(2000);
       expect(H.sidebarRefreshes).toBe(refreshesAfterOpen + 1);
+
+      // A command of the sidebar refreshes it itself.
+      const { watcherSuppressed } = H;
+      H.commandHandlers['gitGraphPlus.refresh']();
+      expect(H.watcherSuppressed).toBe(watcherSuppressed + 1);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(H.sidebarRefreshes).toBe(refreshesAfterOpen + 2);
     } finally {
       vi.useRealTimers();
     }

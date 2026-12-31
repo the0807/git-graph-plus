@@ -514,7 +514,8 @@ export class MainPanel {
   /** `refs` were pushed, maybe with tags: follow the pipelines that starts (see PanelPipelines). */
   onPushed(refs: string[]): void {
     runInBackground(this.pipelines.onPushed(refs), 'pipeline status');
-    this.remoteTags.onPushed();
+    // Not at once: a push has mostly more to come, and then a refresh.
+    this.remoteTags.expectChange();
   }
 
   /** A full commit hash shortened like git's `%h`, a full tag ref as its tag
@@ -563,6 +564,7 @@ export class MainPanel {
   /** Every setting the webview mirrors, the loaded themes and link rules
    *  included; sent when the webview reports ready. */
   postInitialSettings(): void {
+    this.appearance.onWebviewReady();
     this.postSettings();
     runInBackground(this.appearance.postFileIconTheme(), 'file icon theme load');
     runInBackground(this.appearance.postSyntaxTheme(), 'syntax theme load');

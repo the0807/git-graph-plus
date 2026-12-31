@@ -1,6 +1,6 @@
 import type { GitService } from '../git/git-service';
 import { mainRemote } from '../git/upstream-ref';
-import { resolveCommitLinkRules, type LinkRule } from '../git/commit-link-rules';
+import { resolveCommitLinkRules, webSourceUrl, type LinkRule } from '../git/commit-link-rules';
 import { readCommitLinkSettings } from '../utils/config';
 import type { ExtensionMessage } from '../utils/message-bus';
 
@@ -43,10 +43,11 @@ export class PanelLinkRules {
         const { gitService } = this.host;
         const [remotes, preferred] = await Promise.all([gitService.remotes(), gitService.preferredRemote()]);
         const names = remotes.map(r => r.name);
-        const remote = names.includes(chosen) ? chosen : mainRemote(names, preferred);
-        if (remote) remoteUrl = await gitService.getRemoteWebSourceUrl(remote);
+        const name = names.includes(chosen) ? chosen : mainRemote(names, preferred);
+        const remote = remotes.find(r => r.name === name);
+        if (remote) remoteUrl = webSourceUrl(remote);
       } catch {
-        // The remote has no URL: built-in detection simply yields nothing.
+        // The remotes can't be read: built-in detection simply yields nothing.
         remoteUrl = null;
       }
     }

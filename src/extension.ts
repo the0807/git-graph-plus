@@ -301,7 +301,11 @@ export function activate(context: vscode.ExtensionContext) {
       extensionUri: context.extensionUri,
       gitService: () => activeGitService,
       repoPath: () => activeRepoPath,
-      refreshSidebar: refreshSidebarUnlessPanelWill,
+      refreshSidebar: () => {
+        // The refs the command changed are read now, not again for the watcher.
+        fileWatcher.suppress();
+        refreshSidebarUnlessPanelWill();
+      },
     }),
   );
 }

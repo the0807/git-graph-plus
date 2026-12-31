@@ -15,6 +15,11 @@ import { commit } from '../../git/__tests__/commit-fixture';
 
 useMainPanelHarness();
 
+/** Remotes, each on a repository of its own name. */
+const on = (...names: string[]) => names.map(name => ({ name, fetchUrl: `git@github.com:o/${name}.git` }));
+/** The repository the last commit link rules go to. */
+const linkedTo = () => /github\.com\/o\/([^/]+)\//.exec(JSON.stringify(postedOfType('setCommitLinkRules').at(-1)?.payload))?.[1];
+
 describe('MainPanel orchestration logic', () => {
   it('fastForward (checkout path) stashes, checks out, ff-merges, then pops', async () => {
     H.git.stashTop.mockResolvedValueOnce(null).mockResolvedValueOnce('s1');
@@ -285,14 +290,13 @@ describe('MainPanel refresh inputs', () => {
     try {
       // Let the panel's own first read (once the webview is ready) land before counting.
       await dispatch({ type: 'webviewReady' });
-      await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
-      H.git.getRemoteWebSourceUrl.mockClear();
+      await vi.waitFor(() => expect(postedOfType('setCommitLinkRules')).toHaveLength(1));
       H.git.log.mockClear();
       H.watcherOnChange!('refs');
       // The refresh runs first; then the config mtime (a real fs.stat) is compared.
       await vi.waitFor(() => expect(H.git.log).toHaveBeenCalled());
       await new Promise(r => setTimeout(r, 50));
-      expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
+      expect(postedOfType('setCommitLinkRules')).toHaveLength(1);
     } finally {
       H.config = {};
     }
@@ -301,39 +305,39 @@ describe('MainPanel refresh inputs', () => {
   it('reads the commit link rules from the remote repoLinkRemote names, where there is one', async () => {
     H.config = { repoLinkRemote: 'upstream' };
     try {
-      H.git.remotes.mockResolvedValue([{ name: 'origin' }, { name: 'upstream' }]);
+      H.git.remotes.mockResolvedValue(on('origin', 'upstream'));
       await dispatch({ type: 'webviewReady' });
-      await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenLastCalledWith('upstream'));
-      H.git.remotes.mockResolvedValue([{ name: 'origin' }]);
+      await vi.waitFor(() => expect(linkedTo()).toBe('upstream'));
+      H.git.remotes.mockResolvedValue(on('origin'));
       H.configListener!({ affectsConfiguration: key => key === 'gitGraphPlus.repoLinkRemote' });
-      await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenLastCalledWith('origin'));
+      await vi.waitFor(() => expect(linkedTo()).toBe('origin'));
     } finally {
       H.config = {};
     }
   });
 
   it('reads the commit link rules from the remote checkout.defaultRemote names', async () => {
-    H.git.remotes.mockResolvedValue([{ name: 'company' }, { name: 'origin' }]);
+    H.git.remotes.mockResolvedValue(on('company', 'origin'));
     H.git.preferredRemote.mockResolvedValue('company');
     await dispatch({ type: 'webviewReady' });
-    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledWith('company'));
+    await vi.waitFor(() => expect(linkedTo()).toBe('company'));
   });
 
   it('reads the commit link rules from the only remote when it is not called origin', async () => {
-    H.git.remotes.mockResolvedValue([{ name: 'company' }]);
+    H.git.remotes.mockResolvedValue(on('company'));
     await dispatch({ type: 'webviewReady' });
-    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledWith('company'));
+    await vi.waitFor(() => expect(linkedTo()).toBe('company'));
   });
 
   it('reads the new repo\'s commit link rules on a repo switch', async () => {
     await dispatch({ type: 'webviewReady' });
     H.repos = [{ path: '/repo', name: 'repo', type: 'root' }, { path: '/other', name: 'other', type: 'root' }];
     await dispatch({ type: 'getRepoList', payload: { rescan: true } });
-    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalled());
-    H.git.getRemoteWebSourceUrl.mockClear();
+    await vi.waitFor(() => expect(postedOfType('setCommitLinkRules')).toHaveLength(1));
+    H.git.remotes.mockResolvedValue(on('origin'));
     await dispatch({ type: 'switchRepo', payload: { path: '/other' } });
     // Behind a real fs.stat of the git config.
-    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledWith('origin'));
+    await vi.waitFor(() => expect(linkedTo()).toBe('origin'));
   });
 });
 
@@ -619,12 +623,12 @@ describe('MainPanel commit-graph upkeep', () => {
 describe('MainPanel pipelines', () => {
   it('looks at the pipelines once the graph and its refs are there, and starts over on a repo switch', async () => {
     H.git.head.mockResolvedValue({ detached: false, hash: 'a'.repeat(40) });
-    H.git.getRemoteWebSourceUrl.mockResolvedValue('https://bitbucket.org/o/r');
+    H.git.remotes.mockResolvedValue([{ name: 'origin', fetchUrl: 'https://bitbucket.org/o/r' }]);
     await dispatch({ type: 'getBranches' });
     expect(postedOfType('pipelinesData')).toEqual([]);
     await dispatch({ type: 'getLog', payload: {} });
     await vi.waitFor(() => expect(postedOfType('pipelinesData').at(-1)?.payload).toMatchObject({ state: 'unsupported', host: 'bitbucket.org' }));
-    H.git.getRemoteWebSourceUrl.mockResolvedValue('https://codeberg.org/o/r');
+    H.git.remotes.mockResolvedValue([{ name: 'origin', fetchUrl: 'https://codeberg.org/o/r' }]);
     await MainPanel.currentPanel!.switchRepo('/other');
     await vi.waitFor(() => expect(postedOfType('pipelinesData').at(-1)?.payload).toMatchObject({ host: 'codeberg.org' }));
   });

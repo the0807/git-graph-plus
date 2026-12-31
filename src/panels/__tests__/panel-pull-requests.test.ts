@@ -22,7 +22,7 @@ const node = (number: number, branch: string, change: Record<string, unknown> = 
 });
 const refs = (tip = 'a'): BranchData => ({
   head: { detached: false, hash: tip }, branches: [{ name: 'origin/main', remote: 'origin', hash: tip }],
-  tags: [], remotes: ['origin', 'fork'].map(name => ({ name, fetchUrl: '', pushUrl: '' })), preferredRemote: null, stashes: [], worktrees: [],
+  tags: [], remotes: ['origin', 'fork'].map(name => ({ name, fetchUrl: urls[name] ?? '', pushUrl: '' })), preferredRemote: null, stashes: [], worktrees: [],
 });
 
 let urls: Record<string, string>;
@@ -84,7 +84,7 @@ beforeEach(() => {
       return JSON.stringify({ data: { repository: { nameWithOwner: renamed[project.path] ?? project.path, pullRequests: { nodes: open[project.path] ?? [], pageInfo: { hasNextPage: false } } } } });
     },
   }));
-  const git = { getRemoteWebSourceUrl: async (name: string) => urls[name], longLivedBranches: async () => new Set(['main', 'develop']) } as unknown as GitService;
+  const git = { longLivedBranches: async () => new Set(['main', 'develop']) } as unknown as GitService;
   requests = new PanelPullRequests({ gitService: git, panel: { get visible() { return visible; } }, post: m => { posted.push(m); } }, connections);
 });
 afterEach(() => {
@@ -256,8 +256,9 @@ describe('the open pull requests', () => {
     H.config = { showPullRequests: false };
     await show();
     expect(queries).toEqual([]);
-    H.config = {};
     urls = { origin: 'https://example.com/o/r.git', fork: '' };
+    requests.onRefs(refs());
+    H.config = {};
     requests.onSettingChanged();
     await settle();
     expect(queries).toEqual([]);

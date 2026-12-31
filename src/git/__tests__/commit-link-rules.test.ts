@@ -5,6 +5,7 @@ import {
   buildBuiltinRules,
   compileForgeHosts,
   resolveCommitLinkRules,
+  webSourceUrl,
   type LinkRule,
 } from '../commit-link-rules';
 
@@ -22,6 +23,13 @@ describe('parseRemoteHost', () => {
       host: 'gitlab.example.com', owner: 'group', repo: 'proj', webOrigin: 'https://gitlab.example.com', sshPort: '2222',
     });
   });
+  it('goes by the address in the config, unless only git can read it', () => {
+    const fetchUrl = 'git@gitlab-ssh.example.com:my/project.git';
+    expect(webSourceUrl({ fetchUrl })).toBe(fetchUrl);
+    expect(webSourceUrl({ fetchUrl, configuredUrl: 'git@gitlab.example.com:my/project.git' })).toBe('git@gitlab.example.com:my/project.git');
+    expect(webSourceUrl({ fetchUrl: 'https://github.com/acme/widgets', configuredUrl: 'gh:acme/widgets' })).toBe('https://github.com/acme/widgets');
+  });
+
   it('takes neither a Windows path nor an insteadOf shorthand for a host', () => {
     for (const url of ['C:/Users/me/repo.git', 'C:\\repos\\x/y', './a.b:c/d', '/srv/a.b:c/d', 'gh:owner/repo']) {
       expect(parseRemoteHost(url)).toBeNull();

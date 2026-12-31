@@ -1,3 +1,5 @@
+import type { RemoteInfo as GitRemoteInfo } from './types';
+
 /** A commit-message pattern and the URL its matches link to. Shared with the
  *  webview, which imports it from here. */
 export interface LinkRule {
@@ -45,6 +47,16 @@ function sshRemoteInfo(host: string, owner: string, repo: string, sshPort?: stri
   }
   const webHost = SSH_ONLY_HOSTS[lower] ?? host;
   return { host: webHost, owner, repo, webOrigin: `https://${webHost}`, ...(sshPort && { sshPort }) };
+}
+
+/**
+ * The address of a remote to derive a web page from. git applies
+ * `url.<base>.insteadOf`, which often swaps in an SSH-only host (#127), so the
+ * one written in the config goes first, unless it is a shorthand that only
+ * makes sense once rewritten (`gh:owner/repo`).
+ */
+export function webSourceUrl({ fetchUrl, configuredUrl }: Pick<GitRemoteInfo, 'fetchUrl' | 'configuredUrl'>): string {
+  return configuredUrl && parseRemoteHost(configuredUrl) ? configuredUrl : fetchUrl;
 }
 
 /**

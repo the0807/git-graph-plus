@@ -56,7 +56,15 @@ export class PanelAppearance {
   /** Icon theme loads overlap the same way when the theme is switched quickly. */
   private readonly fileIconThemeSequence = new SequenceGuard();
 
+  /** The syntax theme the webview has. */
+  private postedSyntaxTheme: string | null = null;
+
   constructor(private readonly host: AppearanceHost) {}
+
+  /** The webview starts afresh. */
+  onWebviewReady(): void {
+    this.postedSyntaxTheme = null;
+  }
 
   postTreeSettings(): void {
     const cfg = vscode.workspace.getConfiguration('workbench.tree');
@@ -123,6 +131,11 @@ export class PanelAppearance {
     const languages = buildLanguageMaps(
       extensions.flatMap(e => (e.packageJSON as { contributes?: { languages?: [] } })?.contributes?.languages ?? []),
     );
+    // The setting and the theme both tell of one switch, and each time the
+    // webview gets it, it colours an open diff again.
+    const loaded = JSON.stringify({ theme, languages });
+    if (loaded === this.postedSyntaxTheme) return;
+    this.postedSyntaxTheme = loaded;
     this.host.post({ type: 'setSyntaxTheme', payload: { theme, languages } });
   }
 

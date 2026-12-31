@@ -70,7 +70,12 @@ export class RepoSidebar implements TreeHost {
         if (e.affectsConfiguration('gitGraphPlus.animations')) this.sendState();
       }),
       ...registerSidebarCommands({
-        extensionUri: Uri.file(root), gitService: () => git, repoPath: () => repo, refreshSidebar: sidebar.scheduleRefresh,
+        extensionUri: Uri.file(root), gitService: () => git, repoPath: () => repo,
+        refreshSidebar: () => {
+          // The refs the command changed are read now, not again for the watcher.
+          watcher.suppress();
+          sidebar.scheduleRefresh();
+        },
       }),
     );
     runInBackground(sidebar.refresh(), 'sidebar refresh');

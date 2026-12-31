@@ -65,6 +65,16 @@ it('getLog fetches log + branches and posts logData', async () => {
     expect((postedOfType('fullRefresh').at(-1)!.payload!.logData as { commits: unknown[] }).commits).toHaveLength(2);
   });
 
+  it("asks the remotes for their tags once for a push, with its refresh", async () => {
+    H.git.tags.mockResolvedValue([{ name: 'v1', hash: 'a' }]);
+    await MainPanel.currentPanel!.refreshAll();
+    await vi.waitFor(() => expect(H.git.tagsOnRemotes).toHaveBeenCalledTimes(1));
+    H.git.tagsOnRemotes.mockClear();
+    await dispatch({ type: 'push', payload: { remote: 'origin', branch: 'main', allTagsTo: 'origin' } });
+    await new Promise(r => setTimeout(r, 0));
+    expect(H.git.tagsOnRemotes).toHaveBeenCalledTimes(1);
+  });
+
   it('getLog reports hasMore and trims to the requested limit', async () => {
     // Requesting limit 1 fetches limit+1; returning 2 means "there is more".
     H.git.log.mockResolvedValue([commit('a1'), commit('b2')]);

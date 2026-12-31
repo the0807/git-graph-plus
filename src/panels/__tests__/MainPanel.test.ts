@@ -65,11 +65,11 @@ describe('MainPanel construction', () => {
   // webview says when its listener is attached and gets them again.
   it('loads the themes and link rules once per open, when the webview reports ready', async () => {
     expect(postedOfType('setFileIconTheme')).toHaveLength(0);
-    expect(H.git.getRemoteWebSourceUrl).not.toHaveBeenCalled();
+    expect(postedOfType('setCommitLinkRules')).toHaveLength(0);
     await dispatch({ type: 'webviewReady' });
     await vi.waitFor(() => expect(postedOfType('setSyntaxTheme')).toHaveLength(1));
     expect(postedOfType('setFileIconTheme')).toHaveLength(1);
-    await vi.waitFor(() => expect(H.git.getRemoteWebSourceUrl).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(postedOfType('setCommitLinkRules')).toHaveLength(1));
   });
 
   it('re-sends the initial settings when the webview reports ready', async () => {

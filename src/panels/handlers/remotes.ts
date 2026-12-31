@@ -146,6 +146,7 @@ export const remotesHandlers = {
     void vscode.window.showInformationMessage(t('tagPushed', name));
     // The branch on the remote moved too.
     if ('commitsFirst' in push) await ctx.refreshAll();
+    else ctx.remoteTags.lookNow();
   },
 
   pushAllTags: async (ctx, message) => {
@@ -153,6 +154,7 @@ export const remotesHandlers = {
     ctx.onPushed([]);
     ctx.postOperationComplete('pushAllTags');
     void vscode.window.showInformationMessage(t('allTagsPushed'));
+    ctx.remoteTags.lookNow();
   },
 
   deleteRemoteTag: async (ctx, message) => {

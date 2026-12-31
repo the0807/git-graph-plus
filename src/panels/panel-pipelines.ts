@@ -163,7 +163,7 @@ export class PanelPipelines {
   /** Find the login while the graph is still being read. */
   private async connectEarly(state: RepoState): Promise<void> {
     if (!this.wanted || !state.refs) return;
-    const { projects } = await this.remotes(state);
+    const { projects } = this.remotes(state);
     const remote = defaultPipelineRemote(state.refs, [...projects.keys()]);
     const project = remote !== null && projects.get(remote);
     if (project && state === this.state) await this.connections.get(project, this.host.gitService);
@@ -373,7 +373,7 @@ export class PanelPipelines {
     const current = () => state === this.state && this.loads.isCurrent(ticket) && !this.disposed;
 
     state.refs ??= await fetchBranchData(this.host.gitService);
-    const { projects, otherHost } = await this.remotes(state);
+    const { projects, otherHost } = this.remotes(state);
     if (picked !== undefined) {
       if (!projects.has(picked)) throw new Error('Not a remote with pipelines');
       state.chosen = picked;
@@ -462,7 +462,7 @@ export class PanelPipelines {
 
   /** The same as the tab opens, without waiting for the next look. */
   private async askMayChangeNow(state: RepoState): Promise<void> {
-    const { projects } = await this.remotes(state);
+    const { projects } = this.remotes(state);
     await this.askMayChange(state, [...projects.keys()]);
   }
 
@@ -478,8 +478,8 @@ export class PanelPipelines {
   }
 
   /** The remotes with pipelines. */
-  private remotes(state: RepoState): Promise<PipelineRemotes> {
-    return state.remotes.read(this.host.gitService, state.refs ?? {}, readCommitLinkSettings().forgeHosts);
+  private remotes(state: RepoState): PipelineRemotes {
+    return state.remotes.read(state.refs ?? {}, readCommitLinkSettings().forgeHosts);
   }
 
   private ask(state: RepoState, project: Project, showFirst: (connection: Connection, first: RunPage, few: boolean) => void) {
@@ -610,7 +610,7 @@ export class PanelPipelines {
 
   /** Use the API of a remote the webview named. */
   private async withApi<T>(state: RepoState, remote: string, use: (api: PipelineApi, project: Project) => Promise<T>, attempts?: number): Promise<T> {
-    const project = (await this.remotes(state)).projects.get(remote);
+    const project = this.remotes(state).projects.get(remote);
     if (!project) throw new Error('Not a remote with pipelines');
     return this.connections.use(project, this.host.gitService, connection => {
       if (!('send' in connection)) throw new ForgeError('unauthorized', project.host);
