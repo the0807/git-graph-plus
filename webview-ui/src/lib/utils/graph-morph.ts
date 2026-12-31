@@ -87,7 +87,7 @@ export class GraphMorph {
     if (Math.abs(container.scrollTop - place) > container.clientHeight) return;
     const morph = rowMorph(before, after);
     // Another repository: nothing moves from the one to the other.
-    if (![...morph.kept].some(hash => !isUncommittedRow(hash))) {
+    if (!before.some(hash => morph.keeps(hash) && !isUncommittedRow(hash))) {
       this.animate(content, [{ opacity: 0 }, { opacity: 1 }]).onfinish = () => this.end();
       return;
     }
@@ -110,13 +110,13 @@ export class GraphMorph {
     newRows.forEach((row, i) => {
       const y = (first + i) * rowHeight();
       const hash = row.dataset.hash ?? '';
-      for (const el of [row, metas[i]]) if (el) this.move(el, startOf(y) - y, 0, morph.kept.has(hash) ? undefined : 'in');
+      for (const el of [row, metas[i]]) if (el) this.move(el, startOf(y) - y, 0, morph.keeps(hash) ? undefined : 'in');
       const from = oldRows.get(hash);
       const [was, is] = [from && messageOf(from), messageOf(row)];
       if (was && is && was.style.paddingLeft !== is.style.paddingLeft) {
         this.animate(is, [{ paddingLeft: was.style.paddingLeft }, { paddingLeft: is.style.paddingLeft }]);
       }
-      if (from && morph.kept.has(hash)) this.moveParts(oldParts.get(hash), newParts.get(hash));
+      if (from && morph.keeps(hash)) this.moveParts(oldParts.get(hash), newParts.get(hash));
     });
     const span = [first * rowHeight(), (first + newRows.length) * rowHeight()] as const;
     const lines = linesOf(content);
@@ -136,10 +136,10 @@ export class GraphMorph {
       const y = (firstOld + i) * rowHeight();
       for (const el of [row, oldMetas[i]]) {
         if (!el) continue;
-        const stays = drawn.has(hash) && morph.kept.has(hash);
+        const stays = drawn.has(hash) && morph.keeps(hash);
         // Its badges that go still show.
         if (stays) el.style.visibility = 'hidden';
-        if (!stays || el === row) this.move(el, shift, morph.toNew(y) - y, morph.kept.has(hash) ? undefined : 'out');
+        if (!stays || el === row) this.move(el, shift, morph.toNew(y) - y, morph.keeps(hash) ? undefined : 'out');
       }
     });
     // Dimmed while a slow filter loaded: it comes back together with the new one.

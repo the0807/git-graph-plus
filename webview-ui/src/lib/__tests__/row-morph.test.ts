@@ -28,7 +28,7 @@ describe('rowMorph', () => {
   it('moves the rows that kept their order when another changed its own', () => {
     // With the reflog's commits, git can list some of the others elsewhere.
     const m = morph('abcde', 'acdxbe');
-    expect([...m.kept].sort().join('')).toBe('acde');
+    expect([...'abcdef'].filter(m.keeps).join('')).toBe('acde');
     // b shrinks where it was, and x and b grow below d.
     expect([15, 45, 75, 105, 135].map(m.toNew)).toEqual([15, 30, 45, 75, 165]);
     expect([105, 135].map(m.fromOld)).toEqual([120, 120]);
@@ -36,7 +36,7 @@ describe('rowMorph', () => {
 
   it('is quick for a long history', () => {
     const rows = Array.from({ length: 100_000 }, (_, i) => `h${i}`);
-    expect(rowMorph(rows, rows.filter((_, i) => i % 3 !== 0)).kept.size).toBe(66_666);
+    expect(rows.filter(rowMorph(rows, rows.filter((_, i) => i % 3 !== 0)).keeps)).toHaveLength(66_666);
   });
 });
 
