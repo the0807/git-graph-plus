@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import type * as vscode from 'vscode';
 import { currentRepoHost } from '../git/current-host';
+import { BISECT_MARKER } from '../git/git-bisect';
 import { OPERATION_MARKERS } from '../git/git-operation';
 import type { RepoHost } from '../git/repo-host';
 import type { RepoChange } from '../git/types';
@@ -33,18 +34,20 @@ export async function readRepoState(host: RepoHost, repoPath: string, refsOnly: 
     const info = await host.stat(host.path.join(...path));
     return info ? `${info.mtimeMs}:${info.size}` : '';
   };
-  const [refs, worktrees, stashes, config, status, ...operation] = await Promise.all([
+  const [refs, worktrees, stashes, config, bisect, status, ...operation] = await Promise.all([
     git('for-each-ref', '--format=%(objectname) %(refname) %(symref)'),
     // Tells where HEAD is, too.
     git('worktree', 'list', '--porcelain'),
     // The ref is only the newest one.
     fileState(commonDir, 'logs', 'refs', 'stash'),
     fileState(commonDir, 'config'),
+    // Starting one alone moves no ref.
+    refsOnly ? '' : fileState(gitDir, BISECT_MARKER),
     // As the graph reads it.
     refsOnly ? '' : git('status', '--porcelain', '-z', '-uall'),
     ...(refsOnly ? [] : [...OPERATION_MARKERS, 'REBASE_HEAD'].map(marker => fileState(gitDir, marker))),
   ]);
-  return { refs: digest(refs, worktrees, stashes, config), operation: digest(...operation), status: digest(status) };
+  return { refs: digest(refs, worktrees, stashes, config, bisect), operation: digest(...operation), status: digest(status) };
 }
 
 /** Finds out about changes on a machine whose files can't be watched, by

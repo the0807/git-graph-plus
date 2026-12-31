@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { BISECT_MARKER } from '../git/git-bisect';
 import { classifyPath } from './file-watcher-helpers';
 import { resolveGitDirs } from '../git/git-dirs';
 import { watchBuiltinGitStatus } from './vscode-git-bridge';
@@ -67,6 +68,8 @@ export class FileWatcher implements vscode.Disposable {
     if (!options.refsOnly) {
       this.addWatcher(new vscode.RelativePattern(this.gitDir, 'MERGE_HEAD'));
       this.addWatcher(new vscode.RelativePattern(this.gitDir, 'REBASE_HEAD'));
+      // `git bisect start` alone moves no ref.
+      this.addWatcher(new vscode.RelativePattern(this.gitDir, BISECT_MARKER));
     }
 
     // Shared paths (commonDir):

@@ -1,6 +1,9 @@
 import type { RepoHost } from './repo-host';
 import type { BisectState } from './types';
 
+/** What git keeps in the worktree's own gitdir from the start of a bisect to its end. */
+export const BISECT_MARKER = 'BISECT_START';
+
 /** The git access GitBisect needs, provided by GitService. */
 export interface BisectGitHost {
   readonly repoHost: RepoHost;
@@ -74,9 +77,8 @@ export class GitBisect {
    * from the UI. `null` when no bisect is in progress.
    */
   async status(): Promise<BisectState | null> {
-    // Per-worktree state: BISECT_START lives in the worktree's own gitdir.
     const { repoHost } = this.git;
-    if (!(await repoHost.exists(repoHost.path.join(await this.git.gitDir(), 'BISECT_START')))) return null;
+    if (!(await repoHost.exists(repoHost.path.join(await this.git.gitDir(), BISECT_MARKER)))) return null;
 
     // The log, the bisect refs and HEAD don't depend on each other.
     const [log, refsRaw, currentRaw, terms] = await Promise.all([

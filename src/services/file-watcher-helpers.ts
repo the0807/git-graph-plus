@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { BISECT_MARKER } from '../git/git-bisect';
 import type { RepoHost } from '../git/repo-host';
 import { OPERATION_MARKERS } from '../git/git-operation';
 import type { RepoChange } from '../git/types';
@@ -10,7 +11,7 @@ import type { RefreshScope } from '../panels/refresh-queue';
  * regardless of which dir the changed path actually lives in.
  *
  * Return values:
- *   - 'refs'      — HEAD / refs/** / packed-refs / reftable / worktrees / config / the stash list
+ *   - 'refs'      — HEAD / refs/** / packed-refs / reftable / worktrees / config / the stash list / a bisect
  *   - 'status'    — index
  *   - 'operation' — MERGE_HEAD / REBASE_HEAD
  *   - 'ignore'    — git lockfiles (`*.lock`)
@@ -51,7 +52,8 @@ export function classifyPath(
   if (relativePath === 'MERGE_HEAD' || relativePath === 'REBASE_HEAD') {
     return 'operation';
   }
-  if (relativePath === 'config') {
+  // Where a bisect stands is read along with the refs.
+  if (relativePath === 'config' || relativePath === BISECT_MARKER) {
     return 'refs';
   }
   return 'unknown';

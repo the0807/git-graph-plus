@@ -17,6 +17,7 @@ describe('classifyPath', () => {
       'packed-refs': 'refs',
       config: 'refs', // adding or removing a remote changes which refs show
       'worktrees/feat/HEAD': 'refs',
+      BISECT_START: 'refs',
       index: 'status',
       MERGE_HEAD: 'operation',
       REBASE_HEAD: 'operation',

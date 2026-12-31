@@ -65,6 +65,11 @@ describe('readRepoState', () => {
     expect(await changedBy(() => git('merge', '--abort'))).toContain('operation');
   });
 
+  it('tells a bisect that only started from the refs', async () => {
+    expect(await changedBy(() => git('bisect', 'start'))).toEqual(['refs']);
+    expect(await changedBy(() => git('bisect', 'reset'))).toEqual(['refs']);
+  });
+
   it('does not ask for the status when only the refs matter', async () => {
     const runs: string[] = [];
     const host: RepoHost = { ...localRepoHost, runGit: (args, run) => { runs.push(args[0]); return localRepoHost.runGit(args, run); } };
