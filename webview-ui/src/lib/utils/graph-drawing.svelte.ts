@@ -4,6 +4,7 @@ import { buildPathChunks, linksSortedByStart, rowHeight, visibleLinks as linksIn
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { GraphDotData } from '../types';
+import { createUnpackedLines } from './unpacked-lines';
 
 const CUT_ROWS = 32;
 
@@ -11,7 +12,10 @@ const CUT_ROWS = 32;
 export class GraphDrawing {
   // Rebuilt only when the paths change; a scroll frame then visits only the
   // chunks on screen instead of scanning every path of a long history.
-  private readonly chunks = $derived(buildPathChunks(commitStore.paths));
+  private readonly chunks = $derived(commitStore.paths && buildPathChunks(commitStore.paths));
+  private readonly lines = $derived(commitStore.paths?.points.split(' ') ?? []);
+
+  private readonly unpack = createUnpackedLines();
 
   // The rows the lines are drawn for: those on screen, to the next CUT_ROWS, so
   // that a scroll draws the lines again only once in as many rows.
@@ -21,12 +25,13 @@ export class GraphDrawing {
   // Cut to those rows: in a repository with hundreds of branches side by side,
   // whole lines are megabytes of path that the browser goes through every frame.
   readonly paths = $derived.by(() => {
-    const { from, to } = this;
+    const { from, to, chunks, lines } = this;
+    const packed = commitStore.paths;
+    if (!packed || !chunks) return [];
     const x = xScale(), y = rowHeight();
-    return visiblePathIndices(this.chunks, from, to).flatMap(i => {
-      const { points, color, colorOverride, unreachable } = commitStore.paths[i];
+    return [...this.unpack(lines, visiblePathIndices(chunks, from, to))].flatMap(([i, points]) => {
       const cut = pointsInRows(points, from, to);
-      return cut ? [{ color, colorOverride, unreachable, d: buildPathD(points, uiStore.graphStyle, x, y, cut.first, cut.last) }] : [];
+      return cut ? [{ color: packed.color[i], ...packed.marks[i], d: buildPathD(points, uiStore.graphStyle, x, y, cut.first, cut.last) }] : [];
     });
   });
 

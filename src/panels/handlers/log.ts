@@ -2,12 +2,12 @@ import * as vscode from 'vscode';
 import { readInitialCommitCount, readAvatarMode, readGraphSortOrder } from '../../utils/config';
 import { buildFullGraph, emptyGraph } from '../../git/git-graph-builder';
 import { expandableMerges } from '../../git/commit-filter';
-import { packDots } from '../../git/graph-dots';
 import { AVATAR_SIZE } from '../../services/avatar-cache';
 import { localAvatar } from '../../services/local-avatar';
 import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
 import { samePath } from '../../utils/path';
+import { packGraph } from '../log-payload';
 import { panelStorage } from '../panel-storage';
 import { fetchBranchData, readBisectState } from '../ref-data';
 import { reportFailedLog } from '../operation-error';
@@ -101,10 +101,7 @@ async function revealCommit(ctx: PanelContext, reveal: MessageOf<'revealCommitIn
       // reloads with this limit, so history the user had loaded with
       // "Load more" comes back instead of resetting to the default.
       currentLimit: ctx.graph.limit || pinnedLimit,
-      paths: pinnedGraph.paths,
-      links: pinnedGraph.links,
-      dots: packDots(pinnedGraph.dots),
-      commitLeftMargin: pinnedGraph.commitLeftMargin,
+      ...packGraph(pinnedGraph),
       slice: { hash: found.hash },
     },
   });

@@ -1,6 +1,7 @@
 // Graph layout algorithm ported from SourceGit (https://github.com/sourcegit-scm/sourcegit)
 // Copyright (c) SourceGit contributors, licensed under MIT License.
 
+import { LANE_WIDTH } from './graph-paths';
 import type { Commit, FoldState, GraphDotData, GraphLinkData, GraphPathData } from './types';
 import { DEFAULT_GRAPH_COLORS } from './graph-colors';
 import { pinnedLanes, type PinnedBranch } from './pinned-lanes';
@@ -265,7 +266,7 @@ export function buildFullGraph(
   resolveBranchColor?: (refName: string) => string | undefined,
   options: BuildGraphOptions = {},
 ): FullGraphData {
-  const UNIT_W = 12;
+  const UNIT_W = LANE_WIDTH;
   // How far a rail moves left in one row, at most (see nextLaneX).
   const MAX_SLIDE = 2 * UNIT_W;
   const HALF_W = 6;

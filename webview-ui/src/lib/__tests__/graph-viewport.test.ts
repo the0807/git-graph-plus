@@ -1,41 +1,33 @@
 import { describe, it, expect } from 'vitest';
 import { buildPathChunks, visiblePathIndices, linksSortedByStart, visibleLinks, graphColumns, visibleRowRange, BUFFER_ROWS, MIN_MESSAGE_WIDTH, PATH_CHUNK_ROWS } from '../graph-viewport';
-import type { GraphLinkData, GraphPathData } from '../types';
+import type { GraphLinkData } from '../types';
 
-const path = (...ys: number[]): GraphPathData => ({ points: ys.flatMap(y => [0, y]), color: 0 });
+type Rows = [from: number, to: number];
+const path = (from: number, to: number): Rows => [from, to];
+const chunksOf = (paths: Rows[]) => buildPathChunks({ from: paths.map(p => p[0]), to: paths.map(p => p[1]) });
 const link = (sy: number, ey = sy + 0.5): GraphLinkData => ({ start: { x: 0, y: sy }, control: { x: 0, y: sy }, end: { x: 1, y: ey }, color: 0 });
 
 /** What a full scan would find: the paths whose y-span touches [start, end]. */
-function scan(paths: GraphPathData[], start: number, end: number): number[] {
-  return paths.flatMap((p, i) => {
-    if (p.points.length === 0) return [];
-    const ys = p.points.filter((_, i) => i % 2 === 1);
-    return Math.max(...ys) >= start && Math.min(...ys) <= end ? [i] : [];
-  });
+function scan(paths: Rows[], start: number, end: number): number[] {
+  return paths.flatMap(([from, to], i) => (to >= start && from <= end ? [i] : []));
 }
 
 describe('visiblePathIndices', () => {
   it('finds the paths of the on-screen chunks, in draw order', () => {
     // Rows 130-140 lie in chunk 2 (128-191) only.
     const paths = [path(0, 500), path(10, 20), path(70, 130), path(200, 210), path(0, 1)];
-    const idx = visiblePathIndices(buildPathChunks(paths), 130, 140);
+    const idx = visiblePathIndices(chunksOf(paths), 130, 140);
     expect(idx).toEqual([0, 2]);
   });
 
   it('takes a path spanning many chunks only once', () => {
-    const idx = visiblePathIndices(buildPathChunks([path(0, PATH_CHUNK_ROWS * 5)]), PATH_CHUNK_ROWS, PATH_CHUNK_ROWS * 3);
+    const idx = visiblePathIndices(chunksOf([path(0, PATH_CHUNK_ROWS * 5)]), PATH_CHUNK_ROWS, PATH_CHUNK_ROWS * 3);
     expect(idx).toEqual([0]);
-  });
-
-  it('skips a path with no points', () => {
-    const chunks = buildPathChunks([path(), path(1, 2)]);
-    expect(chunks.firstChunk[0]).toBe(-1);
-    expect(visiblePathIndices(chunks, 0, 10)).toEqual([1]);
   });
 
   it('includes every path a scan of chunk-aligned windows finds', () => {
     const paths = Array.from({ length: 300 }, (_, i) => path(i, i + (i % 7) * 20));
-    const chunks = buildPathChunks(paths);
+    const chunks = chunksOf(paths);
     for (const [start, end] of [[0, 40], [64, 127], [128, 200]]) {
       const found = new Set(visiblePathIndices(chunks, start, end));
       for (const i of scan(paths, start, end)) expect(found.has(i)).toBe(true);

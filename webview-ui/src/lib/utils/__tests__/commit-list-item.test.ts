@@ -18,7 +18,6 @@ function data(): CommitGraphData {
   };
   return {
     commits: [c],
-    paths: [],
     links: [],
     dots: { x: [0], color: [0], marks: {} },
     commitLeftMargin: [24],

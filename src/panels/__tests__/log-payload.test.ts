@@ -55,7 +55,7 @@ describe('buildLogPayload', () => {
 
   it('sends an empty branch filter as [] and marks a view-only re-render', () => {
     const { payload } = buildLogPayload(raw([], { limit: 7 }), off(), null, noColor, true);
-    expect(payload).toMatchObject({ commits: [], paths: [], branches: [], currentLimit: 7, viewOnly: true });
+    expect(payload).toMatchObject({ commits: [], branches: [], currentLimit: 7, viewOnly: true });
   });
 });
 

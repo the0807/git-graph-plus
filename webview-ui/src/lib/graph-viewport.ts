@@ -1,4 +1,5 @@
-import type { GraphLinkData, GraphPathData } from './types';
+import type { GraphPaths } from '../../../src/git/graph-paths';
+import type { GraphLinkData } from './types';
 import { scaled, scaledRow } from './ui-scale.svelte';
 
 // Which of a long history's graph paths and links are on screen, without
@@ -16,28 +17,20 @@ export const PATH_CHUNK_ROWS = 64;
 
 /** A row-chunk index over the paths: chunk k lists (in draw order) every path
  *  whose y-span touches rows [k*PATH_CHUNK_ROWS, (k+1)*PATH_CHUNK_ROWS);
- *  firstChunk[i] is path i's first chunk (-1 for a path with no points). */
+ *  firstChunk[i] is path i's first chunk. */
 export interface PathChunks {
   chunks: number[][];
   firstChunk: number[];
 }
 
 /** Build the chunk index; rebuild it only when the paths change. */
-export function buildPathChunks(paths: readonly GraphPathData[]): PathChunks {
+export function buildPathChunks({ from, to }: Pick<GraphPaths, 'from' | 'to'>): PathChunks {
   const chunks: number[][] = [];
-  const firstChunk: number[] = new Array(paths.length);
-  for (let i = 0; i < paths.length; i++) {
-    const points = paths[i].points;
-    let minY = Infinity, maxY = -Infinity;
-    for (let j = 1; j < points.length; j += 2) {
-      const y = points[j];
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-    if (!Number.isFinite(minY)) { firstChunk[i] = -1; continue; }
-    const c0 = Math.max(0, Math.floor(minY / PATH_CHUNK_ROWS));
-    const c1 = Math.max(c0, Math.floor(maxY / PATH_CHUNK_ROWS));
-    firstChunk[i] = c0;
+  const firstChunk: number[] = [];
+  for (let i = 0; i < from.length; i++) {
+    const c0 = Math.max(0, Math.floor(from[i] / PATH_CHUNK_ROWS));
+    const c1 = Math.max(c0, Math.floor(to[i] / PATH_CHUNK_ROWS));
+    firstChunk.push(c0);
     for (let c = c0; c <= c1; c++) (chunks[c] ??= []).push(i);
   }
   return { chunks, firstChunk };

@@ -1,5 +1,6 @@
 import type { FileStatus } from './file-status';
 import type { GraphDots } from './graph-dots';
+import type { GraphPaths } from './graph-paths';
 
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
@@ -174,8 +175,7 @@ export interface UserDetails {
 export type UserConfigScope = 'local' | 'global';
 
 export interface GraphPathData {
-  /** x and y of each point in turn, down the graph. A long history has millions
-   *  of points: as objects they take three times as long to send. */
+  /** x and y of each point in turn, down the graph. */
   points: number[];
   color: number;
   colorOverride?: string;
@@ -232,7 +232,7 @@ export interface GraphSlice { hash: string }
 
 export interface CommitGraphData {
   commits: Commit[];
-  paths?: GraphPathData[];
+  paths?: GraphPaths;
   links?: GraphLinkData[];
   dots?: GraphDots;
   commitLeftMargin?: number[];

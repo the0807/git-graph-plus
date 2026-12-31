@@ -139,7 +139,7 @@ describe('App — search result highlighting', () => {
     const { container } = render(App);
     postFromHost('logData', {
       commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
-      paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
+      links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     const input = await waitUntil(() => container.querySelector<HTMLInputElement>('.search-input')!);
     await fireEvent.input(input, { target: { value: 'findme' } });
@@ -159,7 +159,7 @@ describe('App — search result highlighting', () => {
     const { container } = render(App);
     postFromHost('logData', {
       commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
-      paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
+      links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     const input = await waitUntil(() => container.querySelector<HTMLInputElement>('.search-input')!);
     await fireEvent.input(input, { target: { value: 'findme' } });

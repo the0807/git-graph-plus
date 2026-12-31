@@ -9,7 +9,7 @@ import type { CommitGraphData } from '../types';
 
 const log = (...hashes: string[]): CommitGraphData => ({
   commits: hashes.map((hash, i) => makeCommit(hash, i === 0 ? { refs: [{ type: 'head', name: 'main' }] } : {})),
-  paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 100,
+  links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 100,
 });
 
 beforeEach(() => { applyLog(log('a', 'b', 'c')); });

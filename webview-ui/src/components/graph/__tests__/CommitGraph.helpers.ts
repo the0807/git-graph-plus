@@ -1,7 +1,11 @@
 import { render, fireEvent } from '@testing-library/svelte';
 import { type ComponentProps } from 'svelte';
 import CommitGraph from '../CommitGraph.svelte';
+import { LANE_START, LANE_WIDTH, packPaths } from '../../../../../src/git/graph-paths';
 import type { Commit, CommitGraphData } from '../../../lib/types';
+
+/** Points given by lane and row. */
+export const lanes = (...points: number[]) => points.map((v, i) => (i % 2 === 0 ? LANE_START + v * LANE_WIDTH : v));
 
 export function renderCommitGraph(props: Partial<ComponentProps<typeof CommitGraph>> = {}) {
   return render(CommitGraph, { onLoadMore: () => {}, ...props });
@@ -23,7 +27,6 @@ export function makeCommit(hash: string, subject: string, parents: string[] = []
 export function makeGraphData(commits: Commit[]): CommitGraphData {
   return {
     commits,
-    paths: [],
     links: [],
     dots: { x: commits.map(() => 0), color: commits.map(() => 0), marks: {} },
     commitLeftMargin: commits.map(() => 24),
@@ -43,10 +46,10 @@ export function makeStyledGraphData(): CommitGraphData {
   ];
   return {
     commits,
-    paths: [
-      { points: [0, 0, 2, 1, 0, 2, 0, 3], color: 0 },
-      { points: [1, 0, 0, 1], color: 0 },
-    ],
+    paths: packPaths([
+      { points: lanes(0, 0, 2, 1, 0, 2, 0, 3), color: 0 },
+      { points: lanes(1, 0, 0, 1), color: 0 },
+    ]),
     links: [
       { start: { x: 0, y: 0 }, control: { x: 1, y: 0 }, end: { x: 1, y: 1 }, color: 0 },
     ],

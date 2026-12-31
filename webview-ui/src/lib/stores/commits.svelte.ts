@@ -1,5 +1,6 @@
-import type { Commit, CommitGraphData, GraphPathData, GraphLinkData, GraphDotData } from '../types';
+import type { Commit, CommitGraphData, GraphLinkData, GraphDotData } from '../types';
 import { dotAt, NO_DOTS, type GraphDots } from '../../../../src/git/graph-dots';
+import type { GraphPaths } from '../../../../src/git/graph-paths';
 import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { getVsCodeApi } from '../vscode-api';
 import { setAbbrevLength } from '../utils/hash-abbrev.svelte';
@@ -12,7 +13,7 @@ class CommitStore {
   // in place. A deep $state proxy would wrap every commit/point on access and
   // make each one a DataCloneError waiting to happen in postMessage.
   commits = $state.raw<Commit[]>([]);
-  paths = $state.raw<GraphPathData[]>([]);
+  paths = $state.raw<GraphPaths | null>(null);
   links = $state.raw<GraphLinkData[]>([]);
   dots = $state.raw<Readonly<GraphDots>>(NO_DOTS);
   commitLeftMargin = $state.raw<number[]>([]);
@@ -64,7 +65,7 @@ class CommitStore {
       if (n > 0 && (abbrev === 0 || n < abbrev)) abbrev = n;
     }
     if (abbrev > 0) setAbbrevLength(abbrev);
-    this.paths = data.paths ?? [];
+    this.paths = data.paths ?? null;
     this.links = data.links ?? [];
     this.dots = data.dots ?? NO_DOTS;
     this.commitLeftMargin = data.commitLeftMargin ?? [];

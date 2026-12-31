@@ -1,6 +1,7 @@
 import { buildFullGraph, emptyGraph, type FullGraphData } from '../git/git-graph-builder';
 import { branchPairs } from '../git/branch-pairs';
 import { packDots } from '../git/graph-dots';
+import { packPaths } from '../git/graph-paths';
 import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
 import { insertWorktreeRows, worktreeRowsKey } from '../git/worktree-rows';
 import type { PinnedBranch } from '../git/pinned-lanes';
@@ -44,6 +45,13 @@ export interface GraphView {
   worktreeRows: readonly Commit[];
 }
 
+/** A layout as the webview gets it. */
+export type PackedGraph = Pick<CommitGraphData, 'paths' | 'links' | 'dots' | 'commitLeftMargin'>;
+
+export function packGraph({ paths, links, dots, commitLeftMargin }: FullGraphData): PackedGraph {
+  return { paths: packPaths(paths), links, dots: packDots(dots), commitLeftMargin };
+}
+
 /** Layout of an unfiltered log, reused while every view filter is off. */
 export interface LayoutCache {
   raw: Commit[];
@@ -51,7 +59,7 @@ export interface LayoutCache {
   pins: string;
   /** The rows of other worktrees in it (worktreeRowsKey). */
   worktrees: string;
-  data: FullGraphData;
+  data: PackedGraph;
 }
 
 /**
@@ -75,13 +83,13 @@ export function buildLogPayload(
   // Added last, so no filter has to know them. A hidden commit hides its row.
   const rows = insertWorktreeRows(filtered.commits, view.worktreeRows);
   const worktrees = worktreeRowsKey(view.worktreeRows);
-  let layout: FullGraphData;
+  let layout: PackedGraph;
   if (rows.length === 0) {
-    layout = emptyGraph();
+    layout = packGraph(emptyGraph());
   } else if (filtered.commits === commits && cache?.raw === commits && cache.pins === pins && cache.worktrees === worktrees) {
     layout = cache.data;
   } else {
-    layout = buildFullGraph(rows, branchColor, { foldState: filtered.foldState, pinnedBranches: pinned });
+    layout = packGraph(buildFullGraph(rows, branchColor, { foldState: filtered.foldState, pinnedBranches: pinned }));
     if (filtered.commits === commits) cache = { raw: commits, pins, worktrees, data: layout };
   }
   // The graph is laid out from the rewired parents, but the webview gets
@@ -103,10 +111,7 @@ export function buildLogPayload(
     // The window size of the request that loaded this log, not a newer
     // in-flight Load more's (a toggle can re-post while one is running).
     currentLimit: raw.limit,
-    paths: layout.paths,
-    links: layout.links,
-    dots: packDots(layout.dots),
-    commitLeftMargin: layout.commitLeftMargin,
+    ...layout,
     remoteFilter: raw.remoteFilter,
     // Always an array, so a filter pruned to nothing (its branches are gone)
     // clears the webview's copy too; logData leaves it alone when undefined.

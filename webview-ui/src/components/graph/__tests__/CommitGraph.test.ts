@@ -307,9 +307,9 @@ describe('CommitGraph graph line style', () => {
     const ds = renderedPathDs(container);
     expect(ds.length).toBeGreaterThan(0);
     // Right turn bends at the start row; mid-path left shift steps between rows.
-    expect(ds).toContain('M 0 0 L 2.1 0 L 2.1 30 L 2.1 45 L 0 45 L 0 60 L 0 90');
+    expect(ds).toContain('M -2.1 0 L 23.1 0 L 23.1 30 L 23.1 45 L -2.1 45 L -2.1 60 L -2.1 90');
     // Final left turn goes down its own lane first, then across at the end row.
-    expect(ds).toContain('M 1.05 0 L 1.05 30 L 0 30');
+    expect(ds).toContain('M 10.5 0 L 10.5 30 L -2.1 30');
     // Merge link bends at its control point.
     expect(ds).toContain('M 0 0 L 1.05 0 L 1.05 30');
     for (const d of ds) {
@@ -328,8 +328,8 @@ describe('CommitGraph graph line style', () => {
     await tick();
 
     const ds = renderedPathDs(container);
-    expect(ds).toContain('M 0 0 Q 2.1 0, 2.1 30 C 2.1 49, 0 41, 0 60 L 0 90');
-    expect(ds).toContain('M 1.05 0 Q 1.05 30, 0 30');
+    expect(ds).toContain('M -2.1 0 Q 23.1 0, 23.1 30 C 23.1 49, -2.1 41, -2.1 60 L -2.1 90');
+    expect(ds).toContain('M 10.5 0 Q 10.5 30, -2.1 30');
     expect(ds).toContain('M 0 0 Q 1.05 0, 1.05 30');
     expect(ds.some((d) => d.includes('Q'))).toBe(true);
     expect(ds.some((d) => d.includes('C'))).toBe(true);
