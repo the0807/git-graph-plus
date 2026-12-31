@@ -99,8 +99,13 @@
     vscode.postMessage({ type: 'getRepoList' });
 
     // Refresh conflict status when webview becomes visible
+    let shownAt = -Infinity;
     function handleVisibility() {
-      if (!document.hidden && operation.conflict) {
+      if (document.hidden) return;
+      // A tab that is shown gets the focus too: once will do.
+      const again = performance.now() - shownAt < 1000;
+      shownAt = performance.now();
+      if (operation.conflict && !again) {
         vscode.postMessage({ type: 'refreshConflicts' });
       }
     }

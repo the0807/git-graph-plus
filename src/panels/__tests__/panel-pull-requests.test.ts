@@ -42,6 +42,7 @@ let publicLists: number;
 let queries: string[];
 let posted: ExtensionMessage[];
 let visible: boolean;
+let attention: { away: boolean };
 let requests: PanelPullRequests;
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -62,6 +63,7 @@ beforeEach(() => {
   renamed = {};
   anonymous = [];
   publicLists = 0;
+  attention = { away: false };
   queries = [];
   posted = [];
   visible = true;
@@ -85,7 +87,7 @@ beforeEach(() => {
     },
   }));
   const git = { longLivedBranches: async () => new Set(['main', 'develop']) } as unknown as GitService;
-  requests = new PanelPullRequests({ gitService: git, panel: { get visible() { return visible; } }, post: m => { posted.push(m); } }, connections);
+  requests = new PanelPullRequests({ gitService: git, panel: { get visible() { return visible; } }, attention, post: m => { posted.push(m); } }, connections);
 });
 afterEach(() => {
   requests.dispose();
@@ -222,6 +224,15 @@ describe('the open pull requests', () => {
     expect(lists()).toBe(4);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(lists()).toBe(6);
+  });
+
+  it('are asked for less often while the user is in another app', async () => {
+    attention.away = true;
+    await show();
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(lists()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(lists()).toBe(4);
   });
 
   it('show first, and what their reviews say once that is read, again only when they change', async () => {

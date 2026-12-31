@@ -271,6 +271,7 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   MainPanel.onSidebarRefresh = sidebar.showPanelData;
+  MainPanel.onRefsUnread = repoPath => { if (samePath(repoPath, activeRepoPath)) sidebar.scheduleRefresh(); };
   MainPanel.onRepoChange = switchToRepo;
 
   /** Open the graph, for the repo of the Source Control view it ran from if any. */
@@ -312,5 +313,6 @@ export function activate(context: vscode.ExtensionContext) {
 
 export function deactivate() {
   MainPanel.onSidebarRefresh = null;
+  MainPanel.onRefsUnread = null;
   MainPanel.onRepoChange = null;
 }

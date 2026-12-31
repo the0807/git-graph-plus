@@ -10,10 +10,12 @@ import type { ExtensionMessage } from '../utils/message-bus';
 import { samePath } from '../utils/path';
 import { resolveRepoRelativePath } from '../utils/path-validation';
 import type { EditorHost } from './open-in-editor';
+import type { PanelAttention } from './panel-attention';
 
 export interface WorktreeChangesHost {
   readonly gitService: GitService;
   readonly panel: { readonly visible: boolean };
+  readonly attention: Pick<PanelAttention, 'away'>;
   readonly graph: { setWorktreeRows(rows: readonly Commit[]): void; showWorktreeRows(rows: readonly Commit[]): void };
   createGitService(repoPath: string): GitService;
   abbrev(ref: string): Promise<string>;
@@ -28,6 +30,8 @@ export interface WorktreePlace extends EditorHost {
 /** Between two looks at the files of other worktrees, which nothing watches:
  *  each can hold a `node_modules` of its own. */
 export const LOOK_MS = 5_000;
+/** The same while the user is in another app. */
+export const AWAY_LOOK_MS = 30_000;
 /** A look that takes long is followed by a break this many times as long. */
 const REST_FACTOR = 10;
 const LONGEST_REST_MS = 300_000;
@@ -59,6 +63,7 @@ export class PanelWorktreeChanges {
   private looking = false;
   /** Asked for while a look was going on, which may have read too early. */
   private lookAgain = false;
+  private lookedAt = -Infinity;
   private disposed = false;
 
   constructor(private readonly host: WorktreeChangesHost) {}
@@ -81,8 +86,13 @@ export class PanelWorktreeChanges {
   }
 
   onVisibility(): void {
-    if (this.host.panel.visible) this.look();
+    if (this.host.panel.visible) this.lookSoon();
     else this.stopTimer();
+  }
+
+  /** The user is back from another app. */
+  onWindowFocus(): void {
+    this.lookSoon();
   }
 
   onSettingChanged(): void {
@@ -97,6 +107,7 @@ export class PanelWorktreeChanges {
   /** Start over for another repository. */
   reset(): void {
     this.state = newState();
+    this.lookedAt = -Infinity;
     this.stopTimer();
   }
 
@@ -176,11 +187,23 @@ export class PanelWorktreeChanges {
     runInBackground(this.read(), 'reading the changes of other worktrees');
   }
 
+  /** Look now, or as soon as enough time has passed since the last look. */
+  private lookSoon(): void {
+    const wait = this.lookedAt + LOOK_MS - Date.now();
+    if (wait <= 0) this.look();
+    else if (this.wanted && !this.looking) this.lookIn(wait);
+  }
+
+  private lookIn(ms: number): void {
+    this.stopTimer();
+    this.timer = setTimeout(() => this.look(), ms);
+  }
+
   private async read(): Promise<void> {
     this.looking = true;
     this.lookAgain = false;
     const { state } = this;
-    const startedAt = Date.now();
+    const startedAt = this.lookedAt = Date.now();
     try {
       const found = new Map<string, { head: string; read: Omit<WorktreeChanges, 'worktree'> | null }>();
       await mapLimit(state.others, READS_AT_ONCE, async worktree => {
@@ -238,7 +261,7 @@ export class PanelWorktreeChanges {
   private schedule(tookMs: number): void {
     this.stopTimer();
     if (!this.wanted || !readAutoRefresh()) return;
-    const rest = Math.min(LONGEST_REST_MS, Math.max(LOOK_MS, tookMs * REST_FACTOR));
-    this.timer = setTimeout(() => this.look(), rest);
+    const rest = Math.min(LONGEST_REST_MS, Math.max(this.host.attention.away ? AWAY_LOOK_MS : LOOK_MS, tookMs * REST_FACTOR));
+    this.lookIn(rest);
   }
 }

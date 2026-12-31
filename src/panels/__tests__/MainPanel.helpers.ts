@@ -72,6 +72,7 @@ export function useMainPanelHarness(): void {
     Object.assign(MainPanel as unknown as Record<string, unknown>, {
       savedGraph: { simplify: false, collapsedMerges: [] },
       onSidebarRefresh: null,
+      onRefsUnread: null,
     });
     Object.assign(panelStorage, { avatarCache: null });
     H.config = {};

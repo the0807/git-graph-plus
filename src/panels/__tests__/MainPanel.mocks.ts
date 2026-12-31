@@ -78,6 +78,7 @@ function makeH() {
   return {
     git,
     messageHandler: null as null | ((m: unknown) => unknown),
+    viewStateChanged: null as null | (() => void),
     panel: null as null | { webview: { postMessage: ReturnType<typeof vi.fn> } },
     repos: [] as Array<{ path: string; name: string; type: string }>,
     // Values the mocked getConfiguration returns (default otherwise): gitGraphPlus.*
@@ -111,7 +112,7 @@ export function vscodeMock() {
       webview,
       onDidDispose: () => ({ dispose() {} }),
       visible: true,
-      onDidChangeViewState: () => ({ dispose() {} }),
+      onDidChangeViewState: (cb: () => void) => { H.viewStateChanged = cb; return { dispose() {} }; },
       reveal: vi.fn(),
       dispose: vi.fn(),
       iconPath: undefined as unknown,

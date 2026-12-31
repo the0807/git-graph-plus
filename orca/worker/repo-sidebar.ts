@@ -97,6 +97,10 @@ export class RepoSidebar implements TreeHost {
     this.sendState();
   }
 
+  refreshSoon(): void {
+    this.sidebar?.scheduleRefresh();
+  }
+
   showPanelData(data: BranchData): void {
     this.sidebar?.showPanelData(data, this.repo);
   }

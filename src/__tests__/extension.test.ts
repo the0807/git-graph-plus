@@ -67,6 +67,7 @@ vi.mock('../panels/MainPanel', () => ({
     static panelViewType = 'gitGraphPlus';
     static revive = vi.fn();
     static onSidebarRefresh: unknown = null;
+    static onRefsUnread: unknown = null;
     static onRepoChange: unknown = null;
   },
 }));
@@ -326,12 +327,18 @@ describe('graph tab restore (webview panel serializer)', () => {
       await vi.advanceTimersByTimeAsync(2000);
       expect(H.sidebarRefreshes).toBe(refreshesAfterOpen + 1);
 
+      // The graph leaves them unread for now, in this repository.
+      MainPanel.onRefsUnread!('/other');
+      MainPanel.onRefsUnread!('/repo');
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(H.sidebarRefreshes).toBe(refreshesAfterOpen + 2);
+
       // A command of the sidebar refreshes it itself.
       const { watcherSuppressed } = H;
       H.commandHandlers['gitGraphPlus.refresh']();
       expect(H.watcherSuppressed).toBe(watcherSuppressed + 1);
       await vi.advanceTimersByTimeAsync(2000);
-      expect(H.sidebarRefreshes).toBe(refreshesAfterOpen + 2);
+      expect(H.sidebarRefreshes).toBe(refreshesAfterOpen + 3);
     } finally {
       vi.useRealTimers();
     }

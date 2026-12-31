@@ -46,6 +46,7 @@ let mayPush: boolean;
 let sent: ApiRequest[];
 let posted: ExtensionMessage[];
 let visible: boolean;
+let attention: { away: boolean };
 let pipelines: PanelPipelines;
 let connection: Connection | Disconnected;
 const connectTo = vi.fn(async (): Promise<Connection | Disconnected> => connection);
@@ -75,6 +76,7 @@ beforeEach(() => {
   sent = [];
   posted = [];
   visible = true;
+  attention = { away: false };
   connectTo.mockClear();
   connection = {
     missing: null,
@@ -102,7 +104,7 @@ beforeEach(() => {
     searchSubjects: async () => [],
     commitHashes: async (names: string[]) => names.map(n => (n === 'HEAD' || n.startsWith('refs/') ? hash(1) : n)),
   } as unknown as GitService;
-  pipelines = new PanelPipelines({ gitService: git, panel: { get visible() { return visible; } }, post: m => { posted.push(m); } }, connectTo);
+  pipelines = new PanelPipelines({ gitService: git, panel: { get visible() { return visible; } }, attention, post: m => { posted.push(m); } }, connectTo);
 });
 afterEach(() => {
   pipelines.dispose();
@@ -597,6 +599,7 @@ describe('PanelPipelines', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sent).toHaveLength(count);
     visible = true;
+  attention = { away: false };
     pipelines.onVisibility();
     await settle();
     expect(lists()).toHaveLength(2);

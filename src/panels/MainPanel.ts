@@ -23,6 +23,7 @@ import { abbrevRef, dispatchMessage } from './message-dispatch';
 import { ConflictPredictions } from './conflict-predictions';
 import { ConflictView } from './conflict-view';
 import { GraphLog, type SavedGraph } from './graph-log';
+import { PanelAttention } from './panel-attention';
 import { baseResourceRoots, panelHtml, resolveLocale } from './panel-html';
 import { PanelLinkRules } from './panel-link-rules';
 import { PanelPipelines } from './panel-pipelines';
@@ -84,6 +85,7 @@ export class MainPanel {
   readonly logs = new LogSender();
   disposed = false;
   private readonly appearance: PanelAppearance;
+  readonly attention: PanelAttention;
   readonly graph: GraphLog;
   readonly repos: PanelRepos;
   readonly conflicts: ConflictView;
@@ -98,6 +100,8 @@ export class MainPanel {
    *  so a handler whose repository the panel left can't (see pinnedToRepo). */
   set allConflictFiles(files: string[]) { this.conflicts.files = files; }
   public static onSidebarRefresh: ((data: BranchData, repoPath: string) => void) | null = null;
+  /** The refs changed in a repository whose graph doesn't read them for now. */
+  public static onRefsUnread: ((repoPath: string) => void) | null = null;
   public static onRepoChange: ((repoPath: string) => void) | null = null;
 
   /** Safe postMessage: drops messages after disposal and swallows the throw
@@ -195,6 +199,7 @@ export class MainPanel {
       baseResourceRoots: () => baseResourceRoots(extensionUri),
     });
 
+    this.attention = new PanelAttention(panel.visible);
     this.graph = new GraphLog(this);
     this.repos = new PanelRepos(this);
     this.conflicts = new ConflictView(this);
@@ -206,6 +211,8 @@ export class MainPanel {
     this.remoteTags = new PanelRemoteTags(this);
     this.worktreeChanges = new PanelWorktreeChanges(this);
     this.disposables.push(this.pipelines, this.pullRequests, this.worktreeChanges, panel.onDidChangeViewState(() => {
+      const missed = this.attention.onVisibility(panel.visible);
+      if (missed) runInBackground(this.showRepoChange(missed), 'refresh after repo changes');
       this.pipelines.onVisibility();
       this.pullRequests.onVisibility();
       this.worktreeChanges.onVisibility();
@@ -216,7 +223,13 @@ export class MainPanel {
 
     this.disposables.push(vscode.workspace.onDidChangeConfiguration(e => this.onConfigurationChanged(e)));
 
-    const windowSub = vscode.window.onDidChangeWindowState?.(({ focused }) => { if (focused) this.pullRequests.onWindowFocus(); });
+    const windowSub = vscode.window.onDidChangeWindowState?.(({ focused }) => {
+      const back = this.attention.onWindowFocus(focused);
+      if (focused) this.pullRequests.onWindowFocus();
+      if (!back) return;
+      this.pipelines.onWindowFocus();
+      this.worktreeChanges.onWindowFocus();
+    });
     if (windowSub) this.disposables.push(windowSub);
 
     // Light/high-contrast themes pick different icon variants; resend the kind.
@@ -384,6 +397,7 @@ export class MainPanel {
     this.pullRequests.reset();
     this.remoteTags.reset();
     this.worktreeChanges.reset();
+    this.attention.reset();
 
     const oldWatcher = this.repoWatcher;
     oldWatcher.dispose();
@@ -602,6 +616,14 @@ export class MainPanel {
 
   private async onRepoChanged(what: RepoChange): Promise<void> {
     this.lfsCache.onRepoChanged(what);
+    if (this.attention.defer(what)) {
+      if (refreshScopeFor(what) === 'full') MainPanel.onRefsUnread?.(this.repoPath);
+      return;
+    }
+    await this.showRepoChange(what);
+  }
+
+  private async showRepoChange(what: RepoChange): Promise<void> {
     this.post({
       type: 'repoChanged',
       payload: { what },

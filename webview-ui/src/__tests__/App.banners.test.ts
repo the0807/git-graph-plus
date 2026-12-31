@@ -274,10 +274,13 @@ describe('App — visibility-driven conflict refresh', () => {
     await waitUntil(() => document.querySelector('.conflict-banner'));
     globalThis.__postedMessages = [];
     // Regaining focus (document not hidden) should trigger a refreshConflicts.
+    // Showing the tab gives it the focus too, which asks once.
+    document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('focus'));
-    await waitUntil(() => globalThis.__postedMessages.some(
+    await settle();
+    expect(globalThis.__postedMessages.filter(
       (m) => (m.data as { type?: string }).type === 'refreshConflicts'
-    ));
+    )).toHaveLength(1);
   });
 
   it('does not refresh conflicts on focus when there is no conflict', async () => {

@@ -18,6 +18,7 @@ import { logWarning } from '../utils/log';
 import type { ExtensionMessage } from '../utils/message-bus';
 import { SequenceGuard } from '../utils/sequence-guard';
 import { apiFor, connectHere, PipelineConnections, type ConnectTo } from './pipeline-connections';
+import type { PanelAttention } from './panel-attention';
 import { PipelineDetails } from './pipeline-details';
 import { defaultPipelineRemote, movedRefs, refNames, pushedTip, RemoteReader, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
 import { fetchBranchData } from './ref-data';
@@ -25,6 +26,7 @@ import { fetchBranchData } from './ref-data';
 export interface PipelinesHost {
   readonly gitService: GitService;
   readonly panel: { readonly visible: boolean };
+  readonly attention: Pick<PanelAttention, 'away'>;
   post(msg: ExtensionMessage): void;
 }
 
@@ -181,6 +183,11 @@ export class PanelPipelines {
     else this.stopTimer();
   }
 
+  /** The user is back from another app. */
+  onWindowFocus(): void {
+    if (this.state.graphShown || this.inView) this.lookSoon();
+  }
+
   setInView(inView: boolean): void {
     if (this.inView === inView) return;
     this.inView = inView;
@@ -327,6 +334,7 @@ export class PanelPipelines {
     return nextPollDelay({
       now: Date.now(),
       visible: this.wanted,
+      away: this.host.attention.away,
       signedIn: !connection?.missing,
       view: this.inView ? 'tab' : 'graph',
       active: active.some(run => mine.has(run.hash)) ? 'mine' : active.length > 0 ? 'others' : 'none',

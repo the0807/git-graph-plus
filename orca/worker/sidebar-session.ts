@@ -77,6 +77,11 @@ export class SidebarSession implements TabSession {
     this.inScope(views => views.showPanelData(data));
   }
 
+  /** The graph tab leaves the refs that changed unread for now. */
+  refreshSoon(): void {
+    this.inScope(views => views.refreshSoon());
+  }
+
   toggle(view: SidebarView, id: string | null, open: boolean): Promise<void> {
     return this.inScope(views => views.toggle(view, id, open)) ?? Promise.resolve();
   }

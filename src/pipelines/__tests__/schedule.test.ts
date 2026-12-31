@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nextPollDelay, type ScheduleState } from '../schedule';
 
-const idle: ScheduleState = { now: 100_000, visible: true, signedIn: true, view: 'graph', active: 'none', pushedAt: null, newRunSeen: false, refused: false, blockedUntil: null };
+const idle: ScheduleState = { now: 100_000, visible: true, away: false, signedIn: true, view: 'graph', active: 'none', pushedAt: null, newRunSeen: false, refused: false, blockedUntil: null };
 const delays = (cases: Array<Partial<ScheduleState>>) => cases.map(change => nextPollDelay({ ...idle, ...change }));
 
 describe('nextPollDelay', () => {
@@ -17,6 +17,11 @@ describe('nextPollDelay', () => {
 
   it('looks now and then with nothing to follow: a tag pushed in a terminal leaves no trace here', () => {
     expect(delays([{}, { view: 'tab' }])).toEqual([30_000, 30_000]);
+  });
+
+  it('looks seldom while the user is in another app, unless something runs or was pushed', () => {
+    expect(delays([{ away: true }, { away: true, active: 'mine' }, { away: true, active: 'others' }, { away: true, pushedAt: 100_000 }]))
+      .toEqual([120_000, 10_000, 30_000, 5_000]);
   });
 
   it('waits for the user where the forge refused to answer', () => {

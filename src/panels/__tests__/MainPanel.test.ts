@@ -390,3 +390,36 @@ describe('MainPanel pinned branches', () => {
     expect(pins()).toEqual(['refs/heads/main']);
   });
 });
+
+describe('MainPanel in a tab that was hidden for a while', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('reads what changed once it is shown, and lets the sidebar read the refs itself', async () => {
+    vi.useFakeTimers();
+    const unread = MainPanel.onRefsUnread = vi.fn();
+    const panel = MainPanel.currentPanel as unknown as { onRepoChanged(what: string): Promise<void> };
+    const setVisible = (visible: boolean) => { Object.assign(H.panel!, { visible }); H.viewStateChanged!(); };
+    const reads = () => H.git.log.mock.calls.length;
+    setVisible(false);
+    await panel.onRepoChanged('refs');
+    const before = reads();
+    expect(before).toBeGreaterThan(0);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    await panel.onRepoChanged('status');
+    expect(unread).not.toHaveBeenCalled();
+    await panel.onRepoChanged('refs');
+    await panel.onRepoChanged('status');
+    expect(unread.mock.calls).toEqual([['/repo']]);
+    expect(reads()).toBe(before);
+
+    setVisible(true);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(reads()).toBe(before + 1);
+    expect(postedOfType('repoChanged').at(-1)!.payload).toEqual({ what: 'refs' });
+    setVisible(false);
+    setVisible(true);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(reads()).toBe(before + 1);
+  });
+});

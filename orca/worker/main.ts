@@ -210,9 +210,11 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
   };
 
   const sidebars = () => sessions.all().filter(session => session instanceof SidebarSession);
-  MainPanel.onSidebarRefresh = (data, repo) => {
-    for (const sidebar of sidebars()) if (sidebar.repo && sidebar.scope?.host.id === currentRepoHost().id && samePath(sidebar.repo, repo)) sidebar.showPanelData(data);
-  };
+  // Those of the repository of the graph tab it is called in.
+  const sidebarsOf = (repo: string) =>
+    sidebars().filter(sidebar => sidebar.repo && sidebar.scope?.host.id === currentRepoHost().id && samePath(sidebar.repo, repo));
+  MainPanel.onSidebarRefresh = (data, repo) => { for (const sidebar of sidebarsOf(repo)) sidebar.showPanelData(data); };
+  MainPanel.onRefsUnread = repo => { for (const sidebar of sidebarsOf(repo)) sidebar.refreshSoon(); };
   // Called in the graph tab that changed its repository.
   MainPanel.onRepoChange = repo => {
     const scope = currentScope();

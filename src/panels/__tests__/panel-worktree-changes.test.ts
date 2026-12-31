@@ -9,7 +9,7 @@ vi.mock('vscode', () => ({
 import type { GitService } from '../../git/git-service';
 import type { Commit, FileLines, RebaseInProgress, UncommittedChanges, WorktreeInfo } from '../../git/types';
 import { worktreeRowHash } from '../../git/uncommitted';
-import { LOOK_MS, PanelWorktreeChanges, type WorktreeChangesHost } from '../panel-worktree-changes';
+import { AWAY_LOOK_MS, LOOK_MS, PanelWorktreeChanges, type WorktreeChangesHost } from '../panel-worktree-changes';
 
 const worktree = (path: string, hash = 'c1', over: Partial<WorktreeInfo> = {}): WorktreeInfo =>
   ({ path, hash, branch: path.slice(1), detached: false, locked: false, prunable: false, isMain: false, ...over });
@@ -23,6 +23,7 @@ describe('PanelWorktreeChanges', () => {
   let count: ReturnType<typeof vi.fn<(path: string) => Promise<FileLines[]>>>;
   let rebase: ReturnType<typeof vi.fn<(path: string) => Promise<RebaseInProgress | null>>>;
   let panel: { visible: boolean };
+  let attention: { away: boolean };
   let post: ReturnType<typeof vi.fn<WorktreeChangesHost['post']>>;
   let changes: PanelWorktreeChanges;
   let realPath: (path: string) => Promise<string>;
@@ -39,11 +40,13 @@ describe('PanelWorktreeChanges', () => {
     count = vi.fn(async () => []);
     rebase = vi.fn(async () => null);
     panel = { visible: true };
+    attention = { away: false };
     post = vi.fn();
     realPath = async path => path;
     changes = new PanelWorktreeChanges({
       gitService: { rootPath: '/repo', worktreeList: async () => listed, repoHost: { realPath: (p: string) => realPath(p) } } as unknown as GitService,
       panel,
+      attention,
       graph: { setWorktreeRows: rows => { set.push(names(rows)); }, showWorktreeRows: rows => { shown.push(names(rows)); labels.push(rows.map(r => r.uncommitted!.worktree!.name)); } },
       createGitService: path => ({ uncommittedChanges: () => read(path), uncommittedLines: () => count(path), rebaseInProgress: () => rebase(path) }) as unknown as GitService,
       abbrev: async ref => ref,
@@ -96,6 +99,33 @@ describe('PanelWorktreeChanges', () => {
     expect(read).toHaveBeenCalledTimes(3);
     await changes.onWorktrees([main]);
     await vi.advanceTimersByTimeAsync(LOOK_MS * 3);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not look each time the tab is shown in a row, but still at the usual time', async () => {
+    await changes.onWorktrees([main, worktree('/a')]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    for (const visible of [false, true, false, true]) {
+      panel.visible = visible;
+      changes.onVisibility();
+      await flush();
+    }
+    expect(read).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(LOOK_MS - 1_000);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('looks less often while the user is in another app, and at once when they are back', async () => {
+    attention.away = true;
+    await changes.onWorktrees([main, worktree('/a')]);
+    await vi.advanceTimersByTimeAsync(AWAY_LOOK_MS - 1);
+    expect(read).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(read).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(LOOK_MS);
+    attention.away = false;
+    changes.onWindowFocus();
+    await flush();
     expect(read).toHaveBeenCalledTimes(3);
   });
 

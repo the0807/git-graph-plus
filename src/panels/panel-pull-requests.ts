@@ -11,18 +11,22 @@ import { readCommitLinkSettings, readShowPullRequests } from '../utils/config';
 import { logWarning } from '../utils/log';
 import type { ExtensionMessage } from '../utils/message-bus';
 import { SequenceGuard } from '../utils/sequence-guard';
+import type { PanelAttention } from './panel-attention';
 import type { PipelineConnections } from './pipeline-connections';
 import { RemoteReader, remoteState } from './pipeline-target';
 
 export interface PullRequestsHost {
   readonly gitService: GitService;
   readonly panel: { readonly visible: boolean };
+  readonly attention: Pick<PanelAttention, 'away'>;
   post(msg: ExtensionMessage): void;
 }
 
 /** Between two looks nobody asked for (the panel shown again, a fetch). */
 const MIN_GAP_MS = 5_000;
 const INTERVAL_MS = 30_000;
+/** The same while the user is in another app. */
+const AWAY_INTERVAL_MS = 120_000;
 /** Without a login GitHub allows few requests, which the pipelines take too. */
 const PUBLIC_INTERVAL_MS = 300_000;
 /** Repositories asked: the main one, and forks of it. */
@@ -186,7 +190,7 @@ export class PanelPullRequests {
     }
     state.signedIn = targets.some(({ webUrl }) => !state.anonymous.has(webUrl));
     this.postOpen(state, projects);
-    if (targets.length > 0 && this.wanted) this.lookIn(state.signedIn ? INTERVAL_MS : Math.max(0, this.untilDue(state)));
+    if (targets.length > 0 && this.wanted) this.lookIn(state.signedIn ? (this.host.attention.away ? AWAY_INTERVAL_MS : INTERVAL_MS) : Math.max(0, this.untilDue(state)));
     // They take longer, and the icons needn't wait for them.
     if (await this.readReviews(state, projects, state.open) && current()) this.postOpen(state, projects);
   }

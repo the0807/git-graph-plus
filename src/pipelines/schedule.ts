@@ -4,6 +4,8 @@ export interface ScheduleState {
   now: number;
   /** Something on screen shows the runs. */
   visible: boolean;
+  /** The user is in another app. */
+  away: boolean;
   /** Without a login the forge allows few requests. */
   signedIn: boolean;
   view: 'tab' | 'graph';
@@ -27,6 +29,8 @@ const RUNNING_MS = 10_000;
  *  a tag pushed in a terminal, a run started on the web. An answer that didn't
  *  change doesn't count against GitHub's limit. */
 const IDLE_MS = 30_000;
+/** With nothing to follow, while the user is in another app. */
+const AWAY_MS = 120_000;
 /** Between two looks for older runs that wait for somebody. */
 export const HELD_MS = 300_000;
 /** GitHub allows 60 requests an hour without a login: this leaves room for the
@@ -41,13 +45,14 @@ export function isSearching(now: number, pushedAt: number | null, newRunSeen: bo
 }
 
 /** Milliseconds until the next look, or null when none is of use. */
-export function nextPollDelay({ now, visible, signedIn, view, active, pushedAt, newRunSeen, refused, blockedUntil }: ScheduleState): number | null {
+export function nextPollDelay({ now, visible, away, signedIn, view, active, pushedAt, newRunSeen, refused, blockedUntil }: ScheduleState): number | null {
   if (!visible) return null;
   if (blockedUntil !== null && blockedUntil > now) return blockedUntil - now;
   const searching = isSearching(now, pushedAt, newRunSeen);
   if (!searching && active === 'none' && refused) return null;
   if (!signedIn) return searching || active !== 'none' ? PUBLIC_MS : PUBLIC_IDLE_MS;
   if (searching) return AFTER_PUSH_MS;
+  if (away && active === 'none') return AWAY_MS;
   return active === 'mine' || (active === 'others' && view === 'tab') ? RUNNING_MS : IDLE_MS;
 }
 
