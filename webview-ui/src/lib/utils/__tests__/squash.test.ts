@@ -16,7 +16,7 @@ function mkCommit(hash: string, parents: string[], subject = `subject-${hash}`, 
 }
 
 // Linear history (newest → oldest): e → d → c → b → a → (root parent "r")
-function linearMap(): Map<string, Commit> {
+function linear(): (hash: string) => Commit | undefined {
   const commits = [
     mkCommit('e', ['d']),
     mkCommit('d', ['c']),
@@ -24,23 +24,23 @@ function linearMap(): Map<string, Commit> {
     mkCommit('b', ['a']),
     mkCommit('a', ['r']),
   ];
-  return new Map(commits.map(c => [c.hash, c]));
+  return hash => commits.find(c => c.hash === hash);
 }
 
 describe('getSquashChain', () => {
   it('returns the chain oldest→newest for a contiguous linear selection', () => {
-    const chain = getSquashChain(['d', 'b', 'c'], linearMap());
+    const chain = getSquashChain(['d', 'b', 'c'], linear());
     expect(chain?.map(c => c.hash)).toEqual(['b', 'c', 'd']);
   });
 
   it('returns null for fewer than two commits', () => {
-    expect(getSquashChain(['c'], linearMap())).toBeNull();
-    expect(getSquashChain([], linearMap())).toBeNull();
+    expect(getSquashChain(['c'], linear())).toBeNull();
+    expect(getSquashChain([], linear())).toBeNull();
   });
 
   it('returns null when the selection is not contiguous', () => {
     // b and d are selected but c (between them) is not → gap
-    expect(getSquashChain(['b', 'd'], linearMap())).toBeNull();
+    expect(getSquashChain(['b', 'd'], linear())).toBeNull();
   });
 
   it('returns null when the oldest selected commit has no parent (root)', () => {
@@ -48,7 +48,7 @@ describe('getSquashChain', () => {
       mkCommit('b', ['a']),
       mkCommit('a', []), // root: no parent
     ].map(c => [c.hash, c]));
-    expect(getSquashChain(['a', 'b'], map)).toBeNull();
+    expect(getSquashChain(['a', 'b'], hash => map.get(hash))).toBeNull();
   });
 
   it('returns null when a selected commit is a merge commit', () => {
@@ -58,11 +58,11 @@ describe('getSquashChain', () => {
       mkCommit('c', ['b']),
       mkCommit('b', ['a']),
     ].map(c => [c.hash, c]));
-    expect(getSquashChain(['c', 'd', 'm'], map)).toBeNull();
+    expect(getSquashChain(['c', 'd', 'm'], hash => map.get(hash))).toBeNull();
   });
 
   it('returns null when a selected hash is unknown', () => {
-    expect(getSquashChain(['c', 'zzz'], linearMap())).toBeNull();
+    expect(getSquashChain(['c', 'zzz'], linear())).toBeNull();
   });
 });
 
@@ -95,7 +95,7 @@ describe('buildSquashTodos', () => {
   // rebaseCommits = base..HEAD oldest→newest. base = a^ = r, so range r..HEAD = a,b,c,d,e
   function rebaseCommits(): Commit[] {
     return ['a', 'b', 'c', 'd', 'e'].map(h => {
-      const m = linearMap().get(h)!;
+      const m = linear()(h)!;
       return m;
     });
   }

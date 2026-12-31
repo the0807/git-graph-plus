@@ -639,8 +639,8 @@ describe('CommitGraph signature icon', () => {
   });
 
   it('resolves candidate branches when BranchInfo.hash is abbreviated (not the full commit hash)', async () => {
-    // Regression: branch tips come from git as %(objectname:short), but commitMap
-    // is keyed by the full hash. The menu item must still appear.
+    // Regression: branch tips come from git as %(objectname:short), but the
+    // commits are looked up by the full hash. The menu item must still appear.
     const head = makeCommit('mainfull1234', 'main tip');
     head.refs = [{ type: 'head', name: 'main' }];
     const f1 = makeCommit('feat1full5678', 'feature 1', ['mainfull1234']);
@@ -648,7 +648,7 @@ describe('CommitGraph signature icon', () => {
     f2.refs = [{ type: 'branch', name: 'feature' }];
     commitStore.setData(makeGraphData([f2, f1, head]));
     // abbreviated tips (commit.abbreviatedHash === hash.slice(0,7)), which differ
-    // from the full commit hashes the commitMap is keyed by.
+    // from the full commit hashes.
     branchStore.branches = [
       { name: 'main', current: true, ahead: 0, behind: 0, hash: 'mainful' },
       { name: 'feature', current: false, ahead: 0, behind: 0, hash: 'feat2fu' },

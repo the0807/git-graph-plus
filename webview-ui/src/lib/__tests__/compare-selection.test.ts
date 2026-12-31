@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { compareRequest } from '../compare-selection';
 
-const order = ['d', 'c', 'b', 'a'].map(hash => ({ hash }));
+const order = new Map(['d', 'c', 'b', 'a'].map((hash, row) => [hash, row]));
 
 describe('compareRequest', () => {
   it('asks for nothing below two commits', () => {

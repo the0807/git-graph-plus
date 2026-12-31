@@ -96,7 +96,6 @@
   let displayCommits = $derived(commitStore.commits);
   let displayDots = $derived(commitStore.dots);
   let displayLeftMargin = $derived(commitStore.commitLeftMargin);
-  const displayPositions = $derived(new Map(displayCommits.map((c, i) => [c.hash, i])));
 
   /** The Uncommitted changes row stays in view while the commits scroll. */
   const pinnedCommit = $derived(displayCommits[0]?.hash === UNCOMMITTED_HASH ? displayCommits[0] : null);
@@ -104,7 +103,7 @@
   const scroll = new GraphScroll({
     rowCount: () => displayCommits.length,
     hashAt: row => displayCommits[row]?.hash,
-    position: hash => displayPositions.get(hash),
+    position: hash => commitStore.rows.get(hash),
     columns: () => columns,
     leftMargin: () => displayLeftMargin,
     pinnedRows: () => (pinnedCommit ? 1 : 0),
@@ -162,7 +161,7 @@
   });
   followGraphJumps({
     scroll, keyboard,
-    position: hash => displayPositions.get(hash),
+    position: hash => commitStore.rows.get(hash),
     searchHash: () => searchNavigateHash,
     reveal: () => revealRequest,
     headJumpNonce: () => headJumpNonce,
@@ -287,7 +286,7 @@
   const drawing = new GraphDrawing(() => range);
 
   function foldOf(hash: string): Fold | undefined {
-    const i = displayPositions.get(hash);
+    const i = commitStore.rows.get(hash);
     return i !== undefined ? displayDots[i]?.fold : undefined;
   }
 

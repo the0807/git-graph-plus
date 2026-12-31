@@ -1,4 +1,3 @@
-import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { setMergeCollapsed, type Fold } from '../graph-fold';
 import { computeJumpTarget, computeNavigationTarget, MAX_JUMP_PATH } from '../graph-navigation';
 import { commitStore } from '../stores/commits.svelte';
@@ -27,11 +26,6 @@ export class GraphKeyboard {
   // Trail of commits visited during the current run of Ctrl/Cmd jumps, so reversing
   // a jump returns to where we came from. Cleared by any non-jump navigation.
   private path: string[] = [];
-
-  // Built once per graph change, not on every arrow keypress: a key repeat
-  // over 100k commits would otherwise filter and scan the list each time.
-  private readonly commits = $derived(commitStore.graphCommits.filter(c => c.hash !== UNCOMMITTED_HASH));
-  private readonly positions = $derived(new Map(this.commits.map((c, i) => [c.hash, i])));
 
   constructor(private readonly options: KeyboardOptions) {}
 
@@ -87,8 +81,10 @@ export class GraphKeyboard {
     const dir = e.key === 'ArrowDown' ? 'down' : 'up';
     e.preventDefault();
 
+    const commits = commitStore.graphCommits;
+    const list = { rows: commitStore.rows, first: commitStore.hasUncommitted ? 1 : 0 };
     if (e.ctrlKey || e.metaKey) {
-      const result = computeJumpTarget(this.commits, uiStore.selectedCommitHash, dir, this.path, MAX_JUMP_PATH, this.positions);
+      const result = computeJumpTarget(commits, uiStore.selectedCommitHash, dir, this.path, MAX_JUMP_PATH, list);
       this.path = result.path;
       if (result.target) {
         uiStore.selectSingle(result.target);
@@ -100,7 +96,7 @@ export class GraphKeyboard {
 
     // Plain step abandons the jump exploration path.
     this.path = [];
-    const target = computeNavigationTarget(this.commits, uiStore.selectedCommitHash, dir, this.positions);
+    const target = computeNavigationTarget(commits, uiStore.selectedCommitHash, dir, list);
     if (target) {
       uiStore.selectSingle(target);
       scroll.scrollIntoView(target, 'edge');

@@ -19,7 +19,7 @@
 
   const at = $derived(changesHover.at);
   // From the store, so that it follows the counts while it is open.
-  const changes = $derived(at ? commitStore.commits.find(c => c.hash === at.hash)?.uncommitted : undefined);
+  const changes = $derived(at ? commitStore.getCommit(at.hash)?.uncommitted : undefined);
   /** The worktree, by the badge its branch has in the graph. A detached one has
    *  its folder's name, on a worktree's badge too. */
   const where = $derived.by((): { ref: Ref; icon?: string; color?: string } => {

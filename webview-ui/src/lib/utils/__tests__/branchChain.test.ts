@@ -18,7 +18,7 @@ function mkCommit(hash: string, parents: string[]): Commit {
 // feature: c -> b -> a -> r   (tip=c)
 // hotfix:  e -> d -> b -> a -> r   (분기점 b, tip=e)
 // main:    a -> r   (tip=a)
-function graph(): Map<string, Commit> {
+function graph(): (hash: string) => Commit | undefined {
   const list = [
     mkCommit('c', ['b']),
     mkCommit('b', ['a']),
@@ -26,7 +26,7 @@ function graph(): Map<string, Commit> {
     mkCommit('e', ['d']),
     mkCommit('d', ['b']),
   ];
-  return new Map(list.map(c => [c.hash, c]));
+  return hash => list.find(c => c.hash === hash);
 }
 
 const tips = [
@@ -69,6 +69,6 @@ describe('chainBranches across branches sharing history', () => {
 
   it('stops on a first-parent cycle in bad data', () => {
     const cyclic = new Map([['x', mkCommit('x', ['y'])], ['y', mkCommit('y', ['x'])]]);
-    expect(chainBranches('z', cyclic, [{ name: 'loop', hash: 'x' }])).toEqual([]);
+    expect(chainBranches('z', hash => cyclic.get(hash), [{ name: 'loop', hash: 'x' }])).toEqual([]);
   });
 });

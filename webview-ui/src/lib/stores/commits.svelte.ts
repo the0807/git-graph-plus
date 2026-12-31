@@ -2,6 +2,7 @@ import type { Commit, CommitGraphData, GraphPathData, GraphLinkData, GraphDotDat
 import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { getVsCodeApi } from '../vscode-api';
 import { setAbbrevLength } from '../utils/hash-abbrev.svelte';
+import { createRowIndex } from '../utils/row-index';
 import { resetToFresh } from './reset-store';
 
 class CommitStore {
@@ -41,25 +42,14 @@ class CommitStore {
     return this.commits.map(c => (overrides[c.hash] ? { ...c, parents: overrides[c.hash] } : c));
   });
 
-  // Hash → commit map derived from the array so it auto-rebuilds whether
-  // callers replace via setData() or assign `commits` directly (the latter
-  // happens in tests and in some webview flows).
-  private commitByHash = $derived.by(() => {
-    const m = new Map<string, Commit>();
-    for (const c of this.commits) m.set(c.hash, c);
-    return m;
-  });
-
-  // Hash → row index; dots share the commits' order.
-  private indexByHash = $derived.by(() => {
-    const m = new Map<string, number>();
-    this.commits.forEach((c, i) => m.set(c.hash, i));
-    return m;
-  });
+  private readonly rowIndex = createRowIndex();
+  /** The row of each commit by hash, for every lookup in the list: with 100k
+   *  commits each map of its own takes time and memory. The dots share the order. */
+  readonly rows = $derived(this.rowIndex(this.commits));
 
   /** The graph node drawn for `hash`, if the loaded log has that commit. */
   dotOf(hash: string): GraphDotData | undefined {
-    const i = this.indexByHash.get(hash);
+    const i = this.rows.get(hash);
     return i === undefined ? undefined : this.dots[i];
   }
 
@@ -103,7 +93,7 @@ class CommitStore {
    *  touching the graph. A no-op when the shown log has no such row, e.g. a
    *  pinned "Show in Graph" slice. */
   replaceUncommittedRow(row: Commit) {
-    const at = this.indexByHash.get(row.hash);
+    const at = this.rows.get(row.hash);
     if (at === undefined) return;
     const commits = [...this.commits];
     commits[at] = row;
@@ -144,13 +134,8 @@ class CommitStore {
   }
 
   getCommit(hash: string): Commit | undefined {
-    return this.commitByHash.get(hash);
-  }
-
-  // Read-only hash→Commit map for callers that need bulk lookups (e.g. squash
-  // chain validation). Backed by the same derived map as getCommit().
-  get commitMap(): ReadonlyMap<string, Commit> {
-    return this.commitByHash;
+    const row = this.rows.get(hash);
+    return row === undefined ? undefined : this.commits[row];
   }
 
   // Recomputed only when commits changes, not on every access (it's read from

@@ -1,4 +1,5 @@
 import { remoteBranchName } from '../ref-badge';
+import { rowsByHash } from './row-index';
 import type { BranchInfo, Commit } from '../types';
 
 /** Which drawn commits belong to the current branch and how they relate to its upstream. */
@@ -16,12 +17,6 @@ interface Walked {
   marks: Uint8Array;
   beyond: Set<string>;
 }
-
-const rowsByHash = (commits: readonly Commit[]): ReadonlyMap<string, number> => {
-  const rows = new Map<string, number>();
-  for (let row = 0; row < commits.length; row++) rows.set(commits[row].hash, row);
-  return rows;
-};
 
 /**
  * What is reachable from `starts` through parents, by row: a set of hashes

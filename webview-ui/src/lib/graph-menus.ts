@@ -38,14 +38,14 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
   });
   items.push(MENU_SEPARATOR);
 
-  const chain = getSquashChain(sel, commitStore.commitMap);
+  const chain = getSquashChain(sel, hash => commitStore.getCommit(hash));
   if (chain) {
     items.push({
       label: t('graph.squashCommits', { count: String(chain.length) }),
       action: () => { ctx.openSquash(chain); },
     });
     const head = chain[chain.length - 1].hash;
-    // BranchInfo.hash is the abbreviated object name; commitMap is keyed by
+    // BranchInfo.hash is the abbreviated object name; getCommit() takes
     // the full hash. Resolve each local branch tip to its full hash so the
     // first-parent walk can start, falling back to the abbreviated value
     // (no match) when the tip is outside the loaded commit range.
@@ -62,7 +62,7 @@ export function buildMultiSelectMenu(ctx: MultiSelectMenuContext): MenuItem[] {
       name: b.name,
       hash: fullByAbbrev.get(b.hash) ?? b.hash,
     }));
-    const candidates = chainBranches(head, commitStore.commitMap, localBranchTips);
+    const candidates = chainBranches(head, hash => commitStore.getCommit(hash), localBranchTips);
     if (candidates.length >= 1) {
       items.push({
         label: t('graph.interactiveRebaseSelection', { count: String(chain.length) }),

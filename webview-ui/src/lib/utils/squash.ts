@@ -23,7 +23,7 @@ export interface SquashTodo {
  */
 export function getSquashChain(
   selectedHashes: string[],
-  commitsByHash: ReadonlyMap<string, Commit>
+  commitOf: (hash: string) => Commit | undefined
 ): Commit[] | null {
   if (selectedHashes.length < 2) return null;
 
@@ -32,7 +32,7 @@ export function getSquashChain(
 
   const commits: Commit[] = [];
   for (const hash of selectedHashes) {
-    const commit = commitsByHash.get(hash);
+    const commit = commitOf(hash);
     if (!commit) return null;
     // Exactly one parent: rejects merges (>1) and root commits (0).
     if (commit.parents.length !== 1) return null;
@@ -53,7 +53,7 @@ export function getSquashChain(
   const orderedNewestFirst: Commit[] = [];
   let current: string | undefined = heads[0].hash;
   while (current && selected.has(current)) {
-    const c: Commit = commitsByHash.get(current)!;
+    const c: Commit = commitOf(current)!;
     orderedNewestFirst.push(c);
     current = c.parents[0];
   }

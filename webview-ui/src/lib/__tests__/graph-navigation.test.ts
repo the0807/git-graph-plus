@@ -190,7 +190,7 @@ describe('navigation with a position map', () => {
     { hash: 'b', parents: ['c'] },
     { hash: 'c', parents: [] },
   ];
-  const positions = new Map(list.map((c, i) => [c.hash, i]));
+  const rows = new Map(list.map((c, i) => [c.hash, i]));
   // Any scan for a hash fails the test.
   const noScan = Object.assign([...list], {
     findIndex: () => { throw new Error('scanned'); },
@@ -198,12 +198,22 @@ describe('navigation with a position map', () => {
   });
 
   it('steps and jumps by the map without scanning the commits', () => {
-    expect(computeNavigationTarget(noScan, 'b', 'down', positions)).toBe('c');
-    expect(computeJumpTarget(noScan, 'a', 'down', [], MAX_JUMP_PATH, positions)).toEqual({ target: 'b', path: ['a', 'b'] });
-    expect(computeJumpTarget(noScan, 'b', 'up', ['a', 'b'], MAX_JUMP_PATH, positions)).toEqual({ target: 'a', path: ['a'] });
+    expect(computeNavigationTarget(noScan, 'b', 'down', { rows })).toBe('c');
+    expect(computeJumpTarget(noScan, 'a', 'down', [], MAX_JUMP_PATH, { rows })).toEqual({ target: 'b', path: ['a', 'b'] });
+    expect(computeJumpTarget(noScan, 'b', 'up', ['a', 'b'], MAX_JUMP_PATH, { rows })).toEqual({ target: 'a', path: ['a'] });
+  });
+
+  it('never reaches the row of uncommitted changes', () => {
+    const withRow = [{ hash: 'UNCOMMITTED', parents: ['a'] }, ...list];
+    const below = { rows: new Map(withRow.map((c, i) => [c.hash, i])), first: 1 };
+    expect(computeNavigationTarget(withRow, 'a', 'up', below)).toBeNull();
+    expect(computeNavigationTarget(withRow, null, 'down', below)).toBe('a');
+    expect(computeNavigationTarget(withRow, 'UNCOMMITTED', 'down', below)).toBe('a');
+    expect(computeJumpTarget(withRow, 'a', 'up', [], MAX_JUMP_PATH, below).target).toBeNull();
+    expect(computeNavigationTarget(withRow.slice(0, 1), null, 'down', below)).toBeNull();
   });
 
   it('treats a hash missing from the map as not loaded', () => {
-    expect(computeNavigationTarget(noScan, 'zzz', 'down', positions)).toBe('a');
+    expect(computeNavigationTarget(noScan, 'zzz', 'down', { rows })).toBe('a');
   });
 });

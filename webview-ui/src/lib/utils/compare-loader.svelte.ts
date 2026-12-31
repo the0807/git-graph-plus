@@ -12,7 +12,7 @@ export function loadSelectedComparison(): void {
     // CommitDetails, which is the listener for the compare/section responses.
     // Opening it via "View Changes" re-runs this effect and (re)loads the data.
     if (!uiStore.multiSelectArmed || !uiStore.showBottomPanel) { lastCompareKey = ''; return; }
-    const req = compareRequest(uiStore.selectedCommitHashes, commitStore.commits);
+    const req = compareRequest(uiStore.selectedCommitHashes, commitStore.rows);
     if (!req) { lastCompareKey = ''; return; }
     if (req.key === lastCompareKey) return;
     lastCompareKey = req.key;

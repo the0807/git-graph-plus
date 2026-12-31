@@ -44,6 +44,6 @@ describe('store reset', () => {
     expect(branchStore.currentBranch).toBeUndefined();
     expect(commitStore.commits).toEqual([]);
     expect(commitStore.hasUncommitted).toBe(false);
-    expect(commitStore.commitMap.size).toBe(0);
+    expect(commitStore.rows.size).toBe(0);
   });
 });

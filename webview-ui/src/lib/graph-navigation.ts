@@ -2,10 +2,18 @@ export type NavDir = 'up' | 'down';
 
 type NavCommit = { hash: string; parents: string[] };
 
-/** Position of `hash` in `commits`, or -1: read from `index` (hash -> position)
- *  when the caller keeps one, so a keypress doesn't scan 100k commits. */
-function positionOf(commits: ReadonlyArray<NavCommit>, hash: string, index?: ReadonlyMap<string, number>): number {
-  return index ? (index.get(hash) ?? -1) : commits.findIndex((c) => c.hash === hash);
+/** What the caller knows of the list. */
+export interface NavList {
+  /** The row of each commit, so that a keypress doesn't scan 100k of them. */
+  rows?: ReadonlyMap<string, number>;
+  /** The rows before this one can't be reached: that of uncommitted changes. */
+  first?: number;
+}
+
+/** Position of `hash` in `commits`, or -1. */
+function positionOf(commits: ReadonlyArray<NavCommit>, hash: string, { rows, first = 0 }: NavList): number {
+  const at = rows ? (rows.get(hash) ?? -1) : commits.findIndex((c) => c.hash === hash);
+  return at < first ? -1 : at;
 }
 
 /**
@@ -20,17 +28,18 @@ export function computeNavigationTarget(
   commits: ReadonlyArray<NavCommit>,
   currentHash: string | null,
   dir: NavDir,
-  positions?: ReadonlyMap<string, number>,
+  list: NavList = {},
 ): string | null {
-  if (commits.length === 0) return null;
+  const { first = 0 } = list;
+  if (commits.length <= first) return null;
 
-  const index = currentHash ? positionOf(commits, currentHash, positions) : -1;
+  const index = currentHash ? positionOf(commits, currentHash, list) : -1;
 
   // Nothing selected (or selection no longer in the list): start at the top.
-  if (index < 0) return commits[0].hash;
+  if (index < 0) return commits[first].hash;
 
-  const next = dir === 'down' ? commits[index + 1] : commits[index - 1];
-  return next ? next.hash : null;
+  const next = dir === 'down' ? index + 1 : index - 1;
+  return next >= first && next < commits.length ? commits[next].hash : null;
 }
 
 export type ScrollAlign = 'center' | 'edge';
@@ -97,13 +106,14 @@ export function computeJumpTarget(
   dir: NavDir,
   path: ReadonlyArray<string>,
   maxPath = MAX_JUMP_PATH,
-  positions?: ReadonlyMap<string, number>,
+  list: NavList = {},
 ): JumpResult {
-  if (commits.length === 0) return { target: null, path: [] };
+  const { first = 0 } = list;
+  if (commits.length <= first) return { target: null, path: [] };
 
-  const index = currentHash ? positionOf(commits, currentHash, positions) : -1;
+  const index = currentHash ? positionOf(commits, currentHash, list) : -1;
   if (index < 0) {
-    const top = commits[0].hash;
+    const top = commits[first].hash;
     return { target: top, path: [top] };
   }
 
@@ -116,7 +126,7 @@ export function computeJumpTarget(
   const prev = working.length >= 2 ? working[working.length - 2] : undefined;
 
   // Retrace: the previous path entry is a loaded neighbor in this direction.
-  const prevAt = prev !== undefined ? positionOf(commits, prev, positions) : -1;
+  const prevAt = prev !== undefined ? positionOf(commits, prev, list) : -1;
   if (prev !== undefined && prevAt >= 0) {
     const prevIsNeighbor = dir === 'down'
       ? current.parents.includes(prev)
@@ -130,13 +140,13 @@ export function computeJumpTarget(
   let target: string | null;
   if (dir === 'down') {
     const firstParent = current.parents[0];
-    target = firstParent && positionOf(commits, firstParent, positions) >= 0 ? firstParent : null;
+    target = firstParent && positionOf(commits, firstParent, list) >= 0 ? firstParent : null;
   } else {
     // git's topo, date and author-date orders all list a commit above its
     // parents, so its children are among the rows above: scan only those (a
     // tip at the top scans nothing), newest first.
     target = null;
-    for (let i = 0; i < index; i++) {
+    for (let i = first; i < index; i++) {
       if (commits[i].parents.includes(current.hash)) { target = commits[i].hash; break; }
     }
   }

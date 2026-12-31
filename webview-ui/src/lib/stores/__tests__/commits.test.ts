@@ -86,12 +86,8 @@ describe('commitStore lookups', () => {
     expect(commitStore.getCommit('ccc')?.hash).toBe('ccc');
   });
 
-  it('commitMap exposes a hash→Commit map for bulk lookups', () => {
-    const map = commitStore.commitMap;
-    expect(map.size).toBe(2);
-    expect(map.get('aaa')?.hash).toBe('aaa');
-    expect(map.get('bbb')?.hash).toBe('bbb');
-    expect(map.get('zzz')).toBeUndefined();
+  it('rows gives the row of each commit', () => {
+    expect([...commitStore.rows]).toEqual([['aaa', 0], ['bbb', 1]]);
   });
 });
 
@@ -200,7 +196,10 @@ describe('commitStore.replaceUncommittedRow', () => {
     const paths = [{ points: [0, 0], color: 0 }];
     commitStore.setData({ commits: [makeCommit('UNCOMMITTED'), makeCommit('a')], paths });
     const row = { ...makeCommit('UNCOMMITTED'), subject: 'Uncommitted changes (2)' };
+    const { rows } = commitStore;
     commitStore.replaceUncommittedRow(row);
+    // No row moved: with 100k commits, a new index would be made on every save.
+    expect(commitStore.rows).toBe(rows);
     expect(commitStore.commits.map(c => c.subject)).toEqual(['Uncommitted changes (2)', 'c a']);
     expect(commitStore.getCommit('UNCOMMITTED')).toBe(row);
     expect(commitStore.paths).toBe(paths);
