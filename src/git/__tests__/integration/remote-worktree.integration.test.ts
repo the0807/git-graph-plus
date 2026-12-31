@@ -561,6 +561,22 @@ describe('GitService integration — remote operations (local bare)', () => {
       const withRemote = (await svc.log({ remoteFilter: ['origin'] })).map(c => c.subject);
       expect(withRemote).toContain('remote-only');
     });
+
+    it('counts a detached HEAD as local, also in a repository without a commit', async () => {
+      await svc.push('origin', 'main', { setUpstream: true });
+      runGit(workRepo.path, ['checkout', '-q', '--detach']);
+      commit(workRepo.path, 'detached-only', { 'd.txt': 'd\n' });
+      const subjects = async (source: string) => (await svc.log({ remoteFilter: [source] })).map(c => c.subject);
+      expect(await subjects(LOCAL_SOURCE)).toContain('detached-only');
+      expect(await subjects('origin')).not.toContain('detached-only');
+
+      const empty = createTempRepo();
+      try {
+        expect(await new GitService(empty.path).log({ remoteFilter: [LOCAL_SOURCE] })).toEqual([]);
+      } finally {
+        empty.cleanup();
+      }
+    });
   });
 });
 

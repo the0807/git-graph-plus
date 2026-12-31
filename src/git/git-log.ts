@@ -155,7 +155,8 @@ export class GitLog {
     } else {
       for (const source of options.remoteFilter) {
         if (source === LOCAL_SOURCE) {
-          args.push('--glob=refs/heads');
+          // HEAD, as a detached one is on no branch; an unborn one is missing.
+          args.push('--ignore-missing', '--glob=refs/heads', 'HEAD');
         } else {
           args.push(`--glob=${REMOTES_PREFIX}${source}`);
         }
