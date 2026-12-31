@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
+  import { cardPlaceInside } from '../../lib/card-place';
   import { fullMessage } from '../../../../src/git/commit-message';
   import { parseInlineMarkdown, parsePreview, withoutHeadingMarks } from '../../lib/inline-markdown';
   import { leaveCopy } from '../../lib/leave-copy';
@@ -40,29 +41,19 @@
   // As the details panel shows it by default.
   const asMarkdown = $derived(hasMarkdown(fullMessage(commit)));
 
-  const GAP = 6;
-  const MARGIN = 10;
-  let left = $state(0);
-  let top = $state(0);
-  let above = $state(false);
-
-  // Under the hash, or over it where there is no room, and inside the window.
+  let place = $state({ below: true, style: 'left: 0; top: 0;' });
   $effect(() => {
-    if (!cardEl) return;
-    const { width, height } = cardEl.getBoundingClientRect();
-    above = at.bottom + GAP + height > window.innerHeight - MARGIN;
-    left = Math.max(MARGIN, Math.min(at.left, window.innerWidth - width - MARGIN));
-    top = Math.max(MARGIN, above ? at.top - GAP - height : at.bottom + GAP);
+    if (cardEl) place = cardPlaceInside(at, cardEl.getBoundingClientRect());
   });
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="commit-hover-card card-surface motion-popup"
-  class:motion-up={above}
+  class:motion-up={!place.below}
   out:leaveCopy
   bind:this={cardEl}
-  style="left: {left}px; top: {top}px;"
+  style={place.style}
   onmouseleave={onClose}
 >
   <div class="card-header">

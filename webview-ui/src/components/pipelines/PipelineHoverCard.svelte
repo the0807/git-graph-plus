@@ -1,5 +1,6 @@
 <script lang="ts">
   import { byAttention } from '../../../../src/pipelines/status';
+  import { cardSide } from '../../lib/card-place';
   import { t } from '../../lib/i18n/index.svelte';
   import { leaveCopy } from '../../lib/leave-copy';
   import { MAX_COMMIT_RUNS, runTime, shownState } from '../../lib/pipeline-format';
@@ -13,8 +14,6 @@
   import PipelineRef from './PipelineRef.svelte';
 
   // The runs behind a graph icon. Outside the rows, which fade and clip.
-
-  const GAP = 6;
 
   const at = $derived(pipelineHover.at);
   const runs = $derived(at ? byAttention(pipelineStore.runsOf(at.hash)) : []);
@@ -37,18 +36,18 @@
     return data?.state === 'ready' && data.problem ? problemText(data.problem, data.host) : null;
   });
   let height = $state(0);
-  const below = $derived(at !== null && at.anchor.bottom + GAP + height <= window.innerHeight);
+  const side = $derived(at && cardSide(at.anchor, height));
 </script>
 
-{#if at && summary}
+{#if at && side && summary}
   <div
     id={PIPELINE_CARD_ID}
     class="pipeline-card card-surface motion-popup"
-    class:motion-up={!below}
+    class:motion-up={!side.below}
     out:leaveCopy
     role="tooltip"
     bind:offsetHeight={height}
-    style="right: {Math.max(8, window.innerWidth - at.anchor.right - 8)}px; {below ? `top: ${at.anchor.bottom + GAP}px` : `bottom: ${window.innerHeight - at.anchor.top + GAP}px`};"
+    style="right: {Math.max(8, window.innerWidth - at.anchor.right - 8)}px; {side.style}"
   >
     <div class="summary">
       <PipelineIcon state={summary.state} decorative />

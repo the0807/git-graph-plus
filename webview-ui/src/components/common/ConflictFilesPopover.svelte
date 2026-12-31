@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
+  import { cardPlaceInside } from '../../lib/card-place';
   import { leaveCopy } from '../../lib/leave-copy';
   import FileIcon from './FileIcon.svelte';
 
@@ -19,10 +20,7 @@
   let popoverEl: HTMLDivElement | undefined = $state();
   let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // Fixed-positioned panel; coordinates derived from the trigger rect.
-  let posX = $state(0);
-  let posY = $state(0);
-  let above = $state(false);
+  let place = $state({ below: true, style: 'left: 0; top: 0;' });
 
   function clearCloseTimer() {
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
@@ -76,20 +74,9 @@
     }
   }
 
-  // Position below the trigger once the panel is measurable; flip above when
-  // there isn't room below. Runs after the panel mounts.
+  // Once the panel is there to be measured.
   $effect(() => {
-    if (!open || !popoverEl || !triggerEl) { return; }
-    const trect = triggerEl.getBoundingClientRect();
-    const prect = popoverEl.getBoundingClientRect();
-    const GAP = 6;
-    let x = trect.left;
-    let y = trect.bottom + GAP;
-    above = y + prect.height > window.innerHeight - 4;
-    if (above) { y = trect.top - prect.height - GAP; }
-    if (x + prect.width > window.innerWidth - 4) { x = window.innerWidth - prect.width - 4; }
-    posX = Math.max(4, x);
-    posY = Math.max(4, y);
+    if (open && popoverEl && triggerEl) place = cardPlaceInside(triggerEl.getBoundingClientRect(), popoverEl.getBoundingClientRect(), 4);
   });
 
   onMount(() => {
@@ -141,10 +128,10 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="conflict-files-popover card-surface motion-popup"
-    class:motion-up={above}
+    class:motion-up={!place.below}
     out:leaveCopy
     bind:this={popoverEl}
-    style="left: {posX}px; top: {posY}px;"
+    style={place.style}
     onmouseenter={clearCloseTimer}
     onmouseleave={scheduleClose}
   >
