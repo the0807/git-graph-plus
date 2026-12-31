@@ -1,7 +1,7 @@
 import { commitStore } from './stores/commits.svelte';
 import { getVsCodeApi } from './vscode-api';
 import { t } from './i18n/index.svelte';
-import type { GraphDotData } from './types';
+import type { GraphDots } from '../../../src/git/graph-dots';
 
 // Merges folded in the graph, and the commits hidden beneath a row (#95).
 
@@ -16,9 +16,9 @@ export function setMergeCollapsed(hash: string, collapsed: boolean): void {
  * menu items: all open → Collapse all only, all folded → Expand all only,
  * a mix → both.
  */
-export function mergeFoldState(dots: readonly GraphDotData[]): { anyExpanded: boolean; anyCollapsed: boolean } {
+export function mergeFoldState({ marks }: Pick<GraphDots, 'marks'>): { anyExpanded: boolean; anyCollapsed: boolean } {
   let anyExpanded = false, anyCollapsed = false;
-  for (const d of dots) {
+  for (const d of Object.values(marks)) {
     if (d.fold === 'expanded') anyExpanded = true;
     else if (d.fold === 'collapsed') anyCollapsed = true;
     if (anyExpanded && anyCollapsed) break;

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { readInitialCommitCount, readAvatarMode, readGraphSortOrder } from '../../utils/config';
 import { buildFullGraph, emptyGraph } from '../../git/git-graph-builder';
 import { expandableMerges } from '../../git/commit-filter';
+import { packDots } from '../../git/graph-dots';
 import { AVATAR_SIZE } from '../../services/avatar-cache';
 import { localAvatar } from '../../services/local-avatar';
 import { t } from '../../utils/l10n';
@@ -102,7 +103,7 @@ async function revealCommit(ctx: PanelContext, reveal: MessageOf<'revealCommitIn
       currentLimit: ctx.graph.limit || pinnedLimit,
       paths: pinnedGraph.paths,
       links: pinnedGraph.links,
-      dots: pinnedGraph.dots,
+      dots: packDots(pinnedGraph.dots),
       commitLeftMargin: pinnedGraph.commitLeftMargin,
       slice: { hash: found.hash },
     },

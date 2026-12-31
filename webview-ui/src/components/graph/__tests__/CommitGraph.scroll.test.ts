@@ -315,7 +315,7 @@ describe('CommitGraph while its rows change', () => {
     });
     // In two lanes, or the lines of the rows on screen would be the same without one.
     const inLanes = (...hashes: string[]): CommitGraphData => ({
-      ...rows(...hashes), dots: hashes.map((h, i) => ({ center: { x: Number(h.slice(1)) % 2, y: i }, color: 0, type: 'default' })),
+      ...rows(...hashes), dots: { x: hashes.map(h => Number(h.slice(1)) % 2), color: hashes.map(() => 0), marks: {} },
     });
     applyLog(inLanes(...old));
     const { container } = renderCommitGraph();

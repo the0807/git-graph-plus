@@ -1,5 +1,6 @@
 import { buildFullGraph, emptyGraph, type FullGraphData } from '../git/git-graph-builder';
 import { branchPairs } from '../git/branch-pairs';
+import { packDots } from '../git/graph-dots';
 import { applyGraphFilters, SIMPLIFIED } from '../git/commit-filter';
 import { insertWorktreeRows, worktreeRowsKey } from '../git/worktree-rows';
 import type { PinnedBranch } from '../git/pinned-lanes';
@@ -104,7 +105,7 @@ export function buildLogPayload(
     currentLimit: raw.limit,
     paths: layout.paths,
     links: layout.links,
-    dots: layout.dots,
+    dots: packDots(layout.dots),
     commitLeftMargin: layout.commitLeftMargin,
     remoteFilter: raw.remoteFilter,
     // Always an array, so a filter pruned to nothing (its branches are gone)

@@ -1,4 +1,5 @@
 import type { FileStatus } from './file-status';
+import type { GraphDots } from './graph-dots';
 
 /** A multi-step git command that stopped part way, usually at a conflict. */
 export type OperationType = 'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'squash';
@@ -233,7 +234,7 @@ export interface CommitGraphData {
   commits: Commit[];
   paths?: GraphPathData[];
   links?: GraphLinkData[];
-  dots?: GraphDotData[];
+  dots?: GraphDots;
   commitLeftMargin?: number[];
   hasMore?: boolean;
   currentLimit?: number;

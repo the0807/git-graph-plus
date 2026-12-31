@@ -1,3 +1,4 @@
+import { NO_DOTS } from '../../../src/git/graph-dots';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { postFromHost } from './host-reply';
 import { render, fireEvent } from '@testing-library/svelte';
@@ -138,7 +139,7 @@ describe('App — search result highlighting', () => {
     const { container } = render(App);
     postFromHost('logData', {
       commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
-      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
+      paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     const input = await waitUntil(() => container.querySelector<HTMLInputElement>('.search-input')!);
     await fireEvent.input(input, { target: { value: 'findme' } });
@@ -158,7 +159,7 @@ describe('App — search result highlighting', () => {
     const { container } = render(App);
     postFromHost('logData', {
       commits: [commitRow('aaaaaaa1', 'findme please'), commitRow('bbbbbbb2', 'unrelated')],
-      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
+      paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     const input = await waitUntil(() => container.querySelector<HTMLInputElement>('.search-input')!);
     await fireEvent.input(input, { target: { value: 'findme' } });

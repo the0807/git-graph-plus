@@ -1,3 +1,4 @@
+import { NO_DOTS } from '../../../../src/git/graph-dots';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeCommit } from '../../__tests__/commit-fixture';
 import { applyLog, showHeadAfterOperation } from '../apply-log';
@@ -8,7 +9,7 @@ import type { CommitGraphData } from '../types';
 
 const log = (...hashes: string[]): CommitGraphData => ({
   commits: hashes.map((hash, i) => makeCommit(hash, i === 0 ? { refs: [{ type: 'head', name: 'main' }] } : {})),
-  paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 100,
+  paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 100,
 });
 
 beforeEach(() => { applyLog(log('a', 'b', 'c')); });

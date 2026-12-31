@@ -21,7 +21,7 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
 
   function setupMerge(fold: 'collapsed' | 'expanded') {
     const data = makeGraphData([makeCommit(M, 'Merge feature', [P]), makeCommit(P, 'base')]);
-    data.dots![0] = { ...data.dots![0], type: 'merge', fold };
+    data.dots!.marks[0] = { type: 'merge', fold };
     if (fold === 'collapsed') {
       data.collapsedCount = { [M]: 2 };
     }
@@ -211,8 +211,8 @@ describe('CommitGraph simplify and collapsible merges (#95)', () => {
       makeCommit('m2', 'Merge two', ['b']),
       makeCommit('b', 'base'),
     ]);
-    data.dots![0] = { ...data.dots![0], type: 'merge', fold: 'expanded' };
-    data.dots![1] = { ...data.dots![1], type: 'merge', fold: 'collapsed' };
+    data.dots!.marks[0] = { type: 'merge', fold: 'expanded' };
+    data.dots!.marks[1] = { type: 'merge', fold: 'collapsed' };
     data.collapsedCount = { m2: 1 };
     commitStore.setData(data);
     const { container } = renderCommitGraph();

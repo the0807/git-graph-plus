@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { dotAt } from '../../../../src/git/graph-dots';
   import { isUncommittedRow, UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
   import { branchDropMenu, commitContextMenu } from '../../lib/commit-context-menu';
   import { GraphClicks } from '../../lib/graph-clicks';
@@ -287,7 +288,7 @@
 
   function foldOf(hash: string): Fold | undefined {
     const i = commitStore.rows.get(hash);
-    return i !== undefined ? displayDots[i]?.fold : undefined;
+    return i !== undefined ? dotAt(displayDots, i)?.fold : undefined;
   }
 
   // Same action as the "Load more commits" button, shared so auto-load sends an
@@ -466,7 +467,7 @@
       <FoldButtons dots={drawing.dots} commits={visibleCommits} width={columns.graphWidth} height={totalHeight} onContextMenu={openContextMenu} />
 
       {#snippet commitRow(commit: Commit, index: number, sideways: boolean)}
-        {@const dot = displayDots[index]}
+        {@const dot = dotAt(displayDots, index)}
         {@const nodeColor = dot ? resolveGraphColor(graphColorsStore.palette, dot.color, dot.colorOverride) : '#888'}
         <CommitRow
           {commit}
@@ -500,7 +501,7 @@
       >
         {#if pinnedCommit}
           <PinnedRow
-            dot={displayDots[0]}
+            dot={dotAt(displayDots, 0)}
             graphWidth={columns.graphWidth}
             stuck={scroll.top > 0}
             viewWidth={horizontalScroll ? scroll.width : 0}

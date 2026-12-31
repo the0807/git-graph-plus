@@ -25,7 +25,7 @@ export function makeGraphData(commits: Commit[]): CommitGraphData {
     commits,
     paths: [],
     links: [],
-    dots: commits.map((_, i) => ({ center: { x: 0, y: i }, color: 0, type: 'default' as const })),
+    dots: { x: commits.map(() => 0), color: commits.map(() => 0), marks: {} },
     commitLeftMargin: commits.map(() => 24),
     hasMore: false,
     currentLimit: 1000,
@@ -50,7 +50,7 @@ export function makeStyledGraphData(): CommitGraphData {
     links: [
       { start: { x: 0, y: 0 }, control: { x: 1, y: 0 }, end: { x: 1, y: 1 }, color: 0 },
     ],
-    dots: commits.map((_, i) => ({ center: { x: 0, y: i }, color: 0, type: 'default' as const })),
+    dots: { x: commits.map(() => 0), color: commits.map(() => 0), marks: {} },
     commitLeftMargin: commits.map(() => 24),
     hasMore: false,
     currentLimit: 1000,

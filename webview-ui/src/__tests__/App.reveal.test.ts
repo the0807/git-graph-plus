@@ -1,3 +1,4 @@
+import { NO_DOTS } from '../../../src/git/graph-dots';
 import type { ShowHead } from '../../../src/utils/message-bus';
 import { rowFlashStore } from '../lib/stores/row-effects.svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -403,7 +404,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     const { container } = render(App);
     postFromHost('logData', {
       commits: [row('aaaaaaa1'), row('bbbbbbb2')],
-      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
+      paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
     });
     await waitFor(() => expect(container.querySelectorAll('.commit-row').length).toBeGreaterThan(0));
 
@@ -421,7 +422,7 @@ describe('App — revealCommit from the extension (sidebar stash click)', () => 
     const { container } = render(App);
     postFromHost('logData', {
       commits: [row('aaaaaaa1')],
-      paths: [], links: [], dots: [], commitLeftMargin: [], hasMore: false, currentLimit: 50,
+      paths: [], links: [], dots: NO_DOTS, commitLeftMargin: [], hasMore: false, currentLimit: 50,
       slice: { hash: 'aaaaaaa1' },
     });
     await waitFor(() => expect(uiStore.selectedCommitHash).toBe('aaaaaaa1'));

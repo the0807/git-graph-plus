@@ -26,7 +26,7 @@ describe('buildLogPayload', () => {
     const commits = [c('f', ['m1'], [{ type: 'branch', name: 'feat' }]), c('m2', ['m1'], [{ type: 'branch', name: 'main' }]), c('m1')];
     const first = buildLogPayload(raw(commits), off(), null, noColor);
     const pinned = buildLogPayload(raw(commits), { ...off(), pinnedBranches: ['refs/heads/main'] }, first.cache, noColor);
-    const xs = (p: typeof first) => p.payload.dots!.map(d => d.center.x);
+    const xs = (p: typeof first) => p.payload.dots!.x;
     expect(xs(first)[0]).toBeLessThan(xs(first)[1]);
     expect(xs(pinned)[0]).toBeGreaterThan(xs(pinned)[1]);
     expect(pinned.payload.pinnedBranches).toEqual(['refs/heads/main']);
@@ -37,7 +37,7 @@ describe('buildLogPayload', () => {
     const branch = { current: false, ahead: 0, behind: 0, hash: '' };
     const branches = [{ ...branch, name: 'main', upstream: 'origin/main' }, { ...branch, name: 'origin/main', remote: 'origin' }];
     const { payload } = buildLogPayload(raw(commits, { branches }), { ...off(), pinnedBranches: ['refs/heads/main'] }, null, noColor);
-    const [f, r2, m1] = payload.dots!.map(d => d.center.x);
+    const [f, r2, m1] = payload.dots!.x;
     expect(r2).toBe(m1);
     expect(f).toBeGreaterThan(r2);
   });
@@ -101,7 +101,8 @@ describe('the changes of other worktrees', () => {
     const commits = merged();
     const { payload } = buildLogPayload(raw(commits), { ...off(), worktreeRows: rowsAt('m1') }, null, noColor);
     expect(payload.commits.map(row => row.hash)).toEqual(['M', 'f2', 'f1', ROW, 'm1']);
-    expect(payload.dots!.map(dot => !!dot.uncommitted)).toEqual([false, false, false, true, false]);
+    expect(payload.dots!.x).toHaveLength(5);
+    expect(Object.entries(payload.dots!.marks).filter(([, { uncommitted }]) => uncommitted).map(([row]) => row)).toEqual(['3']);
     expect(commits).toHaveLength(4);
   });
 

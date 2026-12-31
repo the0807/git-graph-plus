@@ -53,7 +53,7 @@ describe('commitStore.setData', () => {
     commitStore.setData({ commits: [] });
     expect(commitStore.paths).toEqual([]);
     expect(commitStore.links).toEqual([]);
-    expect(commitStore.dots).toEqual([]);
+    expect(commitStore.dots.x).toEqual([]);
     expect(commitStore.commitLeftMargin).toEqual([]);
   });
 

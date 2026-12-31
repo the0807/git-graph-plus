@@ -1,7 +1,9 @@
+import { dotAt } from '../../../../src/git/graph-dots';
 import { buildPathD, pointsInRows } from '../graph-path';
 import { buildPathChunks, linksSortedByStart, rowHeight, visibleLinks as linksInView, visiblePathIndices, xScale } from '../graph-viewport';
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
+import type { GraphDotData } from '../types';
 
 const CUT_ROWS = 32;
 
@@ -30,9 +32,15 @@ export class GraphDrawing {
 
   private readonly linksSorted = $derived(linksSortedByStart(commitStore.links));
   readonly links = $derived.by(() => linksInView(commitStore.links, this.linksSorted, this.range().start, this.range().end));
-  // Dots are pushed 1:1 in commit order by the graph builder (dot[i].center.y === i + 0.5),
-  // so slicing by [range.start, range.end) is equivalent to the previous y-range filter.
-  readonly dots = $derived.by(() => commitStore.dots.slice(this.range().start, this.range().end));
+  readonly dots = $derived.by(() => {
+    const { start, end } = this.range();
+    const dots: GraphDotData[] = [];
+    for (let row = start; row < end; row++) {
+      const dot = dotAt(commitStore.dots, row);
+      if (dot) dots.push(dot);
+    }
+    return dots;
+  });
 
   constructor(private readonly range: () => { start: number; end: number }) {}
 }

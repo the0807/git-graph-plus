@@ -1,4 +1,5 @@
 import type { Commit, CommitGraphData, GraphPathData, GraphLinkData, GraphDotData } from '../types';
+import { dotAt, NO_DOTS, type GraphDots } from '../../../../src/git/graph-dots';
 import { UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
 import { getVsCodeApi } from '../vscode-api';
 import { setAbbrevLength } from '../utils/hash-abbrev.svelte';
@@ -13,7 +14,7 @@ class CommitStore {
   commits = $state.raw<Commit[]>([]);
   paths = $state.raw<GraphPathData[]>([]);
   links = $state.raw<GraphLinkData[]>([]);
-  dots = $state.raw<GraphDotData[]>([]);
+  dots = $state.raw<Readonly<GraphDots>>(NO_DOTS);
   commitLeftMargin = $state.raw<number[]>([]);
   loading = $state(false);
   loadingMore = $state(false);
@@ -50,7 +51,7 @@ class CommitStore {
   /** The graph node drawn for `hash`, if the loaded log has that commit. */
   dotOf(hash: string): GraphDotData | undefined {
     const i = this.rows.get(hash);
-    return i === undefined ? undefined : this.dots[i];
+    return i === undefined ? undefined : dotAt(this.dots, i);
   }
 
   setData(data: CommitGraphData) {
@@ -65,7 +66,7 @@ class CommitStore {
     if (abbrev > 0) setAbbrevLength(abbrev);
     this.paths = data.paths ?? [];
     this.links = data.links ?? [];
-    this.dots = data.dots ?? [];
+    this.dots = data.dots ?? NO_DOTS;
     this.commitLeftMargin = data.commitLeftMargin ?? [];
     this.hasMore = data.hasMore ?? false;
     if (data.currentLimit) this.currentLimit = data.currentLimit;

@@ -137,7 +137,7 @@ describe('CommitHoverCard', () => {
     graphColorsStore.set(['#e6194b', '#38a745']);
     commitStore.setData({
       commits: [{ ...commit, refs }],
-      dots: [{ center: { x: 0, y: 0 }, color: 1, type: 'default' }],
+      dots: { x: [0], color: [1], marks: {} },
     });
     try {
       expect(badgeColors({ ...commit, refs })).toEqual(['#38a745', REF_COLORS.tag]);

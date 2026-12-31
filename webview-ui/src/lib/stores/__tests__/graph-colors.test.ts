@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { graphColorsStore } from '../graph-colors.svelte';
 import { commitStore } from '../commits.svelte';
 import { DEFAULT_GRAPH_COLORS, DEFAULT_LIGHT_GRAPH_COLORS, SCHEME_ROLE_COLORS, resolveGraphColor } from '../../utils/graph-color';
-import type { Commit, GraphDotData } from '../../types';
+import type { Commit } from '../../types';
 
 function commit(hash: string): Commit {
   return {
@@ -10,10 +10,6 @@ function commit(hash: string): Commit {
     author: { name: 'A', email: 'a@x', date: '2024-01-01T00:00:00Z' },
     committer: { name: 'A', email: 'a@x', date: '2024-01-01T00:00:00Z' },
   };
-}
-
-function dot(color: number, colorOverride?: string): GraphDotData {
-  return { center: { x: 0, y: 0 }, color, colorOverride, type: 'default' };
 }
 
 describe('graphColorsStore', () => {
@@ -86,7 +82,7 @@ describe('graphColorsStore', () => {
 
   describe('laneColorOf', () => {
     beforeEach(() => {
-      commitStore.setData({ commits: [commit('a'), commit('b')], dots: [dot(0), dot(3, '#abcdef')] });
+      commitStore.setData({ commits: [commit('a'), commit('b')], dots: { x: [0, 0], color: [0, 3], marks: { 1: { colorOverride: '#abcdef' } } } });
     });
 
     it("gives a loaded commit its lane's color from the current palette", () => {
