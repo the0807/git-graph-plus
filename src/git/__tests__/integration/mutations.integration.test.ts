@@ -96,6 +96,34 @@ describe('GitService integration — state mutations', () => {
       await svc.deleteBranch('unmerged', true);
       expect(left()).toEqual(['main']);
     });
+
+    it('assertBranchMerged refuses exactly the branches that deleteBranch keeps without force', async () => {
+      commit(repo.path, 'init');
+      runGit(repo.path, ['branch', 'merged']);
+      runGit(repo.path, ['checkout', '-b', 'unmerged']);
+      commit(repo.path, 'unmerged-only');
+      runGit(repo.path, ['checkout', 'main']);
+      // Merged into its upstream, though not into HEAD.
+      runGit(repo.path, ['branch', 'pushed', 'unmerged']);
+      runGit(repo.path, ['remote', 'add', 'origin', repo.path]);
+      runGit(repo.path, ['update-ref', 'refs/remotes/origin/pushed', 'unmerged']);
+      runGit(repo.path, ['branch', '-u', 'origin/pushed', 'pushed']);
+      // In HEAD, but not in its upstream.
+      runGit(repo.path, ['branch', 'ahead']);
+      runGit(repo.path, ['update-ref', 'refs/remotes/origin/ahead', runGit(repo.path, ['commit-tree', '-m', 'other', 'HEAD^{tree}']).trim()]);
+      runGit(repo.path, ['branch', '-u', 'origin/ahead', 'ahead']);
+      // Its upstream is gone, so HEAD counts.
+      runGit(repo.path, ['branch', 'gone']);
+      runGit(repo.path, ['update-ref', 'refs/remotes/origin/gone', 'unmerged']);
+      runGit(repo.path, ['branch', '-u', 'origin/gone', 'gone']);
+      runGit(repo.path, ['update-ref', '-d', 'refs/remotes/origin/gone']);
+
+      for (const [name, merged] of [['merged', true], ['unmerged', false], ['pushed', true], ['ahead', false], ['gone', true]] as const) {
+        const outcome = (run: Promise<void>) => run.then(() => true, () => false);
+        expect(await outcome(svc.assertBranchMerged(name)), name).toBe(merged);
+        expect(await outcome(svc.deleteBranch(name)), name).toBe(merged);
+      }
+    });
   });
 
   describe('checkout', () => {

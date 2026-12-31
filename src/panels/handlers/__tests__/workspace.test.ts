@@ -5,7 +5,7 @@ vi.mock('vscode', async () => (await import('./handlers.vscode-mock')).vscodeMoc
 
 import { V } from './handlers.vscode-mock';
 import { useHandlerHarness } from './handlers.helpers';
-import { GitError } from '../../../git/git-error';
+import { GitError, RefusedError } from '../../../git/git-error';
 import { setHostActions } from '../../../host/host-actions';
 import { vscodeHostActions } from '../../../host/vscode-host-actions';
 
@@ -87,6 +87,18 @@ describe('workspace handlers', () => {
       payload: { message: expect.stringContaining("Branch 'feat' is not fully merged, so it was kept") },
     });
     expect(h.ctxMocks.postOperationComplete).toHaveBeenCalledWith('worktreeRemove');
+  });
+
+  it('deleteBranch leaves the worktree alone when the branch would be kept, unless forced', async () => {
+    const payload = { name: 'feat', worktreePath: '/wt/feat' };
+    (h.gitProxy as Record<string, Mock>).assertBranchMerged.mockRejectedValueOnce(new RefusedError('branch-unmerged', 'feat'));
+    await expect(send({ type: 'deleteBranch', payload })).rejects.toThrow('not fully merged');
+    expect(h.git.worktreeRemove?.mock.calls ?? []).toHaveLength(0);
+
+    await send({ type: 'deleteBranch', payload: { ...payload, force: true } });
+    expect(h.git.assertBranchMerged).toHaveBeenCalledTimes(1);
+    expect(h.git.worktreeRemove).toHaveBeenCalledWith('/wt/feat', true);
+    expect(h.git.deleteBranch).toHaveBeenCalledWith('feat', true);
   });
 
   it('worktreeRemove and deleteBranch refuse an option-like worktree path', async () => {

@@ -45,6 +45,7 @@ const REFUSALS = {
   'stash-gone': () => 'The stash no longer exists',
   'remote-url-invalid': () => 'Invalid remote URL: empty, starting with \'-\' or with control characters',
   'remote-url-unsupported': (detail: string) => `Unsupported remote URL: ${detail}`,
+  'branch-unmerged': (detail: string) => `The branch '${detail}' is not fully merged, so nothing was deleted`,
   'flow-not-initialized': () => 'Git Flow is not initialized for this repository',
   'flow-type-missing': (detail: string) => `This repository's workflow has no ${detail} branches`,
   'flow-type-stays': (detail: string) => `A ${detail} branch is meant to stay and is not finished`,

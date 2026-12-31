@@ -83,6 +83,17 @@ export class GitBranches {
     await this.git.exec(['branch', force ? '-D' : '-d', name]);
   }
 
+  /** Refuses a branch that `deleteBranch` would keep without `force`. As git
+   *  does, asks whether its upstream has all of it, else whether HEAD does. */
+  async assertBranchMerged(name: string): Promise<void> {
+    this.git.assertSafeRef(name, 'branch -d');
+    const ref = headRef(name);
+    const [upstream, track] = (await this.git.exec(['for-each-ref', '--format=%(upstream)%00%(upstream:track,nobracket)', ref])).trim().split('\0');
+    const target = upstream && track !== 'gone' ? upstream : 'HEAD';
+    const merged = await this.git.exec(['for-each-ref', `--merged=${target}`, '--format=%(refname)', ref]);
+    if (!merged.trim()) throw new RefusedError('branch-unmerged', name);
+  }
+
   async renameBranch(oldName: string, newName: string): Promise<void> {
     this.git.assertSafeRef(oldName, 'branch -m');
     this.git.assertSafeRef(newName, 'branch -m');

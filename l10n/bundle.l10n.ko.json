@@ -152,5 +152,6 @@
   "flowBranchMissing": "Git Flow는 성공했다고 했지만 '{0}' 브랜치가 생성되지 않았습니다.",
   "pulledInWorktree": "'{0}'을(를) worktree에서 pull했습니다",
   "worktreeDiverged": "'{0}'에 upstream에 없는 commit이 있어 fast-forward할 수 없습니다. Worktree를 열어 merge 또는 rebase하세요.",
-  "worktreeGone": "'{0}'을(를) checkout한 다른 worktree가 더 이상 없습니다."
+  "worktreeGone": "'{0}'을(를) checkout한 다른 worktree가 더 이상 없습니다.",
+  "branchUnmerged": "'{0}' 브랜치가 완전히 merge되지 않아 아무것도 삭제하지 않았습니다. Worktree와 함께 삭제하려면 강제 삭제를 선택하세요."
 }

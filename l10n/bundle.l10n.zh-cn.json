@@ -152,5 +152,6 @@
   "flowBranchMissing": "Git Flow 报告成功，但未创建分支 '{0}'。",
   "pulledInWorktree": "已在其 worktree 中 pull '{0}'",
   "worktreeDiverged": "'{0}' 有 upstream 没有的 commit，无法 fast-forward。请打开其 worktree 进行 merge 或 rebase。",
-  "worktreeGone": "已没有其他 worktree checkout '{0}'。"
+  "worktreeGone": "已没有其他 worktree checkout '{0}'。",
+  "branchUnmerged": "分支 '{0}' 未完全 merge，因此未删除任何内容。若要连同其 worktree 一起删除，请选择强制删除。"
 }

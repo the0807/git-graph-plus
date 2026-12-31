@@ -18,6 +18,7 @@ const REFUSAL_TEXT: Record<RefusalReason, (detail: string) => string> = {
   'stash-gone': () => t('stashGone'),
   'remote-url-invalid': () => t('remoteUrlInvalid'),
   'remote-url-unsupported': detail => t('remoteUrlUnsupported', detail),
+  'branch-unmerged': detail => t('branchUnmerged', detail),
   'flow-not-initialized': () => t('flowNotInitialized'),
   'flow-type-missing': detail => t('flowTypeMissing', detail),
   'flow-type-stays': detail => t('flowTypeStays', detail),

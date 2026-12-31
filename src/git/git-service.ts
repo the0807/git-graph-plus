@@ -392,6 +392,7 @@ export class GitService {
   isRemoteBranch(...args: Parameters<GitBranches['isRemoteBranch']>): ReturnType<GitBranches['isRemoteBranch']> { return this.branchOps.isRemoteBranch(...args); }
   createBranch(...args: Parameters<GitBranches['createBranch']>): ReturnType<GitBranches['createBranch']> { return this.branchOps.createBranch(...args); }
   createAndCheckoutBranch(...args: Parameters<GitBranches['createAndCheckoutBranch']>): ReturnType<GitBranches['createAndCheckoutBranch']> { return this.branchOps.createAndCheckoutBranch(...args); }
+  assertBranchMerged(...args: Parameters<GitBranches['assertBranchMerged']>): ReturnType<GitBranches['assertBranchMerged']> { return this.branchOps.assertBranchMerged(...args); }
   deleteBranch(...args: Parameters<GitBranches['deleteBranch']>): ReturnType<GitBranches['deleteBranch']> { return this.branchOps.deleteBranch(...args); }
   renameBranch(...args: Parameters<GitBranches['renameBranch']>): ReturnType<GitBranches['renameBranch']> { return this.branchOps.renameBranch(...args); }
   squashMergeMessage(...args: Parameters<GitBranches['squashMergeMessage']>): ReturnType<GitBranches['squashMergeMessage']> { return this.branchOps.squashMergeMessage(...args); }

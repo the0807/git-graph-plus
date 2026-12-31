@@ -121,6 +121,9 @@ export const branchesHandlers = {
     // Remove linked worktree first (branch can't be deleted while in use by a worktree)
     if (message.payload.worktreePath) {
       const worktreePath = ctx.assertSafeArgPath(message.payload.worktreePath, 'deleteBranch');
+      // git would keep an unmerged branch only once the worktree, and the
+      // uncommitted changes in it, are gone.
+      if (!message.payload.force) await ctx.gitService.assertBranchMerged(message.payload.name);
       await ctx.gitService.worktreeRemove(worktreePath, true);
     }
     // Resolve the remote branch before the local branch (and its upstream
