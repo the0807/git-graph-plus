@@ -1,3 +1,5 @@
+import { bringIcon } from './badge-icons';
+
 /** Two badges of a row: a remote branch's, and the current branch's that a pull
  *  puts in its place. */
 interface Takeover {
@@ -40,9 +42,8 @@ export function takeOver({ badge, old, prefix, delay, duration, animate }: Takeo
   if (cut) animate(name, [{ maxWidth: cut }, { maxWidth: name.style.maxWidth || `${name.scrollWidth}px` }]);
   animate(name, [{ textIndent: '0px' }, { textIndent: `${-added.getBoundingClientRect().width}px` }]);
   const known = new Set(iconsOf(old).map(glyphOf));
-  const gap = getComputedStyle(mark).columnGap;
   for (const icon of iconsOf(badge)) {
-    if (!known.has(glyphOf(icon))) animate(icon, [{ width: '0px', marginRight: `-${gap}`, opacity: 0 }, { width: `${icon.offsetWidth}px`, marginRight: '0px', opacity: 1 }]);
+    if (!known.has(glyphOf(icon))) bringIcon(icon, animate);
   }
 
   // The current branch's badge has another ink, and spaces its parts in another way.

@@ -6,6 +6,7 @@ import { tick } from 'svelte';
 import { i18n, t } from '../lib/i18n/index.svelte';
 import { commitStore } from '../lib/stores/commits.svelte';
 import { branchStore } from '../lib/stores/branches.svelte';
+import { graphViewStore } from '../lib/stores/graph-view';
 import { uiStore } from '../lib/stores/ui.svelte';
 import { modalStore } from '../lib/stores/modals.svelte';
 import { graphColorsStore } from '../lib/stores/graph-colors.svelte';
@@ -437,6 +438,27 @@ describe('App — fullRefresh and tagDetails', () => {
       expect(commitStore.currentLimit).toBe(50);
       expect(branchStore.currentBranch?.name).toBe('main');
     });
+  });
+
+  it('moves the graph as a branch gets another upstream, which is not in the log', async () => {
+    render(App);
+    const refresh = async (upstream?: string) => {
+      const branch = { name: 'main', current: true, upstream, ahead: 0, behind: 0, hash: 'h' };
+      postFromHost('fullRefresh', {
+        logData: { commits: [makeCommit('h')], hasMore: false, currentLimit: 50 },
+        branchData: { branches: [branch], tags: [], remotes: [], stashes: [], worktrees: [], head: { detached: false, hash: 'h' } },
+      });
+      await waitFor(() => { expect(branchStore.currentBranch?.upstream).toBe(upstream); });
+    };
+    await refresh();
+    const morph = vi.spyOn(graphViewStore, 'morph', 'set');
+    await refresh('origin/main');
+    expect(morph).toHaveBeenCalledWith(true);
+    // The same again is no change.
+    morph.mockClear();
+    await refresh('origin/main');
+    await waitFor(() => { expect(morph).toHaveBeenCalled(); });
+    expect(morph).not.toHaveBeenCalledWith(true);
   });
 
   it('tagDetailsData opens TagDetailsModal with payload', async () => {

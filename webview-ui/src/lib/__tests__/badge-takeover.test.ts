@@ -25,7 +25,7 @@ describe('takeOver', () => {
   it("starts with the remote's name, and brings only the icon that is new", () => {
     const { now, moved } = start();
     expect([...now.querySelectorAll('.ref-name')].map(name => name.textContent)).toEqual(['origin/pay', 'origin/']);
-    expect(moved).toEqual(['ref-name: textIndent', 'codicon-check: width marginRight opacity', 'ref-badge: columnGap', 'ref-name: opacity']);
+    expect(moved).toEqual(['ref-name: textIndent', 'codicon-check: width marginRight marginLeft opacity', 'ref-badge: columnGap', 'ref-name: opacity']);
     expect([now.classList.contains('motion-fill'), now.classList.contains('badge-head'), now.style.animationDelay, now.style.animationDuration, now.style.animationFillMode]).toEqual([true, true, '110ms', '200ms', 'both']);
   });
 

@@ -14,7 +14,7 @@ const log = (rows: number, currentLimit: number, more: Partial<CommitGraphData> 
 
 const request = vi.fn<(limit: number) => void>();
 let fill: GraphFill;
-const receive = (data: CommitGraphData) => fill.receive(data, filled => { applyLog(data, filled); });
+const receive = (data: CommitGraphData) => fill.receive(data, filled => { applyLog(data, { filled }); });
 const shown = () => commitStore.commits.length;
 
 beforeEach(() => {

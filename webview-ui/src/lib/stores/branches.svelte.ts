@@ -29,6 +29,7 @@ class BranchStore {
   // single context menu, where the old plain-getter Array.find() re-ran each
   // time.
   private _localBranches = $derived(this.branches.filter(isLocalBranch));
+  private _upstreams = $derived(JSON.stringify(this._localBranches.map(b => [b.name, b.upstream])));
   private _localByName = $derived(new Map(this._localBranches.map(b => [b.name, b])));
   private _remoteBranches = $derived(this.branches.filter(isRemoteBranch));
   private _currentBranch = $derived(findCurrentBranch(this.branches));
@@ -46,6 +47,11 @@ class BranchStore {
   });
   private _worktreeBranches = $derived(new Map(this.worktrees
     .filter(w => w.branch !== '' && w.branch !== this._currentBranch?.name).map(w => [w.branch, w])));
+
+  /** What the local branches track, to tell whether that changed. */
+  get upstreams(): string {
+    return this._upstreams;
+  }
 
   get localBranches(): LocalBranch[] {
     return this._localBranches;

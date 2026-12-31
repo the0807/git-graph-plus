@@ -58,7 +58,7 @@ export class AppMessages {
         if (msg.payload.remoteFilter !== undefined) this.filters.remotes = msg.payload.remoteFilter;
         if (msg.payload.branches !== undefined) this.filters.branches = msg.payload.branches;
         this.fill.receive(msg.payload, (filled) => {
-          applyLog(msg.payload, filled);
+          applyLog(msg.payload, { filled });
           if (msg.payload.slice) showSlice(msg.payload.slice);
           else {
             // A normal payload ends the view of a slice.
@@ -86,9 +86,10 @@ export class AppMessages {
         this.fill.drop();
         this.filters.remotes = msg.payload.logData.remoteFilter ?? [];
         this.filters.branches = msg.payload.logData.branches ?? [];
-        branchStore.setData(msg.payload.branchData);
         {
-          const selectionDropped = applyLog(msg.payload.logData);
+          const upstreams = branchStore.upstreams;
+          branchStore.setData(msg.payload.branchData);
+          const selectionDropped = applyLog(msg.payload.logData, { linked: branchStore.upstreams !== upstreams });
           // A full refresh carries the normal graph, so end the view of a
           // slice: its banner would outlive it.
           uiStore.slice = null;

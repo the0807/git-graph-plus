@@ -466,6 +466,33 @@ describe('CommitGraph while its rows change', () => {
     expect(container.textContent).not.toContain('origin/main');
   });
 
+  it('brings the cloud to a badge as its branch gets an upstream', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    const show = (upstream?: string) => {
+      const commit = makeCommit('h0', 'h0');
+      commit.refs = [{ type: 'head', name: 'main' }, { type: 'remote-branch', name: 'main', remote: 'origin' }];
+      branchStore.branches = [{ name: 'main', current: true, upstream, ahead: 0, behind: 0, hash: 'h0' }];
+      applyLog(makeGraphData([commit]), { linked: true });
+    };
+    show();
+    const { container } = renderCommitGraph();
+    await tick();
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    const cloud = () => container.querySelector('.visible-rows .badge-head .badge-cloud');
+    show('origin/main');
+    await tick();
+    await tick();
+    expect(animate.mock.contexts).toContain(cloud());
+    // It stays until it has gone, and the next change ends that.
+    show();
+    await tick();
+    await tick();
+    expect(animate.mock.contexts).toContain(cloud());
+    applyLog(rows('h9', 'h0'));
+    await tick();
+    expect(cloud()).toBeNull();
+  });
+
   it('fades in another repository, with nothing moving from the one before', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     applyLog(rows('UNCOMMITTED', ...old));

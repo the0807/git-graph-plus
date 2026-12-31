@@ -1,4 +1,5 @@
 import { isUncommittedRow } from '../../../../src/git/uncommitted';
+import { cloudChanged, moveCloud } from '../badge-icons';
 import { takeOver } from '../badge-takeover';
 import { dotTurns } from '../dot-turns';
 import { rowHeight } from '../graph-viewport';
@@ -280,6 +281,13 @@ export class GraphMorph {
   private moveParts(before: Map<string, MessagePart> | undefined, after: Map<string, MessagePart> | undefined, turn?: number): void {
     if (!before || !after) return;
     const taken = turn === undefined ? undefined : this.takeOver(before, after, turn);
+    const clouds = [...after].flatMap(([key, { el }]) => {
+      const old = before.get(key)?.el;
+      return old && cloudChanged(el, old) ? [{ el, old }] : [];
+    });
+    if (clouds.length > 0) this.keepLefts(after, () => {
+      for (const { el, old } of clouds) this.undos.push(moveCloud(el, old, (icon, frames) => this.animate(icon, frames, turn)));
+    });
     const lefts = (parts: Map<string, MessagePart>) => new Map([...parts].map(([key, { left }]) => [key, left]));
     // A badge goes over those it passes, and they step back meanwhile, or the
     // names would run into each other.
@@ -291,12 +299,7 @@ export class GraphMorph {
       const from = before.get(key);
       if (key === taken?.now) continue;
       if (!from) this.fade(el, 'in', turn);
-      else if (turn !== undefined && el.classList.contains('ref-badge') && from.el.innerHTML !== el.innerHTML) {
-        // The same name, now with the check mark or the cloud.
-        from.el.style.visibility = 'visible';
-        this.fade(from.el, 'out', turn);
-        this.fade(el, 'in', turn);
-      } else if (from.left !== left) {
+      else if (from.left !== left) {
         this.animate(el, [{ translate: `${from.left - left}px` }, { translate: '0px' }], turn, taken && MORPH_MS);
         if (passed.size > 0 && !passed.has(key)) this.animate(el, [{ zIndex: 1 }, { zIndex: 1 }]);
       }
@@ -308,6 +311,13 @@ export class GraphMorph {
     }
   }
 
+  /** `change` has a badge start with another width, and what is after it elsewhere. */
+  private keepLefts(parts: Map<string, MessagePart>, change: () => void): void {
+    const before = [...parts.values()].map(part => ({ part, left: part.el.offsetLeft }));
+    change();
+    for (const { part, left } of before) part.left += part.el.offsetLeft - left;
+  }
+
   /** The current branch's badge comes in the place of the remote's, as after a
    *  pull: it starts as that looks, and fills as on a checkout. Returns their keys. */
   private takeOver(before: Map<string, MessagePart>, after: Map<string, MessagePart>, turn: number): { old: string; now: string } | undefined {
@@ -315,13 +325,10 @@ export class GraphMorph {
     const old = now && [...before.keys()].find(key => key.endsWith(`/${now}`) && !after.has(key) && before.get(key)!.el.classList.contains('ref-badge'));
     if (!now || !old) return undefined;
     const [from, to] = [before.get(old)!, after.get(now)!];
-    const rest = [...after.values()].map(part => ({ part, left: part.el.offsetLeft }));
-    this.undos.push(takeOver({
+    this.keepLefts(after, () => this.undos.push(takeOver({
       badge: to.el, old: from.el, prefix: old.slice(0, -now.length), delay: turn, duration: MORPH_MS,
       animate: (el, frames) => this.animate(el, frames, turn, MORPH_MS),
-    }));
-    // Where they start from, now that it has the old one's width.
-    for (const { part, left } of rest) part.left += part.el.offsetLeft - left;
+    })));
     if (from.left !== to.left) this.animate(to.el, [{ translate: `${from.left - to.left}px` }, { translate: '0px' }], turn, MORPH_MS);
     // One goes at the moment the other comes: they look the same then.
     from.el.style.visibility = 'visible';
