@@ -4,6 +4,7 @@ import { logWarning } from '../utils/log';
 import type { RepoHost } from './repo-host';
 import type { OperationState, RebaseInProgress } from './types';
 import { parseBatchCheck } from './cat-file';
+import { HEADS_PREFIX } from './ref-names';
 
 /** Refs git keeps while a merge, cherry-pick or revert waits to be finished. */
 const OPERATION_HEADS = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'] as const;
@@ -96,7 +97,7 @@ export class GitOperation {
         continue; // none in progress, or `git am`, which has no such file
       }
       // `detached HEAD` for one that started without a branch.
-      return { branch: name.startsWith('refs/heads/') ? name.slice('refs/heads/'.length) : null };
+      return { branch: name.startsWith(HEADS_PREFIX) ? name.slice(HEADS_PREFIX.length) : null };
     }
     return null;
   }
