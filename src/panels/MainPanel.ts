@@ -96,6 +96,8 @@ export class MainPanel {
   readonly worktreeChanges: PanelWorktreeChanges;
   private readonly refresh: PanelRefresh;
   private readonly linkRules: PanelLinkRules;
+  /** What the last refresh read; null once that may be another repository's. */
+  private refsRead: BranchData | null = null;
   /** The files of the conflict on screen. Set here rather than in `conflicts`,
    *  so a handler whose repository the panel left can't (see pinnedToRepo). */
   set allConflictFiles(files: string[]) { this.conflicts.files = files; }
@@ -398,6 +400,7 @@ export class MainPanel {
     this.remoteTags.reset();
     this.worktreeChanges.reset();
     this.attention.reset();
+    this.refsRead = null;
 
     const oldWatcher = this.repoWatcher;
     oldWatcher.dispose();
@@ -511,6 +514,7 @@ export class MainPanel {
   }
 
   onRefsRead(data: BranchData): void {
+    this.refsRead = data;
     MainPanel.onSidebarRefresh?.(data, this.repoPath);
     // The graph was sent just before its refs.
     this.pipelines.onRefs(data);
@@ -629,12 +633,14 @@ export class MainPanel {
       payload: { what },
     });
 
+    // One that fails leaves nothing to go by.
+    this.refsRead = null;
     await this.refreshAll(refreshScopeFor(what), { fromWatcher: true });
     // Commit-link rules derive from the remote URL, which a working-tree edit
     // can't change; only re-derive when the config file did (a ref change
     // such as a commit or fetch leaves it alone, and re-reading it costs a git call).
     if (what !== 'status' && await this.linkRules.outdated()) {
-      runInBackground(this.linkRules.post(), 'commit link rules');
+      runInBackground(this.linkRules.post(this.refsRead ?? undefined), 'commit link rules');
     }
 
     await this.conflicts.sync();

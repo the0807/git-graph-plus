@@ -1,8 +1,11 @@
 import type { GitService } from '../git/git-service';
+import type { BranchData } from '../git/types';
 import { mainRemote } from '../git/upstream-ref';
 import { resolveCommitLinkRules, webSourceUrl, type LinkRule } from '../git/commit-link-rules';
 import { readCommitLinkSettings } from '../utils/config';
 import type { ExtensionMessage } from '../utils/message-bus';
+
+type RemotesRead = Pick<BranchData, 'remotes' | 'preferredRemote'>;
 
 export interface LinkRulesHost {
   readonly gitService: GitService;
@@ -18,10 +21,11 @@ export class PanelLinkRules {
 
   constructor(private readonly host: LinkRulesHost) {}
 
-  async post(): Promise<void> {
+  /** `read`: the remotes, when they were read just now. */
+  async post(read?: RemotesRead): Promise<void> {
     const repoGeneration = this.host.repoToken;
     const mtime = await this.configMtime();
-    const rules = await this.resolve();
+    const rules = await this.resolve(read);
     // A repo switch during the reads: the old origin's rules must not land
     // after the new repo's.
     if (this.host.repoToken !== repoGeneration) return;
@@ -35,13 +39,12 @@ export class PanelLinkRules {
   }
 
   // Resolve commit-message link rules from settings + the URL of the remote they name, else the main one.
-  private async resolve(): Promise<LinkRule[]> {
+  private async resolve(read?: RemotesRead): Promise<LinkRule[]> {
     const { custom, autoDetect, forgeHosts, remote: chosen } = readCommitLinkSettings();
     let remoteUrl: string | null = null;
     if (autoDetect) {
       try {
-        const { gitService } = this.host;
-        const [remotes, preferred] = await Promise.all([gitService.remotes(), gitService.preferredRemote()]);
+        const { remotes, preferredRemote: preferred } = read ?? await this.read();
         const names = remotes.map(r => r.name);
         const name = names.includes(chosen) ? chosen : mainRemote(names, preferred);
         const remote = remotes.find(r => r.name === name);
@@ -52,6 +55,12 @@ export class PanelLinkRules {
       }
     }
     return resolveCommitLinkRules(custom, autoDetect, remoteUrl, forgeHosts);
+  }
+
+  private async read(): Promise<RemotesRead> {
+    const { gitService } = this.host;
+    const [remotes, preferredRemote] = await Promise.all([gitService.remotes(), gitService.preferredRemote()]);
+    return { remotes, preferredRemote };
   }
 
   private async configMtime(): Promise<number | null> {
