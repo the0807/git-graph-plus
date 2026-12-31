@@ -125,6 +125,9 @@
     };
   });
 
+  // After webviewReady, which starts from the graph.
+  $effect(() => vscode.postMessage({ type: 'setView', payload: { view: uiStore.viewMode } }));
+
   function handleSearchResults(hashes: Set<string> | null, options?: { keepNavigation: boolean }) {
     searchMatchedHashes = hashes;
     // A re-run over reloaded commits keeps the current result while it still matches.

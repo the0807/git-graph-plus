@@ -31,10 +31,6 @@ export const pipelinesHandlers = {
     await ctx.pullRequests.find(message.payload.branches);
   },
 
-  setPipelinesInView: (ctx, message) => {
-    ctx.pipelines.setInView(message.payload.inView === true);
-  },
-
   getPipelineJobs: async (ctx, message) => {
     const { requestId, remote, runId, attempt } = message.payload;
     const answer = await ctx.pipelines.jobs(remote, runId, attempt).then(jobs => ({ jobs }), (err: unknown) => ({ jobs: [], failed: failureOf(err) }));

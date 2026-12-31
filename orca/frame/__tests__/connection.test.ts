@@ -167,16 +167,16 @@ describe('Connection', () => {
     expect(delivered).toEqual([{ type: 'fullRefresh' }]);
   });
 
-  it('tells a new session that the pipelines are in view', async () => {
+  it('tells a new session that another view than the graph is open', async () => {
     const { worker, connection } = await connect();
-    const inView = { type: 'setPipelinesInView', payload: { inView: true } };
+    const inView = { type: 'setView', payload: { view: 'pipelines' } };
     connection.send(inView);
     await settle();
     worker.state.session = null;
     await vi.advanceTimersByTimeAsync(20_000);
     await settle();
-    expect(worker.types()).toEqual(['setPipelinesInView', 'setPipelinesInView']);
-    connection.send({ type: 'setPipelinesInView', payload: { inView: false } } as { type: string });
+    expect(worker.types()).toEqual(['setView', 'setView']);
+    connection.send({ type: 'setView', payload: { view: 'graph' } } as { type: string });
     await settle();
     worker.state.session = null;
     await vi.advanceTimersByTimeAsync(20_000);

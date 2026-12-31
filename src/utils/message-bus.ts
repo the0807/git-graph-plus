@@ -1,4 +1,4 @@
-import type { FileLines, ShownChanges, CommitGraphData, ShownRefs, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, CommitRangeEnd, CommitRangePage, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, RemoteTags, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
+import type { FileLines, ShownChanges, CommitGraphData, ShownRefs, PanelView, BranchInfo, HeadInfo, DiffData, Commit, CommitSignature, SignatureStatus, UserDetails, UserConfigScope, FlowInitOptions, FlowStatus, FlowBranches, GraphStyle, InteractiveRebaseMode, ConflictPrediction, MultiCommitFile, MultiCommitFileCommit, ChangedFile, LfsFile, LfsLock, CommitRange, CommitRangeEnd, CommitRangePage, ReflogEntry, ConflictSource, PausableOperation, ConflictFileStatus, ResetMode, ForceMode, RebaseTodoInput, SavedUiPrefs, RepoChangeNotice, BisectState, RepoInfo, FileCommits, HistoryMatches, BranchCleanup, CleanupBranch, TagClash, RemoteTags, TagReplacement, UndoPlan, TagRemotes, TagPush, TagPushCheck } from '../git/types';
 import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defaults';
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
@@ -237,7 +237,8 @@ export type WebviewMessage =
   /** The pull requests of branches on screen that no open one on the list is of. */
   | { type: 'getBranchRequests'; payload: { branches: { remote: string; branch: string }[] } }
   /** Whether the Pipelines tab is the one shown. */
-  | { type: 'setPipelinesInView'; payload: { inView: boolean } }
+  /** The view the page shows now; the graph until it says so. */
+  | { type: 'setView'; payload: { view: PanelView } }
   | { type: 'getPipelineJobs'; payload: { requestId: string; remote: string; runId: string; attempt?: number } }
   /** How a run went before its attempt `latest`. */
   | { type: 'getRunAttempts'; payload: { requestId: string; remote: string; runId: string; latest: number } }

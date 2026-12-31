@@ -113,7 +113,14 @@ export const logHandlers = {
     ctx.logs.reset();
     ctx.pipelines.onWebviewReady();
     ctx.pullRequests.onWebviewReady();
+    ctx.worktreeChanges.setInView(true);
     ctx.postInitialSettings();
+  },
+
+  setView: (ctx, message) => {
+    const { view } = message.payload;
+    ctx.pipelines.setInView(view === 'pipelines');
+    ctx.worktreeChanges.setInView(view === 'graph');
   },
 
   resendLog: async (ctx) => {

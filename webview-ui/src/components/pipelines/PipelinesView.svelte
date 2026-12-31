@@ -83,7 +83,6 @@
   });
 
   onMount(() => {
-    vscode.postMessage({ type: 'setPipelinesInView', payload: { inView: true } });
     const stopListening = onHostMessage(msg => {
       if (msg.type === 'error' && msg.payload.source === 'getPipelines') asking = false;
       if (msg.type === 'repoChanged' && msg.payload.what === 'repo') runOpen = false;
@@ -91,7 +90,6 @@
     return () => {
       stopListening();
       filter.closeMenus();
-      vscode.postMessage({ type: 'setPipelinesInView', payload: { inView: false } });
     };
   });
 

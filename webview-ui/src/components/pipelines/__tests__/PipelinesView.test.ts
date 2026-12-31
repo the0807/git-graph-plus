@@ -68,11 +68,9 @@ describe('PipelinesView', () => {
     }
   });
 
-  it('tells the host while it is open, and waits for its first answer', async () => {
-    const { container, unmount } = await show(null);
+  it('waits for the first answer of the host', async () => {
+    const { container } = await show(null);
     expect(container.querySelector('.spinner')).not.toBeNull();
-    unmount();
-    expect(of('setPipelinesInView')).toEqual([{ inView: true }, { inView: false }]);
   });
 
   it('says why there is nothing to show', async () => {

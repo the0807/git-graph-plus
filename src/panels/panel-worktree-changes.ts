@@ -64,6 +64,8 @@ export class PanelWorktreeChanges {
   /** Asked for while a look was going on, which may have read too early. */
   private lookAgain = false;
   private lookedAt = -Infinity;
+  /** The page shows the graph, not another of its views. */
+  private inView = true;
   private disposed = false;
 
   constructor(private readonly host: WorktreeChangesHost) {}
@@ -87,6 +89,13 @@ export class PanelWorktreeChanges {
 
   onVisibility(): void {
     if (this.host.panel.visible) this.lookSoon();
+    else this.stopTimer();
+  }
+
+  setInView(inView: boolean): void {
+    if (this.inView === inView) return;
+    this.inView = inView;
+    if (inView) this.lookSoon();
     else this.stopTimer();
   }
 
@@ -174,7 +183,7 @@ export class PanelWorktreeChanges {
   }
 
   private get wanted(): boolean {
-    return !this.disposed && this.host.panel.visible && this.state.others.length > 0 && readShowWorktreeChanges();
+    return !this.disposed && this.host.panel.visible && this.inView && this.state.others.length > 0 && readShowWorktreeChanges();
   }
 
   private look(): void {

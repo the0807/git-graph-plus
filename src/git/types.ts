@@ -660,3 +660,6 @@ export type ShownChanges = { hash: string } | { ref1: string; ref2: string | nul
 
 /** What an external diff shows: also what is staged or isn't. */
 export type ExternalDiffTarget = ShownChanges | { staged: boolean };
+
+/** The views of the graph tab, of which it shows one. */
+export type PanelView = 'graph' | 'pipelines' | 'log' | 'stats';

@@ -31,6 +31,7 @@ export type {
   DiffLine,
   ShownChanges,
   HeadInfo,
+  PanelView,
   ShownRefs,
   WorktreeInfo,
   WorktreeRow,

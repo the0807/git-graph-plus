@@ -115,6 +115,21 @@ describe('PanelWorktreeChanges', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('does not look while another view is open, and at once when the graph is back', async () => {
+    await changes.onWorktrees([main, worktree('/a')]);
+    await flush();
+    changes.setInView(false);
+    await vi.advanceTimersByTimeAsync(LOOK_MS * 3);
+    await changes.onWorktrees([main, worktree('/a')]);
+    await flush();
+    expect(read).toHaveBeenCalledTimes(1);
+    changes.setInView(true);
+    await flush();
+    expect(read).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(LOOK_MS);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it('looks less often while the user is in another app, and at once when they are back', async () => {
     attention.away = true;
     await changes.onWorktrees([main, worktree('/a')]);

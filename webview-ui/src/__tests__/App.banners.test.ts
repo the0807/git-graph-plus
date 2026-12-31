@@ -295,3 +295,16 @@ describe('App — visibility-driven conflict refresh', () => {
     )).toBe(false);
   });
 });
+
+it('tells the host which view is open, once it said that it is ready', async () => {
+  globalThis.__postedMessages = [];
+  render(App);
+  const views = ['graph', 'pipelines', 'stats', 'graph'] as const;
+  for (const view of views) {
+    uiStore.viewMode = view;
+    await settle();
+  }
+  const sent = globalThis.__postedMessages.map(m => m.data as { type: string; payload?: { view: string } });
+  expect(sent.filter(m => m.type === 'setView').map(m => m.payload!.view)).toEqual(views);
+  expect(sent.findIndex(m => m.type === 'webviewReady')).toBeLessThan(sent.findIndex(m => m.type === 'setView'));
+});

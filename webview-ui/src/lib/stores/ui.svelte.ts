@@ -1,4 +1,4 @@
-import type { GraphSlice, InteractiveRebaseMode, GraphStyle, RepoInfo, TreeIndentGuides, CommitDetailsLayout, CommitDetailsTab } from '../types';
+import type { GraphSlice, PanelView, InteractiveRebaseMode, GraphStyle, RepoInfo, TreeIndentGuides, CommitDetailsLayout, CommitDetailsTab } from '../types';
 import type { Operating } from '../operating';
 import { resetToFresh } from './reset-store';
 
@@ -36,7 +36,7 @@ class UiStore {
   comparing = $state(false);
   compareRef1 = $state<string | null>(null);
   compareRef2 = $state<string | null>(null);
-  viewMode = $state<'graph' | 'pipelines' | 'log' | 'stats'>('graph');
+  viewMode = $state<PanelView>('graph');
   // Non-null while the graph shows the history of a commit outside the loaded
   // window in its place. Cleared by any normal logData payload or by the
   // banner's Clear action.

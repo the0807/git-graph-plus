@@ -39,7 +39,7 @@ function makeCtx() {
     onPushed: vi.fn(),
     pipelines: { onRefs: vi.fn(), onGraphShown: vi.fn(), setInView: vi.fn(), onWebviewReady: vi.fn(), load: vi.fn(), reconnect: vi.fn(), jobs: vi.fn(), attempts: vi.fn(), log: vi.fn(), rerun: vi.fn(), cancel: vi.fn(), changeJob: vi.fn(), missing: null as PanelContext['pipelines']['missing'] },
     remoteTags: { onRefs: vi.fn(), onWebviewReady: vi.fn(), expectChange: vi.fn(), lookNow: vi.fn() },
-    worktreeChanges: { onWorktrees: vi.fn(async () => {}), onViewed: vi.fn(), place: vi.fn(), placeOf: vi.fn(async (_branch: string): Promise<Awaited<ReturnType<PanelContext['worktreeChanges']['placeOf']>>> => null) },
+    worktreeChanges: { setInView: vi.fn(), onWorktrees: vi.fn(async () => {}), onViewed: vi.fn(), place: vi.fn(), placeOf: vi.fn(async (_branch: string): Promise<Awaited<ReturnType<PanelContext['worktreeChanges']['placeOf']>>> => null) },
     maybeWriteCommitGraph: vi.fn(),
     postLfsData: vi.fn(async () => {}),
     makeBranchColorResolver: () => () => undefined,
