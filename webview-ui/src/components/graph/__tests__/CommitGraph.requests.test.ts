@@ -2,7 +2,9 @@ import { fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PlacedRequest, RequestState } from '../../../../../src/pipelines/types';
+import { applyLog } from '../../../lib/apply-log';
 import * as checkoutFlow from '../../../lib/checkout-flow';
+import * as slide from '../../../lib/slide-beside';
 import { applyStoreMessage } from '../../../lib/store-messages';
 import { branchStore } from '../../../lib/stores/branches.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -76,4 +78,21 @@ it('opens it by a click, and neither selects the commit nor checks the branch ou
   expect(opened()).toEqual([{ type: 'openExternalUrl', payload: { url: 'https://x/12' } }]);
   expect(uiStore.selectedCommitHash).toBeNull();
   expect(checkout).not.toHaveBeenCalled();
+});
+
+it('leaves the message to the graph as that moves with a pull, and slides it when only the icon comes', async () => {
+  const slides = vi.spyOn(slide, 'slideBeside').mockImplementation(() => {});
+  await show([request('open')]);
+  expect(slides).toHaveBeenCalledOnce();
+  applyLog(makeGraphData([{ ...makeCommit('h2', 'second', ['h1']), refs: [{ type: 'branch', name: 'mine' }] }, makeCommit('h1', 'first')]));
+  await tick();
+  await show([request('open', { hash: 'h2' })]);
+  slides.mockClear();
+  // The branch is pulled: its badge takes the place of the remote's, icon and all.
+  applyLog(makeGraphData([makeCommit('h2', 'second', ['h1']), { ...makeCommit('h1', 'first'), refs: [{ type: 'branch', name: 'mine' }] }]));
+  await tick();
+  expect(slides).not.toHaveBeenCalled();
+  uiStore.showPullRequests = false;
+  await tick();
+  expect(slides).toHaveBeenCalled();
 });

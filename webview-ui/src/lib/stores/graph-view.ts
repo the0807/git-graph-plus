@@ -22,6 +22,9 @@ class GraphViewStore {
   /** The next log changes the graph, which is to move to it. */
   morph = false;
 
+  /** The rows are changing with a move of the graph, which takes along what is in them. */
+  moving = false;
+
   /** The height that rows are to fill by loading more on their own
    *  (lib/utils/graph-fill.ts); 0 while they are not to. */
   heightToFill = 0;

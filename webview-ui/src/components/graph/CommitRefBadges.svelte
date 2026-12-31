@@ -5,6 +5,7 @@
   import { graphRefBadges, refKey, worktreeIconOf } from '../../lib/ref-badge';
   import { badgeLabel } from '../../lib/remote-address';
   import { branchStore } from '../../lib/stores/branches.svelte';
+  import { graphViewStore } from '../../lib/stores/graph-view';
   import { slideBeside } from '../../lib/slide-beside';
   import type { LocalBranch, Commit, Ref } from '../../lib/types';
   import { scaled } from '../../lib/ui-scale.svelte';
@@ -49,7 +50,8 @@
   const requests = $derived(badges.map(({ ref }) => (requestOf(ref, commit.hash) ? refKey(ref) : '')).join());
   let shownRequests: string | null = null;
   $effect.pre(() => {
-    if (column && shownRequests !== null && shownRequests !== requests) slideBeside(column);
+    // Two moves of the same message would pull it back and forth.
+    if (column && shownRequests !== null && shownRequests !== requests && !graphViewStore.moving) slideBeside(column);
     shownRequests = requests;
   });
 

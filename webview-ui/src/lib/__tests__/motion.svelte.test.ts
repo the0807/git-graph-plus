@@ -39,6 +39,18 @@ describe('the animations setting', () => {
     expect(copy).toBe('none');
   });
 
+  it('has a way to go for the copy of anything that closes, or it would be gone at once', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(path.resolve(__dirname, '../../styles/motion.css'), 'utf8');
+    document.head.append(style);
+    document.body.innerHTML = '<div class="badge-request motion-leave"></div><div class="motion-popup motion-leave"></div>';
+    const [icon, menu] = [...document.body.children].map(el => getComputedStyle(el).getPropertyValue('animation'));
+    style.remove();
+    document.body.innerHTML = '';
+    expect(icon).toContain('overlay-out');
+    expect(menu).toContain('popup-out');
+  });
+
   it('takes the time of every transition from motion.css', () => {
     const src = path.resolve(__dirname, '../..');
     const own = readdirSync(src, { recursive: true, encoding: 'utf8' })

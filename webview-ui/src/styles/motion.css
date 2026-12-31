@@ -97,8 +97,9 @@
 .motion-dialog { animation: dialog-in var(--motion-dialog) cubic-bezier(0.33, 1, 0.68, 1); }
 
 /* The copy of what was closed (lib/leave-copy.ts, which takes it away at the end).
-   What is in it appeared long ago. */
-.motion-leave { pointer-events: none; }
+   What is in it appeared long ago. Without a way of its own to go, as an icon in
+   a badge, it only fades. */
+.motion-leave { pointer-events: none; animation: overlay-out var(--motion-popup-leave) ease-out forwards; }
 .motion-leave * { animation: none; }
 .motion-popup.motion-leave { animation: popup-out var(--motion-popup-leave) ease-in forwards; }
 .motion-overlay.motion-leave { animation: overlay-out var(--motion-leave) ease-in forwards; }

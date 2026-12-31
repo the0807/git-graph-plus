@@ -142,11 +142,13 @@
       // One that changes nothing leaves a move that is under way alone.
       morphing = graphViewStore.morph;
       graphViewStore.morph = false;
+      graphViewStore.moving = morphing;
       if (morphing) morph.capture();
     });
   });
   $effect(() => {
     const rows = displayCommits;
+    graphViewStore.moving = false;
     if (rows === rowsBefore) return;
     const before = rowsBefore;
     untrack(() => scroll.keepPlace(before));
