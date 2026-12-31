@@ -1,3 +1,4 @@
+import { isFullHash } from './commit-hash';
 import type { GitHost } from './git-host';
 import { literalPaths } from './pathspec';
 import { GitError } from './git-error';
@@ -16,6 +17,9 @@ export interface CommitsGitHost extends Pick<GitHost, 'inTurn'> {
  * staging a file, and exporting a commit as a patch.
  */
 export class GitCommits {
+  /** Of the commit last asked for: its files and their line counts both need them. */
+  private lastParents: { hash: string; parents: string[] } | null = null;
+
   constructor(private readonly git: CommitsGitHost) {}
 
   /** Whether any of `hashes` is a merge commit, in one git call however many
@@ -30,10 +34,19 @@ export class GitCommits {
     }
   }
 
+  /** A fetch can bring the parents of a commit that a shallow clone had none for. */
+  forgetParents(): void {
+    this.lastParents = null;
+  }
+
   async commitParents(hash: string): Promise<string[]> {
+    if (this.lastParents?.hash === hash) return this.lastParents.parents;
     try {
       const raw = await this.git.exec(['log', '-1', '--format=%P', hash, '--']);
-      return raw.trim().split(/\s+/).filter(Boolean);
+      const parents = raw.trim().split(/\s+/).filter(Boolean);
+      // A name can come to stand for another commit.
+      if (isFullHash(hash)) this.lastParents = { hash, parents };
+      return parents;
     } catch {
       return [];
     }

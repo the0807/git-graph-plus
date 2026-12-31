@@ -303,8 +303,11 @@ export class GitService {
   isDirty(...args: Parameters<GitStatus['isDirty']>): ReturnType<GitStatus['isDirty']> { return this.status.isDirty(...args); }
   getUncommittedDiff(...args: Parameters<GitStatus['uncommitted']>): ReturnType<GitStatus['uncommitted']> { return this.status.uncommitted(...args); }
   uncommittedChanges(...args: Parameters<GitStatus['uncommittedChanges']>): ReturnType<GitStatus['uncommittedChanges']> { return this.status.uncommittedChanges(...args); }
-  /** Stop sharing the ref reads already in flight (see SharedReads). */
-  invalidateReads(): void { this.sharedReads.invalidate(); }
+  /** Before a refresh: what was read by now, or is being read, may be outdated (see SharedReads). */
+  invalidateReads(): void {
+    this.sharedReads.invalidate();
+    this.commitOps.forgetParents();
+  }
 
   // --- Statistics and hash abbreviation ---
 
