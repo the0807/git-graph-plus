@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { MESSAGE_HANDLERS, type PanelContext } from '..';
 import { localRepoHost } from '../../../git/local-repo-host';
+import { ConflictView } from '../../conflict-view';
 import { createPanelSequences } from '../../panel-sequences';
 import { resolveRepoRelativePath, assertSafeArgPath } from '../../../utils/path-validation';
 import { initL10n } from '../../../utils/l10n';
@@ -47,7 +48,9 @@ function makeCtx() {
     assertSafeArgPath: (p: unknown, op: string) => assertSafeArgPath(p, op),
     sequences: createPanelSequences(),
   };
-  return { ctx: ctx as unknown as PanelContext, ctxMocks: ctx, git: calls, gitProxy: git, posted };
+  const conflicts = new ConflictView(ctx as unknown as ConstructorParameters<typeof ConflictView>[0]);
+  Object.assign(ctx, { conflicts });
+  return { conflicts, ctx: ctx as unknown as PanelContext, ctxMocks: ctx, git: calls, gitProxy: git, posted };
 }
 
 export type HandlerHarness = ReturnType<typeof makeCtx>;

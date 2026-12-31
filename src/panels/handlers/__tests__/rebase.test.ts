@@ -17,7 +17,7 @@ describe('rebase handlers', () => {
 
 describe('conflict status', () => {
   it('stageFile and refreshConflicts re-post which conflicted files are resolved', async () => {
-    (h.ctxMocks as Record<string, unknown>).allConflictFiles = ['a.ts', 'b.ts'];
+    h.conflicts.files = ['a.ts', 'b.ts'];
     gitReturns('getConflictFiles', ['b.ts'], []);
     gitReturns('getOperationState', { type: 'rebase' }, { type: 'rebase' });
 
@@ -31,11 +31,11 @@ describe('conflict status', () => {
   });
 
   it('posts nothing without known conflicts, and the end of one with no operation or open file left', async () => {
-    (h.ctxMocks as Record<string, unknown>).allConflictFiles = [];
+    h.conflicts.files = [];
     await send({ type: 'refreshConflicts' });
     expect(h.git.getConflictFiles).toBeUndefined();
 
-    (h.ctxMocks as Record<string, unknown>).allConflictFiles = ['a.ts'];
+    h.conflicts.files = ['a.ts'];
     gitReturns('getConflictFiles', ['a.ts'], []);
     gitReturns('getOperationState', { type: null }, { type: null });
     await send({ type: 'refreshConflicts' });

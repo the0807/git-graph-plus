@@ -93,7 +93,6 @@ export class MainPanel {
   private readonly linkRules: PanelLinkRules;
   /** The files of the conflict on screen. Set here rather than in `conflicts`,
    *  so a handler whose repository the panel left can't (see pinnedToRepo). */
-  get allConflictFiles(): string[] { return this.conflicts.files; }
   set allConflictFiles(files: string[]) { this.conflicts.files = files; }
   public static onSidebarRefresh: ((data: BranchData, repoPath: string) => void) | null = null;
   public static onRepoChange: ((repoPath: string) => void) | null = null;

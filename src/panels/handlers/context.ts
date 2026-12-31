@@ -9,6 +9,7 @@ export type PanelContext = Pick<MainPanel,
   | 'abbrev'
   | 'allConflictFiles'
   | 'assertSafeArgPath'
+  | 'conflicts'
   | 'fetchOnlineAvatar'
   | 'gitService'
   | 'graph'

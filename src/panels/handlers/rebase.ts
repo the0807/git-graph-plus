@@ -2,35 +2,12 @@ import * as vscode from 'vscode';
 import { buildClassicRebaseCommand } from '../../git/classic-rebase';
 import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
-import type { MessageHandlers, PanelContext } from './context';
+import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { headRef } from '../../git/ref-names';
 import { switchToBranch } from '../local-changes';
-import { conflictFileStatuses } from '../conflict-state';
 import { hostActions } from '../../host/host-actions';
 import { runOrOfferCommand } from '../../host/offer-command';
-
-/**
- * Re-posts which of the conflicted files are resolved, or that the conflict is
- * over. Without known conflicts there is nothing to report.
- */
-async function postConflictStatus(ctx: PanelContext): Promise<void> {
-  if (ctx.allConflictFiles.length === 0) return;
-  const [stillConflicting, opState] = await Promise.all([
-    ctx.gitService.getConflictFiles(),
-    ctx.gitService.getOperationState(),
-  ]);
-  if (!opState.type && stillConflicting.length === 0) {
-    // Ended elsewhere, or the last file conflicting with local changes was staged.
-    ctx.allConflictFiles = [];
-    ctx.postOperationComplete('merge');
-    return;
-  }
-  ctx.post({
-    type: 'conflictData',
-    payload: { operation: opState.type ?? 'local-changes', files: conflictFileStatuses(ctx.allConflictFiles, stillConflicting) },
-  });
-}
 
 /** Rebase (plain, drag and interactive), conflict resolution and bisect. */
 export const rebaseHandlers = {
@@ -131,11 +108,11 @@ export const rebaseHandlers = {
 
   stageFile: async (ctx, message) => {
     await ctx.gitService.stageFile(message.payload.file);
-    await postConflictStatus(ctx);
+    await ctx.conflicts.update();
   },
 
   refreshConflicts: async (ctx) => {
-    await postConflictStatus(ctx);
+    await ctx.conflicts.update();
   },
 
   continueOperation: async (ctx) => {
