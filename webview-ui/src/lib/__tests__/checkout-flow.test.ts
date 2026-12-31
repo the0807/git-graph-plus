@@ -170,6 +170,29 @@ describe('checkoutRemoteBranch', () => {
   });
 });
 
+describe('the remote branch of the current one, with local changes', () => {
+  const current = (over: Partial<BranchInfo>) => {
+    setBranches([branch('develop', { current: true, upstream: 'origin/develop', ...over }), branch('other')]);
+    dirty.request.mockResolvedValue(true);
+  };
+
+  it('is fast-forwarded to when the branch only lacks commits', async () => {
+    current({ behind: 2 });
+    checkoutRemoteBranch('origin/develop', 'develop');
+    await flush();
+    expect(modalStore.fastForward).toMatchObject({ show: true, localBranch: 'develop', remote: 'origin/develop' });
+    expect(modalStore.checkoutCommit.show).toBe(false);
+  });
+
+  it.each([{ ahead: 1 }, { ahead: 1, behind: 2 }])('leaves the branch checked out at %o, without a modal', async (over) => {
+    current(over);
+    checkoutRefBadge({ type: 'remote-branch', remote: 'origin', name: 'develop' });
+    await flush();
+    expect(modalStore.anyOpen).toBe(false);
+    expect(posted()).toEqual([{ type: 'checkout', payload: { ref: 'develop', pullAfter: false } }]);
+  });
+});
+
 describe('a remote branch that several local ones track', () => {
   const tracking = (name: string, over: Partial<BranchInfo> = {}) => branch(name, { upstream: 'origin/develop', ...over });
   const doubleClick = () => checkoutRefBadge({ type: 'remote-branch', name: 'develop', remote: 'origin' });

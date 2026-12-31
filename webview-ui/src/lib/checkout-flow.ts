@@ -67,7 +67,10 @@ export function checkoutBranch(ref: string, pullAfter = false, dirtyPayload: Dir
       postCheckout({ ref, pullAfter, ...payload });
     }
   };
-  if (Object.keys(dirtyPayload).length > 0) {
+  // Already on it (its remote branch was checked out): nothing to leave, so
+  // nothing to ask about local changes. The modal would offer the other
+  // branches of its commit, or the commit itself, and move off the branch.
+  if (Object.keys(dirtyPayload).length > 0 || branchStore.currentBranch?.name === ref) {
     proceed(dirtyPayload);
     return;
   }
