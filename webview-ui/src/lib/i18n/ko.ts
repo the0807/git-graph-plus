@@ -138,6 +138,7 @@ export const ko: Record<I18nKey, string> = {
   'graph.description': '설명',
   'graph.author': '작성자',
   'graph.date': '날짜',
+  'graph.resizeColumn': '{name} 열 너비 조절',
   'graph.sha': 'SHA',
   'graph.notPushed': 'Push되지 않음',
   'graph.remoteOnly': '리모트에만 존재',

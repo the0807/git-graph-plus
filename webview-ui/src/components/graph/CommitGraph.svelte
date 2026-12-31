@@ -2,12 +2,13 @@
   import { onMount, untrack } from 'svelte';
   import { dotAt } from '../../../../src/git/graph-dots';
   import { isUncommittedRow, UNCOMMITTED_HASH } from '../../../../src/git/uncommitted';
+  import { GRAPH_COLUMN_WIDTH } from '../../../../src/utils/ui-prefs';
   import { branchDropMenu, commitContextMenu } from '../../lib/commit-context-menu';
   import { GraphClicks } from '../../lib/graph-clicks';
   import { mergeFoldState, type Fold } from '../../lib/graph-fold';
   import { buildUncommittedMenu, buildWorktreeRowMenu } from '../../lib/graph-menus';
   import { rowStateClasses, type RowStateContext } from '../../lib/graph-row-state';
-  import { columnPads, graphColumns, rowHeight, type GraphColumns } from '../../lib/graph-viewport';
+  import { columnPads, graphColumns, graphLinesWidth, rowHeight, type GraphColumns } from '../../lib/graph-viewport';
   import { t } from '../../lib/i18n/index.svelte';
   import { badgeCard } from '../../lib/stores/badge-card.svelte';
   import { branchStore } from '../../lib/stores/branches.svelte';
@@ -36,9 +37,11 @@
   import { loadSelectedComparison } from '../../lib/utils/compare-loader.svelte';
   import { resumeRebaseAfterCheckout } from '../../lib/rebase-resume';
   import { GraphScroll } from '../../lib/utils/graph-scroll.svelte';
+  import { GraphColumnSizes, type MetaColumn } from '../../lib/utils/graph-column-widths.svelte';
   import { measureColumnWidth } from '../../lib/utils/measure-column';
   import { hashWidthSamples } from '../../lib/utils/hash-abbrev.svelte';
   import { afterTick } from '../../lib/utils/surface';
+  import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
   import LoadMoreButton from '../common/LoadMoreButton.svelte';
   import PipelineHoverCard from '../pipelines/PipelineHoverCard.svelte';
@@ -183,10 +186,10 @@
   // (relative times are much narrower than a full date).
   const dateCol = $derived({ min: scaled(60), max: scaled(300), fallback: scaled(150) });
   let dateMeasureEl: HTMLDivElement | undefined = $state();
-  let dateColWidth = $derived(measureColumnWidth(dateMeasureEl, [t('graph.date'), ...dateFormatStore.widthSamples()], dateCol));
+  const fittingDate = $derived(measureColumnWidth(dateMeasureEl, [t('graph.date'), ...dateFormatStore.widthSamples()], dateCol));
   // Large repos abbreviate hashes to 10-12 characters.
   let hashMeasureEl: HTMLDivElement | undefined = $state();
-  let hashColWidth = $derived(measureColumnWidth(
+  const fittingHash = $derived(measureColumnWidth(
     hashMeasureEl,
     [t('graph.sha'), ...hashWidthSamples(commitStore.commits.map(c => c.abbreviatedHash))],
     { min: scaled(50), max: scaled(200), fallback: scaled(75) },
@@ -205,11 +208,18 @@
   // one before a date.
   const hasSignatures = $derived(uiStore.showSignatureStatus && signatureStore.signed);
   const authorEnd = $derived(scaled(hasSignatures ? 4 : 14));
-  const authorColWidth = $derived(pads.author + scaled(hasSignatures ? 121 : 100) + authorEnd);
+  const fittingAuthor = $derived(pads.author + scaled(hasSignatures ? 121 : 100) + authorEnd);
+
+  const linesWidth = $derived(graphLinesWidth(displayLeftMargin));
+  const sizes = new GraphColumnSizes({
+    fitting: () => ({ author: fittingAuthor, hash: fittingHash, date: fittingDate }),
+    viewWidth: () => scroll.width - statusWidth,
+    linesWidth: () => linesWidth,
+  });
 
   // Right-side columns (author + sha + date) and the minimum width we always
   // reserve for the commit message.
-  let metaWidth = $derived(statusWidth + authorColWidth + hashColWidth + dateColWidth);
+  let metaWidth = $derived(statusWidth + sizes.total);
 
   // A reload or repo switch replaces the commit set; drop the jump path so it can't
   // reference commits that are no longer present. Keyed on the commits
@@ -416,7 +426,7 @@
 
 <svelte:window onresize={scroll.handleResize} onkeydown={keyboard.onkeydown} />
 
-<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--author-col-width: {authorColWidth}px; --author-end: {authorEnd}px; --hash-col-width: {hashColWidth}px; --date-col-width: {dateColWidth}px; --message-pad: {pads.message}px; --author-pad: {pads.author}px;">
+<div class="commit-graph" class:h-scroll={horizontalScroll} class:reloading aria-busy={reloading} bind:this={scroll.container} onscroll={scroll.handleScroll} style="--author-col-width: {sizes.shown.author}px; --author-end: {authorEnd}px; --hash-col-width: {sizes.shown.hash}px; --date-col-width: {sizes.shown.date}px; --message-pad: {pads.message}px; --author-pad: {pads.author}px;">
   <div class="col-hash width-measure" aria-hidden="true" bind:this={hashMeasureEl}></div>
   <div class="col-date width-measure" aria-hidden="true" bind:this={dateMeasureEl}></div>
   {#if reloading}
@@ -429,14 +439,27 @@
   {:else if displayCommits.length === 0}
     <div class="empty-state">{isSearchActive ? t('graph.noResults') : t('graph.noCommits')}</div>
   {:else}
+    {#snippet resizer(column: MetaColumn, name: string)}
+      <span class="col-resizer">
+        <ColumnResizeHandle
+          bind:width={() => sizes.width(column), width => sizes.set(column, width)}
+          min={GRAPH_COLUMN_WIDTH.min}
+          max={sizes.max(column)}
+          column="right"
+          label={t('graph.resizeColumn', { name })}
+          onEnd={() => sizes.save()}
+          onReset={() => sizes.reset(column)}
+        />
+      </span>
+    {/snippet}
     <!-- Column headers -->
     <div class="graph-header list-header" class:motion-open={firstShown} bind:this={scroll.header} style="min-width: {columnsWidth};{contentWidth ? ` width: ${contentWidth}px;` : ''}">
       <div class="col-message">{t('graph.description')}</div>
       <div class="col-meta">
         {#if statusWidth > 0}<div style="width: {statusWidth}px;"></div>{/if}
-        <div class="col-author">{t('graph.author')}</div>
-        <div class="col-hash">{t('graph.sha')}</div>
-        <div class="col-date">{t('graph.date')}</div>
+        <div class="col-author">{@render resizer('author', t('graph.author'))}{t('graph.author')}</div>
+        <div class="col-hash">{@render resizer('hash', t('graph.sha'))}{t('graph.sha')}</div>
+        <div class="col-date">{@render resizer('date', t('graph.date'))}{t('graph.date')}</div>
       </div>
     </div>
 
@@ -689,7 +712,20 @@
   }
 
   .graph-header :is(.col-author, .col-hash, .col-date) {
+    position: relative;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
     font: inherit;
+  }
+
+  .graph-header .col-date { justify-content: flex-end; }
+
+  /* Over the space at the start of its column. */
+  .col-resizer {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: flex;
   }
 
   /* Off-screen twin of a cell, used only to measure the column width. */

@@ -511,6 +511,15 @@ export interface SavedUiPrefs {
   followMessages: boolean;
   /** The lines each file gained and lost, in the lists of changed files. */
   showFileLines: boolean;
+  graphColumns: GraphColumnWidths;
+}
+
+/** The widths the user gave the columns of the graph, in pixels; null for one
+ *  that fits what is in it. */
+export interface GraphColumnWidths {
+  author: number | null;
+  hash: number | null;
+  date: number | null;
 }
 
 /** Line style used when drawing the commit graph (`gitGraphPlus.graphStyle`). */

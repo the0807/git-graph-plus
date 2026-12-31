@@ -138,6 +138,7 @@ export const zh: Record<I18nKey, string> = {
   'graph.description': '描述',
   'graph.author': '作者',
   'graph.date': '日期',
+  'graph.resizeColumn': '调整{name}列宽',
   'graph.sha': 'SHA',
   'graph.notPushed': '未 push',
   'graph.remoteOnly': '仅远程',

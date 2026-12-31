@@ -10,8 +10,8 @@
   interface Props {
     /** As drawn at the default font size, like the others. */
     width: number;
-    /** Its default width. */
-    initial: number;
+    /** Its default width, where that is always the same. */
+    initial?: number;
     min: number;
     max: number;
     /** On which side of the handle the column is. */
@@ -19,9 +19,11 @@
     label: string;
     /** The width was settled on. */
     onEnd?: () => void;
+    /** In place of `initial`: gives it its default width, and keeps that. */
+    onReset?: () => void;
   }
 
-  let { width = $bindable(), initial, min, max, column, label, onEnd = () => {} }: Props = $props();
+  let { width = $bindable(), initial, min, max, column, label, onEnd = () => {}, onReset }: Props = $props();
 
   // Ends the drag; set while one is in progress.
   let endResize = $state<(() => void) | null>(null);
@@ -36,6 +38,8 @@
   }
 
   function reset() {
+    if (onReset) { onReset(); return; }
+    if (initial === undefined) return;
     width = initial;
     onEnd();
   }

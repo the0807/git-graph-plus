@@ -136,6 +136,7 @@ export const en = {
   'graph.description': 'Description',
   'graph.author': 'Author',
   'graph.date': 'Date',
+  'graph.resizeColumn': 'Resize the {name} column',
   'graph.sha': 'SHA',
   'graph.notPushed': 'Not pushed',
   'graph.remoteOnly': 'Remote only',

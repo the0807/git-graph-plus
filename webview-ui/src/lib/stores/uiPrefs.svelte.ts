@@ -31,6 +31,7 @@ export class UiPrefs implements SavedUiPrefs {
   hidePipelineRequests = $state(readPrefs().hidePipelineRequests);
   followMessages = $state(readPrefs().followMessages);
   showFileLines = $state(readPrefs().showFileLines);
+  graphColumns = $state.raw(readPrefs().graphColumns);
 
   /** Change some of them, here and for the next session. */
   set(change: Partial<SavedUiPrefs>): void {

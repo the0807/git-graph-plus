@@ -131,12 +131,17 @@ export interface GraphColumns {
   messageStart: number;
 }
 
-/** Lay out the graph column against the message and the right-hand columns. */
-export function graphColumns(leftMargins: readonly number[], viewportWidth: number, rightColsWidth: number): GraphColumns {
+/** The width of the lines, every lane included. */
+export function graphLinesWidth(leftMargins: readonly number[]): number {
   let maxMargin = 0;
   for (const m of leftMargins) if (m > maxMargin) maxMargin = m;
+  return leftMargins.length === 0 ? scaled(30) : Math.ceil(laneX(maxMargin) + scaled(4));
+}
+
+/** Lay out the graph column against the message and the right-hand columns. */
+export function graphColumns(leftMargins: readonly number[], viewportWidth: number, rightColsWidth: number): GraphColumns {
   const minMessageWidth = scaled(MIN_MESSAGE_WIDTH);
-  const graphWidth = leftMargins.length === 0 ? scaled(30) : Math.ceil(laneX(maxMargin) + scaled(4));
+  const graphWidth = graphLinesWidth(leftMargins);
   const maxGraphWidth = Math.max(scaled(120), viewportWidth - rightColsWidth - minMessageWidth);
   const horizontalScroll = graphWidth > maxGraphWidth;
   const room = Math.max(0, viewportWidth - rightColsWidth);
