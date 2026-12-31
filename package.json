@@ -1411,7 +1411,7 @@
     "test:watch": "vitest",
     "vscode:prepublish": "npm run build",
     "package": "vsce package",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "typecheck": "tsc --noEmit",
     "typecheck:orca": "concurrently \"npm:typecheck:orca:*\"",
     "typecheck:orca:worker": "tsc --noEmit -p orca/worker",

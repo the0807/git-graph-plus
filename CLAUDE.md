@@ -18,7 +18,7 @@ npm install && cd webview-ui && npm install && cd ..
 
 npm run build              # build:extension (esbuild) + build:webview (vite)
 npm run dev                # watch both
-npm run lint               # eslint, both projects
+npm run lint               # eslint, both projects; only what changed (all: npm run lint -- --no-cache)
 npm run typecheck          # tsc --noEmit on the extension
 cd webview-ui && npm run check   # svelte-check on the webview
 

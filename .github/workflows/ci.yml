@@ -49,8 +49,10 @@ jobs:
       - name: Install webview dependencies
         run: cd webview-ui && npm ci
 
+      # Without the cache: it checks only the files that changed, and the rules
+      # that read types can find a problem in one that didn't.
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --no-cache
 
       - name: Type check (extension)
         run: npm run typecheck
