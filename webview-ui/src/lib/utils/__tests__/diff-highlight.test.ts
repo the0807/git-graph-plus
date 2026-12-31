@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { HighlighterCore } from 'shiki';
 import type { DiffData } from '../../types';
+import type { FileLinesOptions } from '../highlight-tokens';
 
 // Shiki itself is out of scope here: a highlight is the line wrapped in <b>.
 vi.mock('../highlighter-languages', () => ({
@@ -9,8 +10,9 @@ vi.mock('../highlighter-languages', () => ({
 vi.mock('../highlighter-theme', () => ({
   ensureSyntaxTheme: vi.fn(async () => 'user-theme'),
 }));
-vi.mock('../highlight-tokens', () => ({
-  highlightFileLines: vi.fn(async (_h: unknown, text: string, _l: string, _t: string, wanted: Set<number>, _c: unknown, onSlice?: (lines: Map<number, string>) => void) => {
+vi.mock('../highlight-tokens', async (original) => ({
+  ...await original<typeof import('../highlight-tokens')>(),
+  highlightFileLines: vi.fn(async (_h: unknown, text: string, _l: string, _t: string, wanted: Set<number>, _c: unknown, { onSlice }: FileLinesOptions = {}) => {
     const lines = text.split('\n');
     const all = [...wanted].map(n => [n, `<b>${lines[n - 1]}</b>`] as const);
     onSlice?.(new Map(all.slice(0, 1)));

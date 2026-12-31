@@ -1,7 +1,7 @@
 import type { HighlighterCore } from 'shiki';
 import type { DiffData, DiffMode } from '../types';
 import type { LanguageMaps, SyntaxTheme } from '../../../../src/utils/theme-types';
-import { highlightFileLines, highlightLineSync, yieldToEventLoop } from './highlight-tokens';
+import { FILE_CHUNK_LINES, highlightFileLines, highlightLineSync, sourceLines, yieldToEventLoop, type FileCursor } from './highlight-tokens';
 import { ensureFileLanguage, type GrammarRequester } from './highlighter-languages';
 import { ensureSyntaxTheme } from './highlighter-theme';
 
@@ -32,6 +32,22 @@ export function wantedLineNumbers(hunks: DiffData['hunks'], side: 'old' | 'new',
     }
   }
   return out;
+}
+
+/** How many lines at the top of a file are the same on both sides, as far as
+ *  both are wanted, in whole chunks. */
+function sharedLines(content: NonNullable<DiffData['content']>, ...wanted: ReadonlySet<number>[]): number {
+  let most = Infinity;
+  for (const lines of wanted) {
+    let last = 0;
+    for (const n of lines) last = Math.max(last, n);
+    most = Math.min(most, last);
+  }
+  const before = sourceLines(content.oldText), after = sourceLines(content.newText);
+  most = Math.min(most, before.length, after.length);
+  let same = 0;
+  while (same < most && before[same] === after[same]) same++;
+  return same - same % FILE_CHUNK_LINES;
 }
 
 export interface DiffHighlightOptions {
@@ -93,11 +109,25 @@ export async function highlightDiff(h: HighlighterCore, diff: DiffData, o: DiffH
       ];
       // In turns, so that the top of the diff has its colours on both sides first.
       const add = (side: string, lines: ReadonlyMap<number, string>) => lines.forEach((html, n) => map.set(`${side}:${n}`, html));
+      const report = () => { if (due()) o.onProgress?.(map); };
+      // What is above the first change is the same on both sides: coloured once.
+      const top: FileCursor = { line: 0 };
+      const shared = oldLang && oldLang === newLang ? sharedLines(diff.content, oldWanted, newWanted) : 0;
+      if (oldLang && shared > 0) {
+        const addShared = (lines: ReadonlyMap<number, string>) => {
+          for (const { side, wanted } of sides) add(side, new Map([...lines].filter(([n]) => wanted.has(n))));
+        };
+        const wanted = new Set([...oldWanted, ...newWanted].filter(n => n <= shared));
+        const lines = await highlightFileLines(h, diff.content.newText, oldLang, theme, wanted, stale, {
+          onSlice: some => { addShared(some); report(); }, cursor: top, to: shared,
+        });
+        if (!lines) return null;
+        addShared(lines);
+      }
       const done = await Promise.all(sides.map(async ({ side, lang, text, wanted }) => {
         if (!lang) return true;
-        const lines = await highlightFileLines(h, text, lang, theme, wanted, stale, some => {
-          add(side, some);
-          if (due()) o.onProgress?.(map);
+        const lines = await highlightFileLines(h, text, lang, theme, wanted, stale, {
+          onSlice: some => { add(side, some); report(); }, cursor: { ...top },
         });
         // All of them: when a grammar gives up on the way, the first ones are plain too.
         if (lines) add(side, lines);

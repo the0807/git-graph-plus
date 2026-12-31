@@ -34,7 +34,7 @@ function tokensToHtml(tokens: ThemedToken[] | undefined, fallback: string): stri
 
 /** The file's lines as git numbers them: split at LF only (a lone CR is part
  *  of its line), without a CRLF line's CR. */
-function sourceLines(text: string): string[] {
+export function sourceLines(text: string): string[] {
   if (!text) return [];
   const lines = text.split('\n').map(line => line.endsWith('\r') ? line.slice(0, -1) : line);
   return text.endsWith('\n') ? lines.slice(0, -1) : lines;
@@ -78,7 +78,7 @@ export function yieldToEventLoop(): Promise<void> {
 }
 
 // Lines tokenized per call, and how long to work before yielding.
-const FILE_CHUNK_LINES = 20;
+export const FILE_CHUNK_LINES = 20;
 const FILE_SLICE_MS = 12;
 
 /**
@@ -90,13 +90,28 @@ function forGrammar(lines: string[]): string {
   return lines.map(line => line || ' ').join('\n');
 }
 
+/** How far a file has been coloured, to go on from there. */
+export interface FileCursor {
+  /** The lines done; a multiple of FILE_CHUNK_LINES, or the end. */
+  line: number;
+  state?: GrammarState;
+}
+
+export interface FileLinesOptions {
+  /** Gets the lines done since the last time before each yield. */
+  onSlice?: (lines: ReadonlyMap<number, string>) => void;
+  /** Where to start, moved along as lines are done. */
+  cursor?: FileCursor;
+  /** Go on to this line, wanted or not, and no further. */
+  to?: number;
+}
+
 /**
  * HTML of the `wanted` lines (1-based) of a whole file. Tokenizes from the top
  * so multi-line constructs (block comments, template strings) colour right,
  * but stops after the last wanted line, and works in chunks carrying the
  * grammar state across them, yielding between time slices so a large file
- * never freezes the webview. `onSlice` gets the lines done since the last time
- * before each yield. Resolves null once `isCancelled()` is true.
+ * never freezes the webview. Resolves null once `isCancelled()` is true.
  */
 export async function highlightFileLines(
   h: HighlighterCore,
@@ -105,25 +120,25 @@ export async function highlightFileLines(
   theme: string,
   wanted: ReadonlySet<number>,
   isCancelled: () => boolean,
-  onSlice?: (lines: ReadonlyMap<number, string>) => void,
+  { onSlice, cursor = { line: 0 }, to }: FileLinesOptions = {},
 ): Promise<Map<number, string> | null> {
   const out = new Map<number, string>();
-  if (wanted.size === 0) return out;
+  if (wanted.size === 0 && !to) return out;
   const lines = sourceLines(content);
   // Not spread into Math.max: too many arguments for a long diff.
-  let last = 0;
-  for (const n of wanted) last = Math.max(last, n);
+  let last = to ?? 0;
+  if (to === undefined) for (const n of wanted) last = Math.max(last, n);
   last = Math.min(last, lines.length);
   const plain = () => {
     for (const n of wanted) if (n <= lines.length) out.set(n, escapeHtml(lines[n - 1]));
     return out;
   };
   if (!lang || !h.getLoadedLanguages().includes(lang as never)) return plain();
-  let state: GrammarState | undefined;
   let fresh = new Map<number, string>();
   let sliceStart = performance.now();
-  for (let start = 0; start < last; start += FILE_CHUNK_LINES) {
+  while (cursor.line < last) {
     if (isCancelled()) return null;
+    const start = cursor.line;
     const end = Math.min(start + FILE_CHUNK_LINES, last);
     const chunk = lines.slice(start, end);
     let result: TokensResult;
@@ -131,13 +146,14 @@ export async function highlightFileLines(
       result = h.codeToTokens(forGrammar(chunk), {
         lang: lang as never,
         theme,
-        grammarState: state,
+        grammarState: cursor.state,
         tokenizeTimeLimit: timeLimit(chunk),
       });
     } catch {
       return plain();
     }
-    state = result.grammarState;
+    cursor.state = result.grammarState;
+    cursor.line = end;
     for (let i = start; i < end; i++) {
       if (!wanted.has(i + 1)) continue;
       const html = lines[i] && tokensToHtml(result.tokens[i - start], lines[i]);

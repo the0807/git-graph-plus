@@ -87,7 +87,7 @@ describe('highlightFileLines', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 60));
     const slices: number[][] = [];
     const all = await highlightFileLines(h, source, 'typescript', 'dark-plus', new Set([1, 2, 30, 50, 99]), () => false,
-      lines => { slices.push([...lines.keys()]); });
+      { onSlice: lines => { slices.push([...lines.keys()]); } });
     // By 20 lines; the last ones are in the result only.
     expect(slices).toEqual([[1, 2], [30], [50], []]);
     expect([...all!.keys()]).toEqual([1, 2, 30, 50, 99]);
