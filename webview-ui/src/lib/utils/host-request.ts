@@ -1,7 +1,7 @@
-import { getVsCodeApi, type ExtensionMessage, type WebviewMessage } from '../vscode-api';
+import { getVsCodeApi, type SentMessage, type WebviewMessage } from '../vscode-api';
 
 /** Host messages that answer a request: their payload carries its requestId. */
-type Reply = Extract<ExtensionMessage, { payload: { requestId?: string } }>;
+type Reply = Extract<SentMessage, { payload: { requestId?: string } }>;
 type ReplyPayloads = { [M in Reply as M['type']]: M['payload'] };
 type ResponseType = keyof ReplyPayloads;
 export type ResponsePayload<T extends ResponseType> = ReplyPayloads[T];
@@ -24,8 +24,8 @@ export class HostRequestTimeout extends Error {
  * Listen to every message the extension host posts. Returns the function that
  * stops listening, to return from `onMount`/`$effect` or call on teardown.
  */
-export function onHostMessage(handler: (msg: ExtensionMessage) => void): () => void {
-  const listener = (event: MessageEvent<ExtensionMessage>) => {
+export function onHostMessage(handler: (msg: SentMessage) => void): () => void {
+  const listener = (event: MessageEvent<SentMessage>) => {
     if (event.data) handler(event.data);
   };
   window.addEventListener('message', listener);
@@ -48,7 +48,7 @@ export function requestFromHost<T extends ResponseType>(
   const requestId = `${responseType}-${++counter}`;
   let cleanup = () => {};
   const promise = new Promise<ResponsePayload<T>>((resolve, reject) => {
-    const handler = (event: MessageEvent<ExtensionMessage>) => {
+    const handler = (event: MessageEvent<SentMessage>) => {
       const msg = event.data;
       if (msg?.type !== responseType) return;
       const payload = (msg as { payload?: { requestId?: string } }).payload;

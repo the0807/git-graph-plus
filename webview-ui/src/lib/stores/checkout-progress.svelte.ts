@@ -1,4 +1,4 @@
-import type { ExtensionMessage } from '../../../../src/utils/message-bus';
+import type { SentMessage } from '../vscode-api';
 import { tagRef } from '../../../../src/git/ref-names';
 import type { Ref } from '../types';
 
@@ -34,7 +34,7 @@ class CheckoutProgress {
 
   /** It ends with the graph that shows the new HEAD, not before: the badge would
    *  have its old icon again for a moment. A refresh on the way doesn't end it. */
-  receive(msg: ExtensionMessage): void {
+  receive(msg: SentMessage): void {
     if (this.operation === null) return;
     switch (msg.type) {
       case 'operationComplete':

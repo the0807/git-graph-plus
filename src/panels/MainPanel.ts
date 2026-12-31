@@ -11,6 +11,7 @@ import { createGitService } from '../services/git-service-factory';
 import { createRepoWatcher, type RepoWatcher } from '../services/repo-watcher';
 import { refreshScopeFor } from '../services/file-watcher-helpers';
 import { LfsCache } from './lfs-cache';
+import { packMessage } from '../utils/log-transfer';
 import type { WebviewMessage, ExtensionMessage, ShowModalPayload, CompletedOperation } from '../utils/message-bus';
 import {
   resolveRepoRelativePath as resolveRepoRelativePathUtil,
@@ -102,8 +103,9 @@ export class MainPanel {
    *  in every async path that may resolve after the user closes the panel. */
   post(msg: ExtensionMessage): void {
     if (this.disposed) return;
+    const sent = packMessage(msg);
     try {
-      void this.panel.webview.postMessage(msg);
+      void this.panel.webview.postMessage(sent);
     } catch {
       // Webview was torn down between our check and the call (e.g., user
       // closed the panel mid-flight). Nothing to do.

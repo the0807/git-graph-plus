@@ -1,4 +1,4 @@
-import type { ExtensionMessage } from './vscode-api';
+import type { SentMessage } from './vscode-api';
 
 /**
  * What a host message means for an interactive rebase held until its branch
@@ -7,7 +7,7 @@ import type { ExtensionMessage } from './vscode-api';
  * checkout would open it; or neither. Only the checkout's own error counts:
  * a background failure (stats, signatures) during it must not cancel it.
  */
-export function rebaseAfterCheckoutStep(msg: ExtensionMessage): 'open' | 'cancel' | null {
+export function rebaseAfterCheckoutStep(msg: SentMessage): 'open' | 'cancel' | null {
   if (msg.type === 'operationComplete' && msg.payload.operation === 'checkout') return 'open';
   if (msg.type === 'error' && (!msg.payload.source || msg.payload.source === 'checkout')) return 'cancel';
   return null;

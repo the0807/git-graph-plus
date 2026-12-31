@@ -1,22 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import { endsOperating } from '../operating';
-import type { ExtensionMessage } from '../vscode-api';
+import type { SentMessage } from '../vscode-api';
 
-type CompletedOperation = Extract<ExtensionMessage, { type: 'operationComplete' }>['payload']['operation'];
-type ErrorSource = Extract<ExtensionMessage, { type: 'error' }>['payload']['source'];
+type CompletedOperation = Extract<SentMessage, { type: 'operationComplete' }>['payload']['operation'];
+type ErrorSource = Extract<SentMessage, { type: 'error' }>['payload']['source'];
 // Typed, so a misspelled operation or request name doesn't compile.
-const complete = (operation: CompletedOperation): ExtensionMessage => ({ type: 'operationComplete', payload: { operation } });
-const error = (source?: ErrorSource): ExtensionMessage => ({ type: 'error', payload: { message: 'x', source } });
+const complete = (operation: CompletedOperation): SentMessage => ({ type: 'operationComplete', payload: { operation } });
+const error = (source?: ErrorSource): SentMessage => ({ type: 'error', payload: { message: 'x', source } });
 
 describe('endsOperating', () => {
   it('ends a refresh with the fullRefresh of a watcher refresh that superseded it', () => {
-    expect(endsOperating('refresh', { type: 'fullRefresh' } as ExtensionMessage)).toBe(true);
-    expect(endsOperating('refresh', { type: 'logData' } as ExtensionMessage)).toBe(true);
+    expect(endsOperating('refresh', { type: 'fullRefresh' } as SentMessage)).toBe(true);
+    expect(endsOperating('refresh', { type: 'logData' } as SentMessage)).toBe(true);
   });
 
   it('leaves a fetch running when another action completes', () => {
     expect(endsOperating('fetch', complete('copied'))).toBe(false);
-    expect(endsOperating('fetch', { type: 'fullRefresh' } as ExtensionMessage)).toBe(false);
+    expect(endsOperating('fetch', { type: 'fullRefresh' } as SentMessage)).toBe(false);
     expect(endsOperating('fetch', complete('fetch'))).toBe(true);
   });
 
@@ -28,6 +28,6 @@ describe('endsOperating', () => {
   });
 
   it('ends when the action stopped at a conflict', () => {
-    expect(endsOperating('pull', { type: 'conflictData' } as ExtensionMessage)).toBe(true);
+    expect(endsOperating('pull', { type: 'conflictData' } as SentMessage)).toBe(true);
   });
 });

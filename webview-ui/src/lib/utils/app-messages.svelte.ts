@@ -1,3 +1,4 @@
+import { unpackMessage } from '../../../../src/utils/log-transfer';
 import { applyLog, showHeadAfterOperation } from '../apply-log';
 import { conflictOpLabel } from '../conflict-op-label';
 import { endsConflict } from '../ends-conflict';
@@ -13,7 +14,7 @@ import { modalStore } from '../stores/modals.svelte';
 import { signatureStore } from '../stores/signatures.svelte';
 import { uiStore } from '../stores/ui.svelte';
 import type { BisectState } from '../types';
-import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
+import { getVsCodeApi, type SentMessage } from '../vscode-api';
 import { GraphFill } from './graph-fill';
 import type { GraphFilters } from './graph-filters.svelte';
 import type { OperationStatus } from './operation-status.svelte';
@@ -39,8 +40,9 @@ export class AppMessages {
     if (hash) showInGraph(hash);
   }
 
-  receive(msg: ExtensionMessage): void {
-    checkoutProgress.receive(msg);
+  receive(sent: SentMessage): void {
+    checkoutProgress.receive(sent);
+    const msg = unpackMessage(sent);
     if (applyStoreMessage(msg)) return;
     switch (msg.type) {
       case 'logData':

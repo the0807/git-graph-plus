@@ -1,4 +1,4 @@
-import type { ExtensionMessage, WebviewMessage } from '../../../src/utils/message-bus';
+import type { SentMessage, WebviewMessage } from './vscode-api';
 
 /** The toolbar action whose spinner is showing (its buttons wait for it). */
 export type Operating = 'refresh' | 'fetch' | 'pull' | 'push';
@@ -15,7 +15,7 @@ const REQUEST: Record<Operating, WebviewMessage['type']> = { refresh: 'getLog', 
  * notice the host sends instead of one; an error from another request does
  * not.
  */
-export function endsOperating(op: Operating, msg: ExtensionMessage): boolean {
+export function endsOperating(op: Operating, msg: SentMessage): boolean {
   switch (msg.type) {
     case 'error':
       return !msg.payload.source || msg.payload.source === REQUEST[op];

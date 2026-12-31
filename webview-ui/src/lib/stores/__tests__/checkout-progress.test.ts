@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ExtensionMessage } from '../../vscode-api';
+import type { SentMessage } from '../../vscode-api';
 import type { Ref } from '../../types';
 import { checkoutProgress } from '../checkout-progress.svelte';
 
 const topic: Ref = { type: 'branch', name: 'topic' };
-const error = (source?: 'checkout' | 'getCommitDiff') => ({ type: 'error', payload: { message: 'x', source } }) as ExtensionMessage;
-const complete = { type: 'operationComplete', payload: { operation: 'checkout' } } as ExtensionMessage;
-const refresh = { type: 'fullRefresh' } as ExtensionMessage;
+const error = (source?: 'checkout' | 'getCommitDiff') => ({ type: 'error', payload: { message: 'x', source } }) as SentMessage;
+const complete = { type: 'operationComplete', payload: { operation: 'checkout' } } as SentMessage;
+const refresh = { type: 'fullRefresh' } as SentMessage;
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { checkoutProgress.clear(); vi.useRealTimers(); });
@@ -28,13 +28,13 @@ describe('checkoutProgress', () => {
   it('never shows for a quick one', () => {
     checkoutProgress.start('topic');
     checkoutProgress.receive(complete);
-    checkoutProgress.receive({ type: 'headMoved' } as ExtensionMessage);
+    checkoutProgress.receive({ type: 'headMoved' } as SentMessage);
     vi.advanceTimersByTime(1000);
     expect(checkoutProgress.isFor(topic)).toBe(false);
   });
 
   it('ends with the graph that shows it, or with its own failure', () => {
-    const showsAfter = (...messages: ExtensionMessage[]) => {
+    const showsAfter = (...messages: SentMessage[]) => {
       checkoutProgress.start('topic');
       vi.advanceTimersByTime(200);
       for (const msg of messages) checkoutProgress.receive(msg);
@@ -45,6 +45,6 @@ describe('checkoutProgress', () => {
     expect(showsAfter(complete, refresh)).toBe(false);
     expect(showsAfter(error('checkout'))).toBe(false);
     expect(showsAfter(error())).toBe(false);
-    expect(showsAfter({ type: 'conflictData' } as ExtensionMessage)).toBe(false);
+    expect(showsAfter({ type: 'conflictData' } as SentMessage)).toBe(false);
   });
 });

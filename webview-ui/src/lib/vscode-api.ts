@@ -3,6 +3,8 @@ import { toPlain } from './utils/plain.svelte';
 
 export type { WebviewMessage };
 export type { ExtensionMessage } from '../../../src/utils/message-bus';
+/** A message of the host as it arrives. Only the app reads the logs, and unpacks them. */
+export type { SentMessage } from '../../../src/utils/log-transfer';
 
 interface VsCodeApi {
   /** Typed against the host's protocol: a message MainPanel can't route fails to compile. */

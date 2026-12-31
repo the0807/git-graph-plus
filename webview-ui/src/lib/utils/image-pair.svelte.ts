@@ -1,5 +1,5 @@
 import type { ImageSide } from '../image-diff-sides';
-import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
+import { getVsCodeApi, type SentMessage } from '../vscode-api';
 import { onHostMessage } from './host-request';
 
 export interface ImageInfo { width: number; height: number; bytes: number }
@@ -49,7 +49,7 @@ export class ImagePair {
 
   /** Take the host's answers until the returned cleanup runs. */
   listen(): () => void {
-    return onHostMessage((msg: ExtensionMessage) => {
+    return onHostMessage((msg: SentMessage) => {
       if (msg.type !== 'imageData') return;
       const { ref, path, base64, mimeType } = msg.payload;
       const image = [this.before, this.after].find(i => i.isFor(ref, path));

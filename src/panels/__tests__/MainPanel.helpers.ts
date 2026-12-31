@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, vi } from 'vitest';
+import { unpackMessage, type SentMessage } from '../../utils/log-transfer';
 import { panelStorage } from '../panel-storage';
 import { MainPanel } from '../MainPanel';
 import { setHostActions } from '../../host/host-actions';
@@ -13,7 +14,7 @@ setHostActions(vscodeHostActions);
 export const extUri = { fsPath: '/ext' } as unknown as import('vscode').Uri;
 
 export function posted() {
-  return (H.panel!.webview.postMessage.mock.calls.map(c => c[0])) as Array<{ type: string; payload?: Record<string, unknown> }>;
+  return H.panel!.webview.postMessage.mock.calls.map(c => unpackMessage(c[0] as SentMessage)) as Array<{ type: string; payload?: Record<string, unknown> }>;
 }
 export function postedOfType(type: string) {
   return posted().filter(m => m.type === type);

@@ -1,5 +1,5 @@
 import { statsStore } from '../stores/stats.svelte';
-import type { ExtensionMessage } from '../vscode-api';
+import type { SentMessage } from '../vscode-api';
 import { onHostMessage, requestFromHost, type HostRequest } from './host-request';
 
 // Reading every commit can take a while on a large repo.
@@ -47,7 +47,7 @@ export class StatsLoader {
     }, () => { this.loading = false; this.loadFailed = true; done(); });
   }
 
-  private handleMessage(msg: ExtensionMessage): void {
+  private handleMessage(msg: SentMessage): void {
     if (msg.type !== 'repoChanged') return;
     const { what } = msg.payload;
     if (what === 'repo') {

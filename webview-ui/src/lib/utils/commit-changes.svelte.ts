@@ -3,7 +3,7 @@ import { fileKey, isWorktreeRow, STAGED_PREFIX } from '../../../../src/git/uncom
 import type { ChangedFile, FileLines, Commit, CommitSignature, DiffData, LfsFile, LfsLock, MultiCommitFileCommit } from '../types';
 import { commitStore } from '../stores/commits.svelte';
 import { uiStore } from '../stores/ui.svelte';
-import { getVsCodeApi, type ExtensionMessage } from '../vscode-api';
+import { getVsCodeApi, type SentMessage } from '../vscode-api';
 import { shortHash } from './hash-abbrev.svelte';
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -213,7 +213,7 @@ export class CommitChanges {
     if (commits) getVsCodeApi().postMessage({ type: 'getMultiCommitFileSections', payload: { file, commits } });
   }
 
-  receive(msg: ExtensionMessage): void {
+  receive(msg: SentMessage): void {
     switch (msg.type) {
       case 'multiCommitFilesData':
         if (this.commit() || !uiStore.comparing) return; // only valid in compare mode

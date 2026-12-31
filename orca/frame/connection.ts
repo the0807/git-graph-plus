@@ -1,4 +1,4 @@
-import type { ExtensionMessage } from '../../src/utils/message-bus';
+import type { SentMessage } from '../../src/utils/log-transfer';
 import { REQUEST_CHUNK_CHARS, splitText, type DoneMessage, type FrameTask, type NotifyLevel, type OpenRequest, type Theme, type View } from '../worker/protocol';
 import { text } from '../worker/strings';
 import { isViewMessage } from '../worker/view-messages';
@@ -6,7 +6,7 @@ import { errorCode, PING_MS, REQUEST_TIMEOUT_MS, WorkerSession, type PluginBridg
 
 export interface ConnectionHandlers {
   /** A message for the webview app. */
-  deliver(message: ExtensionMessage): void;
+  deliver(message: SentMessage): void;
   onNotify(level: NotifyLevel, message: string): void;
   /** See SessionHandlers.onTask. */
   onTask(task: FrameTask, signal: AbortSignal): Promise<string | null>;
@@ -178,7 +178,7 @@ export class Connection {
     // Set before asking: the worker's first messages can overtake its answer.
     this.session?.end();
     const session = this.session = new WorkerSession(this.plugin, {
-      deliver: message => this.deliver(message as ExtensionMessage | DoneMessage),
+      deliver: message => this.deliver(message as SentMessage | DoneMessage),
       onTask: this.handlers.onTask,
       isVisible: this.handlers.isVisible,
       onOver: () => this.sessionOver(),
@@ -190,7 +190,7 @@ export class Connection {
     await this.plugin.request('gg.open', { session: session.id, ...view, language, theme, ...(resume && { resume }) }, { timeoutMs: REQUEST_TIMEOUT_MS });
   }
 
-  private deliver(message: ExtensionMessage | DoneMessage): void {
+  private deliver(message: SentMessage | DoneMessage): void {
     if (message.type === 'gg.done') {
       this.running.delete(message.seq);
       return;

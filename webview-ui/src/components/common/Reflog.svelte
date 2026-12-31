@@ -11,7 +11,7 @@
   import { hashWidthSamples } from '../../lib/utils/hash-abbrev.svelte';
   import { ReflogEntries } from '../../lib/utils/reflog-entries.svelte';
   import { ReflogFilter } from '../../lib/utils/reflog-filter.svelte';
-  import type { ExtensionMessage } from '../../lib/vscode-api';
+  import type { SentMessage } from '../../lib/vscode-api';
   import ContextMenu, { type MenuItem } from './ContextMenu.svelte';
   import LoadMoreButton from './LoadMoreButton.svelte';
   import ReflogFilterBar from './ReflogFilterBar.svelte';
@@ -55,7 +55,7 @@
   $effect(() => { if (active) untrack(() => log.load()); });
 
   onMount(() => {
-    function handleMessage(msg: ExtensionMessage) {
+    function handleMessage(msg: SentMessage) {
       if (msg.type === 'repoChanged' && msg.payload.what !== 'status') {
         // A save doesn't touch the reflog.
         if (active) {
