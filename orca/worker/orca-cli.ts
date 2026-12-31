@@ -3,12 +3,19 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { distroOf, wslHost } from './wsl/wsl-path';
 
-// What Orca's plugin API leaves out: in 1.4.318 its `workspace.list` lacks the
-// workspaces of a server Orca runs on, and nothing names an SSH server.
-// (stablyai/orca#51917)
+// What Orca's plugin API leaves out: its `workspace.list` lacks the workspaces
+// of a server Orca runs on (stablyai/orca#51917) and, before host API 1.11,
+// those in WSL, and nothing names an SSH server.
 
 /** Orca's CLI is not there, or failed. */
 export class OrcaCliError extends Error {}
+
+export interface CliWorktree {
+  id: string;
+  path: string;
+  /** What Orca's plugin API can name it by instead of `id`. */
+  instanceId?: string;
+}
 
 export interface OrcaCli {
   /** The SSH servers set up in Orca. */
@@ -16,7 +23,7 @@ export interface OrcaCli {
   /** The Orcas that run on other machines or in WSL. `host`: how to reach that
    *  machine without Orca (`ssh:<id>` or `wsl:<distribution>`), if it can be. */
   environments(): Promise<{ id: string; host: string | null }[]>;
-  worktrees(environment: string): Promise<{ id: string; path: string }[]>;
+  worktrees(environment: string): Promise<CliWorktree[]>;
 }
 
 /** Longer than a server in reach takes, and what a person waits. */
@@ -64,6 +71,6 @@ export function orcaCli(command: string | null): OrcaCli {
       return { id: String(id), host: typeof target === 'string' ? `ssh:${target}` : distro && wslHost(distro) };
     }),
     worktrees: async environment => (await run('worktrees', ['worktree', 'list', '--environment', environment]))
-      .map(({ id, path }) => ({ id: String(id), path: String(path) })),
+      .map(({ id, path, instanceId }) => ({ id: String(id), path: String(path), ...(typeof instanceId === 'string' && { instanceId }) })),
   };
 }

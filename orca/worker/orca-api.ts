@@ -26,9 +26,17 @@ export interface OrcaWorkspace {
   hostId: string | null;
 }
 
+export interface WorkspaceList {
+  workspaces: OrcaWorkspace[];
+  /** There were more than Orca lists. */
+  truncated?: boolean;
+  /** The WSL hosts whose workspaces are missing (host API 1.11). */
+  skippedHosts?: { hostId: string }[];
+}
+
 export interface HostMethods {
   'workspace.readContext': { params: undefined; result: { workspaceId?: string } | null };
-  'workspace.list': { params: undefined; result: { workspaces: OrcaWorkspace[] } };
+  'workspace.list': { params: undefined; result: WorkspaceList };
   'editor.open': { params: { workspaceId: string; path: string }; result: { opened: true } };
   'workspace.open': { params: { workspaceId: string }; result: unknown };
   'commands.run': { params: { action: 'sidebar.sourceControl.toggle' }; result: { ran: true } };
@@ -40,6 +48,8 @@ export interface PanelRequestContext {
 }
 
 export interface OrcaWorkerApi {
+  /** The version of the host API. */
+  readonly api: { minor: number };
   readonly commands: { register(id: string, handler: () => unknown): unknown };
   readonly host: {
     call<K extends keyof HostMethods>(

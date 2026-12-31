@@ -1,5 +1,5 @@
 import { gunzipSync } from 'zlib';
-import type { JsonValue, OrcaWorkerApi, OrcaWorkspace, PanelRequestContext } from '../orca-api';
+import type { JsonValue, OrcaWorkerApi, OrcaWorkspace, PanelRequestContext, WorkspaceList } from '../orca-api';
 import { ChunkAssembler, type Chunk, type Events, type Requests } from '../protocol';
 
 type Message = { type: string; payload?: Record<string, unknown> };
@@ -33,15 +33,16 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
   const posts: Array<{ panel: string | undefined; event: string; payload: unknown }> = [];
   const times: number[] = [];
   const closed = new Set<string>();
-  const state = { workspaces, focused: workspaces[0]?.id as string | undefined };
+  const state = { workspaces, focused: workspaces[0]?.id as string | undefined, skippedHosts: undefined as WorkspaceList['skippedHosts'] };
 
   const api: OrcaWorkerApi = {
+    api: { minor: 10 },
     commands: { register: (id, handler) => { commands.set(id, handler); } },
     host: {
       call: async (method: string, params?: unknown) => {
         calls.push([method, params]);
         if (method === 'workspace.readContext') return (state.focused ? { workspaceId: state.focused } : null) as never;
-        if (method === 'workspace.list') return { workspaces: state.workspaces } as never;
+        if (method === 'workspace.list') return { workspaces: state.workspaces, skippedHosts: state.skippedHosts } as never;
         return {} as never;
       },
     },

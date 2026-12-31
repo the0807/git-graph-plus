@@ -71,6 +71,35 @@ describe('Workspaces', () => {
     expect((await workspaces.on('wsl:ubuntu')).map(w => w.id)).toEqual(['w5']);
   });
 
+  describe('with the workspaces in WSL that Orca lists since host API 1.11', () => {
+    const ID = 'identity:wt2:runtime%3Awsl%253Aubuntu:i%201';
+    const inWsl = { id: ID, path: '/srv/w', hostId: 'runtime:wsl%3Aubuntu' };
+    const worktrees = async (env: string) => (env === 'wsl:ubuntu' ? [{ id: 'r::/srv/w', path: '/srv/w', instanceId: 'i 1' }] : []);
+    function orcaWith(rows: typeof inWsl[], from: OrcaCli, skippedHosts?: { hostId: string }[]) {
+      const orca = fakeOrca(rows);
+      orca.state.skippedHosts = skippedHosts;
+      return new Workspaces({ ...orca.api, api: { minor: 11 } }, from);
+    }
+
+    it('does not ask the CLI for them again', async () => {
+      const environments = vi.fn(cli().environments);
+      expect((await orcaWith([inWsl], cli({ environments, worktrees })).on('wsl:ubuntu')).map(w => w.id)).toEqual([ID]);
+      expect(environments).not.toHaveBeenCalled();
+    });
+
+    it('asks the CLI when Orca left out that distribution, or lists nothing in it', async () => {
+      const skipped = [{ hostId: 'runtime:wsl%3Aubuntu' }];
+      expect((await orcaWith([inWsl], cli({ worktrees }), skipped).on('wsl:ubuntu')).map(w => w.id)).toEqual([ID, 'r::/srv/w']);
+      expect((await orcaWith([], cli({ worktrees })).on('wsl:ubuntu')).map(w => w.id)).toEqual(['r::/srv/w']);
+    });
+
+    it('finds the one in view by its id when Orca left it out', async () => {
+      const workspaces = orcaWith([], cli({ worktrees }), [{ hostId: 'runtime:wsl%3Aubuntu' }]);
+      expect(await workspaces.byId(ID)).toEqual({ id: ID, place: { host: 'wsl:ubuntu', folder: '/srv/w' } });
+      expect(await workspaces.byId(`${ID}0`)).toBeNull();
+    });
+  });
+
   it('takes a folder of WSL opened by its Windows path for one there', async () => {
     const rows = [{ id: 'unc', path: '\\\\wsl.localhost\\Ubuntu\\srv\\w', hostId: 'local' }, { id: 'c', path: 'C:\\w', hostId: 'local' }];
     const on = (platform: NodeJS.Platform) => new Workspaces(fakeOrca(rows).api, cli(), platform);
@@ -141,7 +170,7 @@ describe('orcaCli', () => {
 case "$*" in
 'host list --json') echo '{"ok":true,"result":{"hosts":[{"kind":"local","id":"local","name":"x"},{"kind":"ssh","id":"t1","name":"web"}]}}' ;;
 'environment list --json') echo '{"ok":true,"result":{"environments":[{"id":"e1","orcadDeployment":{"sshTargetId":"t1"}},{"id":"e2"},{"id":"wsl:ubuntu","orcadDeployment":{"kind":"wsl","distro":"Ubuntu"}},{"id":"relayed-wsl:e2:x"}]}}' ;;
-'worktree list --environment e1 --json') echo '{"ok":true,"result":{"worktrees":[{"id":"r::/a","path":"/a"}]}}' ;;
+'worktree list --environment e1 --json') echo '{"ok":true,"result":{"worktrees":[{"id":"r::/a","path":"/a","instanceId":"i1"}]}}' ;;
 *) echo '{"ok":false,"error":{"message":"not reachable"}}'; exit 1 ;;
 esac
 `);
@@ -151,7 +180,7 @@ esac
     expect(await run.environments()).toEqual([
       { id: 'e1', host: 'ssh:t1' }, { id: 'e2', host: null }, { id: 'wsl:ubuntu', host: 'wsl:ubuntu' }, { id: 'relayed-wsl:e2:x', host: null },
     ]);
-    expect(await run.worktrees('e1')).toEqual([{ id: 'r::/a', path: '/a' }]);
+    expect(await run.worktrees('e1')).toEqual([{ id: 'r::/a', path: '/a', instanceId: 'i1' }]);
     await expect(run.worktrees('e2')).rejects.toThrow('not reachable');
     await expect(orcaCli(join(dir, 'none')).sshHosts()).rejects.toThrow(OrcaCliError);
     await expect(orcaCli(null).sshHosts()).rejects.toThrow(OrcaCliError);
