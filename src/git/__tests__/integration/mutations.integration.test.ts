@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { writeFileSync, existsSync, rmSync, mkdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { GitService } from '../../git-service';
@@ -256,6 +256,40 @@ describe('GitService integration — state mutations', () => {
       expect(readFileSync(join(repo.path, 'a.txt'), 'utf-8')).toBe(action === 'drop' ? 'one\n' : 'two\n');
       const kept = action === 'apply' || action === 'restore' ? [newer, mine] : [newer];
       expect((await svc.stashList()).map(s => s.hash)).toEqual(kept);
+    });
+
+    // A stash is removed by its index, which the other command moves.
+    it.each([
+      ['drop', 'drop'], ['drop', 'pop'], ['drop', 'branch'], ['drop', 'save'], ['pop', 'drop'], ['branch', 'drop'],
+    ] as const)('%s removes the chosen stash also when a %s comes right after its lookup', async (action, meanwhile) => {
+      for (const name of ['s0', 's1', 's2', 's3']) {
+        writeFileSync(join(repo.path, 'a.txt'), `${name}\n`);
+        runGit(repo.path, ['stash', 'push', '-m', name]);
+      }
+      const [s3, s2, s1, s0] = (await svc.stashList()).map(s => s.hash);
+      if (meanwhile === 'save') writeFileSync(join(repo.path, 'a.txt'), 'newer\n');
+      const run = (git: GitService, what: typeof action | typeof meanwhile, hash: string) => ({
+        drop: () => git.stashDrop(hash), pop: () => git.stashPop(hash),
+        branch: () => git.stashBranch(`from-${what}`, hash), save: () => git.stashSave('newer'),
+      })[what]();
+
+      // The sidebar has a GitService of its own.
+      const sidebar = new GitService(repo.path);
+      const internals = svc as unknown as { exec(args: string[]): Promise<string> };
+      const exec = internals.exec.bind(svc);
+      let other: Promise<void> | undefined;
+      vi.spyOn(internals, 'exec').mockImplementation(async args => {
+        const out = await exec(args);
+        if (args[1] === 'list' && !other) {
+          other = run(sidebar, meanwhile, s3);
+          await Promise.race([other, new Promise(resolve => setTimeout(resolve, 200))]);
+        }
+        return out;
+      });
+      await run(svc, action, s1);
+      await other;
+      const left = runGit(repo.path, ['stash', 'list', '--format=%H']).trim().split('\n');
+      expect(left).toEqual(meanwhile === 'save' ? [top(), s3, s2, s0] : [s2, s0]);
     });
 
     it('refuses to drop or pop a stash that is gone, leaving the others', async () => {
@@ -577,6 +611,16 @@ describe('GitService integration — state mutations', () => {
 
       result = await svc.getUncommittedDiff();
       expect(result.staged.some(s => s.path === 'a.txt')).toBe(true);
+    });
+
+    // git refuses the second one while the first holds index.lock.
+    it('stages files asked for at the same time, also after one that fails', async () => {
+      const files = Array.from({ length: 8 }, (_, i) => `f${i}.txt`);
+      commit(repo.path, 'init', Object.fromEntries(files.map(f => [f, 'one\n'])));
+      for (const f of files) writeFileSync(join(repo.path, f), 'two\n');
+      const results = await Promise.allSettled(['missing.txt', ...files].map(f => new GitService(repo.path).stageFile(f)));
+      expect(results.map(r => r.status)).toEqual(['rejected', ...files.map(() => 'fulfilled')]);
+      expect(runGit(repo.path, ['diff', '--cached', '--name-only']).trim().split('\n')).toEqual(files);
     });
   });
 

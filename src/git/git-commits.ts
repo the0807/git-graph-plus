@@ -1,9 +1,10 @@
+import type { GitHost } from './git-host';
 import { literalPaths } from './pathspec';
 import { GitError } from './git-error';
 import type { ResetMode } from './types';
 
 /** The git access GitCommits needs, provided by GitService. */
-export interface CommitsGitHost {
+export interface CommitsGitHost extends Pick<GitHost, 'inTurn'> {
   exec(args: string[], options?: { stdin?: string; decode?: 'binary' }): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(path: string, context: string): void;
@@ -94,7 +95,8 @@ export class GitCommits {
 
   async stageFile(filePath: string): Promise<void> {
     this.git.assertSafePath(filePath, 'add');
-    await this.git.exec(['add', '--', ...literalPaths([filePath])]);
+    // Several can be marked resolved in a row.
+    await this.git.inTurn('stage', () => this.git.exec(['add', '--', ...literalPaths([filePath])]));
   }
 
   async cherryPick(hashes: string | string[], options?: { noCommit?: boolean }): Promise<void> {

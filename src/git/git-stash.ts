@@ -1,3 +1,4 @@
+import type { GitHost } from './git-host';
 import { literalPaths } from './pathspec';
 import { pathBatches } from '../utils/path-batches';
 import { isFullHash } from './commit-hash';
@@ -5,7 +6,7 @@ import { RefusedError } from './git-error';
 import { stashRef } from './ref-names';
 
 /** The git access GitStash needs, provided by GitService. */
-export interface StashGitHost {
+export interface StashGitHost extends Pick<GitHost, 'inTurn'> {
   exec(args: string[]): Promise<string>;
   assertSafeRef(ref: string, context: string): void;
   assertSafePath(file: string, context: string): void;
@@ -15,8 +16,9 @@ export interface StashGitHost {
  * Saving a stash, applying, popping and dropping one, restoring some of its
  * files, and making a branch from it. A stash is named by its commit: its
  * index moves whenever another one is made or dropped, and would then name a
- * different stash. Listing them stays with the log, which draws them as graph
- * rows.
+ * different stash. What makes or removes one waits for the one before it, so
+ * that no index moves between its lookup and its use. Listing them stays with
+ * the log, which draws them as graph rows.
  */
 export class GitStash {
   constructor(private readonly git: StashGitHost) {}
@@ -32,7 +34,7 @@ export class GitStash {
     if (keepIndex) {
       args.push('--keep-index');
     }
-    await this.git.exec(args);
+    await this.git.inTurn('stash', () => this.git.exec(args));
   }
 
   /** The commit at stash@{0}, or null without stashes. Read fresh (not
@@ -58,6 +60,11 @@ export class GitStash {
     return stashRef(index);
   }
 
+  /** Run a stash command on the `stash@{n}` the stash has at that moment. */
+  private async onEntry(hash: string, args: string[]): Promise<void> {
+    await this.git.inTurn('stash', async () => this.git.exec(['stash', ...args, await this.entry(hash)]));
+  }
+
   /**
    * `git stash branch`: create `name` at the commit the stash was made on,
    * check it out and apply the stash there, dropping it if it applied cleanly.
@@ -66,7 +73,7 @@ export class GitStash {
    */
   async branch(name: string, hash: string): Promise<void> {
     this.git.assertSafeRef(name, 'stash branch');
-    await this.git.exec(['stash', 'branch', name, await this.entry(hash)]);
+    await this.onEntry(hash, ['branch', name]);
   }
 
   async apply(hash: string): Promise<void> {
@@ -74,11 +81,11 @@ export class GitStash {
   }
 
   async pop(hash: string): Promise<void> {
-    await this.git.exec(['stash', 'pop', await this.entry(hash)]);
+    await this.onEntry(hash, ['pop']);
   }
 
   async drop(hash: string): Promise<void> {
-    await this.git.exec(['stash', 'drop', await this.entry(hash)]);
+    await this.onEntry(hash, ['drop']);
   }
 
   async restoreFiles(hash: string, paths: string[]): Promise<void> {

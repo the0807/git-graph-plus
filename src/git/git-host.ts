@@ -1,3 +1,4 @@
+import type { TurnOf } from './command-turns';
 import type { RepoHost } from './repo-host';
 import type { BranchInfo, StashEntry, WorktreeInfo } from './types';
 
@@ -47,6 +48,8 @@ export interface GitHost {
   longTimeoutMs(): number;
   /** Shares one in-flight read per repo and key across GitService instances. */
   dedupe<T>(key: string, fn: () => Promise<T>): Promise<T>;
+  /** Runs a command after those of its kind that were asked for before it. */
+  inTurn<T>(kind: TurnOf, command: () => Promise<T>): Promise<T>;
   getRemoteNames(): Promise<string[]>;
   /** Drop the cached remote names after adding or removing a remote. */
   invalidateRemoteNames(): void;

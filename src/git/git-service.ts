@@ -31,6 +31,7 @@ import { GitOperation } from './git-operation';
 import { GitSignatures } from './git-signatures';
 import { GitRefs } from './git-refs';
 import { GitStatus } from './git-status';
+import { CommandTurns } from './command-turns';
 import { NetworkTurns } from './network-turns';
 import { SharedReads } from './shared-reads';
 import { GitReflog } from './git-reflog';
@@ -96,6 +97,7 @@ export class GitService {
     const repoKey = `${repoHost.id}\0${repoPath}`;
     this.sharedReads = new SharedReads(repoKey);
     this.network = new NetworkTurns(repoKey);
+    const turns = new CommandTurns(repoKey);
     // Each call goes back through `this`, so a test that stubs exec (or
     // branches, ...) on this instance reaches every module.
     this.host = {
@@ -111,6 +113,7 @@ export class GitService {
       gitDir: () => this.gitDir(),
       longTimeoutMs: () => this.longTimeoutMs(),
       dedupe: (key, fn) => this.sharedReads.dedupe(key, fn),
+      inTurn: (kind, command) => turns.run(kind, command),
       getRemoteNames: () => this.refs.getRemoteNames(),
       invalidateRemoteNames: () => this.refs.invalidateRemoteNames(),
       branches: () => this.branches(),
