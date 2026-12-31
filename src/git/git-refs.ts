@@ -1,3 +1,4 @@
+import { isLocalBranch } from './branch-kind';
 import { logWarning } from '../utils/log';
 import { parseBatchCheck } from './cat-file';
 import { readConfigValue } from './config-value';
@@ -135,7 +136,7 @@ export class GitRefs {
       this.git.branches(),
       remote ? this.git.exec(['symbolic-ref', remoteBranchRef(remote, 'HEAD')]).then(out => out.trim(), () => '') : '',
     ]);
-    const locals = new Set(branches.filter(b => !b.remote).map(b => b.name));
+    const locals = new Set(branches.filter(isLocalBranch).map(b => b.name));
     const prefix = remote && remoteBranchRef(remote, '');
     const name = prefix && ref.startsWith(prefix) ? ref.slice(prefix.length) : '';
     if (name && locals.has(name)) return name;

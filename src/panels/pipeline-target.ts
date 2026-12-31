@@ -1,3 +1,4 @@
+import { findCurrentBranch, isRemoteBranch } from '../git/branch-kind';
 import type { GitService } from '../git/git-service';
 import { REMOTES_PREFIX, tagRef } from '../git/ref-names';
 import type { BranchData } from '../git/types';
@@ -42,7 +43,7 @@ export class RemoteReader {
 
 /** The remote to show: the current branch's, else the main one, among those with pipelines. */
 export function defaultPipelineRemote({ branches, remotes, preferredRemote }: BranchData, supported: readonly string[]): string | null {
-  const remote = trackedOnRemote(branches.find(b => b.current), remotes.map(r => r.name))?.remote;
+  const remote = trackedOnRemote(findCurrentBranch(branches), remotes.map(r => r.name))?.remote;
   return remote && supported.includes(remote) ? remote : mainRemote(supported, preferredRemote);
 }
 
@@ -52,11 +53,11 @@ export function defaultPipelineRemote({ branches, remotes, preferredRemote }: Br
  * git and `hash` is short. Null when the branch isn't on a remote.
  */
 export function pushedTip({ head, branches }: BranchData): { ref: string; hash: string } | null {
-  const current = branches.find(b => b.current);
-  const upstream = current?.upstream && branches.find(b => b.remote && b.name === current.upstream);
+  const current = findCurrentBranch(branches);
+  const upstream = current?.upstream && branches.find(b => isRemoteBranch(b) && b.name === current.upstream);
   if (upstream && current.ahead > 0) return { ref: REMOTES_PREFIX + upstream.name, hash: upstream.hash };
   if (upstream) return { ref: 'HEAD', hash: current.hash };
-  const pushed = head.hash && branches.find(b => b.remote && head.hash.startsWith(b.hash));
+  const pushed = head.hash && branches.find(b => isRemoteBranch(b) && head.hash.startsWith(b.hash));
   return pushed ? { ref: 'HEAD', hash: pushed.hash } : null;
 }
 
@@ -67,7 +68,7 @@ export function refNames({ branches, tags }: BranchData, remote: string): string
 
 /** Changes when something was pushed or fetched, another branch checked out, or the remotes or the preferred one changed. */
 export function remoteState(refs: BranchData): string {
-  return JSON.stringify([refs.branches.filter(b => b.remote).map(b => [b.name, b.hash]), pushedTip(refs)?.hash ?? '', refs.remotes, refs.preferredRemote]);
+  return JSON.stringify([refs.branches.filter(isRemoteBranch).map(b => [b.name, b.hash]), pushedTip(refs)?.hash ?? '', refs.remotes, refs.preferredRemote]);
 }
 
 /** The remote branches and tags that are new or moved, as full refs: what a
@@ -75,7 +76,7 @@ export function remoteState(refs: BranchData): string {
  *  same. Of a tag only its creation shows, not its push. */
 export function movedRefs(before: BranchData, after: BranchData): string[] {
   const refs = ({ branches, tags }: BranchData) => new Map([
-    ...branches.filter(b => b.remote).map(b => [REMOTES_PREFIX + b.name, b.hash] as const),
+    ...branches.filter(isRemoteBranch).map(b => [REMOTES_PREFIX + b.name, b.hash] as const),
     ...tags.map(tag => [tagRef(tag.name), tag.hash] as const),
   ]);
   const known = refs(before);

@@ -1,3 +1,4 @@
+import { findCurrentBranch, isLocalBranch, isRemoteBranch } from '../../../../src/git/branch-kind';
 import { otherWorktreeOf } from '../../../../src/git/worktree-use';
 import { mainRemote, trackedOnRemote } from '../../../../src/git/upstream-ref';
 import type { BranchInfo, TagInfo, RemoteInfo, StashEntry, WorktreeInfo, BranchData, HeadInfo, RemoteTags } from '../types';
@@ -26,11 +27,11 @@ class BranchStore {
   // access. currentBranch in particular is read many times while building a
   // single context menu, where the old plain-getter Array.find() re-ran each
   // time.
-  private _localBranches = $derived(this.branches.filter((b) => !b.remote));
+  private _localBranches = $derived(this.branches.filter(isLocalBranch));
   private _localByName = $derived(new Map(this._localBranches.map(b => [b.name, b])));
-  private _remoteBranches = $derived(this.branches.filter((b) => !!b.remote));
-  private _currentBranch = $derived(this.branches.find((b) => b.current));
-  private _defaultBranches = $derived(new Set(this.branches.filter(b => b.isDefault).map(b => `${b.remote ? 'remote-branch' : 'branch'}:${b.name}`)));
+  private _remoteBranches = $derived(this.branches.filter(isRemoteBranch));
+  private _currentBranch = $derived(findCurrentBranch(this.branches));
+  private _defaultBranches = $derived(new Set(this.branches.filter(b => b.isDefault).map(b => `${isRemoteBranch(b) ? 'remote-branch' : 'branch'}:${b.name}`)));
   private _tagRemotes = $derived.by(() => {
     const remotes = new Map<string, string[]>();
     for (const { remote, tags } of this.remoteTags) {
@@ -51,6 +52,10 @@ class BranchStore {
 
   localBranch(name: string): BranchInfo | undefined {
     return this._localByName.get(name);
+  }
+
+  get localByName(): ReadonlyMap<string, BranchInfo> {
+    return this._localByName;
   }
 
   get remoteBranches(): BranchInfo[] {
@@ -131,7 +136,7 @@ class BranchStore {
   /** Another local branch was checked out; nothing else changed. */
   moveHead(branches: BranchInfo[], head: HeadInfo) {
     const from = this._currentBranch?.name;
-    const to = branches.find(b => b.current)?.name;
+    const to = findCurrentBranch(branches)?.name;
     if (from && to) this.worktrees = this.worktrees.map(w => (w.branch === from ? { ...w, branch: to } : w));
     this.branches = branches;
     this.head = head;

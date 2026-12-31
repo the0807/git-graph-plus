@@ -1,3 +1,4 @@
+import { isLocalBranch, isRemoteBranch, remoteBranchParts } from './branch-kind';
 import { HEADS_PREFIX, REMOTES_PREFIX } from './ref-names';
 import type { BranchInfo } from './types';
 
@@ -11,17 +12,17 @@ import type { BranchInfo } from './types';
  * the only one tracking it.
  */
 export function branchPairs(branches: readonly BranchInfo[]): Map<string, string> {
-  const remotes = new Map(branches.filter(b => b.remote).map(b => [b.name, b]));
+  const remotes = new Map(branches.filter(isRemoteBranch).map(b => [b.name, b]));
   const trackers = new Map<string, string[]>();
-  for (const { name, remote, upstream } of branches) {
-    if (remote || !upstream || !remotes.has(upstream)) continue;
+  for (const { name, upstream } of branches.filter(isLocalBranch)) {
+    if (!upstream || !remotes.has(upstream)) continue;
     const others = trackers.get(upstream);
     if (others) others.push(name);
     else trackers.set(upstream, [name]);
   }
   const pairs = new Map<string, string>();
   for (const [upstream, locals] of trackers) {
-    const sameName = upstream.slice(remotes.get(upstream)!.remote!.length + 1);
+    const sameName = remoteBranchParts(remotes.get(upstream)!).branch;
     const local = locals.length === 1 ? locals[0] : locals.find(name => name === sameName);
     if (local === undefined) continue;
     pairs.set(HEADS_PREFIX + local, REMOTES_PREFIX + upstream);

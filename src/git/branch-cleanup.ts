@@ -19,7 +19,7 @@ function longLivedBranches(base: string | null, flow: FlowConfig | null): Set<st
 /** How many `rev-list --count` run at once. */
 const COUNTS_AT_ONCE = 6;
 
-interface LocalBranch extends CleanupCandidate { upstream: string; gone: boolean; current: boolean }
+interface ListedBranch extends CleanupCandidate { upstream: string; gone: boolean; current: boolean }
 
 /**
  * Finds the local branches that are no longer needed (merged into the default
@@ -31,7 +31,7 @@ export class BranchCleaner {
     private readonly repo: { defaultBranch(): Promise<string | null>; flowConfig(): Promise<FlowConfig | null> },
   ) {}
 
-  private async localBranches(): Promise<LocalBranch[]> {
+  private async localBranches(): Promise<ListedBranch[]> {
     const out = await this.git.exec([
       'for-each-ref', '--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%00%(authorname)%00%(authoremail:trim)%00%(authordate:iso-strict)%00%(contents:subject)', 'refs/heads',
     ]);
@@ -55,7 +55,7 @@ export class BranchCleaner {
     const gone = candidates.filter(b => b.gone && !merged.has(b.name));
     // A squash-merged branch is among these: git can't tell that it was merged.
     const unmerged = await mapLimit(gone, COUNTS_AT_ONCE, b => this.unmergedCount(b.hash, base));
-    const pick = ({ name, hash, subject, author, authorEmail, date }: LocalBranch): CleanupCandidate => ({ name, hash, subject, author, authorEmail, date });
+    const pick = ({ name, hash, subject, author, authorEmail, date }: ListedBranch): CleanupCandidate => ({ name, hash, subject, author, authorEmail, date });
     return {
       base,
       merged: candidates.filter(b => merged.has(b.name)).map(b => ({ ...pick(b), atBase: tips.has(b.hash) })),
@@ -66,7 +66,7 @@ export class BranchCleaner {
   /** The branches merged into `base`, or into its upstream, which has the
    *  merged pull requests that `base` hasn't pulled yet. `tips`: the commits
    *  those two are on. */
-  private async mergedInto(base: LocalBranch | undefined): Promise<{ merged: Set<string>; tips: Set<string> }> {
+  private async mergedInto(base: ListedBranch | undefined): Promise<{ merged: Set<string>; tips: Set<string> }> {
     if (!base) return { merged: new Set(), tips: new Set() };
     const targets = [headRef(base.name), ...(base.upstream && !base.gone ? [base.upstream] : [])];
     const [tips, ...lists] = await Promise.all([

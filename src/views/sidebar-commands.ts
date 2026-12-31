@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
+import { isRemoteBranch, remoteBranchParts } from '../git/branch-kind';
 import { MainPanel } from '../panels/MainPanel';
 import type { GitService } from '../git/git-service';
 import type { BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeInfo } from '../git/types';
-import { splitUpstreamRef } from '../git/upstream-ref';
 import type { ShowModalPayload } from '../utils/message-bus';
 import { headRef, REMOTES_PREFIX, stashLabel, tagRef } from '../git/ref-names';
 import { resolveDefaultWorktreePath } from '../utils/worktree-path';
@@ -19,12 +19,6 @@ type TagArg = { tag?: TagInfo } | undefined;
 type StashArg = { stash?: StashEntry } | undefined;
 type RemoteArg = { remote?: RemoteInfo } | undefined;
 type WorktreeArg = { worktree?: WorktreeInfo } | undefined;
-
-/** `origin/feat/x` → remote `origin`, branch `feat/x`. Uses the remote the
- *  branch list resolved (remote names may contain '/'), else the first segment. */
-function remoteBranchParts(branch: { name: string; remote?: string }): { remote: string; branch: string } {
-  return splitUpstreamRef(branch.name, branch.remote ? [branch.remote] : []);
-}
 
 /** Copy a name, confirming it like the graph's Copy items do. */
 async function copyToClipboard(text: string): Promise<void> {
@@ -49,7 +43,7 @@ export interface SidebarCommandDeps {
 
 /** The full ref of a local or remote branch: a tag can have the same name. */
 function branchRef(branch: BranchInfo): string {
-  return branch.remote ? REMOTES_PREFIX + branch.name : headRef(branch.name);
+  return isRemoteBranch(branch) ? REMOTES_PREFIX + branch.name : headRef(branch.name);
 }
 
 /**
@@ -258,7 +252,7 @@ export function registerSidebarCommands(deps: SidebarCommandDeps): vscode.Dispos
     ...['gitGraphPlus.createPullRequest', 'gitGraphPlus.createMergeRequest'].map(id => vscode.commands.registerCommand(id, async (branchItem: BranchArg) => {
       const branch = branchItem?.branch;
       if (!branch?.name) return;
-      const { branch: name, remote } = branch.remote ? remoteBranchParts(branch) : { branch: branch.name, remote: undefined };
+      const { branch: name, remote } = isRemoteBranch(branch) ? remoteBranchParts(branch) : { branch: branch.name, remote: undefined };
       try {
         await openPullRequestPage(git(), name, remote);
       } catch (err) {

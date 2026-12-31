@@ -150,7 +150,7 @@ describe('branches handlers', () => {
     const order: string[] = [];
     (h.gitProxy as Record<string, Mock>).branches.mockImplementationOnce(async () => {
       order.push('branches');
-      return [{ name: 'feat', remote: false, upstream: 'fork/feat' }, { name: 'origin/feat', remote: 'origin' }, { name: 'fork/feat', remote: 'fork' }];
+      return [{ name: 'feat', remote: undefined, upstream: 'fork/feat' }, { name: 'origin/feat', remote: 'origin' }, { name: 'fork/feat', remote: 'fork' }];
     });
     gitReturns('remotes', [{ name: 'origin' }, { name: 'fork' }]);
     (h.gitProxy as Record<string, Mock>).deleteBranch.mockImplementationOnce(async () => { order.push('deleteBranch'); });
@@ -160,7 +160,7 @@ describe('branches handlers', () => {
   });
 
   it('without an upstream deletes the same-named branch on the remote that has it, and reports a failure', async () => {
-    gitReturns('branches', [{ name: 'feat', remote: false }, { name: 'upstream/feat', remote: 'upstream' }]);
+    gitReturns('branches', [{ name: 'feat' }, { name: 'upstream/feat', remote: 'upstream' }]);
     gitReturns('remotes', [{ name: 'origin' }, { name: 'upstream' }]);
     (h.gitProxy as Record<string, Mock>).deleteRemoteBranch.mockRejectedValueOnce(new Error('denied'));
     await send({ type: 'deleteBranch', payload: { name: 'feat', deleteRemote: true } });

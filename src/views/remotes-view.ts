@@ -1,12 +1,12 @@
-import { buildFolderTree } from './folder-tree';
 import * as vscode from 'vscode';
+import { remoteBranchParts } from '../git/branch-kind';
+import { buildFolderTree } from './folder-tree';
 import type { GitService } from '../git/git-service';
 import { CachedTreeProvider } from './cached-tree-provider';
 import { withForgeTerms } from '../utils/remote-forge';
 import { logWarning } from '../utils/log';
 import type { RemoteInfo, BranchInfo, BranchData } from '../git/types';
 import { safeRemoteUrl, shortRemoteUrl } from '../git/remote-address';
-import { splitUpstreamRef } from '../git/upstream-ref';
 import { t } from '../utils/l10n';
 
 type RemoteTreeItem = RemoteItem | RemoteFolderItem | RemoteBranchItem;
@@ -90,7 +90,7 @@ class RemoteItem extends vscode.TreeItem {
 
 /** The branch name without its `<remote>/` prefix. */
 function shortName(branch: BranchInfo): string {
-  return splitUpstreamRef(branch.name, branch.remote ? [branch.remote] : []).branch;
+  return remoteBranchParts(branch).branch;
 }
 
 class RemoteFolderItem extends vscode.TreeItem {

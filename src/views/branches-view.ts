@@ -1,5 +1,6 @@
-import { buildFolderTree } from './folder-tree';
 import * as vscode from 'vscode';
+import { findCurrentBranch, isLocalBranch } from '../git/branch-kind';
+import { buildFolderTree } from './folder-tree';
 import type { GitService } from '../git/git-service';
 import { otherWorktreeOf } from '../git/worktree-use';
 import { CachedTreeProvider } from './cached-tree-provider';
@@ -42,10 +43,10 @@ export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, B
   protected pick(data: BranchData): BranchesViewData { return { branches: data.branches, worktrees: data.worktrees, remotes: data.remotes }; }
 
   protected apply({ branches, worktrees, remotes }: BranchesViewData): void {
-    const { items, currentItem } = buildBranchTree(branches.filter(b => !b.remote), worktrees, remotes);
+    const { items, currentItem } = buildBranchTree(branches.filter(isLocalBranch), worktrees, remotes);
     this.roots = items;
     this.currentItem = currentItem;
-    const current = branches.find(b => b.current && !b.remote);
+    const current = findCurrentBranch(branches);
     // A "gone" upstream (remote branch deleted) counts as no upstream so the
     // sidebar shows Publish instead of Push, matching the toolbar button.
     runInBackground(
@@ -68,7 +69,7 @@ export class BranchesViewProvider extends CachedTreeProvider<BranchesViewData, B
 function buildBranchTree(branches: BranchInfo[], worktrees: readonly WorktreeInfo[], remotes: readonly RemoteInfo[]): { items: BranchTreeItem[]; currentItem: BranchLeafItem | null } {
   // A branch checked out in another worktree (as the graph's branch menu
   // tells them apart): its menu opens that worktree instead of adding one.
-  const current = branches.find(b => b.current)?.name;
+  const current = findCurrentBranch(branches)?.name;
   let currentItem: BranchLeafItem | null = null;
   const items = buildFolderTree<BranchInfo, BranchLeafItem, BranchFolderItem>(
     branches,

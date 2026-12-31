@@ -74,9 +74,6 @@
     if (!modalStore.anyOpen) { contextMenuHash = null; }
   });
 
-  // Maps for O(1) local branch lookup (replaces repeated branches.find())
-  const localBranchMap = $derived(new Map(branchStore.branches.filter(b => !b.remote).map(b => [b.name, b])));
-
   // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
   const cachedBranchSets = createBranchSetsCache();
   const branchSets = $derived(cachedBranchSets(
@@ -174,7 +171,7 @@
     scrollContainer: () => scroll.container,
     onOver: el => badgeCard.dragOver(el),
     onDrop: (source, target, x, y) => {
-      const items = branchDropMenu(source, target, new Set(localBranchMap.keys()));
+      const items = branchDropMenu(source, target, new Set(branchStore.localByName.keys()));
       if (items) contextMenu = { x, y, items };
     },
   });
@@ -477,7 +474,7 @@
           leftMargin={displayLeftMargin[index] ?? 0}
           unpushed={branchSets.currentBranchLocalOnly.has(commit.hash)}
           unpulled={branchSets.currentBranchRemoteAhead.has(commit.hash)}
-          localBranches={localBranchMap}
+          localBranches={branchStore.localByName}
           remoteFilter={shownFilter}
           tabStop={tabStopHash === commit.hash}
           horizontalScroll={sideways}

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { findLocalBranch } from '../git/branch-kind';
 import type { GitService } from '../git/git-service';
 import { remoteUrlToRepositoryWebUrl } from '../git/commit-link-rules';
 import { pullRequestUrl } from '../git/pull-request-url';
@@ -42,7 +43,7 @@ export async function openPullRequestPage(git: GitService, branch: string, remot
  *  that isn't its own. */
 async function pushedBranch(git: GitService, name: string, defaultBranch: string | null): Promise<{ remote: string; branch: string; ahead: number } | null> {
   const [branches, remotes] = await Promise.all([git.branches(), git.remotes()]);
-  const local = branches.find(b => !b.remote && b.name === name);
+  const local = findLocalBranch(branches, name);
   const tracked = trackedOnRemote(local, remotes.map(r => r.name));
   if (!local || !tracked || local.upstreamGone) return null;
   const { remote, branch } = tracked;

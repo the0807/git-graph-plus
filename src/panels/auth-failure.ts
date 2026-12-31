@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { findCurrentBranch, findLocalBranch } from '../git/branch-kind';
 import type { GitError, GitService } from '../git/git-service';
 import { transportFromRemoteUrl } from '../git/git-error-formatter';
 import { remoteForge } from '../git/commit-link-rules';
@@ -21,7 +22,7 @@ export async function remoteOfFailedOp(git: Pick<GitService, 'branches' | 'remot
     const [branches, remotes] = await Promise.all([git.branches(), git.remotes()]);
     // A push can name another branch than the current one, and a pull that of a worktree.
     const named = message.type === 'push' ? payload?.branch : message.type === 'pull' ? payload?.worktreeBranch : undefined;
-    const branch = branches.find(b => !b.remote && (named ? b.name === named : b.current));
+    const branch = typeof named === 'string' && named ? findLocalBranch(branches, named) : findCurrentBranch(branches);
     if (message.type === 'push' && branch?.pushRemote) return branch.pushRemote;
     const names = remotes.map(r => r.name);
     return trackedOnRemote(branch, names)?.remote || (mainRemote(names) ?? 'origin');

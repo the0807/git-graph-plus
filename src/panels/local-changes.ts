@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { findCurrentBranch } from '../git/branch-kind';
 import type { GitService } from '../git/git-service';
 import type { LocalChangesChoice } from '../utils/modal-defaults';
 import type { CheckoutOptions } from '../git/git-branches';
@@ -85,7 +86,7 @@ export async function switchToBranch(
   choice: LocalChangesChoice | undefined,
 ): Promise<void> {
   await checkoutWithLocalChanges(git, choice, async () => {
-    const current = (await git.branches()).find(b => b.current)?.name;
+    const current = findCurrentBranch(await git.branches())?.name;
     if (current !== branch) await git.checkout(branch, checkoutOptionsFor(choice));
   });
 }

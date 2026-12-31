@@ -1,3 +1,4 @@
+import { findCurrentBranch } from './branch-kind';
 import { autostashArgs } from './autostash';
 import { GitError, RefusedError } from './git-error';
 import { hasControlChars } from './control-chars';
@@ -82,7 +83,7 @@ export class GitRemotes {
   }
 
   private async defaultRemote(remotes: string[]): Promise<string> {
-    const tracked = trackedOnRemote((await this.git.branches()).find(b => b.current), remotes);
+    const tracked = trackedOnRemote(findCurrentBranch(await this.git.branches()), remotes);
     if (tracked && remotes.includes(tracked.remote)) return tracked.remote;
     return mainRemote(remotes, await readConfigValue(this.git, 'checkout.defaultRemote'))!;
   }

@@ -25,6 +25,7 @@
   const branchFilterActive = $derived(branchFilter.length > 0);
 
   const localInSource = $derived(remoteFilter.length === 0 || remoteFilter.includes(LOCAL_SOURCE));
+  // With those under `refs/remotes/` that have no remote: no other section has them.
   const localBranches = $derived(localInSource ? branches.filter(b => !b.remote) : []);
 
   const remoteBranchGroups = $derived.by(() => {

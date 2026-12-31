@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { findCurrentBranch } from '../../git/branch-kind';
 import { deleteRemoteBranchTarget } from '../../git/upstream-ref';
 import { errorMessageOf } from '../../utils/error-message';
 import { runInBackground } from '../../utils/background';
@@ -387,6 +388,6 @@ export const branchesHandlers = {
 
 /** The branch checked out now, or HEAD's hash when it is detached. */
 async function checkedOutRef(ctx: PanelContext): Promise<string> {
-  const current = (await ctx.gitService.branches()).find(b => b.current && !b.remote);
+  const current = findCurrentBranch(await ctx.gitService.branches());
   return current?.name ?? (await ctx.gitService.head()).hash;
 }

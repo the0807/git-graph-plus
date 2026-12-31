@@ -1,3 +1,4 @@
+import { isRemoteBranch } from '../../../src/git/branch-kind';
 import { branchPairs } from '../../../src/git/branch-pairs';
 import { HEADS_PREFIX, REMOTES_PREFIX } from '../../../src/git/ref-names';
 import type { MenuAction } from '../components/common/ContextMenu.svelte';
@@ -12,7 +13,7 @@ import { getVsCodeApi } from './vscode-api';
 function existingPins(pairs: ReadonlyMap<string, string>): string[] {
   const { branches } = branchStore;
   if (branches.length === 0) return [...commitStore.pinnedBranches];
-  const existing = new Set(branches.map(b => (b.remote ? REMOTES_PREFIX : HEADS_PREFIX) + b.name));
+  const existing = new Set(branches.map(b => (isRemoteBranch(b) ? REMOTES_PREFIX : HEADS_PREFIX) + b.name));
   const pins: string[] = [];
   for (const ref of commitStore.pinnedBranches) {
     const pair = pairs.get(ref);

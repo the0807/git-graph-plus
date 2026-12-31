@@ -1,3 +1,4 @@
+import { findCurrentBranch, findLocalBranch } from './branch-kind';
 import { fullRefOf, headRef } from './ref-names';
 import type { BranchInfo, Commit, HeadInfo, Ref } from './types';
 import { UNCOMMITTED_HASH } from './uncommitted';
@@ -20,8 +21,8 @@ function withBranch(refs: Ref[], name: string): Ref[] {
 export function moveHead(
   commits: Commit[], branches: BranchInfo[], branch: string,
 ): { commits: Commit[]; branches: BranchInfo[]; head: HeadInfo } | null {
-  const from = branches.find(b => b.current && !b.remote);
-  const to = branches.find(b => b.name === branch && !b.remote);
+  const from = findCurrentBranch(branches);
+  const to = findLocalBranch(branches, branch);
   if (!from || !to || from === to || commits.some(c => c.hash === UNCOMMITTED_HASH)) return null;
   const isTarget = (ref: Ref) => ref.type === 'branch' && ref.name === to.name;
   const target = commits.find(c => c.refs.some(isTarget));

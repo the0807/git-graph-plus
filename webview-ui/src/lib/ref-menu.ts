@@ -105,7 +105,7 @@ function branchMenu(ref: Ref, commit: Commit, ctx: RefMenuContext): MenuAction {
       ...(worktree ? [] : [{
         label: t('graph.setUpstream'),
         action: () => {
-          const info = branchStore.branches.find(b => !b.remote && b.name === branch);
+          const info = branchStore.localBranch(branch);
           modalStore.openSetUpstream(branch, info?.upstreamIsLocal ? undefined : info?.upstream);
         },
       }]),

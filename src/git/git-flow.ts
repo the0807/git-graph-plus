@@ -1,3 +1,4 @@
+import { isLocalBranch } from './branch-kind';
 import { GitError, RefusedError } from './git-error';
 import type { BranchInfo, FlowBranches, FlowBase, FlowCli, FlowConfig, FlowInitOptions, FlowStatus, FlowTopic } from './types';
 import { logWarning } from '../utils/log';
@@ -215,7 +216,7 @@ export class GitFlow {
     const [config, list] = await Promise.all([
       this.config(),
       this.git.branches().then(
-        all => ({ names: all.filter(b => !b.remote).map(b => b.name) }),
+        all => ({ names: all.filter(isLocalBranch).map(b => b.name) }),
         (err: unknown) => ({ err }),
       ),
     ]);

@@ -1,3 +1,4 @@
+import { findCurrentBranch, findLocalBranch } from './branch-kind';
 import { readConfigValue } from './config-value';
 import { gitVersionAtLeast, type GitVersion } from './git-binary';
 import { GitError, NoPushRemoteError, type NoPushRemoteReason } from './git-error';
@@ -93,7 +94,7 @@ export class GitPush {
    * user sees it, retargets it. One that is gone has nothing to keep.
    */
   async pushCurrentBranch(options?: { force?: ForceMode }): Promise<PushOutcome> {
-    const current = (await this.git.branches()).find(b => b.current);
+    const current = findCurrentBranch(await this.git.branches());
     if (!current) {
       throw new GitError('No current branch to push (detached HEAD)', null, []);
     }
@@ -162,7 +163,7 @@ export class GitPush {
   async pushCommit(hash: string, remote?: string, options?: { force?: ForceMode; branch?: string }): Promise<PushOutcome> {
     this.git.assertSafeRef(hash, 'push');
     const branches = await this.git.branches();
-    const pushed = branches.find(b => !b.remote && (options?.branch ? b.name === options.branch : b.current));
+    const pushed = options?.branch ? findLocalBranch(branches, options.branch) : findCurrentBranch(branches);
     if (!pushed && options?.branch) throw new GitError(`No local branch '${options.branch}' to push`, null, []);
     if (!pushed) {
       throw new GitError('No current branch to push (detached HEAD)', null, []);

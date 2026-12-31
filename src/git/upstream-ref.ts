@@ -51,8 +51,8 @@ export function deleteRemoteBranchTarget(
   branches: readonly BranchLike[],
   remoteNames: readonly string[],
 ): { remote: string; branch: string } | null {
-  const exists = (full: string) => branches.some(b => b.remote && b.name === full);
-  const local = branches.find(b => !b.remote && b.name === name);
+  const exists = (full: string) => branches.some(b => b.remote !== undefined && b.name === full);
+  const local = branches.find(b => b.remote === undefined && b.name === name);
   const tracked = trackedOnRemote(local, remoteNames);
   const remote = mainRemote(remoteNames.filter(r => exists(`${r}/${name}`)), tracked?.remote);
   return remote ? { remote, branch: name } : null;

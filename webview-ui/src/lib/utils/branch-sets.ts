@@ -1,3 +1,4 @@
+import { isLocalBranch } from '../../../../src/git/branch-kind';
 import { remoteBranchName } from '../ref-badge';
 import { rowsByHash } from './row-index';
 import type { BranchInfo, Commit } from '../types';
@@ -136,7 +137,7 @@ export function branchesToPush(
       else if (r.type === 'remote-branch') onRemotes.add(remoteBranchName(r));
     }
   }
-  const byName = new Map(branches.filter(b => !b.remote).map(b => [b.name, b]));
+  const byName = new Map(branches.filter(isLocalBranch).map(b => [b.name, b]));
   return locals.filter(name => {
     const branch = byName.get(name);
     if (!branch) return false;
