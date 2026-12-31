@@ -276,9 +276,9 @@ export type ExtensionMessage =
   | { type: 'dirtyState'; payload: { dirty: boolean; requestId?: string } }
   | { type: 'undoPlanData'; payload: { requestId: string; plan: UndoPlan | null } }
   | { type: 'resetImpact'; payload: { requestId: string; lost: number; isAncestor: boolean } }
-  /** Null when a remote couldn't be read. */
   /** Which tags are on which remote, as far as known. */
   | { type: 'remoteTags'; payload: { remotes: RemoteTags[] } }
+  /** Null when a remote couldn't be read. */
   | { type: 'tagClashes'; payload: { requestId: string; clashes: TagClash[] | null } }
   | { type: 'tagPushCheck'; payload: { requestId: string } & TagPushCheck }
   | { type: 'branchCleanupData'; payload: { requestId: string; cleanup: BranchCleanup | null } }
