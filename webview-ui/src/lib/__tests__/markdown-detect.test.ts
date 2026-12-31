@@ -39,4 +39,10 @@ describe('hasMarkdown', () => {
     ];
     for (const [kind, text] of samples) expect(hasMarkdown(text), kind).toBe(true);
   });
+
+  it('is quick on a message with many blank lines', () => {
+    const started = performance.now();
+    expect(hasMarkdown(`subject${'\n'.repeat(2000)}end`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1000); // was over 4 s
+  });
 });

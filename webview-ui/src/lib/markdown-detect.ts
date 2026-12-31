@@ -26,7 +26,7 @@ const MARKDOWN_PATTERNS: RegExp[] = [
   /(?:^|[\s(])\*[^*\s](?:[^*\n]*[^*\s])?\*(?=[\s.,;:!?)]|$)/m,
   /~~[^~\n]+~~/, // ~~strikethrough~~
   /\[[^\]\n]+\]\([^)\n]+\)/, // [text](url)
-  /^\s*\|?(?:\s*:?-+:?\s*\|)+/m, // | --- | table delimiter row
+  /^[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)+/m, // | --- | table delimiter row (\s would try every way to cross blank lines)
   /^\s*([-*_])\1{2,}\s*$/m, // --- *** ___ horizontal rule
 ];
 
