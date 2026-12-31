@@ -11,6 +11,16 @@ import { setLogSink } from '../../../utils/log';
 const { h, send, gitReturns } = useHandlerHarness();
 
 describe('branches handlers', () => {
+  it("refreshes the graph without waiting for the commit's short name", async () => {
+    let answer!: (name: string) => void;
+    h.ctxMocks.abbrev.mockReturnValueOnce(new Promise<string>(r => { answer = r; }));
+    await send({ type: 'reset', payload: { ref: 'a'.repeat(40), mode: 'mixed' } });
+    expect(h.ctxMocks.refreshAll).toHaveBeenCalled();
+    expect(V.showInformationMessage).not.toHaveBeenCalled();
+    answer('aaaaaaa');
+    await vi.waitFor(() => expect(V.showInformationMessage).toHaveBeenCalledWith(expect.stringContaining('aaaaaaa')));
+  });
+
   it('createTag with push pushes the tag only once it exists', async () => {
     const order: string[] = [];
     gitReturns('createTag').mockImplementationOnce(async () => { order.push('create'); });

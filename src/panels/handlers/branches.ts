@@ -6,6 +6,7 @@ import { runInBackground } from '../../utils/background';
 import { logWarning } from '../../utils/log';
 import { t } from '../../utils/l10n';
 import { fastForwardInWorktree } from './in-worktree';
+import { announceRef } from './announce';
 import type { MessageHandlers, PanelContext } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { pushNewTag } from './tag-remotes';
@@ -80,11 +81,12 @@ export const branchesHandlers = {
     ctx.postOperationComplete('checkout');
     // A pull may have brought commits, and the graph may be another repository's by now.
     if (!message.payload.pullAfter && repoToken === ctx.repoToken) ctx.graph.showCheckout(message.payload.ref);
-    const checkedOutRef = await ctx.abbrev(message.payload.ref);
-    void vscode.window.showInformationMessage(t('checkedOut', checkedOutRef));
-    if (message.payload.localChanges === 'stash') {
-      void vscode.window.showInformationMessage(t('changesStashed'));
-    }
+    announceRef(ctx, message.payload.ref, name => {
+      void vscode.window.showInformationMessage(t('checkedOut', name));
+      if (message.payload.localChanges === 'stash') {
+        void vscode.window.showInformationMessage(t('changesStashed'));
+      }
+    });
     await ctx.refreshAll();
   },
 
@@ -281,7 +283,7 @@ export const branchesHandlers = {
   reset: async (ctx, message) => {
     await ctx.gitService.reset(message.payload.ref, message.payload.mode);
     ctx.postOperationComplete('reset');
-    void vscode.window.showInformationMessage(t('resetComplete', await ctx.abbrev(message.payload.ref)));
+    announceRef(ctx, message.payload.ref, name => { void vscode.window.showInformationMessage(t('resetComplete', name)); });
     await ctx.refreshAll('full', { showHead: 'scroll' });
   },
 
@@ -311,10 +313,9 @@ export const branchesHandlers = {
       ? await pushAfter(ctx, 'pushAfterCherryPickFailed')
       : null;
     ctx.postOperationComplete('cherryPick');
-    const cherryLabel = picks.length > 1
-      ? t('nCommits', String(picks.length))
-      : await ctx.abbrev(picks[0]);
-    announceWithPush(pushOutcome, { done: t('cherryPicked', cherryLabel), pushed: t('cherryPickedAndPushed', cherryLabel) });
+    const announce = (picked: string) => announceWithPush(pushOutcome, { done: t('cherryPicked', picked), pushed: t('cherryPickedAndPushed', picked) });
+    if (picks.length > 1) announce(t('nCommits', String(picks.length)));
+    else announceRef(ctx, picks[0], announce);
     await ctx.refreshAll('full', message.payload.noCommit ? {} : { showHead: 'tint' });
   },
 
@@ -326,29 +327,28 @@ export const branchesHandlers = {
       ? await pushAfter(ctx, 'pushAfterRevertFailed')
       : null;
     ctx.postOperationComplete('revert');
-    const reverted = await ctx.abbrev(message.payload.commit);
-    announceWithPush(pushOutcome, { done: t('reverted', reverted), pushed: t('revertedAndPushed', reverted) });
+    announceRef(ctx, message.payload.commit, name => announceWithPush(pushOutcome, { done: t('reverted', name), pushed: t('revertedAndPushed', name) }));
     await ctx.refreshAll('full', message.payload.noCommit ? {} : { showHead: 'tint' });
   },
 
   commitFixup: async (ctx, message) => {
     await ctx.gitService.commitFixup(message.payload.commit);
     ctx.postOperationComplete('commitFixup');
-    void vscode.window.showInformationMessage(t('committedFixup', await ctx.abbrev(message.payload.commit)));
+    announceRef(ctx, message.payload.commit, name => { void vscode.window.showInformationMessage(t('committedFixup', name)); });
     await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   commitSquash: async (ctx, message) => {
     await ctx.gitService.commitSquash(message.payload.commit);
     ctx.postOperationComplete('commitSquash');
-    void vscode.window.showInformationMessage(t('committedSquash', await ctx.abbrev(message.payload.commit)));
+    announceRef(ctx, message.payload.commit, name => { void vscode.window.showInformationMessage(t('committedSquash', name)); });
     await ctx.refreshAll('full', { showHead: 'tint' });
   },
 
   commitAmendFixup: async (ctx, message) => {
     await ctx.gitService.commitAmendFixup(message.payload.commit, message.payload.message);
     ctx.postOperationComplete('commitAmendFixup');
-    void vscode.window.showInformationMessage(t('committedAmendFixup', await ctx.abbrev(message.payload.commit)));
+    announceRef(ctx, message.payload.commit, name => { void vscode.window.showInformationMessage(t('committedAmendFixup', name)); });
     await ctx.refreshAll('full', { showHead: 'tint' });
   },
 

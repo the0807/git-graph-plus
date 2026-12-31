@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { buildClassicRebaseCommand } from '../../git/classic-rebase';
 import { t } from '../../utils/l10n';
 import { logWarning } from '../../utils/log';
+import { announceRef } from './announce';
 import type { MessageHandlers } from './context';
 import { announceWithPush, pushAfter } from './push-after';
 import { headRef } from '../../git/ref-names';
@@ -17,8 +18,7 @@ export const rebaseHandlers = {
     // so this force-pushes with --force-with-lease.
     const pushOutcome = message.payload.pushAfter ? await pushAfter(ctx, 'pushAfterRebaseFailed', 'with-lease') : null;
     ctx.postOperationComplete('rebase');
-    const onto = await ctx.abbrev(message.payload.onto);
-    announceWithPush(pushOutcome, { done: t('rebased', onto), pushed: t('rebasedAndPushed', onto) });
+    announceRef(ctx, message.payload.onto, onto => announceWithPush(pushOutcome, { done: t('rebased', onto), pushed: t('rebasedAndPushed', onto) }));
     await ctx.refreshAll('full', { showHead: 'scroll' });
   },
 
