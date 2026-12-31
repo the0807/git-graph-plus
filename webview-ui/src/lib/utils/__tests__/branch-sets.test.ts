@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { commitsOnRemotes, computeBranchSets } from '../branch-sets';
+import { branchesToPush, commitsOnRemotes, computeBranchSets } from '../branch-sets';
 import type { BranchInfo, Commit } from '../../types';
 
 const person = { name: 'a', email: 'a@x', date: '2026-01-01' };
@@ -64,5 +64,20 @@ describe('computeBranchSets', () => {
   it('returns empty sets for no commits or no HEAD row', () => {
     expect(computeBranchSets([], branch({})).currentBranchCommits.size).toBe(0);
     expect(computeBranchSets([commit('A', [])], null).currentBranchCommits.size).toBe(0);
+  });
+});
+
+describe('branchesToPush', () => {
+  const local = (name: string) => [{ type: 'branch' as const, name }];
+
+  it('finds the branches above a commit, also through one that is listed twice', () => {
+    // A stash's commit with a branch on it has its stash row and its own.
+    const listed = [
+      commit('T', ['S'], local('top')), commit('S', ['A']), commit('O', ['Z'], local('other')), commit('S', ['A'], local('twice')), commit('A', []),
+    ];
+    const branches = ['top', 'other', 'twice'].map(name => branch({ name }));
+    expect(branchesToPush('A', listed, branches)).toEqual(['top', 'twice']);
+    expect(branchesToPush('T', listed, branches)).toEqual(['top']);
+    expect(branchesToPush('gone', listed, branches)).toEqual([]);
   });
 });

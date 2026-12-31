@@ -64,14 +64,14 @@ interface CommitContext extends Pick<CommitMenuContext, 'fold' | 'mergeFoldState
 function isUnpushed(hash: string, { currentBranchCommits, currentBranchLocalOnly }: BranchSets): boolean {
   const current = branchStore.currentBranch;
   if (!current || (current.upstream && !current.upstreamGone)) return currentBranchLocalOnly.has(hash);
-  return currentBranchCommits.has(hash) && !commitsOnRemotes(commitStore.commits).has(hash);
+  return currentBranchCommits.has(hash) && !commitsOnRemotes(commitStore.commits, commitStore.rows).has(hash);
 }
 
 /** The branches a push up to `hash` is offered for: the current one when it has
  *  the commit, else the others that do. */
 function pushableBranches(hash: string, currentBranch: string, sets: BranchSets): string[] {
   if (sets.currentBranchCommits.has(hash) && branchStore.currentBranch) return isUnpushed(hash, sets) ? [currentBranch] : [];
-  return branchesToPush(hash, commitStore.commits, branchStore.localBranches);
+  return branchesToPush(hash, commitStore.commits, branchStore.localBranches, commitStore.rows);
 }
 
 /** The context menu of a commit's row, or of the selection it belongs to. */

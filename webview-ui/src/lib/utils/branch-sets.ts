@@ -55,14 +55,13 @@ function hashesOf({ marks, beyond }: Walked, commits: readonly Commit[], except?
 
 /**
  * Computes the current-branch sets over the commits as drawn (including ones
- * hidden by Simplify/folds, #95). One hash index, at most three walks; the
- * upstream walks run only when the branch is ahead or behind.
+ * hidden by Simplify/folds, #95). At most three walks; the upstream walks run
+ * only when the branch is ahead or behind. `rows`: the row of each commit.
  */
-export function computeBranchSets(commits: readonly Commit[], current: BranchInfo | null | undefined): BranchSets {
+export function computeBranchSets(commits: readonly Commit[], current: BranchInfo | null | undefined, rows = rowsByHash(commits)): BranchSets {
   const sets: BranchSets = { currentBranchCommits: new Set(), currentBranchLocalOnly: new Set(), currentBranchRemoteAhead: new Set() };
   if (commits.length === 0) return sets;
 
-  const rows = rowsByHash(commits);
   const headCommit = commits.find(c => c.refs.some(r => r.type === 'head'));
   const ours = walk(headCommit ? [headCommit.hash] : [], commits, rows);
   sets.currentBranchCommits = hashesOf(ours, commits);
@@ -81,9 +80,42 @@ export function computeBranchSets(commits: readonly Commit[], current: BranchInf
 }
 
 /** The drawn commits that some remote branch has. */
-export function commitsOnRemotes(commits: readonly Commit[]): Set<string> {
+export function commitsOnRemotes(commits: readonly Commit[], rows = rowsByHash(commits)): Set<string> {
   const tips = commits.filter(c => c.refs.some(r => r.type === 'remote-branch')).map(c => c.hash);
-  return hashesOf(walk(tips, commits, rowsByHash(commits)), commits);
+  return hashesOf(walk(tips, commits, rows), commits);
+}
+
+/** Marks the rows of a commit and of all that is on top of it: a ref there has
+ *  the commit. The children of a row are a chain of links from `newest`. */
+function rowsAbove(hash: string, commits: readonly Commit[], rows: ReadonlyMap<string, number>): Uint8Array {
+  const newest = new Int32Array(commits.length).fill(-1);
+  const childOf: number[] = [];
+  const nextLink: number[] = [];
+  for (let row = 0; row < commits.length; row++) {
+    for (const hash of commits[row].parents) {
+      const parent = rows.get(hash);
+      if (parent === undefined) continue;
+      childOf.push(row);
+      nextLink.push(newest[parent]);
+      newest[parent] = childOf.length - 1;
+    }
+  }
+  const above = new Uint8Array(commits.length);
+  const todo: number[] = [];
+  const mark = (row: number) => {
+    if (above[row]) return;
+    above[row] = 1;
+    todo.push(row);
+    // A commit can be listed twice; its children are those of its last row.
+    const last = rows.get(commits[row].hash);
+    if (last !== undefined && last !== row) mark(last);
+  };
+  const start = rows.get(hash);
+  if (start !== undefined) mark(start);
+  while (todo.length > 0) {
+    for (let link = newest[todo.pop()!]; link >= 0; link = nextLink[link]) mark(childOf[link]);
+  }
+  return above;
 }
 
 /**
@@ -91,30 +123,22 @@ export function commitsOnRemotes(commits: readonly Commit[]): Set<string> {
  * it is not on their upstream or, for one without, not on any remote. Goes by
  * the drawn commits, in their order.
  */
-export function branchesToPush(hash: string, commits: readonly Commit[], branches: readonly BranchInfo[]): string[] {
-  const children = new Map<string, string[]>();
-  for (const c of commits) {
-    for (const parent of c.parents) {
-      const known = children.get(parent);
-      if (known) known.push(c.hash);
-      else children.set(parent, [c.hash]);
-    }
-  }
-  // The commit and what is on top of it: a ref there has the commit.
-  const above = new Set([hash]);
-  for (const h of above) for (const child of children.get(h) ?? []) above.add(child);
-
+export function branchesToPush(
+  hash: string, commits: readonly Commit[], branches: readonly BranchInfo[], rows = rowsByHash(commits),
+): string[] {
+  const above = rowsAbove(hash, commits, rows);
   const locals: string[] = [];
   const onRemotes = new Set<string>();
-  for (const c of commits) {
-    if (!above.has(c.hash)) continue;
-    for (const r of c.refs) {
+  for (let row = 0; row < commits.length; row++) {
+    if (!above[row]) continue;
+    for (const r of commits[row].refs) {
       if (r.type === 'branch' || r.type === 'head') locals.push(r.name);
       else if (r.type === 'remote-branch') onRemotes.add(remoteBranchName(r));
     }
   }
+  const byName = new Map(branches.filter(b => !b.remote).map(b => [b.name, b]));
   return locals.filter(name => {
-    const branch = branches.find(b => !b.remote && b.name === name);
+    const branch = byName.get(name);
     if (!branch) return false;
     if (branch.upstream && !branch.upstreamGone && !branch.upstreamIsLocal) return branch.ahead > 0 && !onRemotes.has(branch.upstream);
     return onRemotes.size === 0;
@@ -128,13 +152,13 @@ export function branchesToPush(hash: string, commits: readonly Commit[], branche
  */
 export function createBranchSetsCache() {
   let cached: { key: string; value: BranchSets } | null = null;
-  return (commits: readonly Commit[], current: BranchInfo | null | undefined, headHash: string | null, hiddenCount: number): BranchSets => {
+  return (commits: readonly Commit[], current: BranchInfo | null | undefined, headHash: string | null, hiddenCount: number, rows?: ReadonlyMap<string, number>): BranchSets => {
     if (commits.length === 0) return computeBranchSets(commits, null);
     // HEAD's hash is part of the key: with a dirty tree the first row is always
     // UNCOMMITTED, so an amend (same length, same ends, same ahead count) would
     // otherwise reuse the sets from before it and dim the new HEAD commit.
     const key = `${commits.length}|${hiddenCount}|${headHash ?? ''}|${commits[0].hash}|${commits[commits.length - 1].hash}|${current?.name ?? ''}|${current?.upstream ?? ''}|${current?.ahead ?? 0}|${current?.behind ?? 0}`;
-    if (cached?.key !== key) cached = { key, value: computeBranchSets(commits, current) };
+    if (cached?.key !== key) cached = { key, value: computeBranchSets(commits, current, rows) };
     return cached.value;
   };
 }

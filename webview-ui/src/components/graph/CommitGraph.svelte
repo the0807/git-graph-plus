@@ -79,7 +79,7 @@
   // Walk the graph as drawn: across commits hidden by Simplify/folds (#95).
   const cachedBranchSets = createBranchSetsCache();
   const branchSets = $derived(cachedBranchSets(
-    commitStore.graphCommits, branchStore.currentBranch, commitStore.headHash, commitStore.hiddenHashes.size,
+    commitStore.graphCommits, branchStore.currentBranch, commitStore.headHash, commitStore.hiddenHashes.size, commitStore.rows,
   ));
 
   const bisect = new BisectPick();
