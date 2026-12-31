@@ -3,11 +3,11 @@ import type { GitService } from '../git/git-service';
 import type { EditorHost } from '../panels/open-in-editor';
 import type { WorktreePlace } from '../panels/panel-worktree-changes';
 
-/** A file's change to show: a commit against its parent, between two refs, or
- *  what isn't committed in another worktree. */
+/** A file's change to show: a commit against its parent, between two refs
+ *  (`to` null for the working tree), or what isn't committed in another worktree. */
 export type DiffTarget = { file: string; oldPath?: string } & (
   | { commitHash: string }
-  | { from: string; to: string }
+  | { from: string; to: string | null }
   | { worktree: WorktreePlace; staged: boolean }
 );
 

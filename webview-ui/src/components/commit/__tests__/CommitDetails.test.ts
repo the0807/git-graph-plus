@@ -388,7 +388,7 @@ describe('CommitDetails — combined layout (#135)', () => {
 
   const openDiffs = () => globalThis.__postedMessages
     .filter((m) => (m.data as { type?: string }).type === 'openDiff')
-    .map((m) => (m.data as { payload: { file: string; oldPath?: string; commitHash?: string } }).payload);
+    .map((m) => (m.data as { payload: { file: string; oldPath?: string; target: object } }).payload);
 
   it('shows the details and the files together, without tabs', async () => {
     const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
@@ -407,7 +407,7 @@ describe('CommitDetails — combined layout (#135)', () => {
     const fileBtn = container.querySelector<HTMLButtonElement>('.file-item')!;
     await fireEvent.click(fileBtn, { detail: 1 });
     expect(fileBtn.classList.contains('selected')).toBe(true);
-    expect(openDiffs()).toEqual([{ file: 'new.ts', oldPath: 'old.ts', commitHash: 'h1' }]);
+    expect(openDiffs()).toEqual([{ file: 'new.ts', oldPath: 'old.ts', target: { hash: 'h1' } }]);
     expect(globalThis.__postedMessages.some((m) => (m.data as { type?: string }).type === 'getFileDiff')).toBe(false);
     expect(container.querySelector('.diff-toolbar')).toBeNull();
   });

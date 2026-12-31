@@ -632,6 +632,9 @@ export interface RepoInfo {
   type: RepoType;
 }
 
-/** What an external diff shows: a commit against its first parent, two refs
- *  compared (`ref2` null for the working tree), or what is staged or isn't. */
-export type ExternalDiffTarget = { hash: string } | { ref1: string; ref2: string | null } | { staged: boolean };
+/** What the details show the changes of: a commit against its first parent, or
+ *  two refs compared (`ref2` null for the working tree). */
+export type ShownChanges = { hash: string } | { ref1: string; ref2: string | null };
+
+/** What an external diff shows: also what is staged or isn't. */
+export type ExternalDiffTarget = ShownChanges | { staged: boolean };

@@ -48,7 +48,7 @@ describe('buildCommitFileMenu', () => {
     uiStore.compareRef1 = 'main';
     uiStore.compareRef2 = 'feat';
     click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'File History');
-    uiStore.compareRef2 = 'working';
+    uiStore.compareRef2 = null;
     click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'File History');
     expect(posted()).toEqual([
       { type: 'getFileHistory', payload: { requestId: expect.any(String), path: 'a.ts', from: 'c1' } },
@@ -81,7 +81,7 @@ describe('buildCommitFileMenu', () => {
       uiStore.compareRef1 = 'main';
       uiStore.compareRef2 = 'feat';
       click(buildCommitFileMenu('a.md', ctx({ commit: null })), 'Preview');
-      uiStore.compareRef2 = 'working';
+      uiStore.compareRef2 = null;
       click(buildCommitFileMenu('a.md', ctx({ commit: null })), 'Preview');
       expect(posted()).toEqual([
         { type: 'openPreview', payload: { file: 'a.md', ref: 'c1' } },
@@ -99,7 +99,7 @@ describe('buildCommitFileMenu', () => {
   it('opens the file at the compared ref when comparing, skipping the working tree', () => {
     uiStore.comparing = true;
     uiStore.compareRef1 = 'main';
-    uiStore.compareRef2 = 'working';
+    uiStore.compareRef2 = null;
     click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'Open File');
     uiStore.compareRef2 = 'feat';
     click(buildCommitFileMenu('a.ts', ctx({ commit: null })), 'Open File');

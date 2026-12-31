@@ -106,10 +106,10 @@ export const detailsHandlers = {
   },
 
   openDiff: async (ctx, message) => {
-    const { file, oldPath, staged, ref1, ref2, commitHash } = message.payload;
-    if (commitHash && isWorktreeRow(commitHash)) await hostActions().openDiff(ctx, { file, oldPath, worktree: ctx.worktreeChanges.place(commitHash), staged: staged === true });
-    else if (ref1 && ref2) await hostActions().openDiff(ctx, { file, oldPath, from: ref1, to: ref2 });
-    else if (commitHash) await hostActions().openDiff(ctx, { file, oldPath, commitHash });
+    const { file, oldPath, staged, target } = message.payload;
+    if (!('hash' in target)) await hostActions().openDiff(ctx, { file, oldPath, from: target.ref1, to: target.ref2 });
+    else if (isWorktreeRow(target.hash)) await hostActions().openDiff(ctx, { file, oldPath, worktree: ctx.worktreeChanges.place(target.hash), staged: staged === true });
+    else await hostActions().openDiff(ctx, { file, oldPath, commitHash: target.hash });
   },
 
   openExternalDiff: async (ctx, message) => {

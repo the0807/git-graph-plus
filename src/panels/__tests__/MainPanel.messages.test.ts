@@ -72,7 +72,7 @@ it('getLog fetches log + branches and posts logData', async () => {
     const vscode = await import('vscode');
     H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');
 
-    await dispatch({ type: 'openDiff', payload: { file: 'doc.md', commitHash: '2222222' } });
+    await dispatch({ type: 'openDiff', payload: { file: 'doc.md', target: { hash: '2222222' } } });
 
     expect(H.git.resolveDiffBaseRef).toHaveBeenCalledWith('2222222');
     const diffCall = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
@@ -89,7 +89,7 @@ it('getLog fetches log + branches and posts logData', async () => {
     H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');
     H.git.fileExistsAtRef.mockResolvedValue(true);
 
-    await dispatch({ type: 'openDiff', payload: { file: 'new.md', oldPath: 'old.md', commitHash: '2222222' } });
+    await dispatch({ type: 'openDiff', payload: { file: 'new.md', oldPath: 'old.md', target: { hash: '2222222' } } });
 
     expect(H.git.fileExistsAtRef).toHaveBeenCalledWith('1111111111111111111111111111111111111111', 'old.md');
     expect(H.git.fileExistsAtRef).toHaveBeenCalledWith('2222222', 'new.md');
@@ -103,7 +103,7 @@ it('getLog fetches log + branches and posts logData', async () => {
     H.git.resolveDiffBaseRef.mockResolvedValue('1111111111111111111111111111111111111111');
     const pending: Array<() => void> = [];
     H.git.fileExistsAtRef.mockImplementation(() => new Promise(r => { pending.push(() => r(true)); }));
-    const done = dispatch({ type: 'openDiff', payload: { file: 'doc.md', commitHash: '2222222' } });
+    const done = dispatch({ type: 'openDiff', payload: { file: 'doc.md', target: { hash: '2222222' } } });
     await vi.waitFor(() => expect(pending).toHaveLength(2));
     pending.forEach(release => release());
     await done;
@@ -115,7 +115,7 @@ it('getLog fetches log + branches and posts logData', async () => {
     // The file exists at the commit but not at its parent (it was added there).
     H.git.fileExistsAtRef.mockImplementation(async (ref: string) => ref === '2222222');
 
-    await dispatch({ type: 'openDiff', payload: { file: 'rebase-demo.txt', commitHash: '2222222' } });
+    await dispatch({ type: 'openDiff', payload: { file: 'rebase-demo.txt', target: { hash: '2222222' } } });
 
     const diffCall = (vscode.commands.executeCommand as ReturnType<typeof vi.fn>).mock.calls
       .find(c => c[0] === 'vscode.diff')!;

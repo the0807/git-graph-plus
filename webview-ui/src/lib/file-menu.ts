@@ -1,5 +1,5 @@
 import type { MenuAction, MenuItem } from '../components/common/ContextMenu.svelte';
-import type { Commit, ExternalDiffTarget } from './types';
+import type { Commit, ShownChanges } from './types';
 import { extensionOf } from '../../../src/git/image-types';
 import { t } from './i18n/index.svelte';
 import { MENU_SEPARATOR } from './menu';
@@ -58,11 +58,11 @@ export interface CommitFileMenuContext {
   reverseFile(hash: string, path: string): void;
 }
 
-/** The two sides an external diff opens for what the panel shows. */
-function externalDiffTarget(commit: Commit | null | undefined): ExternalDiffTarget | null {
+/** What the panel shows, for the host to open a diff of. */
+export function shownChanges(commit: Commit | null | undefined): ShownChanges | null {
   if (commit) return { hash: commit.hash };
   const { comparing, compareRef1: ref1, compareRef2: ref2 } = uiStore;
-  return comparing && ref1 ? { ref1, ref2: ref2 === 'working' ? null : ref2 } : null;
+  return comparing && ref1 ? { ref1, ref2 } : null;
 }
 
 /** The menu of a changed file in a commit, stash or ref comparison. */
@@ -81,7 +81,7 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
       const ref = commit
         ? commit.hash
         : uiStore.comparing
-          ? (uiStore.compareRef2 && uiStore.compareRef2 !== 'working' ? uiStore.compareRef2 : uiStore.compareRef1)
+          ? (uiStore.compareRef2 ?? uiStore.compareRef1)
           : undefined;
       vscode.postMessage({ type: 'openFile', payload: ref ? { file: path, ref } : { file: path } });
     },
@@ -92,8 +92,7 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
     items.push({
       label: t('file.preview'),
       action: () => {
-        const newer = uiStore.comparing ? uiStore.compareRef2 || uiStore.compareRef1 : null;
-        const ref = commit ? commit.hash : newer === 'working' ? null : newer;
+        const ref = commit?.hash ?? (uiStore.comparing ? uiStore.compareRef2 : null);
         vscode.postMessage({ type: 'openPreview', payload: ref ? { file: path, ref } : { file: path } });
       },
     });
@@ -102,7 +101,7 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
 
   // External diff tool - the escape hatch for binary files the built-in text
   // diff can't render (#83), for the same two sides as Open Changes.
-  const target = externalDiffTarget(commit);
+  const target = shownChanges(commit);
   if (target) {
     items.push({
       label: t('file.openExternalDiff'),
@@ -118,7 +117,7 @@ export function buildCommitFileMenu(path: string, ctx: CommitFileMenuContext): M
       action: () => {
         const older = ctx.oldPathOf(path);
         if (stashIndex !== null) showFileHistory(older ?? path);
-        else showFileHistory(path, commit?.hash ?? (uiStore.compareRef2 && uiStore.compareRef2 !== 'working' ? uiStore.compareRef2 : uiStore.compareRef1) ?? undefined);
+        else showFileHistory(path, commit?.hash ?? (uiStore.compareRef2 ?? uiStore.compareRef1) ?? undefined);
       },
     });
   }

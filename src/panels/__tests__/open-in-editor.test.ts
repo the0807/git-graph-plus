@@ -79,7 +79,7 @@ describe('openFileInEditor', () => {
 
 describe('openCompareDiffInEditor', () => {
   it('diffs a commit against the working tree, the working side being the file on disk', async () => {
-    await openCompareDiffInEditor(host, 'here.ts', 'abc1234', 'working');
+    await openCompareDiffInEditor(host, 'here.ts', 'abc1234', null);
     const [, left, right, title] = lastCall('vscode.diff')!;
     expect(refOf(left)).toBe('abc1234');
     expect((right as FakeUri).scheme).toBe('file');
@@ -94,7 +94,7 @@ describe('openCompareDiffInEditor', () => {
   });
 
   it('shows a file deleted from the working tree as empty instead of failing to open it', async () => {
-    await openCompareDiffInEditor(host, 'gone.ts', 'working', 'abc1234');
+    await openCompareDiffInEditor(host, 'gone.ts', 'abc1234', null);
     const right = lastCall('vscode.diff')![2];
     expect(refOf(right)).toBe(EMPTY_TREE);
   });

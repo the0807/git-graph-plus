@@ -384,7 +384,7 @@ function testActionsOn({ hostId, viewHost = hostId, machine, options }: Place): 
     expect(calls).toContainEqual(['editor.open', { workspaceId: 'w1', path: 'a.txt' }]);
     // Not offered in Orca, which has no way to ask for a preview.
     await act({ type: 'openPreview', payload: { file: 'a.txt' } });
-    await act({ type: 'openDiff', payload: { file: 'a.txt', commitHash: second } });
+    await act({ type: 'openDiff', payload: { file: 'a.txt', target: { hash: second } } });
     expect(orca.messages('s').filter(m => m.type === 'showFileDiff').map(m => m.payload)).toEqual([{ file: 'a.txt' }]);
     await act({ type: 'copyToClipboard', payload: { text: 'abc' } });
     await act({ type: 'copyFilePath', payload: { file: 'a.txt' } });

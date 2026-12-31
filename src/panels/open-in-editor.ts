@@ -105,19 +105,17 @@ export async function openDiffInEditor(
   await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, `${file} (${label})`);
 }
 
-export async function openCompareDiffInEditor(host: EditorHost, file: string, ref1: string, ref2: string, oldPath?: string): Promise<void> {
+export async function openCompareDiffInEditor(host: EditorHost, file: string, ref1: string, ref2: string | null, oldPath?: string): Promise<void> {
   // Same validation as openDiffInEditor — the path must stay inside the repo
   // before being embedded in the diff editor and the content-provider URI.
   const fullPath = host.resolveRepoRelativePath(file, 'openCompareDiff');
   const left = oldSide(host, file, oldPath, 'openCompareDiff');
   const base = await resolveCompareBase(host.gitService, ref1);
-  // ref1 = 'working' means compare ref2 against working tree
-  if (base === 'working' || ref2 === 'working') {
-    const commitRef = base === 'working' ? ref2 : base;
+  if (ref2 === null) {
     const [commitUri, workingUri, label] = await Promise.all([
-      toGitDiffUri(host.gitService, left.fullPath, left.file, commitRef),
+      toGitDiffUri(host.gitService, left.fullPath, left.file, base),
       workingTreeDiffUri(host.gitService, fullPath),
-      host.abbrev(commitRef),
+      host.abbrev(base),
     ]);
     await vscode.commands.executeCommand('vscode.diff', commitUri, workingUri, t('diffAgainstWorkingTree', file, label));
   } else {

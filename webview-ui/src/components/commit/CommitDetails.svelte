@@ -3,7 +3,7 @@
   import { slideMark } from '../../lib/actions/slide-mark';
   import { tooltip } from '../../lib/actions/tooltip';
   import { buildDiffLineMenu, type ReverseTarget } from '../../lib/diff-line-menu';
-  import { buildCommitFileMenu, buildCommitFolderMenu, buildWorktreeFileMenu } from '../../lib/file-menu';
+  import { buildCommitFileMenu, buildCommitFolderMenu, buildWorktreeFileMenu, shownChanges } from '../../lib/file-menu';
   import { t } from '../../lib/i18n/index.svelte';
   import { uiPrefs } from '../../lib/stores/uiPrefs.svelte';
   import { fileHistoryStore } from '../../lib/stores/file-history.svelte';
@@ -224,13 +224,8 @@
    *  a commit, a comparison of two refs, a ref against the working tree. */
   function openFileDiff(key: string) {
     const { path, oldPath, staged } = changes.fileOf(key);
-    if (commit) {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, staged, commitHash: commit.hash } });
-    } else if (uiStore.comparing && uiStore.compareRef1 && uiStore.compareRef2) {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, ref1: uiStore.compareRef1, ref2: uiStore.compareRef2 } });
-    } else if (uiStore.comparing && uiStore.compareRef1) {
-      vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, ref1: uiStore.compareRef1, ref2: 'working' } });
-    }
+    const target = shownChanges(commit);
+    if (target) vscode.postMessage({ type: 'openDiff', payload: { file: path, oldPath, staged, target } });
   }
 
   // Single entry point for every reverse action. Omitting hunkIndex reverses the
