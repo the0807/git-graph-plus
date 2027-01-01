@@ -33,7 +33,7 @@ const overSh = async (id: string): Promise<ServerConnection> => {
 };
 const connect = vi.fn((id: string, _alias: string) => overSh(id));
 
-async function start({ stored = CHOSEN as Record<string, never> | typeof CHOSEN, hostId = 'ssh:t1', cli = NO_CLI, listed = true, path = repo } = {}) {
+async function start({ stored = CHOSEN as Record<string, never> | typeof CHOSEN | null, hostId = 'ssh:t1', cli = NO_CLI, listed = true, path = repo } = {}) {
   const orca = fakeOrca(listed ? [{ id: 'w1', path, hostId }] : [], stored);
   orca.state.focused = 'w1';
   await startWorker(orca.api, { connect, cli, aliases: async () => ['web', 'db'] });
@@ -116,6 +116,16 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await waitFor(() => expect(orca.branches('again')).toEqual(['branch:main']));
     expect(orca.stateOf('again')).toMatchObject({ repo, server: { chosen: 'web' } });
     await orca.open();
+  });
+
+  it('uses the chosen server also when Orca can neither read nor save what is kept', async () => {
+    const orca = await start({ stored: null });
+    await orca.openSidebar();
+    expect(orca.eventsOf('gg.notify', 'side').map(n => n.message)).toEqual([text('storageUnreadable', 'en')]);
+    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', alias: 'web' })).toBeNull();
+    await orca.openSidebar('again');
+    await waitFor(() => expect(orca.branches('again')).toEqual(['branch:main']));
+    expect(orca.eventsOf('gg.notify')).toHaveLength(1);
   });
 
   it('says why the server can not be used, with what to do about it', async () => {

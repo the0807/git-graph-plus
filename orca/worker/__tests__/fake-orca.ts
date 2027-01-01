@@ -20,11 +20,14 @@ function countObjects(value: unknown): number {
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value ?? null));
 
-/** An Orca that notes every message over its documented limits. */
-export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string, JsonValue> = {}, initialSettings: Record<string, JsonValue> = {}) {
+const refuse = async () => { throw new Error('storage file exists but could not be read; refusing to overwrite it'); };
+
+/** An Orca that notes every message over its documented limits.
+ *  @param stored Null: in a file that is damaged. */
+export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string, JsonValue> | null = {}, initialSettings: Record<string, JsonValue> = {}) {
   const handlers = new Map<string, (input: unknown, context: PanelRequestContext) => unknown>();
   const commands = new Map<string, () => unknown>();
-  const storage = new Map(Object.entries(stored));
+  const storage = new Map(Object.entries(stored ?? {}));
   // An automatic fetch would come in between; its own test turns it on.
   const settings = new Map<string, JsonValue>(Object.entries({ autoFetch: 'false', ...initialSettings }));
   const settingListeners: Array<(change: { key: string }) => unknown> = [];
@@ -60,7 +63,7 @@ export function fakeOrca(workspaces: OrcaWorkspace[] = [], stored: Record<string
         if (event === 'gg.msg') answerPresent(options?.panel, payload as Events['gg.msg']);
       },
     },
-    storage: {
+    storage: stored === null ? { get: refuse, set: refuse, delete: refuse, keys: refuse } : {
       get: async key => storage.get(key) ?? null,
       set: async (key, value) => { storage.set(key, value); },
       delete: async key => { storage.delete(key); },

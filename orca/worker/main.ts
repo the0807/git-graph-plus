@@ -16,6 +16,7 @@ import { userCacheDir } from './cache-dir';
 import { PostQueue, WorkerChannel } from './channel';
 import { GraphTabs, placeOfScope } from './graph-tabs';
 import { findOrcaCli, OrcaCliError, orcaCli, type OrcaCli } from './orca-cli';
+import { openStorage } from './open-storage';
 import type { OrcaWorkerApi, PanelRequestContext } from './orca-api';
 import { isLocal, isOnServer, placeOnThisComputer, samePlace, type Place } from './place';
 import type { Events, OpenRequest, Requests, ServerState } from './protocol';
@@ -68,8 +69,9 @@ interface StartOptions extends Omit<ServerOptions, 'nameOf'> {
 export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = process.platform, ...connecting }: StartOptions): Promise<void> {
   setLogSink(message => orca.log(message));
   const nameOf = async (hostId: string) => (await cli.sshHosts()).find(({ id }) => `ssh:${id}` === hostId)?.name ?? null;
+  const { storage, isReadable } = await openStorage(orca.storage);
   const [memento, language, layouts, servers] = await Promise.all([
-    loadMemento(orca.storage), orca.storage.get(LANGUAGE_KEY), SidebarLayouts.load(orca.storage), Servers.load(orca.storage, { nameOf, ...connecting }),
+    loadMemento(storage), storage.get(LANGUAGE_KEY), SidebarLayouts.load(storage), Servers.load(storage, { nameOf, ...connecting }),
   ]);
   const wsl = new WslHosts(connectWsl);
   const workspaces = new Workspaces(orca, cli, platform);
@@ -132,10 +134,17 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
   const useLanguage = (next: string) => {
     if (next === host.language) return;
     setLanguage(next);
-    runInBackground(orca.storage.set(LANGUAGE_KEY, next), 'saving the language');
+    runInBackground(storage.set(LANGUAGE_KEY, next), 'saving the language');
   };
   const notifyTo = (session: string, tab: string): PanelScope['notify'] => (level, message) => {
     if (sessions.get(session)) post('gg.notify', { session, level, message }, tab);
+  };
+  let storageProblemShown = isReadable;
+  /** In the tab or panel that opens first. */
+  const showStorageProblem = (session: string, tab: string) => {
+    if (storageProblemShown) return;
+    storageProblemShown = true;
+    notifyTo(session, tab)('warning', text('storageUnreadable', host.language));
   };
 
   /** By tab or panel: the session being opened last. */
@@ -206,6 +215,7 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
     if (!resume) {
       for (const [key, problem] of settings.invalid) notifyInvalid(key, problem, session);
     }
+    showStorageProblem(id, tab);
     return null;
   };
 
@@ -279,6 +289,7 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
     sessions.add(session);
     if (content.repo !== null) session.showRepo(content.repo);
     else session.showNoRepo({ server: content.server, message: content.message ?? (content.server ? undefined : '') });
+    showStorageProblem(id, panel.id);
     return null;
   });
 

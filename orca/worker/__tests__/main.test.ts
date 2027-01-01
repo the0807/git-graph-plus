@@ -7,6 +7,7 @@ import { setGitBinaryPath } from '../../../src/git/git-binary';
 import { ConflictPredictions } from '../../../src/panels/conflict-predictions';
 import { MainPanel } from '../../../src/panels/MainPanel';
 import activate, { deactivate } from '../main';
+import type { JsonValue } from '../orca-api';
 import { parseViewFile, type OpenRequest } from '../protocol';
 import { text } from '../strings';
 import { ColorThemeKind, EventEmitter, Uri, window } from '../vscode';
@@ -30,7 +31,7 @@ afterEach(async () => {
   await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });
 });
 
-async function start(hostId: string | null = 'local', stored = {}, settings = {}) {
+async function start(hostId: string | null = 'local', stored: Record<string, JsonValue> | null = {}, settings = {}) {
   const orca = fakeOrca([{ id: 'w1', path: repo, hostId }], stored, settings);
   await activate(orca.api);
   const open = (session: string, panel = 'p1', resume?: OpenRequest['resume']) => orca.request(panel, 'gg.open', { session, repo, folder: repo, language: 'ko', theme: 'dark', resume });
@@ -241,6 +242,14 @@ describe('the graph tab', () => {
     const orca = await start('local', {}, { graphColors: '["#fff", "red"]' });
     await orca.open('s1');
     expect(orca.eventsOf('gg.notify', 'p1').map(n => n.message)).toEqual([text('invalidSettingEntry', 'ko', 'Graph Colors', '"red"')]);
+  });
+
+  it('opens without what was saved when Orca cannot read it, and says so once', async () => {
+    const orca = await start('local', null);
+    await orca.open('s1');
+    await orca.open('s2', 'p2');
+    expect(orca.eventsOf('gg.notify')).toEqual([{ session: 's1', level: 'warning', message: text('storageUnreadable', 'ko') }]);
+    expect(orca.logs.join('\n')).toContain('could not be read');
   });
 
   it('follows the theme of each tab', async () => {
