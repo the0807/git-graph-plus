@@ -1,5 +1,6 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'child_process';
 import { randomBytes } from 'crypto';
+import { win32 } from 'path';
 import { MarkScanner } from './mark-scanner';
 
 export interface RemoteResult { code: number; stdout: Buffer; stderr: Buffer }
@@ -45,6 +46,23 @@ PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
 export PATH
 `;
 
+const isWindows = process.platform === 'win32';
+
+/** Ends this computer's shell that runs a command line, with all it started:
+ *  a program can go on when its stdin closes. Elsewhere than on Windows the
+ *  shell has to lead a process group. */
+function endCommandLine(pid: number): void {
+  if (isWindows) {
+    // Waited for: Orca can stop the worker next, and `taskkill` with it.
+    const taskkill = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+    spawnSync(taskkill, ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', timeout: 5_000, windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(-pid);
+  } catch { /* all ended by themselves */ }
+}
+
 interface Job {
   written: boolean;
   /** Of the command on the server, once it says so. */
@@ -71,8 +89,8 @@ export class RemoteShell {
   readonly closed: Promise<void>;
 
   /** @param shell Whether `command` is a line for this computer's own shell. */
-  constructor(command: string, args: string[], env: NodeJS.ProcessEnv, shell = false) {
-    this.process = spawn(command, args, { env, shell, windowsHide: true });
+  constructor(command: string, args: string[], env: NodeJS.ProcessEnv, private readonly shell = false) {
+    this.process = spawn(command, args, { env, shell, detached: shell && !isWindows, windowsHide: true });
     const { stdin, stdout, stderr } = this.process;
     stdin.on('error', () => { /* the close says it */ });
     stdout.on('data', (chunk: Buffer) => this.job?.out(chunk));
@@ -142,7 +160,10 @@ printf '%s E\\n' ${mark} >&2
   }
 
   end(): void {
-    this.lost ??= new ConnectionLostError(this.notes, this.job?.written ?? false);
+    if (this.lost) return;
+    this.lost = new ConnectionLostError(this.notes, this.job?.written ?? false);
+    // First: without the shell, nothing tells what it started.
+    if (this.shell && this.process.pid !== undefined) endCommandLine(this.process.pid);
     this.process.stdin.destroy();
     this.process.kill();
   }
