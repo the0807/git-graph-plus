@@ -75,7 +75,7 @@ describe('SidebarConnection', () => {
     // The panel still has the picker of w1.
     t.connection.show({ workspaceId: 'w2' });
     await t.settle();
-    expect(await t.connection.chooseServer('web')).toEqual({ message: text('actionNotRun', 'en'), detail: '' });
+    expect(await t.connection.chooseServer('web')).toEqual({ message: text('serverNotChanged', 'en'), detail: '' });
     expect(t.requests.some(([name]) => name === 'gg.sidebar.server')).toBe(false);
   });
 

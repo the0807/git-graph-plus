@@ -99,7 +99,7 @@ export class SidebarConnection {
     try {
       if (!session) throw new Error();
       // The picker the user sees is of another workspace.
-      if (session !== this.showing) return { message: text('actionNotRun', this.language), detail: '' };
+      if (session !== this.showing) return { message: text('serverNotChanged', this.language), detail: '' };
       const problem = await this.plugin.request('gg.sidebar.server', { session: session.id, alias }, { timeoutMs: REQUEST_TIMEOUT_MS });
       if (problem) return problem;
     } catch (err) {

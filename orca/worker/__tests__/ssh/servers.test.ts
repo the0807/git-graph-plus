@@ -74,6 +74,20 @@ describe('Servers', () => {
     expect(stored.get('sshServers')).toEqual({});
   });
 
+  it('keeps an earlier choice when a later one fails meanwhile', async () => {
+    const servers = await open();
+    const connectNow = connect.getMockImplementation()!;
+    let arrive = () => {};
+    const arrived = new Promise<void>(resolve => { arrive = resolve; });
+    connect.mockImplementationOnce(async (id, alias) => { await arrived; return connectNow(id, alias); });
+    const first = servers.choose('ssh:1', 'web', FOLDER);
+    connect.mockRejectedValueOnce(new Error('unreachable'));
+    await expect(servers.choose('ssh:1', 'db', FOLDER)).rejects.toThrow('unreachable');
+    arrive();
+    await first;
+    expect(stored.get('sshServers')).toEqual({ 'ssh:1': 'web' });
+  });
+
   it('closes the connection when the folder cannot be looked up', async () => {
     const servers = await open();
     statFailure = new Error('dropped');
