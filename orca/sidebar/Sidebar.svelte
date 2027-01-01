@@ -218,7 +218,7 @@
     <div class="buttons">
       <button type="button" class="primary" onclick={() => actions.retry()}>{text('tryAgain', language)}</button>
       {#if model.server}
-        <button type="button" onclick={() => surfaceFailure(actions.chooseServer(null))}>{text('changeServer', language)}</button>
+        <button type="button" onclick={() => surfaceFailure(actions.chooseServer(null))}>{text('chooseOtherServer', language)}</button>
       {/if}
     </div>
   </div>

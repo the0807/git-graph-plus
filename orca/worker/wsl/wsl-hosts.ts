@@ -3,7 +3,6 @@ import type { RepoHost } from '../../../src/git/repo-host';
 import { Connections, type ServerConnection } from '../ssh/connections';
 import { ShellPool } from '../ssh/shell-pool';
 import { connectShellHost } from '../ssh/shell-repo-host';
-import { saidByWsl } from './wsl-error';
 import { distroOf } from './wsl-path';
 
 export interface WslCommand { command: string; args: string[]; env: NodeJS.ProcessEnv }
@@ -22,7 +21,7 @@ export function wslCommand(distro: string, env: NodeJS.ProcessEnv): WslCommand {
 export async function connectDistro(hostId: string, { command, args, env }: WslCommand): Promise<ServerConnection> {
   const pool = new ShellPool(command, args, { env });
   try {
-    const host = await connectShellHost(hostId, pool, { lost: 'wslConnectionLost', notConnected: 'wslNotConnected', reason: saidByWsl });
+    const host = await connectShellHost(hostId, pool, { lost: 'wslConnectionLost', notConnected: 'wslNotConnected' });
     return { host, dispose: () => pool.dispose() };
   } catch (err) {
     pool.dispose();

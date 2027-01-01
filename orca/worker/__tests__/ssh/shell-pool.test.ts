@@ -23,6 +23,26 @@ const targets: [string, string, string[]][] = [
   ...SSH_SERVERS.map((name): [string, string, string[]] => [name, 'ssh', ['-F', SSH_CONFIG!, ...sshArgs(name)]]),
 ];
 
+describe.skipIf(!sh)('what is said about a connection', () => {
+  const lostBy = async (program: string, script: string) => {
+    const pool = new ShellPool(sh!, ['-c', program]);
+    try {
+      await pool.run('echo ok', { timeoutMs: 20_000, maxBytes: 1000 }).catch(() => {});
+      return await pool.run(script, { timeoutMs: 20_000, maxBytes: 1000 }).then(() => null, (err: unknown) => (err instanceof ConnectionLostError ? err.said('\n') : err));
+    } finally {
+      pool.dispose();
+    }
+  };
+
+  it('has the reason a server gives on stdout, next to a warning', async () => {
+    expect(await lostBy('echo "a warning" >&2; echo "not available"; exit 1', 'true')).toBe('a warning\nnot available');
+  });
+
+  it('leaves out how the server greeted once it was connected', async () => {
+    expect(await lostBy('echo Welcome; exec sh', 'kill -9 $$; sleep 1')).toBe('');
+  });
+});
+
 describe.each(targets)('ShellPool on %s', (_name, command, args) => {
   let pool: ShellPool;
   const run = (script: string, options: Partial<RemoteRun> = {}) => pool.run(script, { timeoutMs: 20_000, maxBytes: 50_000_000, ...options });

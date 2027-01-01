@@ -19,9 +19,10 @@ const SAID: [RegExp, SshProblem][] = [
 export function sshProblem(err: unknown): { key: SshProblem; detail: string } {
   if (err instanceof ConnectionLostError) {
     const { stderr } = err;
-    // A server that ends the session itself can say why on stdout.
-    const detail = stderr.trim() || err.stdout.trim();
-    return { key: err.notFound ? 'sshNotFound' : SAID.find(([said]) => said.test(stderr))?.[1] ?? 'connectionFailed', detail };
+    const key = err.notFound ? 'sshNotFound' : SAID.find(([said]) => said.test(stderr))?.[1] ?? 'connectionFailed';
+    // A server that ends the session itself can say why on stdout, next to a
+    // warning of ssh's.
+    return { key, detail: err.said('\n') };
   }
   const detail = err instanceof Error ? err.message : String(err);
   if (err instanceof RemoteTimeoutError) return { key: 'unreachable', detail };
