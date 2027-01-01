@@ -36,6 +36,9 @@ async function connectOverSsh(hostId: string, alias: string): Promise<ServerConn
  */
 export class Servers {
   private readonly connections = new Connections();
+  /** Counts the choices for each server: one that takes long to connect must
+   *  not replace a later one. */
+  private readonly turns = new Map<string, number>();
 
   private constructor(
     private readonly storage: StorageApi,
@@ -72,10 +75,12 @@ export class Servers {
 
   /** Connects, and keeps the choice when the workspace's folder is there. */
   async choose(hostId: string, alias: string, folder: string): Promise<void> {
+    const turn = this.nextTurn(hostId);
     if (!(await this.options.aliases()).includes(alias)) throw new Error(`${alias} is not in the ssh config`);
     const connection = await this.options.connect(hostId, alias);
     try {
       if (!await connection.host.stat(folder)) throw new FolderNotOnServerError(folder);
+      if (this.turns.get(hostId) !== turn) throw new Error(`${alias} was replaced by a later choice`);
     } catch (err) {
       connection.dispose();
       throw err;
@@ -86,6 +91,7 @@ export class Servers {
   }
 
   async forget(hostId: string): Promise<void> {
+    this.nextTurn(hostId);
     this.connections.close(hostId);
     this.chosen.delete(hostId);
     await this.save();
@@ -93,6 +99,12 @@ export class Servers {
 
   dispose(): void {
     this.connections.dispose();
+  }
+
+  private nextTurn(hostId: string): number {
+    const turn = (this.turns.get(hostId) ?? 0) + 1;
+    this.turns.set(hostId, turn);
+    return turn;
   }
 
   private save(): Promise<void> {

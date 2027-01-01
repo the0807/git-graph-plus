@@ -24,6 +24,9 @@ export interface SidebarHandlers {
 export class SidebarConnection {
   private state: 'closed' | 'opening' | 'open' | 'lost' = 'closed';
   private session: WorkerSession | null = null;
+  /** The session the panel's content is from: after another workspace came
+   *  into view, the one before until the new content arrives. */
+  private showing: WorkerSession | null = null;
   /** Undefined while the worker has not said it. */
   private workspaceId: string | null | undefined = null;
   private shows = 0;
@@ -95,6 +98,8 @@ export class SidebarConnection {
     const { session } = this;
     try {
       if (!session) throw new Error();
+      // The picker the user sees is of another workspace.
+      if (session !== this.showing) return { message: text('actionNotRun', this.language), detail: '' };
       const problem = await this.plugin.request('gg.sidebar.server', { session: session.id, alias }, { timeoutMs: REQUEST_TIMEOUT_MS });
       if (problem) return problem;
     } catch (err) {
@@ -133,8 +138,11 @@ export class SidebarConnection {
     clearTimeout(this.retryTimer);
     this.session?.end();
     this.state = 'opening';
-    const session = this.session = new WorkerSession(this.plugin, {
-      deliver: message => this.handlers.deliver(message as SidebarMessage),
+    const session: WorkerSession = this.session = new WorkerSession(this.plugin, {
+      deliver: message => {
+        this.showing = session;
+        this.handlers.deliver(message as SidebarMessage);
+      },
       onTask: this.handlers.onTask,
       isVisible: this.handlers.isVisible,
       onOver: () => this.over(),
