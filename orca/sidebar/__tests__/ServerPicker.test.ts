@@ -77,7 +77,7 @@ describe('ServerPicker', () => {
     };
     type('  ');
     expect(button('connect').disabled).toBe(true);
-    type(' ssh -T \\\n  right\nsh\n');
+    type(' ssh `\n-T \\\n  right\nsh\n');
     button('connect').click();
     expect(onChoose).toHaveBeenCalledExactlyOnceWith('ssh -T right sh');
     await settle();

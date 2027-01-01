@@ -1,12 +1,12 @@
 import { randomBytes } from 'crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { shellQuote } from '../../ssh/quote';
 import { ConnectionLostError, RemoteOverflowError, RemoteTimeoutError } from '../../ssh/remote-shell';
 import { ShellPool, sshArgs, sshEnv, type RemoteRun } from '../../ssh/shell-pool';
-import { localSh, SSH_CONFIG, SSH_SERVERS } from './test-shell';
+import { localSh, SSH_CONFIG, SSH_SERVERS, stayingProgram, type StayingProgram } from './test-shell';
 
 const sh = localSh();
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -197,32 +197,33 @@ describe.skipIf(!sh)('ShellPool', () => {
 });
 
 describe('a command line', () => {
-  // Needs no sh, so that it also runs on a Windows without one.
+  let stays: StayingProgram;
+  beforeEach(() => { stays = stayingProgram(); });
+  afterEach(() => stays.remove());
+  const connect = (line: string) => {
+    const pool = new ShellPool(line, [], { shell: true });
+    return { pool, lost: pool.run('true', { timeoutMs: 20_000, maxBytes: 1_000 }).catch((err: unknown) => err) };
+  };
+
   it('ends with all it started, also a program that stays when its stdin closes', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ggp-line-'));
-    const [script, started] = [join(dir, 'stays.js'), join(dir, 'pid')];
-    writeFileSync(script, `require('fs').writeFileSync(${JSON.stringify(started)}, String(process.pid)); setInterval(() => {}, 1000);`);
-    const pidOf = () => (existsSync(started) ? Number(readFileSync(started, 'utf8')) : 0);
-    const isRunning = (pid: number) => {
-      try {
-        return process.kill(pid, 0);
-      } catch {
-        return false;
-      }
-    };
-    const pool = new ShellPool(`"${process.execPath}" "${script}" && echo next`, [], { shell: true });
-    const lost = pool.run('true', { timeoutMs: 20_000, maxBytes: 1_000 }).catch((err: unknown) => err);
-    try {
-      await vi.waitFor(() => expect(pidOf()).toBeGreaterThan(0), 10_000);
-      expect(isRunning(pidOf())).toBe(true);
-      pool.dispose();
-      await vi.waitFor(() => expect(isRunning(pidOf())).toBe(false), 5_000);
-      expect(await lost).toBeInstanceOf(ConnectionLostError);
-    } finally {
-      pool.dispose();
-      if (pidOf() && isRunning(pidOf())) process.kill(pidOf());
-      rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-    }
+    const { pool, lost } = connect(`${stays.command} && echo next`);
+    await stays.started();
+    pool.dispose();
+    await stays.ended();
+    expect(await lost).toBeInstanceOf(ConnectionLostError);
+  });
+
+  it('is over when its last program ends, whatever it left in the background', async () => {
+    const isWindows = process.platform === 'win32';
+    const waits = `"${process.execPath}" -e "setTimeout(() => {}, 1500)"`;
+    const { pool, lost } = connect(isWindows ? `start "" /b ${stays.command} & ${waits}` : `${stays.command} & ${waits}`);
+    await stays.started();
+    const since = Date.now();
+    expect(await lost).toBeInstanceOf(ConnectionLostError);
+    expect(Date.now() - since).toBeLessThan(10_000);
+    // Windows doesn't tell whose it was once the shell is gone.
+    if (!isWindows) await stays.ended();
+    pool.dispose();
   });
 });
 

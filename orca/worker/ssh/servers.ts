@@ -16,18 +16,25 @@ export interface ServerOptions {
   aliases?: () => Promise<string[]>;
   /** What Orca calls the server. */
   nameOf: (hostId: string) => Promise<string | null>;
-  /** `chosen`: an ssh alias, or the command for a paired server. */
-  connect?: (hostId: string, chosen: string) => Promise<ServerConnection>;
+  /** `chosen`: an ssh alias, or the command for a paired server. `closed`: it
+   *  is no longer wanted, which has to end what was started. */
+  connect?: (hostId: string, chosen: string, closed: AbortSignal) => Promise<ServerConnection>;
 }
 
 const KEY = 'sshServers';
 
-async function connectTo(hostId: string, chosen: string): Promise<ServerConnection> {
+async function connectTo(hostId: string, chosen: string, closed: AbortSignal): Promise<ServerConnection> {
+  closed.throwIfAborted();
   const pool = isPairedHost(hostId) ? new ShellPool(chosen, [], { shell: true }) : new ShellPool('ssh', sshArgs(chosen));
-  try {
-    return { host: await connectShellHost(hostId, pool), dispose: () => pool.dispose() };
-  } catch (err) {
+  const dispose = () => {
+    closed.removeEventListener('abort', dispose);
     pool.dispose();
+  };
+  closed.addEventListener('abort', dispose);
+  try {
+    return { host: await connectShellHost(hostId, pool), dispose };
+  } catch (err) {
+    dispose();
     throw err;
   }
 }
@@ -49,6 +56,7 @@ export class Servers {
   /** The paired servers whose command the user is changing. It is kept until
    *  another one works, as it is long to type again. */
   private readonly changing = new Set<string>();
+  private readonly disposed = new AbortController();
 
   private constructor(
     private readonly storage: StorageApi,
@@ -67,7 +75,7 @@ export class Servers {
   async host(hostId: string): Promise<RepoHost> {
     const chosen = this.chosen.get(hostId);
     if (chosen === undefined || this.changing.has(hostId)) throw new ServerNotChosenError();
-    return this.connections.get(hostId, () => this.options.connect(hostId, chosen));
+    return this.connections.get(hostId, closed => this.options.connect(hostId, chosen, closed));
   }
 
   chosenFor(hostId: string): string | null {
@@ -97,7 +105,7 @@ export class Servers {
   async choose(hostId: string, choice: string, folder: string): Promise<void> {
     const turn = ++this.turns;
     if (!isPairedHost(hostId) && !(await this.options.aliases()).includes(choice)) throw new Error(`${choice} is not in the ssh config`);
-    const connection = await this.options.connect(hostId, choice);
+    const connection = await this.options.connect(hostId, choice, this.disposed.signal);
     try {
       if (!await connection.host.stat(folder)) throw new FolderNotOnServerError(folder);
       if ((this.standing.get(hostId) ?? 0) > turn) throw new Error(`${choice} was replaced by a later choice`);
@@ -124,6 +132,7 @@ export class Servers {
   }
 
   dispose(): void {
+    this.disposed.abort();
     this.connections.dispose();
   }
 

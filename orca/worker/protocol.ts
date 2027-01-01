@@ -25,7 +25,7 @@ export type View = {
   repo: string;
   /** The folder open in Orca: `repo`, a folder in it, or one around it. */
   folder: string;
-  /** Orca's id of the server they are on (`ssh:<id>`); none for this computer. */
+  /** The machine they are on, as in `Place`; none for this computer. */
   host?: string;
 };
 

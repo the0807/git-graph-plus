@@ -73,7 +73,7 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await orca.send('p1', 's1', { type: 'getLog', payload: {} });
     await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
     expect(orca.ofType('s1', 'logData')[0].payload).toMatchObject({ commits: [{ subject: 'one' }] });
-    expect(connect).toHaveBeenCalledExactlyOnceWith('ssh:t1', 'web');
+    expect(connect).toHaveBeenCalledExactlyOnceWith('ssh:t1', 'web', expect.any(AbortSignal));
     expect(orca.ofType('s1', 'error')).toEqual([]);
   });
 

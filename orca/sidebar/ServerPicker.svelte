@@ -21,7 +21,7 @@
   let failed = $state<ServerProblem | null>(null);
   /** On one line: Windows runs only the first, and a pasted command can be
    *  split, with the mark its shell has for that. */
-  const onOneLine = (command: string) => command.replace(/\s*[\\^]?\r?\n\s*/g, ' ').trim();
+  const onOneLine = (command: string) => command.replace(/\s*[\\^`]?\r?\n\s*/g, ' ').trim();
   const problem = $derived(failed ?? server.problem ?? null);
 
   async function choose(choice: string | null) {

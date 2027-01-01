@@ -32,6 +32,7 @@ export class RemoteOverflowError extends Error {
 }
 
 const MAX_NOTES = 4_000;
+const LAST_OUTPUT_MS = 1_000;
 
 /** Windows' own programs can write UTF-16. */
 const decode = (bytes: Buffer) => bytes.toString(bytes.includes(0) ? 'utf16le' : 'utf8');
@@ -110,6 +111,7 @@ export class RemoteShell {
       this.process.on('error', err => end((err as NodeJS.ErrnoException).code === 'ENOENT'));
       this.process.on('close', () => end(false));
     });
+    if (shell) this.process.on('exit', () => this.endLeftovers());
     // What the server's startup files print comes before its answer.
     this.ready = this.execute(mark => `${SETUP}printf '%s B\\n%s 0\\n' ${mark} ${mark}\nprintf '%s B\\n%s E\\n' ${mark} ${mark} >&2\n`, Infinity)
       .then(() => { this.connected = true; });
@@ -166,6 +168,19 @@ printf '%s E\\n' ${mark} >&2
     if (this.shell && this.process.pid !== undefined) endCommandLine(this.process.pid);
     this.process.stdin.destroy();
     this.process.kill();
+  }
+
+  /** The command line is over, but what it left in the background can hold the
+   *  pipes: `close` would not come, and a running command would wait. */
+  private endLeftovers(): void {
+    // On Windows nothing tells whose they were any more.
+    if (!isWindows && this.process.pid !== undefined) endCommandLine(this.process.pid);
+    // By then what the line itself said has come.
+    const timer = setTimeout(() => {
+      this.process.stdout.destroy();
+      this.process.stderr.destroy();
+    }, LAST_OUTPUT_MS);
+    void this.closed.then(() => clearTimeout(timer));
   }
 
   private note(chunk: Buffer): void {
