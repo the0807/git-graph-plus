@@ -79,6 +79,19 @@ describe('SidebarConnection', () => {
     expect(t.requests.some(([name]) => name === 'gg.sidebar.server')).toBe(false);
   });
 
+  it('opens the workspace that came into view again when the server is chosen: it can be on the same one', async () => {
+    const t = setup();
+    t.connection.show({ workspaceId: 'w1' });
+    await t.settle();
+    t.message({ type: 'sidebar.state' });
+    await t.settle();
+    const chosen = t.connection.chooseServer('web');
+    t.connection.show({ workspaceId: 'w2' });
+    expect(await chosen).toBeNull();
+    await t.settle();
+    expect(t.opens()).toEqual(['w1', 'w2', 'w2']);
+  });
+
   it('asks again when another workspace comes into view, not when only its terminals change', async () => {
     const t = setup();
     t.connection.show({ workspaceId: 'w1' });
