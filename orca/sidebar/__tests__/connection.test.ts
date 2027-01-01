@@ -49,6 +49,8 @@ describe('SidebarConnection', () => {
     const t = setup();
     t.connection.show({ workspaceId: 'w1' });
     await t.settle();
+    t.message({ type: 'sidebar.state' });
+    await t.settle();
     const problem = { message: 'no', detail: '' };
     t.state.answer['gg.sidebar.server'] = problem;
     expect(await t.connection.chooseServer('web')).toEqual(problem);
@@ -58,8 +60,23 @@ describe('SidebarConnection', () => {
     await t.settle();
     expect(t.opens()).toEqual(['w1', 'w1']);
     expect(t.requests.find(([name]) => name === 'gg.sidebar.server')?.[1]).toMatchObject({ alias: 'web' });
+    t.message({ type: 'sidebar.state' });
+    await t.settle();
     t.state.fail['gg.sidebar.server'] = failure('unavailable', 'gone');
     expect(await t.connection.chooseServer('web')).toMatchObject({ detail: 'gone' });
+  });
+
+  it('does not choose the server of a workspace that is not shown yet', async () => {
+    const t = setup();
+    t.connection.show({ workspaceId: 'w1' });
+    await t.settle();
+    t.message({ type: 'sidebar.state' });
+    await t.settle();
+    // The panel still has the picker of w1.
+    t.connection.show({ workspaceId: 'w2' });
+    await t.settle();
+    expect(await t.connection.chooseServer('web')).toEqual({ message: text('serverNotChanged', 'en'), detail: '' });
+    expect(t.requests.some(([name]) => name === 'gg.sidebar.server')).toBe(false);
   });
 
   it('asks again when another workspace comes into view, not when only its terminals change', async () => {

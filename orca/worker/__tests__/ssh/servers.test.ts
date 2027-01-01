@@ -55,6 +55,39 @@ describe('Servers', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it('keeps the newest choice, however long an earlier one takes', async () => {
+    const servers = await open();
+    for (const overtake of [() => servers.choose('ssh:1', 'db', FOLDER), () => servers.forget('ssh:1')]) {
+      const made = connections.length;
+      const connectNow = connect.getMockImplementation()!;
+      let arrive = () => {};
+      const arrived = new Promise<void>(resolve => { arrive = resolve; });
+      connect.mockImplementationOnce(async (id, alias) => { await arrived; return connectNow(id, alias); });
+      const first = servers.choose('ssh:1', 'web', FOLDER);
+      await overtake();
+      const after = stored.get('sshServers');
+      arrive();
+      await expect(first).rejects.toThrow();
+      expect(connections.slice(made).find(({ alias }) => alias === 'web')!.dispose).toHaveBeenCalled();
+      expect(stored.get('sshServers')).toEqual(after);
+    }
+    expect(stored.get('sshServers')).toEqual({});
+  });
+
+  it('keeps an earlier choice when a later one fails meanwhile', async () => {
+    const servers = await open();
+    const connectNow = connect.getMockImplementation()!;
+    let arrive = () => {};
+    const arrived = new Promise<void>(resolve => { arrive = resolve; });
+    connect.mockImplementationOnce(async (id, alias) => { await arrived; return connectNow(id, alias); });
+    const first = servers.choose('ssh:1', 'web', FOLDER);
+    connect.mockRejectedValueOnce(new Error('unreachable'));
+    await expect(servers.choose('ssh:1', 'db', FOLDER)).rejects.toThrow('unreachable');
+    arrive();
+    await first;
+    expect(stored.get('sshServers')).toEqual({ 'ssh:1': 'web' });
+  });
+
   it('closes the connection when the folder cannot be looked up', async () => {
     const servers = await open();
     statFailure = new Error('dropped');
