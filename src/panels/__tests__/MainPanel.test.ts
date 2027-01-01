@@ -17,6 +17,7 @@ import { MainPanel } from '../MainPanel';
 import { posted, postedOfType, dispatch, useMainPanelHarness } from './MainPanel.helpers';
 import { H } from './MainPanel.mocks';
 import { commit } from '../../git/__tests__/commit-fixture';
+import { localRepoHost } from '../../git/local-repo-host';
 import { AvatarCache } from '../../services/avatar-cache';
 
 useMainPanelHarness();
@@ -392,10 +393,13 @@ describe('MainPanel pinned branches', () => {
 });
 
 describe('MainPanel in a tab that was hidden for a while', () => {
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
   it('reads what changed once it is shown, and lets the sidebar read the refs itself', async () => {
     vi.useFakeTimers();
+    // A refresh looks at the git config first, and fake timers don't wait for the disk.
+    vi.spyOn(localRepoHost, 'gitDirs').mockResolvedValue({ gitDir: '/repo/.git', commonDir: '/repo/.git' });
+    vi.spyOn(localRepoHost, 'stat').mockResolvedValue(null);
     const unread = MainPanel.onRefsUnread = vi.fn();
     const panel = MainPanel.currentPanel as unknown as { onRepoChanged(what: string): Promise<void> };
     const setVisible = (visible: boolean) => { Object.assign(H.panel!, { visible }); H.viewStateChanged!(); };
