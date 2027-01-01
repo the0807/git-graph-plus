@@ -396,7 +396,7 @@ describe('PanelPipelines: what it asks for again', () => {
       sent.push(request);
       throw new ForgeError('unauthorized', 'x');
     };
-    expect(await pipelines.jobs('origin', '1')).toHaveLength(1);
+    expect((await pipelines.jobs('origin', '1')).jobs).toHaveLength(1);
     expect(connectTo).toHaveBeenCalledTimes(2);
     refused = 1;
     await expect(pipelines.cancel('origin', '1')).rejects.toThrow();
@@ -727,8 +727,8 @@ describe('PanelPipelines', () => {
   it('keeps the jobs and logs of a run that has ended, until it runs again', async () => {
     await show();
     const count = () => sent.filter(r => /\/jobs/.test(r.path)).length;
-    expect(await pipelines.jobs('origin', '1')).toMatchObject([{ id: '7', state: 'failed' }]);
-    expect(await pipelines.log('origin', '7')).toEqual({ lines: ['Error: boom'], truncated: false, errors: [0], markedErrors: [], marks: [] });
+    expect((await pipelines.jobs('origin', '1')).jobs).toMatchObject([{ id: '7', state: 'failed' }]);
+    expect(await pipelines.log('origin', '7')).toEqual({ lines: ['Error: boom'], truncated: false, errors: [0], markedErrors: [], marks: [], colors: [] });
     await pipelines.jobs('origin', '1');
     await pipelines.log('origin', '7');
     expect(count()).toBe(2);
@@ -748,8 +748,8 @@ describe('PanelPipelines', () => {
           : send(r);
     };
     for (let i = 0; i < 2; i++) {
-      expect(await pipelines.jobs('origin', '1', 1)).toMatchObject([{ id: '3' }]);
-      expect(await pipelines.jobs('origin', '1')).toMatchObject([{ id: '7' }]);
+      expect((await pipelines.jobs('origin', '1', { attempt: 1 })).jobs).toMatchObject([{ id: '3' }]);
+      expect((await pipelines.jobs('origin', '1')).jobs).toMatchObject([{ id: '7' }]);
       expect(await pipelines.attempts('origin', '1', 2)).toMatchObject([{ attempt: 1, state: 'failed' }]);
     }
     expect(asked).toHaveLength(2);

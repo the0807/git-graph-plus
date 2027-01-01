@@ -26,7 +26,8 @@ export class UiPrefs implements SavedUiPrefs {
   fileViewMode = $state<FileViewMode>(readPrefs().fileViewMode);
   fileSortKey = $state<FileSortKey>(readPrefs().fileSortKey);
   pipelineListWidth = $state(readPrefs().pipelineListWidth);
-  pipelineJobsWidth = $state(readPrefs().pipelineJobsWidth);
+  pipelineLogRatio = $state(readPrefs().pipelineLogRatio);
+  wrapLogLines = $state(readPrefs().wrapLogLines);
   pipelineListFolded = $state(readPrefs().pipelineListFolded);
   hidePipelineRequests = $state(readPrefs().hidePipelineRequests);
   followMessages = $state(readPrefs().followMessages);

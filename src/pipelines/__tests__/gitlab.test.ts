@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { gitlabApi } from '../gitlab';
+import { ForgeError } from '../http';
 import { projectFor } from '../project';
 import type { ApiRequest, RunsFilter } from '../types';
 
 const project = projectFor('git@gitlab.com:a/b/c.git')!;
 const P = '/projects/a%2Fb%2Fc';
 const PIPE = { id: 7, name: null, status: 'success', ref: 'main', sha: 'abc', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:02:00Z', web_url: 'https://gitlab.com/a/b/c/-/pipelines/7' };
-function api(answer: (r: ApiRequest) => unknown) {
-  const send = vi.fn(async (r: ApiRequest) => { const a = answer(r); return typeof a === 'string' ? a : JSON.stringify(a); });
+function api(answer: (r: ApiRequest) => unknown, bridges: () => unknown = () => []) {
+  const send = vi.fn(async (r: ApiRequest) => { const a = r.path.includes('/bridges?') ? bridges() : answer(r); return typeof a === 'string' ? a : JSON.stringify(a); });
   return { send, api: gitlabApi(project, send, ref => ref === 'v1') };
 }
 
@@ -58,6 +59,45 @@ describe('gitlabApi', () => {
       { id: '1', offers: 'rerun', name: 'lint', stage: 'test', state: 'failed', allowFailure: true, queuedAt: null, startedAt: 'a', finishedAt: 'b', url: 'u', steps: [] },
       { id: '3', offers: 'start', name: 'deploy', stage: 'deploy', state: 'pending', onHold: 'manual', allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: 'u', steps: [] },
     ]);
+  });
+
+  it('has the jobs that start another pipeline too, which GitLab lists apart', async () => {
+    const jobs = () => [{ id: 1, name: 'lint', stage: 'test', status: 'success', web_url: 'u' }];
+    const { api: gl } = api(jobs, () => [
+      { id: 3, name: 'qa', stage: 'qa', status: 'manual', web_url: 'b3', downstream_pipeline: null },
+      { id: 2, name: 'child', stage: 'test', status: 'success', web_url: 'b2', downstream_pipeline: { web_url: 'https://gitlab.com/x/-/pipelines/9' } },
+    ]);
+    const found = await gl.jobs('7');
+    expect(found.map(j => [j.stage, j.name, j.state, j.trigger, j.offers])).toEqual([
+      ['test', 'lint', 'passed', undefined, 'rerun'], ['test', 'child', 'passed', { url: 'https://gitlab.com/x/-/pipelines/9' }, undefined], ['qa', 'qa', 'pending', { url: null }, undefined],
+    ]);
+  });
+
+  it('asks for those once in a pipeline without any, and does without on a server that has no such list', async () => {
+    const jobs = () => [{ id: 1, name: 'lint', stage: 'test', status: 'success', web_url: 'u' }];
+    const { send, api: gl } = api(jobs);
+    await gl.jobs('7');
+    // Another one is made for each look.
+    await gitlabApi(project, send, () => false).jobs('7');
+    expect(send.mock.calls.filter(([r]) => r.path.includes('/bridges?'))).toHaveLength(1);
+    expect(await api(jobs, () => { throw new ForgeError('not-found', 'x'); }).api.jobs('7')).toHaveLength(1);
+    await expect(api(jobs, () => { throw new ForgeError('offline', 'x'); }).api.jobs('7')).rejects.toThrow();
+  });
+
+  it('asks GraphQL what each job waits for, on all pages', async () => {
+    const page = (nodes: object[], endCursor: string | null) => ({ data: { project: { pipeline: { jobs: { nodes, pageInfo: { hasNextPage: endCursor !== null, endCursor } } } } } });
+    const { send, api: gl } = api(r => (r.body!.query.includes('after: "c1"') ? page([{ name: 'z', needs: { nodes: [{ name: 'a' }, { name: 'b' }] } }], null) : page([{ name: 'a', needs: { nodes: [] } }, { name: 'b', needs: null }], 'c1')));
+    expect(await gl.relations('7')).toEqual({ needs: { z: ['a', 'b'] } });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0][0].body!.query).toContain('pipeline(id: "gid://gitlab/Ci::Pipeline/7")');
+    await expect(gl.relations('7") { id }')).rejects.toThrow();
+  });
+
+  it('has no needs from a server too old to tell, but fails as any other query does', async () => {
+    const old = api(() => ({ errors: [{ message: "Field 'needs' doesn't exist on type 'CiJob'" }] }));
+    expect(await old.api.relations('7')).toBeNull();
+    expect(await api(() => ({ data: { project: null } })).api.relations('7')).toBeNull();
+    await expect(api(() => ({ data: null, errors: [{ message: 'Timeout on validation of query' }] })).api.relations('7')).rejects.toMatchObject({ kind: 'failed' });
   });
 
   it('puts a retried job where it ran first, with how it went before', async () => {

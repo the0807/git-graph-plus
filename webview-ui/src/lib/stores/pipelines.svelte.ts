@@ -19,7 +19,7 @@ class PipelineStore {
   data = $state.raw<PipelinesData | null>(null);
   /** The run picked in the list, or opened from the graph. */
   selectedRunId = $state<string | null>(null);
-  /** The job shown last, of the run it is of. */
+  /** The job whose log is shown, and its run. */
   pickedJob = $state.raw<{ remote: string; runId: string; id: string; name?: string; earlier: boolean } | null>(null);
   /** The earlier attempt shown of a run; null for the latest. */
   pickedAttempt = $state.raw<{ remote: string; runId: string; attempt: RunAttempt } | null>(null);

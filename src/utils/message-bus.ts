@@ -3,7 +3,7 @@ import type { LocalChangesChoice, MergeMode, ModalDefaults } from './modal-defau
 import type { RepoStats, StatsPeriod } from '../git/git-stats';
 import type { LinkRule } from '../git/commit-link-rules';
 import type { GraphColorSettings } from '../git/graph-colors';
-import type { ConnectHow, ForgeErrorKind, JobAction, JobLogText, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, PlacedRequest, PullRequestsData, RerunScope, RunAttempt, RunsFilter } from '../pipelines/types';
+import type { ConnectHow, ForgeErrorKind, JobAction, JobLogText, PipelineProblem, PipelineRun, PipelinesData, PlacedRequest, PullRequestsData, RerunScope, RunAttempt, RunJobs, RunsFilter } from '../pipelines/types';
 import type { AvatarMode, CommitDetailsLayout, CommitDetailsTab, DateFormatSettings, TreeIndentGuides } from './setting-values';
 
 /** LFS files at HEAD and the lock server's locks. */
@@ -239,7 +239,7 @@ export type WebviewMessage =
   /** Whether the Pipelines tab is the one shown. */
   /** The view the page shows now; the graph until it says so. */
   | { type: 'setView'; payload: { view: PanelView } }
-  | { type: 'getPipelineJobs'; payload: { requestId: string; remote: string; runId: string; attempt?: number } }
+  | { type: 'getPipelineJobs'; payload: { requestId: string; remote: string; runId: string; attempt?: number; waitForGraph?: boolean } }
   /** How a run went before its attempt `latest`. */
   | { type: 'getRunAttempts'; payload: { requestId: string; remote: string; runId: string; latest: number } }
   | { type: 'getJobLog'; payload: { requestId: string; remote: string; jobId: string } }
@@ -344,7 +344,7 @@ export type ExtensionMessage =
   /** The host has just looked again, whether or not the list changed: the
    *  jobs and log of a run that is going on may have. */
   | { type: 'pipelinesPolled' }
-  | { type: 'pipelineJobs'; payload: { requestId: string; jobs: PipelineJob[]; failed?: ForgeErrorKind } }
+  | { type: 'pipelineJobs'; payload: RunJobs & { requestId: string; failed?: ForgeErrorKind } }
   | { type: 'runAttempts'; payload: { requestId: string; attempts: RunAttempt[]; failed?: ForgeErrorKind } }
   | { type: 'jobLog'; payload: { requestId: string; log: JobLogText | null; failed?: ForgeErrorKind } }
   | { type: 'setShowPipelineStatus'; payload: { enabled: boolean } }

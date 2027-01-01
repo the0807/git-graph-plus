@@ -8,7 +8,7 @@ const kindOf = (name: string): LogMark['kind'] => (name === LAST ? 'end' : name.
 
 /** Whether a step has something in the log. A skipped one has the time of its
  *  neighbors, but wrote nothing. */
-export function hasOutput(step: PipelineStep): boolean {
+function hasOutput(step: PipelineStep): boolean {
   return step.startedAt !== null && !(step.state === 'canceled' && step.startedAt === step.finishedAt);
 }
 
@@ -31,26 +31,4 @@ export function stepLines(steps: readonly PipelineStep[], marks: readonly LogMar
     next = found + 1;
     return marks[found].line;
   });
-}
-
-/** The row that names a step. Below zero, to tell it from a line's. */
-export const stepRow = (step: number) => -1 - step;
-
-/** What a log shows from top to bottom: the indexes of its lines and, before
- *  the first line of each step, `stepRow()` of it. A folded step has only that. */
-export function logRows(lineCount: number, starts: readonly (number | null)[], folded: ReadonlySet<number>): number[] {
-  const rows: number[] = [];
-  let line = 0;
-  let hidden = false;
-  const addUntil = (end: number) => {
-    for (; line < end; line++) if (!hidden) rows.push(line);
-  };
-  starts.forEach((start, step) => {
-    if (start === null) return;
-    addUntil(start);
-    rows.push(stepRow(step));
-    hidden = folded.has(step);
-  });
-  addUntil(lineCount);
-  return rows;
 }

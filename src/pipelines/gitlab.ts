@@ -1,5 +1,6 @@
 import { assertId, FEW_RUNS, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, GRAPHQL_PATH, quoted } from './graphql';
+import { readNeeds } from './gitlab-needs';
 import { ForgeError } from './http';
 import { searchQueries } from './run-search';
 import { gitlabState, isActive } from './status';
@@ -28,6 +29,8 @@ interface Job {
   /** In seconds; until now for one that still waits, null before its turn. */
   queued_duration?: number | null;
   web_url: string;
+  /** Only of a job that starts another pipeline; null until it did. */
+  downstream_pipeline?: { web_url: string } | null;
 }
 
 /** A pipeline as GitLab's GraphQL API gives it. */
@@ -49,11 +52,13 @@ const toJob = (job: Job): PipelineJob => ({
   stage: job.stage,
   state: gitlabState(job.status),
   ...onHold(job.status),
+  ...(job.status === 'skipped' && { skipped: true as const }),
   allowFailure: job.allow_failure ?? false,
   queuedAt: queuedAt(job),
   startedAt: job.started_at ?? null,
   finishedAt: job.finished_at ?? null,
   url: job.web_url,
+  ...(job.downstream_pipeline !== undefined && { trigger: { url: job.downstream_pipeline?.web_url ?? null } }),
   steps: [],
 });
 
@@ -93,6 +98,10 @@ export function gitlabRunsPath(project: Project, { page = 1, hash, match, few }:
   return `${projectPath(project)}/pipelines?per_page=${few ? FEW_RUNS : RUNS_PER_PAGE}&page=${page}${hash ? `&sha=${encodeURIComponent(hash)}` : ''}${matchQuery(match)}`;
 }
 
+/** The pipelines of each login without jobs that start another one: they never
+ *  get any. */
+const noTriggers = new WeakMap<Send, Set<string>>();
+
 /** GitLab CI/CD. */
 export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineApi {
   const root = projectPath(project);
@@ -123,6 +132,21 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
     };
   };
 
+  /** The jobs of a pipeline that start another one. GitLab lists them apart. */
+  async function readTriggers(id: string): Promise<Job[]> {
+    const without = noTriggers.get(send) ?? new Set();
+    noTriggers.set(send, without);
+    const pipeline = `${project.path}#${id}`;
+    if (without.has(pipeline)) return [];
+    const found = await readAllPages(query => get<Job[]>(`/pipelines/${id}/bridges?${query}`)).catch((err: unknown) => {
+      // An older server.
+      if (err instanceof ForgeError && err.kind === 'not-found') return [];
+      throw err;
+    });
+    if (found.length === 0) without.add(pipeline);
+    return found.map(job => ({ ...job, downstream_pipeline: job.downstream_pipeline ?? null }));
+  }
+
   return {
     async listRuns(query) {
       const pipelines = JSON.parse(await send({ method: 'GET', path: gitlabRunsPath(project, query) })) as Pipeline[];
@@ -146,7 +170,8 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
     },
     async jobs(runId) {
       const id = assertId(runId);
-      const jobs = (await readAllPages(query => get<Job[]>(`/pipelines/${id}/jobs?include_retried=true&${query}`))).sort((a, b) => a.id - b.id);
+      const [own, triggers] = await Promise.all([readAllPages(query => get<Job[]>(`/pipelines/${id}/jobs?include_retried=true&${query}`)), readTriggers(id)]);
+      const jobs = [...own, ...triggers].sort((a, b) => a.id - b.id);
       // A name is a job's own in its pipeline: others by it are the same one,
       // before it was retried. The ids follow the stages, but a retried job's
       // new one is past them all: it stays where it ran first.
@@ -155,9 +180,13 @@ export function gitlabApi(project: Project, send: Send, isTag: IsTag): PipelineA
       const stages = [...new Set(jobs.map(job => job.stage))];
       return stages.flatMap(stage => [...byName.values()].filter(([job]) => job.stage === stage)).map(([job, ...before]): PipelineJob => ({
         ...toJob(job),
-        ...(job.status in JOB_ACTIONS && { offers: JOB_ACTIONS[job.status] }),
+        ...(job.status in JOB_ACTIONS && job.downstream_pipeline === undefined && { offers: JOB_ACTIONS[job.status] }),
         ...(before.length > 0 && { earlier: before.map(toJob) }),
       }));
+    },
+    async relations(runId) {
+      const needs = await readNeeds(project, send, runId);
+      return needs && { needs };
     },
     // Its jobs have them instead.
     attempts: () => Promise.resolve([]),

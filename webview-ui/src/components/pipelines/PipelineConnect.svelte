@@ -14,11 +14,11 @@
     host: string;
     webUrl: string;
     login: LoginOffer;
-    /** Only a log is missing: what else is there needs no login. */
-    forLog?: boolean;
+    /** Only this is missing: what else is there needs no login. */
+    missing?: 'log' | 'jobs';
   }
 
-  let { host, webUrl, login, forLog = false }: Props = $props();
+  let { host, webUrl, login, missing }: Props = $props();
 
   const vscode = getVsCodeApi();
   const cliName = $derived(login.cli.name === 'gh' ? 'GitHub CLI' : 'GitLab CLI');
@@ -65,9 +65,9 @@
 
 <div class="connect">
   <div class="connect-box">
-    <i class="codicon codicon-{forLog ? 'lock' : 'plug'} big"></i>
-    <h2>{forLog ? t('pipelines.logNeedsLogin') : t('pipelines.connectTitle', { host })}</h2>
-    {#if !forLog}<p>{t('pipelines.connectDesc')}</p>{/if}
+    <i class="codicon codicon-{missing ? 'account' : 'plug'} big"></i>
+    <h2>{missing ? t(`pipelines.${missing}NeedsLogin`) : t('pipelines.connectTitle', { host })}</h2>
+    {#if !missing}<p>{t('pipelines.connectDesc')}</p>{/if}
     {#if login.canSignIn}
       <div class="actions">
         <button class="primary small" onclick={() => connect('sign-in')}><i class="codicon codicon-github"></i> {t('pipelines.signInGithub')}</button>

@@ -38,6 +38,16 @@ The look is settled: extend it, don't restyle. The values are in `styles/tokens.
 - **Flags** (`.modal-flag-badge`): the git option a choice stands for, in the editor's font, right after its label.
 - **Counts** (`.count-pill`): a number beside a name. Leave it out while the number isn't known: 0 is an answer.
 
+## Diagram of a run
+
+- **Cards** (`JobCard.svelte`) have one look for both forges: `--fill-soft` on the page, a thin border, `--radius-box`. The border is `--accent` where it holds the job shown, else always the same: that a job failed is up to its icon, and one not started has faint text. A skipped one has no fill and says so with its icon alone. Several jobs have a head with their name and count; with no name to share there is none, only the jobs.
+- **Lines** are gray and say only what waits for what, never how a job went: the icons do that. `--accent` marks those of the card shown or under the mouse, but not between GitLab's stages, whose lines only tell the order: there the rows of the jobs it waits for, or that wait for it, are marked with `--accent-soft`. Jobs that wait for the same share a trunk.
+- **A dot for a state** is `--status-warning`, as what runs, for what could run but for a free runner (also a whole run), and gray for a job or step whose turn hasn't come: that is where a run is held up.
+- **A job that failed without failing its run** is an orange warning sign, and so is a card with one that else went well. A run shows none: its list doesn't tell.
+- **A job to start by hand** has its button on the row at all times, where the user may start it; others show on hover. That it is one is up to its icon.
+- **Where lines reach a card** is the same dot, however many they are and whatever the job is.
+- Cards fold or fade, but don't move for a hover or a click elsewhere.
+
 ## Buttons and fields
 
 - One `primary` per view or modal: the filled button color is for that alone. What is picked or switched on takes `--accent`, and so does the branch in the toolbar while HEAD is out of view, as a click then has somewhere to go.

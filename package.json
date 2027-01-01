@@ -1436,7 +1436,8 @@
     "svelte": "^5.55.7",
     "typescript": "^5.5.0",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "yaml": "2.9.1"
   },
   "dependencies": {
     "@vscode/codicons": "^0.0.45",

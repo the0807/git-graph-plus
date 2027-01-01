@@ -1,3 +1,5 @@
+import type { Workflow } from './workflow-file';
+
 // CI pipelines as Git Graph+ shows them, whichever forge runs them (GitHub's
 // workflow runs, GitLab's pipelines). The webview imports these types too.
 
@@ -52,6 +54,8 @@ export interface PipelineJob {
   name: string;
   stage: string | null;
   state: PipelineState;
+  /** It never ran, rather than being canceled. */
+  skipped?: true;
   /** Pending until somebody acts, which may be never. */
   onHold?: Hold;
   /** Its failure doesn't fail the pipeline. */
@@ -61,12 +65,39 @@ export interface PipelineJob {
   startedAt: string | null;
   finishedAt: string | null;
   url: string;
+  /** It starts another pipeline rather than run on a runner, so it has no log
+   *  (GitLab); null until that is there. */
+  trigger?: { url: string | null };
   /** What the job's state allows; a GitHub run has to end first. */
   offers?: JobAction;
   /** Empty where the forge doesn't report them (GitLab). */
   steps: PipelineStep[];
   /** The jobs it ran as before it was retried, the latest first (GitLab). */
   earlier?: PipelineJob[];
+  /** The names of the jobs it waits for (GitLab); GitHub's are in the graph. */
+  needs?: string[];
+}
+
+/** Jobs of a run that are one in its workflow file: several for a matrix. */
+export interface JobNode {
+  id: string;
+  title: string;
+  jobIds: string[];
+  /** Instead of those: one that GitHub doesn't list. It was skipped with the
+   *  job that calls its workflow, or is still to come. */
+  unlisted?: { name: string; skipped: boolean };
+  /** Ids of nodes. */
+  needs: string[];
+  matrix?: true;
+  /** Its failure doesn't fail the run. */
+  mayFail?: true;
+  /** One that calls a workflow, or one of that workflow, which was skipped. */
+  skippedCall?: true;
+}
+
+/** What each job of a run waits for (GitHub). */
+export interface JobGraph {
+  nodes: JobNode[];
 }
 
 /** `all` runs it again as a whole; on GitLab, a new pipeline on the ref. */
@@ -117,6 +148,20 @@ export interface RunsFilter {
   states: PipelineState[];
 }
 
+/** GitHub's are told by its workflow file, GitLab's for each job by name. */
+export type JobRelations = { workflow: Workflow } | { needs: Record<string, string[]> } | { needsLogin: true };
+
+/** The jobs of a run, and what each waits for. */
+export interface RunJobs {
+  jobs: PipelineJob[];
+  /** Null where that isn't certain, and on GitLab, whose jobs have their needs. */
+  graph: JobGraph | null;
+  /** What they wait for is still being read. */
+  graphPending?: true;
+  /** Only with a login can what they wait for be told. */
+  needsLogin?: true;
+}
+
 export interface PipelineApi {
   /** The latest first. */
   listRuns(query: RunsQuery): Promise<{ runs: PipelineRun[]; hasMore: boolean }>;
@@ -127,6 +172,9 @@ export interface PipelineApi {
   runsOfCommits(hashes: readonly string[]): Promise<PipelineRun[]>;
   /** Of the latest attempt, unless told. */
   jobs(runId: string, attempt?: number): Promise<PipelineJob[]>;
+  /** What the jobs of a run wait for, the same in each attempt; null where that
+   *  isn't certain. */
+  relations(runId: string): Promise<JobRelations | null>;
   /** How a run went before attempt `latest`, the last ones first; empty where
    *  the forge has none (GitLab retries jobs). */
   attempts(runId: string, latest: number): Promise<RunAttempt[]>;
@@ -212,6 +260,10 @@ export interface LogMark {
   kind: 'run' | 'post' | 'end';
 }
 
+/** A part of a line with one of the terminal's 16 colors, or bold or dim:
+ *  `style` is the color's number plus one (0: none), 32 for bold, 64 for dim. */
+export type LogColor = readonly [line: number, start: number, end: number, style: number];
+
 /** A job's log, ready to draw. */
 export interface JobLogText {
   lines: string[];
@@ -225,6 +277,8 @@ export interface JobLogText {
   markedErrors: number[];
   /** Empty for GitLab, which has no steps. */
   marks: LogMark[];
+  /** In the order of the text. */
+  colors: LogColor[];
 }
 
 /** Why the runs on screen may be old, and when they can be asked for again. */

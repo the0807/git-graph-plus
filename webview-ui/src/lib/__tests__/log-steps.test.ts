@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LogMark, PipelineStep } from '../../../../src/pipelines/types';
-import { logRows, stepLines, stepRow } from '../log-steps';
+import { stepLines } from '../log-steps';
 
 const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, '0')}Z`;
 const step = (name: string, from: number, to: number, state: PipelineStep['state'] = 'passed'): PipelineStep => ({ name, state, startedAt: at(from), finishedAt: at(to) });
@@ -20,15 +20,5 @@ describe('stepLines', () => {
   it('has no line for a step that wrote none, or whose start was cut off', () => {
     expect(stepLines([step('Set up job', 0, 1), step('Build', 1, 5), step('Test', 5, 9)], [mark(3, 6)], true)).toEqual([null, null, 3]);
     expect(stepLines([step('Set up job', 0, 1), { ...step('Test', 1, 2, 'pending'), startedAt: null, finishedAt: null }], [mark(3, 1)], false)).toEqual([0, null]);
-  });
-});
-
-describe('logRows', () => {
-  it('puts a row before each step and leaves out the lines of folded ones', () => {
-    const starts = [null, 2, null, 4];
-    expect(logRows(6, starts, new Set())).toEqual([0, 1, stepRow(1), 2, 3, stepRow(3), 4, 5]);
-    expect(logRows(6, starts, new Set([1]))).toEqual([0, 1, stepRow(1), stepRow(3), 4, 5]);
-    expect(logRows(6, starts, new Set([1, 3]))).toEqual([0, 1, stepRow(1), stepRow(3)]);
-    expect(logRows(2, [], new Set())).toEqual([0, 1]);
   });
 });

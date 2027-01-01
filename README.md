@@ -159,10 +159,11 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | Feature               | Description |
 | --------------------- | ----------- |
 | **Status in Graph**   | GitHub Actions and GitLab CI status next to each commit: hover for its runs, click it or use the commit context menu to open one, there also in the browser. Older commits get theirs as you scroll to them (on GitHub once signed in) |
-| **Pipelines View**    | Runs with their jobs and steps, searched by branch, commit title or hash and filtered by branch, tag, pull request or status among all of the remote's. It follows a push or a new tag by itself |
-| **Job Logs**          | Click a step to go to its part of the log, fold steps, and jump between errors |
+| **Pipelines View**    | Runs searched by branch, commit title or hash and filtered by branch, tag, pull request or status among all of the remote's. It follows a push or a new tag by itself |
+| **Job Diagram**       | A run's jobs as cards with lines for what waits for what: on GitHub as its workflow file says, with the jobs still to come, on GitLab by stage. Point at a card to see what it has to do with |
+| **Job Logs**          | Click a job for its log below the diagram, opened at the step that failed. Search it, jump between errors, fold steps, wrap lines, and read it in its own colors |
 | **Rerun & Cancel**    | Rerun a single job, only the failed ones or everything, or cancel a run (on GitLab also a single job, and start a manual one), where you have write access |
-| **Earlier Attempts**  | A rerun says which attempt it is. Pick an earlier one beside its title for its jobs and logs; on GitLab, a retried job has its earlier attempts under it |
+| **Earlier Attempts**  | A rerun says which attempt it is. Pick an earlier one beside its title for its jobs and logs; on GitLab, the log of a retried job has its earlier attempts too |
 | **Signing In**        | Uses VS Code's GitHub account, the `gh` or `glab` program, or the login Git has saved; public GitHub and GitLab repositories show without one |
 
 ### Advanced Tools

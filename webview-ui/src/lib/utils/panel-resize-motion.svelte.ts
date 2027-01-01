@@ -1,7 +1,8 @@
 import { untrack } from 'svelte';
 import { motionOff } from '../motion.svelte';
 
-const EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
+/** As a panel opens (`.motion-panel` in motion.css), for what moves along with one. */
+export const PANEL_TIMING = { duration: 200, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' };
 
 /** The details panel grows to the full view and shrinks back, from its bottom
  *  edge. Call it while the component around the panel is set up, so that the
@@ -26,7 +27,7 @@ export function followFullscreen(panel: () => HTMLElement | undefined, fullscree
     const size = (height: number) => (top < 0 ? { height: `${height}px` } : {});
     el.animate(
       [{ marginTop: `${top}px`, zIndex: 20, ...size(from.height) }, { marginTop: '0px', zIndex: 20, ...size(to.height) }],
-      { duration: 200, easing: EASING },
+      PANEL_TIMING,
     );
   });
 }
@@ -38,7 +39,6 @@ export function slideWidth(column: HTMLElement, from: number): void {
   if (motionOff() || from === to) return;
   // Read before the column has its first width.
   const width = `${column.clientWidth}px`;
-  const timing = { duration: 200, easing: EASING };
-  column.animate([{ width: `${from}px`, overflow: 'hidden' }, { width: `${to}px`, overflow: 'hidden' }], timing);
-  for (const child of column.children) child.animate([{ width }, { width }], timing);
+  column.animate([{ width: `${from}px`, overflow: 'hidden' }, { width: `${to}px`, overflow: 'hidden' }], PANEL_TIMING);
+  for (const child of column.children) child.animate([{ width }, { width }], PANEL_TIMING);
 }

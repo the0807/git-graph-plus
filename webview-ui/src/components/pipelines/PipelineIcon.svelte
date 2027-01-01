@@ -39,5 +39,5 @@
      which can stand in the same row. */
   .canceled, .approval { font-size: 1.3rem; }
 
-  .pending { font-size: 0.9rem; }
+  .pending, .later { font-size: 0.9rem; }
 </style>

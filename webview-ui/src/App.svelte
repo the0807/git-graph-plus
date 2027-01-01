@@ -25,7 +25,7 @@
   import { graphColorsStore } from './lib/stores/graph-colors.svelte';
   import { t } from './lib/i18n/index.svelte';
   import { fileHistoryStore } from './lib/stores/file-history.svelte';
-  import { uiStore } from './lib/stores/ui.svelte';
+  import { BOTTOM_PANEL_DEFAULT_RATIO, BOTTOM_PANEL_MAX_RATIO, BOTTOM_PANEL_MIN_RATIO, uiStore } from './lib/stores/ui.svelte';
   import { AppMessages } from './lib/utils/app-messages.svelte';
   import { GraphFilters } from './lib/utils/graph-filters.svelte';
   import { scheduleHighlighterWarmup } from './lib/utils/highlighter';
@@ -235,7 +235,7 @@
       {/if}
       {#if detailPanelOpen}
         {#if !uiStore.commitDetailFullscreen}
-          <DetailsResizeHandle bind:resizing />
+          <DetailsResizeHandle bind:ratio={uiStore.bottomPanelRatio} min={BOTTOM_PANEL_MIN_RATIO} max={BOTTOM_PANEL_MAX_RATIO} initial={BOTTOM_PANEL_DEFAULT_RATIO} label={t('details.resizePanel')} bind:resizing />
         {/if}
         <div class="bottom-area" bind:this={bottomArea} class:fullscreen={uiStore.commitDetailFullscreen} style={uiStore.commitDetailFullscreen ? '' : `height: ${uiStore.bottomPanelRatio * 100}%;`}>
           <BottomPanel />

@@ -8,15 +8,15 @@ const DIFF_MODES: readonly DiffMode[] = ['inline', 'side-by-side'];
 const FILE_VIEW_MODES: readonly FileViewMode[] = ['tree', 'list'];
 const FILE_SORT_KEYS: readonly FileSortKey[] = ['path', 'name', 'status'];
 
-export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 240, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false, followMessages: true, showFileLines: false, graphColumns: { author: null, hash: null, date: null } };
+export const DEFAULT_UI_PREFS: SavedUiPrefs = { diffMode: 'inline', fileViewMode: 'tree', fileSortKey: 'path', pipelineListWidth: 240, pipelineLogRatio: null, wrapLogLines: false, pipelineListFolded: false, hidePipelineRequests: false, followMessages: true, showFileLines: false, graphColumns: { author: null, hash: null, date: null } };
 
 /** How narrow and wide the columns of the graph can be made. */
 export const GRAPH_COLUMN_WIDTH = { min: 50, max: 400 } as const;
 
 /** How narrow and wide the list of pipelines can be made. */
 export const PIPELINE_LIST_WIDTH = { min: 220, max: 900 } as const;
-/** The same for the list of a run's jobs. */
-export const PIPELINE_JOBS_WIDTH = { min: 200, max: 700 } as const;
+/** How much of a run's view its log can take. */
+export const PIPELINE_LOG_RATIO = { min: 0.2, max: 0.8 } as const;
 
 function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find(a => a === value) ?? fallback;
@@ -29,6 +29,11 @@ function flagOf(value: unknown, fallback: boolean): boolean {
 function widthOf(value: unknown, { min, max }: { min: number; max: number }, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.round(Math.min(max, Math.max(min, value)));
+}
+
+function ratioOf(value: unknown, { min, max }: { min: number; max: number }, fallback: number | null): number | null {
+  if (value === null) return null;
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
 function columnsOf(value: unknown, base: GraphColumnWidths): GraphColumnWidths {
@@ -50,7 +55,8 @@ export function resolveUiPrefs(stored: unknown, base: SavedUiPrefs = DEFAULT_UI_
     fileViewMode: oneOf(FILE_VIEW_MODES, s.fileViewMode, base.fileViewMode),
     fileSortKey: oneOf(FILE_SORT_KEYS, s.fileSortKey, base.fileSortKey),
     pipelineListWidth: widthOf(s.pipelineListWidth, PIPELINE_LIST_WIDTH, base.pipelineListWidth),
-    pipelineJobsWidth: widthOf(s.pipelineJobsWidth, PIPELINE_JOBS_WIDTH, base.pipelineJobsWidth),
+    pipelineLogRatio: ratioOf(s.pipelineLogRatio, PIPELINE_LOG_RATIO, base.pipelineLogRatio),
+    wrapLogLines: flagOf(s.wrapLogLines, base.wrapLogLines),
     pipelineListFolded: flagOf(s.pipelineListFolded, base.pipelineListFolded),
     hidePipelineRequests: flagOf(s.hidePipelineRequests, base.hidePipelineRequests),
     followMessages: flagOf(s.followMessages, base.followMessages),

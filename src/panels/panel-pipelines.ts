@@ -10,7 +10,7 @@ import { assertFilter, RunSearch } from '../pipelines/run-search';
 import { HELD_MS, isSearching, nextPollDelay, PUBLIC_MS, rateLimitEnd } from '../pipelines/schedule';
 import { goesOn } from '../pipelines/status';
 import { TextSearch } from '../pipelines/text-search';
-import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineJob, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope, RunAttempt, RunsFilter } from '../pipelines/types';
+import type { CliName, JobAction, JobLogText, LoginOffer, PipelineApi, PipelineProblem, PipelineRun, PipelinesData, Project, RerunScope, RunAttempt, RunJobs, RunsFilter } from '../pipelines/types';
 import { runInBackground } from '../utils/background';
 import { readCommitLinkSettings, readShowPipelineStatus } from '../utils/config';
 import { t } from '../utils/l10n';
@@ -19,7 +19,7 @@ import type { ExtensionMessage } from '../utils/message-bus';
 import { SequenceGuard } from '../utils/sequence-guard';
 import { apiFor, connectHere, PipelineConnections, type ConnectTo } from './pipeline-connections';
 import type { PanelAttention } from './panel-attention';
-import { PipelineDetails } from './pipeline-details';
+import { PipelineDetails, type JobsQuery } from './pipeline-details';
 import { defaultPipelineRemote, movedRefs, refNames, pushedTip, RemoteReader, remoteState, tagTest, type PipelineRemotes } from './pipeline-target';
 import { fetchBranchData } from './ref-data';
 
@@ -249,6 +249,7 @@ export class PanelPipelines {
   /** Look for a login again. */
   async reconnect(): Promise<void> {
     const { shown } = this.state;
+    this.details.onLogin();
     if (shown) {
       this.connections.drop(shown.project);
       // A limit was the last login's.
@@ -630,9 +631,9 @@ export class PanelPipelines {
     return state.shown?.remote === remote ? state.list.get(runId) ?? state.found.get(runId) : undefined;
   }
 
-  async jobs(remote: string, runId: string, attempt?: number): Promise<PipelineJob[]> {
+  async jobs(remote: string, runId: string, query?: JobsQuery): Promise<RunJobs> {
     const { state } = this;
-    return this.withApi(state, remote, (api, project) => this.details.jobs(api, project.webUrl, runId, this.listed(state, remote, runId), attempt));
+    return this.withApi(state, remote, (api, project) => this.details.jobs(api, project.webUrl, runId, this.listed(state, remote, runId), query));
   }
 
   async attempts(remote: string, runId: string, latest: number): Promise<RunAttempt[]> {

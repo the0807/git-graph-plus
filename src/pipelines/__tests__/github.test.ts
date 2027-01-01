@@ -150,6 +150,11 @@ describe('githubApi', () => {
     expect(send.mock.calls.map(([r]) => `${r.method} ${r.path}`)).toEqual(['POST /repos/o/r/actions/jobs/5/rerun']);
   });
 
+  it('tells a skipped job from a canceled one', async () => {
+    const jobs = ['skipped', 'cancelled', 'success'].map((conclusion, id) => ({ id, name: `j${id}`, status: 'completed', conclusion, html_url: '' }));
+    expect((await api(() => ({ jobs })).api.jobs('7')).map(job => job.skipped)).toEqual([true, undefined, undefined]);
+  });
+
   it('knows which jobs can be run again', async () => {
     const jobs = [['completed', 'success'], ['completed', 'failure'], ['completed', 'cancelled'], ['completed', 'skipped'], ['in_progress', null], ['queued', null], ['completed', 'action_required']]
       .map(([status, conclusion], id) => ({ id, name: 'j', status, conclusion, html_url: '' }));

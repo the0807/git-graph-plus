@@ -14,7 +14,7 @@ describe('cleanJobLog', () => {
       'section_end:1700000001:build\r\x1b[0K',
       'last\r\n',
     ].join('\n');
-    expect(cleanJobLog(raw)).toEqual({ lines: ['Run npm test', 'ok done', 'Building', 'GitLab line', '100%', '', 'last'], truncated: false, errors: [], markedErrors: [], marks: [{ line: 0, at: '2026-01-01T00:00:00Z', kind: 'run' }] });
+    expect(cleanJobLog(raw)).toEqual({ lines: ['Run npm test', 'ok done', 'Building', 'GitLab line', '100%', '', 'last'], truncated: false, errors: [], markedErrors: [], marks: [{ line: 0, at: '2026-01-01T00:00:00Z', kind: 'run' }], colors: [[1, 0, 2, 3], [2, 0, 8, 39]] });
   });
 
   it('marks where GitHub starts a step, by the lines that are left', () => {

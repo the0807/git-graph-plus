@@ -1,5 +1,6 @@
 import { assertId, FEW_RUNS, matchQuery, readAllPages, RUNS_PER_PAGE } from './api-pages';
 import { askCommits, quoted } from './graphql';
+import { readWorkflow, repoPath } from './github-workflow';
 import { isGithubCloud } from './project';
 import { searchQueries } from './run-search';
 import { ForgeError } from './http';
@@ -95,7 +96,6 @@ const timed = (step: Step) => ({
   finishedAt: step.completed_at ?? null,
 });
 
-const repoPath = (project: Project) => `/repos/${project.path.split('/').map(encodeURIComponent).join('/')}`;
 const actionsPath = (project: Project) => `${repoPath(project)}/actions`;
 
 /** The statuses and conclusions of each state (see githubState), but for some
@@ -175,8 +175,12 @@ export function githubApi(project: Project, send: Send, isTag: IsTag): PipelineA
       const path = `/runs/${assertId(runId)}${attempt === undefined ? '' : `/attempts/${assertAttempt(attempt)}`}`;
       const jobs = await readAllPages(async query => (await get<{ jobs: Job[] }>(`${path}/jobs?${query}`)).jobs);
       return jobs.map((job): PipelineJob => ({
-        ...timed(job), ...onHold(job.status, job.conclusion), ...offers(job), id: String(job.id), stage: null, allowFailure: false, queuedAt: job.created_at ?? null, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
+        ...timed(job), ...onHold(job.status, job.conclusion), ...offers(job), ...(job.conclusion === 'skipped' && { skipped: true as const }), id: String(job.id), stage: null, allowFailure: false, queuedAt: job.created_at ?? null, url: job.html_url ?? '', steps: (job.steps ?? []).map(timed),
       }));
+    },
+    async relations(runId) {
+      const workflow = await readWorkflow(project, send, runId);
+      return workflow === 'needs-login' ? { needsLogin: true } : workflow && { workflow };
     },
     async attempts(runId, latest) {
       const id = assertId(runId);

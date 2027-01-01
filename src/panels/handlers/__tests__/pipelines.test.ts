@@ -22,7 +22,7 @@ describe('pipelines handlers', () => {
     await send({ type: 'getRunAttempts', payload: { requestId: 'c', remote: 'origin', runId: '1', latest: 2 } });
     await send({ type: 'getJobLog', payload: { requestId: 'b', remote: 'origin', jobId: '1' } });
     expect(h.posted).toEqual([
-      { type: 'pipelineJobs', payload: { requestId: 'a', jobs: [], failed: 'forbidden' } },
+      { type: 'pipelineJobs', payload: { requestId: 'a', jobs: [], graph: null, failed: 'forbidden' } },
       { type: 'runAttempts', payload: { requestId: 'c', attempts: [], failed: 'offline' } },
       { type: 'jobLog', payload: { requestId: 'b', log: null, failed: 'failed' } },
     ]);

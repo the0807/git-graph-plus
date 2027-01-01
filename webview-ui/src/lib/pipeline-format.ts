@@ -2,16 +2,22 @@ import type { Hold, PipelineJob, PipelineRun, PipelineState } from '../../../src
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** A state as it is shown: one that waits for somebody says for what. */
-export type ShownState = PipelineState | Hold;
-export const shownState = ({ state, onHold }: Pick<PipelineRun, 'state' | 'onHold'>): ShownState => onHold ?? state;
+/** A state as it is shown: one that waits for somebody says for what, and a
+ *  job or step is `later` while others have to end before it: nothing holds it
+ *  up. `warning` is a job that failed without failing its run. */
+export type ShownState = PipelineState | Hold | 'later' | 'warning';
+/** `queuedAt` is that of a job. A run waits for no other job. */
+export const shownState = ({ state, onHold, queuedAt, allowFailure }: Pick<PipelineRun, 'state' | 'onHold'> & { queuedAt?: string | null; allowFailure?: boolean }): ShownState =>
+  onHold ?? (state === 'failed' && allowFailure ? 'warning' : null) ?? (state === 'pending' && queuedAt === null ? 'later' : state);
 
 /** The codicon and the color of each state. */
 export const STATE_ICONS = {
   passed: { icon: 'check', color: 'var(--status-success)' },
   failed: { icon: 'close', color: 'var(--status-danger)' },
+  warning: { icon: 'warning', color: 'var(--status-warning)' },
   running: { icon: 'loading codicon-modifier-spin', color: 'var(--status-warning)' },
-  pending: { icon: 'circle-filled', color: 'var(--text-secondary)' },
+  pending: { icon: 'circle-filled', color: 'var(--status-warning)' },
+  later: { icon: 'circle-filled', color: 'var(--text-secondary)' },
   canceled: { icon: 'circle-slash', color: 'var(--text-secondary)' },
   manual: { icon: 'gear', color: 'var(--text-secondary)' },
   approval: { icon: 'clockface', color: 'var(--status-warning)' },

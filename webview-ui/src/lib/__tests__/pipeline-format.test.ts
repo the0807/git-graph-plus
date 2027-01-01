@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { elapsed, jobTime, runTime } from '../pipeline-format';
+import { elapsed, jobTime, runTime, shownState, STATE_ICONS } from '../pipeline-format';
 
 const AT = '2026-01-01T00:00:00Z';
 const now = Date.parse(AT) + 65_000;
@@ -37,4 +37,17 @@ describe('jobTime', () => {
     expect(jobTime({ state: 'passed', startedAt: at, finishedAt: at }, now)).toBe('0:00');
     expect(jobTime({ state: 'canceled', startedAt: at, finishedAt: '2026-01-01T00:00:03Z' }, now)).toBe('0:03');
   });
+});
+
+it('tells a job held up for a runner from one whose turn has not come', () => {
+  const pending = { state: 'pending' } as const;
+  expect(shownState({ ...pending, queuedAt: '2026-01-01T00:00:00Z' })).toBe('pending');
+  expect(shownState({ ...pending, queuedAt: null })).toBe('later');
+  // A run waits for no other job.
+  expect(shownState(pending)).toBe('pending');
+  expect(shownState({ ...pending, onHold: 'manual', queuedAt: null })).toBe('manual');
+  expect(shownState({ state: 'passed', queuedAt: null })).toBe('passed');
+  expect(shownState({ state: 'failed', allowFailure: true })).toBe('warning');
+  expect(shownState({ state: 'failed', allowFailure: false })).toBe('failed');
+  expect(STATE_ICONS.pending.color).toBe(STATE_ICONS.running.color);
 });

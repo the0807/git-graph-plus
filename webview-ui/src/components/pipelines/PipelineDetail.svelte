@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { failedJobs, goesOn, isActive } from '../../../../src/pipelines/status';
   import type { JobAction, PipelineJob, PipelineRun, PipelinesData } from '../../../../src/pipelines/types';
-  import { DEFAULT_UI_PREFS, PIPELINE_JOBS_WIDTH } from '../../../../src/utils/ui-prefs';
+  import { DEFAULT_UI_PREFS, PIPELINE_LOG_RATIO } from '../../../../src/utils/ui-prefs';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t } from '../../lib/i18n/index.svelte';
-  import { elapsed, runTime, shownState } from '../../lib/pipeline-format';
+  import { neverRan } from '../../lib/job-wait';
+  import { runTime, shownState } from '../../lib/pipeline-format';
   import { bannerSlide } from '../../lib/banner-slide';
   import { attemptMenu } from '../../lib/attempt-menu';
-  import { stepLines } from '../../lib/log-steps';
+  import { layoutJobs } from '../../lib/pipeline-layout';
   import { ACTION_ICONS, headerActions, jobAction, rerunScopes, type ActionTarget, type HeaderAction } from '../../lib/pipeline-rerun';
   import { runTitle } from '../../lib/pipeline-title';
   import { showInGraph } from '../../lib/show-in-graph';
@@ -20,21 +21,22 @@
   import { CommitPreview } from '../../lib/utils/commit-preview.svelte';
   import { onHostMessage } from '../../lib/utils/host-request';
   import { RunAttempts } from '../../lib/utils/run-attempts.svelte';
+  import { followFullscreen } from '../../lib/utils/panel-resize-motion.svelte';
   import { RunDetail } from '../../lib/utils/run-detail.svelte';
   import { secondClock } from '../../lib/utils/second-clock.svelte';
   import { getVsCodeApi } from '../../lib/vscode-api';
-  import ColumnResizeHandle from '../common/ColumnResizeHandle.svelte';
   import CommitHoverCard from '../common/CommitHoverCard.svelte';
   import ContextMenu, { type MenuItem } from '../common/ContextMenu.svelte';
-  import JobLog from './JobLog.svelte';
-  import PipelineConnect from './PipelineConnect.svelte';
+  import DetailsResizeHandle from '../layout/DetailsResizeHandle.svelte';
+  import JobPanel from './JobPanel.svelte';
   import ListButton from './ListButton.svelte';
   import PipelineIcon from './PipelineIcon.svelte';
-  import PipelineJobs from './PipelineJobs.svelte';
+  import PipelineConnect from './PipelineConnect.svelte';
+  import PipelineDiagram from './PipelineDiagram.svelte';
+  import PipelineNotice from './PipelineNotice.svelte';
   import PipelineRef from './PipelineRef.svelte';
-  import { rem } from '../../lib/ui-scale.svelte';
 
-  // One run: its jobs, and the log of one of them. Its owner makes a new one
+  // One run: a diagram of its jobs, and the log of one of them below. Its owner makes a new one
   // for another run.
 
   interface Props {
@@ -61,7 +63,6 @@
   });
 
   const job = $derived(detail.job);
-  const step = $derived(job?.steps.find(s => s.state === 'running'));
   /** The run as it is shown: an earlier attempt went its own way, and is over. */
   const shownRun = $derived(detail.attempt ? { ...run, onHold: undefined, ...detail.attempt } : run);
   const active = $derived(detail.attempt === null && (goesOn(run) || detail.active));
@@ -69,13 +70,16 @@
   const clock = secondClock(() => active);
 
   // GitHub has a job's log only once it ends; without a login none is shown.
-  const hasLog = $derived(job !== null && data.login === null && job.state !== 'pending' && !(data.forge === 'github' && isActive(job.state)));
+  const hasLog = $derived(job !== null && data.login === null && job.state !== 'pending' && !job.trigger && !neverRan(job, data.forge) && !(data.forge === 'github' && isActive(job.state)));
 
   // GitHub lists a job only once those it needs have ended.
-  const mayGrow = $derived(data.forge === 'github' && detail.attempt === null && isActive(run.state) && detail.jobs !== null);
+  const mayGrow = $derived(data.forge === 'github' && detail.attempt === null && isActive(run.state) && detail.graph === null && !detail.loadingJobs);
+
+  /** Whether what the jobs wait for stays unknown. */
+  const inOrder = $derived(data.forge === 'github' && detail.graph === null && !mayGrow && !detail.loadingJobs && (detail.jobs?.length ?? 0) > 1);
 
   // As text: an answer with nothing new must not ask again.
-  const standing = $derived(`${run.state} ${run.startedAt} ${run.finishedAt}`);
+  const standing = $derived(`${run.state} ${run.startedAt} ${run.finishedAt} ${data.login === null}`);
   $effect(() => {
     void standing;
     untrack(() => { if (!detail.attempt || !detail.jobs) detail.loadJobs(); });
@@ -101,10 +105,12 @@
     });
   });
 
-  const starts = $derived(job && detail.log ? stepLines(job.steps, detail.log.marks, detail.log.truncated) : []);
-  let jobLog: JobLog | undefined = $state();
-  let gone = $state<{ jobId: string; step: number } | null>(null);
-  const pickedStep = $derived(gone && gone.jobId === job?.id ? gone.step : null);
+  const diagram = $derived(layoutJobs(detail.jobs ?? [], detail.graph));
+  let diagramEl: PipelineDiagram | undefined = $state();
+  let panel: JobPanel | undefined = $state();
+  let panelArea: HTMLElement | undefined = $state();
+  let maximized = $state(false);
+  followFullscreen(() => panelArea, () => maximized);
 
   /** Its run is picked with it: a newer one is not to take its place. */
   function pick(jobId: string) {
@@ -112,20 +118,19 @@
     detail.pick(jobId);
   }
 
-  function onPick(jobId: string) {
-    gone = null;
-    pick(jobId);
+  async function close() {
+    const closed = job;
+    const settle = diagramEl?.keepPlace();
+    maximized = false;
+    pipelineStore.selectedRunId = run.id;
+    detail.close();
+    await tick();
+    if (closed) diagramEl?.focusJob(closed);
+    settle?.();
   }
 
-  function onPickStep(jobId: string, step: number) {
-    gone = { jobId, step };
-    // The log of another job goes there once it is here.
-    if (jobId === job?.id) jobLog?.showStep(step);
-    else pick(jobId);
-  }
-
-  // The jobs say what can be run again.
-  const failed = $derived(failedJobs(detail.jobs ?? []).length);
+  // The jobs say what can be run again: GitHub does so with those that may fail too.
+  const failed = $derived((data.forge === 'github' ? (detail.jobs ?? []).filter(({ state }) => state === 'failed') : failedJobs(detail.jobs ?? [])).length);
   const scopes = $derived(detail.jobs ? rerunScopes(data.forge, run, failed) : []);
 
   const canChange = $derived(data.mayChange && data.remote !== null && detail.attempt === null);
@@ -183,15 +188,8 @@
   const openUrl = (url: string) => getVsCodeApi().postMessage({ type: 'openExternalUrl', payload: { url } });
 </script>
 
-{#snippet failure(text: string, retry: (() => void) | null, asking: boolean)}
-  <div class="wait" role="status">
-    <i class="codicon codicon-warning"></i>
-    <div>{text}</div>
-    {#if retry}<button class="labelled" disabled={asking} aria-busy={asking} onclick={retry}>{#if asking}<span class="spinner"></span>{:else}<i class="codicon codicon-refresh"></i>{/if} {t('pipelines.checkAgain')}</button>{/if}
-  </div>
-{/snippet}
-
-<div class="pipeline-detail">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="pipeline-detail" onkeydown={(e) => panel?.onkeydown(e)}>
   <div class="detail-header">
     {#if onBack}<div class="to-list"><ListButton action="back" onclick={onBack} /></div>{/if}
     <div class="heading">
@@ -256,62 +254,42 @@
     </div>
   {/if}
 
-  <div class="detail-body" style="--jobs-width: {rem(uiPrefs.pipelineJobsWidth)};">
+  <div class="detail-body">
     {#if detail.jobs === null && detail.jobsFailed}
-      {@render failure(t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), () => detail.loadJobs(), detail.loadingJobs)}
-    {:else if detail.jobs !== null && job === null}
-      <div class="wait">{t('pipelines.noJobs')}</div>
+      <PipelineNotice problem={{ text: t(`pipelines.problem.${detail.jobsFailed}`, { host: data.host }), retry: () => detail.loadJobs(), asking: detail.loadingJobs }} />
+    {:else if detail.jobs === null}
+      <div class="empty-state motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
+    {:else if detail.jobs.length === 0}
+      <PipelineNotice>{t('pipelines.noJobs')}</PipelineNotice>
+    {:else if detail.needsLogin && data.login}
+      <PipelineConnect host={data.host} webUrl={run.url} login={data.login} missing="jobs" />
     {:else}
-      <!-- Its column is there before the jobs are, so nothing moves aside for them. -->
-      {#key detail.jobs === null}
-        <PipelineJobs jobs={detail.jobs ?? []} shown={job?.id ?? null} now={clock.now} {onPick} stepLines={starts} {pickedStep} {onPickStep}
+      <div class="diagram-area" class:own-height={job && uiPrefs.pipelineLogRatio === null} class:behind={job && maximized}>
+        <PipelineDiagram
+          bind:this={diagramEl}
+          {diagram}
+          shown={job}
+          now={clock.now}
           actionOf={other => (canChange ? jobAction(data.forge, run, other) : null)}
           changing={pipelineStore.changing !== null}
+          onPick={pick}
           onAction={changeJob}
-          {mayGrow}
         />
-      {/key}
-      <ColumnResizeHandle
-        bind:width={uiPrefs.pipelineJobsWidth}
-        initial={DEFAULT_UI_PREFS.pipelineJobsWidth}
-        {...PIPELINE_JOBS_WIDTH}
-        column="left"
-        label={t('pipelines.resizeJobs')}
-        onEnd={() => uiPrefs.set({ pipelineJobsWidth: uiPrefs.pipelineJobsWidth })}
-      />
-      {#if job && data.login}
-        <PipelineConnect host={data.host} webUrl={job.url || run.url} login={data.login} forLog />
-      {:else if job?.state === 'pending'}
-        <div class="wait">
-          <PipelineIcon state={shownState(job)} />
-          {#if !job.onHold}
-            <div>{t('pipelines.notStarted')}</div>
-          {:else if job.onHold === 'manual'}
-            <div>{t('pipelines.manualJob')}</div>
-            {#if canChange && jobAction(data.forge, run, job) === 'start'}
-              <button class="labelled primary" disabled={pipelineStore.changing !== null} onclick={() => changeJob(job, 'start')}><i class="codicon codicon-{ACTION_ICONS.start}"></i> {t('startJob.title')}</button>
-            {/if}
-          {:else}
-            <div>{t('pipelines.needsApproval')}</div>
-            <button class="labelled" onclick={() => openUrl(run.url)}><i class="codicon codicon-link-external"></i> {t('pipelines.openInBrowser')}</button>
-          {/if}
+        {#if mayGrow}<div class="later-note">{t('pipelines.laterJobs')}</div>{:else if inOrder}<div class="later-note">{t('pipelines.inOrder')}</div>{/if}
+      </div>
+      {#if job}
+        {#if !maximized}
+          <DetailsResizeHandle
+            bind:ratio={uiPrefs.pipelineLogRatio}
+            {...PIPELINE_LOG_RATIO}
+            initial={DEFAULT_UI_PREFS.pipelineLogRatio}
+            label={t('pipelines.resizeLog')}
+            onEnd={() => uiPrefs.set({ pipelineLogRatio: uiPrefs.pipelineLogRatio })}
+          />
+        {/if}
+        <div class="panel-area" bind:this={panelArea} style={maximized || uiPrefs.pipelineLogRatio === null ? '' : `flex: 0 0 ${uiPrefs.pipelineLogRatio * 100}%;`}>
+          <JobPanel bind:this={panel} {data} {run} {detail} {job} {hasLog} {canChange} now={clock.now} {maximized} onPick={pick} onChangeJob={changeJob} onMaximize={(on) => { maximized = on; }} onClose={() => void close()} />
         </div>
-      {:else if job && !hasLog}
-        <div class="wait">
-          <PipelineIcon state="running" />
-          <div><strong>{step?.name ?? job.name}</strong> · {t('pipelines.state.running')} {elapsed(step ?? job, clock.now)}</div>
-          <div class="secondary">{t('pipelines.logAfterEnd')}</div>
-          <button class="labelled" onclick={() => openUrl(job.url)}><i class="codicon codicon-link-external"></i> {t('pipelines.liveInBrowser')}</button>
-        </div>
-      {:else if job && detail.log}
-        {#key job.id}
-          <JobLog bind:this={jobLog} log={detail.log} name={job.name} state={job.state} steps={job.steps} {starts} {pickedStep} now={clock.now} />
-        {/key}
-      {:else if job && detail.logFailed}
-        {@render failure(detail.logFailed === 'not-found' ? t('pipelines.noLog') : t(`pipelines.problem.${detail.logFailed}`, { host: data.host }), detail.logFailed === 'expired' ? null : () => detail.loadLog(job.id), detail.loadingLog)}
-      {:else}
-        <!-- For the jobs, then for the log: one spinner, which stays in its place. -->
-        <div class="empty-state wait motion-wait"><span class="spinner"></span> {t('common.loading')}</div>
       {/if}
     {/if}
   </div>
@@ -378,7 +356,7 @@
   .state { font-weight: 600; }
   .state.failed { color: var(--status-danger); }
   .state.passed { color: var(--status-success); }
-  :is(.state.running, .state.approval) { color: var(--status-warning); }
+  :is(.state.running, .state.pending, .state.approval) { color: var(--status-warning); }
 
   .commit {
     padding: 0;
@@ -393,19 +371,38 @@
     flex: 1;
     min-height: 0;
     display: flex;
+    flex-direction: column;
   }
 
-  .wait {
+  .diagram-area {
     flex: 1;
-    align-self: center;
-    max-width: 42rem;
-    margin: 0 auto;
-    padding: 2rem;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 1rem;
+    overflow: hidden;
+  }
+
+  .diagram-area > :global(.diagram) { flex: 0 1 auto; }
+
+  /* What a small run doesn't need is for its log, and half of it in any case. */
+  .diagram-area.own-height { flex: 0 1 auto; }
+  .own-height ~ .panel-area { min-height: 50%; }
+  .diagram-area.behind { display: none; }
+
+  .later-note {
+    flex-shrink: 0;
+    padding: 0.6rem var(--gutter);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
     text-align: center;
+  }
+
+  .panel-area {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow: hidden;
   }
 
   .labelled {
@@ -434,21 +431,4 @@
   }
 
   .earlier button { margin-left: auto; flex-shrink: 0; }
-
-  /* No room for the jobs beside the log. */
-  @container (max-width: 48rem) {
-    .detail-body { flex-direction: column; }
-
-    .detail-body :global(.jobs) {
-      width: auto;
-      max-width: none;
-      max-height: 40%;
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    /* No jobs yet: a strip above the log would only grow. */
-    .detail-body :global(.jobs:empty) { display: none; }
-
-    .detail-body :global(.resize-handle) { display: none; }
-  }
 </style>

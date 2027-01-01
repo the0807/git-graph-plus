@@ -95,17 +95,17 @@ describe('MainPanel ui prefs', () => {
   afterEach(() => { MainPanel.setGlobalState(memento(undefined)); });
 
   it('saves only known values from the webview, keeping the rest of what was saved', async () => {
-    const m = memento({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300, pipelineJobsWidth: 350, pipelineListFolded: true, hidePipelineRequests: true, followMessages: false, showFileLines: true, graphColumns: { author: 200, hash: null, date: 90 } });
+    const m = memento({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'name', pipelineListWidth: 300, pipelineLogRatio: 0.4, wrapLogLines: true, pipelineListFolded: true, hidePipelineRequests: true, followMessages: false, showFileLines: true, graphColumns: { author: 200, hash: null, date: 90 } });
     MainPanel.setGlobalState(m);
     await dispatch({ type: 'setUiPref', payload: { fileSortKey: 'status', diffMode: 'split', junk: 1 } });
-    expect(m.store.get('gitGraphPlus.uiPrefs')).toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 300, pipelineJobsWidth: 350, pipelineListFolded: true, hidePipelineRequests: true, followMessages: false, showFileLines: true, graphColumns: { author: 200, hash: null, date: 90 } });
+    expect(m.store.get('gitGraphPlus.uiPrefs')).toEqual({ diffMode: 'side-by-side', fileViewMode: 'list', fileSortKey: 'status', pipelineListWidth: 300, pipelineLogRatio: 0.4, wrapLogLines: true, pipelineListFolded: true, hidePipelineRequests: true, followMessages: false, showFileLines: true, graphColumns: { author: 200, hash: null, date: 90 } });
   });
 
   it('sends the defaults in place of a saved value that is not a known one', async () => {
     MainPanel.setGlobalState(memento({ diffMode: 7, fileViewMode: 'list' }));
     H.panel!.webview.postMessage.mockClear();
     await dispatch({ type: 'webviewReady' });
-    expect(postedOfType('setUiPrefs').at(-1)?.payload).toEqual({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 240, pipelineJobsWidth: 280, pipelineListFolded: false, hidePipelineRequests: false, followMessages: true, showFileLines: false, graphColumns: { author: null, hash: null, date: null } });
+    expect(postedOfType('setUiPrefs').at(-1)?.payload).toEqual({ diffMode: 'inline', fileViewMode: 'list', fileSortKey: 'path', pipelineListWidth: 240, pipelineLogRatio: null, wrapLogLines: false, pipelineListFolded: false, hidePipelineRequests: false, followMessages: true, showFileLines: false, graphColumns: { author: null, hash: null, date: null } });
   });
 });
 

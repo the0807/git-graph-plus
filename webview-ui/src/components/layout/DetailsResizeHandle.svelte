@@ -1,41 +1,68 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { t } from '../../lib/i18n/index.svelte';
   import { separatorKeyValue } from '../../lib/separator-keys';
-  import { BOTTOM_PANEL_DEFAULT_RATIO, BOTTOM_PANEL_MAX_RATIO, BOTTOM_PANEL_MIN_RATIO, uiStore } from '../../lib/stores/ui.svelte';
   import { trackDrag } from '../../lib/utils/drag';
 
-  // Between the graph and the details panel below it. A double click gives the
-  // panel its default height.
+  // Above a panel at the bottom of a view. A double click gives the panel its
+  // default height.
 
-  /** Whether a drag is in progress. */
-  let { resizing = $bindable() }: { resizing: boolean } = $props();
+  interface Props {
+    /** How much of the view the panel takes; null where that isn't set, and it
+     *  is as high as it happens to be. */
+    ratio: number | null;
+    min: number;
+    max: number;
+    /** What a double click sets. */
+    initial: number | null;
+    label: string;
+    /** Whether a drag is in progress. */
+    resizing?: boolean;
+    onEnd?: () => void;
+  }
+
+  let { ratio = $bindable(), min, max, initial, label, resizing = $bindable(false), onEnd }: Props = $props();
+
+  let handle: HTMLElement | undefined = $state();
+  /** What the panel takes where `ratio` doesn't say. */
+  let measured = $state(0.5);
+  const value = $derived(ratio ?? measured);
 
   // Draggable resize handle - track active listeners for cleanup
   let resizeCleanup: (() => void) | null = null;
 
+  const viewHeight = () => handle?.parentElement?.clientHeight || window.innerHeight;
+  const within = (next: number) => Math.max(min, Math.min(max, next));
+
+  function measure() {
+    const panel = handle?.nextElementSibling;
+    if (panel instanceof HTMLElement && panel.offsetHeight > 0) measured = within(panel.offsetHeight / viewHeight());
+  }
+
   function startResize(e: MouseEvent) {
     e.preventDefault();
+    measure();
     resizing = true;
-    const startRatio = uiStore.bottomPanelRatio;
-    const container = (e.currentTarget as HTMLElement).parentElement;
-    const containerHeight = container?.clientHeight || window.innerHeight;
-    resizeCleanup = trackDrag(e, (_dx, dy) => {
-      const nextRatio = startRatio - dy / containerHeight;
-      uiStore.bottomPanelRatio = Math.max(BOTTOM_PANEL_MIN_RATIO, Math.min(BOTTOM_PANEL_MAX_RATIO, nextRatio));
-    }, {
+    const startRatio = value;
+    const height = viewHeight();
+    resizeCleanup = trackDrag(e, (_dx, dy) => { ratio = within(startRatio - dy / height); }, {
       onEnd: () => {
         resizing = false;
         resizeCleanup = null;
+        onEnd?.();
       },
     });
   }
 
   function handleResizeKey(e: KeyboardEvent) {
-    const next = separatorKeyValue(e, {
-      value: uiStore.bottomPanelRatio, min: BOTTOM_PANEL_MIN_RATIO, max: BOTTOM_PANEL_MAX_RATIO, step: 0.05, increase: 'ArrowUp',
-    });
-    if (next !== null) uiStore.bottomPanelRatio = next;
+    const next = separatorKeyValue(e, { value, min, max, step: 0.05, increase: 'ArrowUp' });
+    if (next === null) return;
+    ratio = next;
+    onEnd?.();
+  }
+
+  function reset() {
+    ratio = initial;
+    onEnd?.();
   }
 
   onDestroy(() => { resizeCleanup?.(); });
@@ -46,13 +73,15 @@
   class="resize-handle-h"
   role="separator"
   tabindex="0"
+  bind:this={handle}
   aria-orientation="horizontal"
-  aria-label={t('details.resizePanel')}
-  aria-valuenow={Math.round(uiStore.bottomPanelRatio * 100)}
-  aria-valuemin={Math.round(BOTTOM_PANEL_MIN_RATIO * 100)}
-  aria-valuemax={Math.round(BOTTOM_PANEL_MAX_RATIO * 100)}
+  aria-label={label}
+  aria-valuenow={Math.round(value * 100)}
+  aria-valuemin={Math.round(min * 100)}
+  aria-valuemax={Math.round(max * 100)}
   onmousedown={startResize}
-  ondblclick={() => { uiStore.bottomPanelRatio = BOTTOM_PANEL_DEFAULT_RATIO; }}
+  onfocus={measure}
+  ondblclick={reset}
   onkeydown={handleResizeKey}
 >
   <div class="resize-handle-line motion-moves"></div>

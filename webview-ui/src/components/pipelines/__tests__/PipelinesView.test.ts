@@ -321,7 +321,7 @@ describe('PipelinesView', () => {
     const data = ready([run(9), run(8, { state: 'failed' })], { hasMore: true });
     const job = (id: string): PipelineJob => ({ id, name: `job ${id}`, stage: null, state: 'passed', allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: '', steps: [] });
     const answerJobs = async () => {
-      replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [job('a'), job('b')] });
+      replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [job('a'), job('b')], graph: null });
       await settle();
     };
     const shown = (view: Awaited<ReturnType<typeof show>>) => [
@@ -350,7 +350,7 @@ describe('PipelinesView', () => {
 
   it('stays with the run whose job was picked when a newer one comes in meanwhile', async () => {
     const first = await show(ready([run(1)]));
-    replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [{ id: 'a', name: 'a', stage: null, state: 'passed', allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: '', steps: [] }] });
+    replyToLatest('getPipelineJobs', 'pipelineJobs', { jobs: [{ id: 'a', name: 'a', stage: null, state: 'passed', allowFailure: false, queuedAt: null, startedAt: null, finishedAt: null, url: '', steps: [] }], graph: null });
     await settle();
     await fireEvent.click(first.container.querySelector('.job')!);
     first.unmount();
