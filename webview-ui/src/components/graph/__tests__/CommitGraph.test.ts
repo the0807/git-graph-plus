@@ -323,11 +323,13 @@ describe('CommitGraph graph line style', () => {
     expect(container.querySelector('.graph-lines .graph-rails')!.getAttribute('mask')).toBe(`url(#${mask.id})`);
     expect(holes).toHaveLength(commits.length);
     for (const hole of holes) {
-      const circlesAtCenter = nodes.filter(node =>
-        node.getAttribute('cx') === hole.getAttribute('cx') && node.getAttribute('cy') === hole.getAttribute('cy'));
+      const circlesAtCenter = nodes.filter(
+        node => node.getAttribute('cx') === hole.getAttribute('cx') && node.getAttribute('cy') === hole.getAttribute('cy'),
+      );
       expect(circlesAtCenter.length).toBeGreaterThan(0);
-      const outerRadius = Math.max(...circlesAtCenter.map(node =>
-        Number(node.getAttribute('r')) + Number(node.getAttribute('stroke-width') ?? 0) / 2));
+      const outerRadius = Math.max(...circlesAtCenter.map(
+        node => Number(node.getAttribute('r')) + Number(node.getAttribute('stroke-width') ?? 0) / 2,
+      ));
       expect(hole.getAttribute('fill')).toBe('black');
       expect(Number(hole.getAttribute('r'))).toBeGreaterThan(outerRadius);
     }

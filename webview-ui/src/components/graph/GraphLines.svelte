@@ -58,46 +58,46 @@
     </mask>
   </defs>
   <g class="graph-rails" mask={`url(#${maskId})`}>
-  <!-- Paths: continuous branch lines -->
-  {#each paths as path}
-    {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
-    {#if path.d && path.unreachable}
-      <!-- Reflog-only stretch (#64): gray, no glow -->
-      <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
-    {:else if path.d}
-      <path d={path.d} fill="none" stroke={pathColor} stroke-width={scaled(5)} opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin} />
-      <path d={path.d} fill="none" stroke={pathColor} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
-    {/if}
-  {/each}
+    <!-- Paths: continuous branch lines -->
+    {#each paths as path}
+      {@const pathColor = resolveGraphColor(graphColorsStore.palette, path.color, path.colorOverride)}
+      {#if path.d && path.unreachable}
+        <!-- Reflog-only stretch (#64): gray, no glow -->
+        <path d={path.d} fill="none" stroke={UNREACHABLE_COLOR} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
+      {:else if path.d}
+        <path d={path.d} fill="none" stroke={pathColor} stroke-width={scaled(5)} opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin} />
+        <path d={path.d} fill="none" stroke={pathColor} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin} />
+      {/if}
+    {/each}
 
-  <!-- Links: merge connection curves -->
-  {#each links as link}
-    {@const linkColor = resolveGraphColor(graphColorsStore.palette, link.color, link.colorOverride)}
-    {@const sx = laneX(link.start.x)}
-    {@const sy = link.start.y * rowHeight}
-    {@const cx = laneX(link.control.x)}
-    {@const cy = link.control.y * rowHeight}
-    {@const ex = laneX(link.end.x)}
-    {@const ey = link.end.y * rowHeight}
-    {@const linkD = uiStore.graphStyle === 'angular'
-      ? `M ${sx} ${sy} L ${cx} ${cy} L ${ex} ${ey}`
-      : `M ${sx} ${sy} Q ${cx} ${cy}, ${ex} ${ey}`}
-    {#if link.unreachable}
-      <path
-        d={linkD}
-        fill="none" stroke={UNREACHABLE_COLOR} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
-      />
-    {:else}
-      <path
-        d={linkD}
-        fill="none" stroke={linkColor} stroke-width={scaled(5)} opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin}
-      />
-      <path
-        d={linkD}
-        fill="none" stroke={linkColor} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
-      />
-    {/if}
-  {/each}
+    <!-- Links: merge connection curves -->
+    {#each links as link}
+      {@const linkColor = resolveGraphColor(graphColorsStore.palette, link.color, link.colorOverride)}
+      {@const sx = laneX(link.start.x)}
+      {@const sy = link.start.y * rowHeight}
+      {@const cx = laneX(link.control.x)}
+      {@const cy = link.control.y * rowHeight}
+      {@const ex = laneX(link.end.x)}
+      {@const ey = link.end.y * rowHeight}
+      {@const linkD = uiStore.graphStyle === 'angular'
+        ? `M ${sx} ${sy} L ${cx} ${cy} L ${ex} ${ey}`
+        : `M ${sx} ${sy} Q ${cx} ${cy}, ${ex} ${ey}`}
+      {#if link.unreachable}
+        <path
+          d={linkD}
+          fill="none" stroke={UNREACHABLE_COLOR} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
+        />
+      {:else}
+        <path
+          d={linkD}
+          fill="none" stroke={linkColor} stroke-width={scaled(5)} opacity="0.07" stroke-linecap="round" stroke-linejoin={lineJoin}
+        />
+        <path
+          d={linkD}
+          fill="none" stroke={linkColor} stroke-width={scaled(2)} opacity="0.85" stroke-linecap="round" stroke-linejoin={lineJoin}
+        />
+      {/if}
+    {/each}
   </g>
 
   <!-- Dots: commit nodes -->
