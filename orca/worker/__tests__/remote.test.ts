@@ -89,6 +89,18 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     expect(runGit(worktree, ['status', '--porcelain'])).toBe('');
   });
 
+  it('opens from a view file that another computer wrote, which has its own id for the server', async () => {
+    const orca = await start({ cli: { ...NO_CLI, environments: async () => [] } });
+    await orca.open('s1', 'p1', 'ssh:of-the-other');
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
+    expect(connect.mock.calls.map(([id]) => id)).toEqual(['ssh:t1']);
+    // Only what is in view, which the file is in.
+    await expect(orca.open('s2', 'p2', 'ssh:of-the-other', root)).rejects.toThrow(text('unknownRepository', 'en'));
+    orca.state.focused = undefined;
+    await expect(orca.open('s2', 'p2', 'ssh:of-the-other')).rejects.toThrow(text('unknownRepository', 'en'));
+  });
+
   it('refuses a linked view file', async () => {
     const elsewhere = join(root, 'elsewhere');
     mkdirSync(elsewhere);
