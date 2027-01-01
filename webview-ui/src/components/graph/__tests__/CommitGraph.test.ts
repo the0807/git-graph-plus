@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { packPaths } from '../../../../../src/git/graph-paths';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
@@ -9,7 +10,7 @@ import { signatureStore } from '../../../lib/stores/signatures.svelte';
 import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { postFromHost } from '../../../__tests__/host-reply';
-import { renderCommitGraph, makeCommit, makeGraphData, makeStyledGraphData, renderedPathDs } from './CommitGraph.helpers';
+import { renderCommitGraph, makeCommit, makeGraphData, makeStyledGraphData, renderedPathDs, lanes } from './CommitGraph.helpers';
 
 beforeEach(() => {
   // The shared setup resets the stores; only what differs from their defaults
@@ -301,18 +302,17 @@ describe('CommitGraph graph line style', () => {
   it('masks connecting lines around every kind of node without painting over row backgrounds', async () => {
     const commits = ['default', 'head', 'merge', 'fold', 'unreachable', 'uncommitted'].map((kind, i) => makeCommit(`h${i}`, kind));
     const data = makeGraphData(commits);
-    commitStore.setData({
-      ...data,
-      paths: [{ points: [{ x: 0, y: 0 }, { x: 0, y: commits.length - 1 }], color: 0 }],
-      dots: [
-        { ...data.dots![0], type: 'default' },
-        { ...data.dots![1], type: 'head' },
-        { ...data.dots![2], type: 'merge' },
-        { ...data.dots![3], type: 'merge', fold: 'expanded' },
-        { ...data.dots![4], unreachable: true },
-        { ...data.dots![5], uncommitted: true },
-      ],
-    });
+    const points = lanes(1, 0.5, 1, commits.length - 0.5);
+    data.paths = packPaths([{ points, color: 0 }]);
+    data.dots!.x.fill(points[0]);
+    data.dots!.marks = {
+      1: { type: 'head' },
+      2: { type: 'merge' },
+      3: { type: 'merge', fold: 'expanded' },
+      4: { unreachable: true },
+      5: { uncommitted: true },
+    };
+    commitStore.setData(data);
     const { container } = renderCommitGraph();
     await tick();
 
