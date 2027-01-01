@@ -212,15 +212,20 @@
       </div>
     </div>
   </div>
+{:else if model.problem !== null}
+  <div class="empty">
+    <p>{model.problem}</p>
+    <div class="buttons">
+      <button type="button" class="primary" onclick={() => actions.retry()}>{text('tryAgain', language)}</button>
+      {#if model.server}
+        <button type="button" onclick={() => surfaceFailure(actions.chooseServer(null))}>{text('changeServer', language)}</button>
+      {/if}
+    </div>
+  </div>
 {:else if model.server}
   {#key model.server}
     <ServerPicker server={model.server} {language} onChoose={actions.chooseServer} onRetry={actions.retry} onCopy={actions.copy} />
   {/key}
-{:else if model.problem !== null}
-  <div class="empty">
-    <p>{model.problem}</p>
-    <button type="button" class="primary" onclick={() => actions.retry()}>{text('tryAgain', language)}</button>
-  </div>
 {:else}
   <div class="empty-state motion-wait"><span class="spinner" role="status" aria-label={text('loading', language)}></span></div>
 {/if}
@@ -324,6 +329,7 @@
 
   .action:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
-  .empty { padding: 1.2rem 1.6rem; font-size: var(--text-base); }
+  .empty { max-height: 100vh; overflow-y: auto; padding: 1.2rem 1.6rem; font-size: var(--text-base); }
   .empty p { margin: 0 0 1.2rem; overflow-wrap: anywhere; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.8rem; }
 </style>

@@ -67,7 +67,8 @@
 </div>
 
 <style>
-  .picker { padding: 1.2rem 1.6rem; font-size: var(--text-base); overflow-wrap: anywhere; }
+  /* The page itself doesn't scroll. */
+  .picker { max-height: 100vh; overflow-y: auto; padding: 1.2rem 1.6rem; font-size: var(--text-base); overflow-wrap: anywhere; }
   p { margin: 0 0 1.2rem; }
   label { font-weight: 600; }
   .hint { margin-top: 0.4rem; color: var(--vscode-descriptionForeground); }
