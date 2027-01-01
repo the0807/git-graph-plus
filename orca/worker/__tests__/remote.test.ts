@@ -20,7 +20,7 @@ import { localSh, SSH_CONFIG, SSH_SERVERS } from './ssh/test-shell';
 const sh = process.platform === 'win32' ? null : localSh();
 const CHOSEN = { sshServers: { 'ssh:t1': 'web' }, language: 'en' };
 const noCli = () => Promise.reject(new OrcaCliError('no CLI'));
-const NO_CLI: OrcaCli = { sshHosts: noCli, environments: noCli, worktrees: noCli };
+const NO_CLI: OrcaCli = { sshHosts: noCli, environments: noCli, worktrees: noCli, showWorktree: noCli };
 const waitFor = <T>(check: () => T) => vi.waitFor(check, { timeout: 20_000, interval: 50 });
 
 let root: string;
@@ -264,6 +264,7 @@ describe.skipIf(!sh)('an SSH workspace', () => {
 
   it('is found by the CLI when Orca does not list it', async () => {
     const cli: OrcaCli = {
+      ...NO_CLI,
       sshHosts: async () => [{ id: 't1', name: 'db' }],
       environments: async () => [{ id: 'e1', host: 'ssh:t1' }],
       worktrees: async () => [{ id: 'w1', path: repo }],

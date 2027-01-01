@@ -19,7 +19,7 @@ import { localSh } from '../ssh/test-shell';
 
 const sh = process.platform === 'win32' ? null : localSh();
 const noCli = () => Promise.reject(new OrcaCliError('no CLI'));
-const NO_CLI: OrcaCli = { sshHosts: noCli, environments: noCli, worktrees: noCli };
+const NO_CLI: OrcaCli = { sshHosts: noCli, environments: noCli, worktrees: noCli, showWorktree: noCli };
 const waitFor = <T>(check: () => T) => vi.waitFor(check, { timeout: 20_000, interval: 50 });
 
 let root: string;

@@ -82,7 +82,7 @@ function overSsh(alias: string): Machine {
 }
 
 const noCli = () => Promise.reject(new Error('The CLI is not needed'));
-const cli: OrcaCli = { sshHosts: noCli, environments: noCli, worktrees: noCli };
+const cli: OrcaCli = { sshHosts: noCli, environments: noCli, worktrees: noCli, showWorktree: noCli };
 const through = (command: string, args: string[]): Place['options'] => ({
   cli,
   connect: async id => {

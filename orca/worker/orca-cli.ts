@@ -24,10 +24,16 @@ export interface OrcaCli {
    *  machine without Orca (`ssh:<id>` or `wsl:<distribution>`), if it can be. */
   environments(): Promise<{ id: string; host: string | null }[]>;
   worktrees(environment: string): Promise<CliWorktree[]>;
+  /** Shows a worktree of another Orca in this computer's window. False when it
+   *  wasn't shown here: before 1.4.329 only that Orca's own window was asked. */
+  showWorktree(environment: string, id: string): Promise<boolean>;
 }
 
 /** Longer than a server in reach takes, and what a person waits. */
 const TIMEOUT_MS = 8_000;
+/** Orca gives the server and its own window 12 seconds each, then asks the
+ *  server's window. */
+const SHOW_TIMEOUT_MS = 40_000;
 
 /** On Linux another program is often called `orca`: the screen reader. */
 const NAMES: Partial<Record<NodeJS.Platform, string[]>> = { win32: ['orca.exe'], linux: ['orca-ide', 'orca'] };
@@ -45,23 +51,29 @@ export function findOrcaCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, e
 
 interface Answer { ok?: boolean; error?: { message?: string }; result?: Record<string, unknown> }
 
+const unexpected = (args: string[]) => `Unexpected answer to ${args.join(' ')}`;
+
 export function orcaCli(command: string | null): OrcaCli {
-  /** The rows of `list` in what the CLI answers to `args`. */
-  const run = (list: string, args: string[]) => new Promise<Record<string, unknown>[]>((resolve, reject) => {
+  const ask = (args: string[], timeout = TIMEOUT_MS) => new Promise<Record<string, unknown>>((resolve, reject) => {
     if (command === null) {
       reject(new OrcaCliError('Orca\'s command line tool was not found'));
       return;
     }
-    execFile(command, [...args, '--json'], { timeout: TIMEOUT_MS, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => {
+    execFile(command, [...args, '--json'], { timeout, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => {
       let answer: Answer = {};
       try {
         answer = JSON.parse(stdout) as Answer;
-      } catch { /* `err` or the missing list says it */ }
-      const rows = answer.result?.[list];
-      if (answer.ok && Array.isArray(rows)) resolve(rows as Record<string, unknown>[]);
-      else reject(new OrcaCliError(answer.error?.message ?? err?.message ?? `Unexpected answer to ${args.join(' ')}`));
+      } catch { /* `err` or the missing result says it */ }
+      if (answer.ok && answer.result) resolve(answer.result);
+      else reject(new OrcaCliError(answer.error?.message ?? err?.message ?? unexpected(args)));
     });
   });
+  /** The rows of `list` in what the CLI answers to `args`. */
+  const run = async (list: string, args: string[]) => {
+    const rows = (await ask(args))[list];
+    if (!Array.isArray(rows)) throw new OrcaCliError(unexpected(args));
+    return rows as Record<string, unknown>[];
+  };
   return {
     sshHosts: async () => (await run('hosts', ['host', 'list'])).filter(host => host.kind === 'ssh')
       .map(({ id, name }) => ({ id: String(id), name: String(name) })),
@@ -72,5 +84,8 @@ export function orcaCli(command: string | null): OrcaCli {
     }),
     worktrees: async environment => (await run('worktrees', ['worktree', 'list', '--environment', environment]))
       .map(({ id, path, instanceId }) => ({ id: String(id), path: String(path), ...(typeof instanceId === 'string' && { instanceId }) })),
+    // It names the server's window only when it asked that one.
+    showWorktree: async (environment, id) =>
+      (await ask(['worktree', 'activate', '--environment', environment, '--worktree', `id:${id}`], SHOW_TIMEOUT_MS)).hostWindow === undefined,
   };
 }

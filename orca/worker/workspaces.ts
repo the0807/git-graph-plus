@@ -1,7 +1,7 @@
 import { logWarning } from '../../src/utils/log';
 import type { CliWorktree, OrcaCli } from './orca-cli';
 import type { OrcaWorkerApi, OrcaWorkspace, WorkspaceList } from './orca-api';
-import { isLocal, LOCAL, placeOnThisComputer, samePlace, type Place } from './place';
+import { isLocal, isOnServer, LOCAL, placeOnThisComputer, samePlace, type Place } from './place';
 import { distroOf, toWindowsNames, wslHost } from './wsl/wsl-path';
 
 export interface Workspace {
@@ -10,6 +10,8 @@ export interface Workspace {
   readonly place: Place | null;
   /** Orca has a folder in WSL by its Windows path. */
   readonly byWindowsPath?: true;
+  /** The Orca that runs on its server, when only that one lists it. */
+  readonly environment?: string;
 }
 
 /** What Orca's `editor.open` takes for a file of a workspace, by its
@@ -62,6 +64,14 @@ export class Workspaces {
     // Without the one in view, any will do.
     const viewed = id === null ? null : await this.byId(id).catch(() => null);
     return viewed?.place && samePlace(viewed.place, place) ? viewed : this.at(place);
+  }
+
+  /** Shows it in Orca's window; false when that could not be done here. */
+  async show({ id, environment }: Workspace): Promise<boolean> {
+    // `workspace.open` takes none of a server that Orca runs on (stablyai/orca#51917).
+    if (environment !== undefined) return this.cli.showWorktree(environment, id);
+    await this.orca.host.call('workspace.open', { workspaceId: id });
+    return true;
   }
 
   async inView(): Promise<string | null> {
@@ -159,6 +169,7 @@ export class Workspaces {
     return (await this.cli.worktrees(environment)).map(worktree => ({
       id: wanted !== undefined && pluginId(environment, worktree) === wanted ? wanted : worktree.id,
       place: host === null ? null : { host, folder: worktree.path },
+      ...(host !== null && isOnServer({ host }) && { environment }),
     }));
   }
 }

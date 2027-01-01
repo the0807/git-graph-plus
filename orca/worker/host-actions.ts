@@ -70,8 +70,8 @@ export function orcaHostActions(orca: Pick<OrcaWorkerApi, 'host'>, workspaces: W
 
     openWorktree: async path => {
       const workspace = (await workspacesHere()).find(({ folder }) => samePath(folder, path));
-      if (workspace) await orca.host.call('workspace.open', { workspaceId: workspace.id });
-      else await offerPath(say('worktreeNotOpen', path), path);
+      if (!workspace) await offerPath(say('worktreeNotOpen', path), path);
+      else if (!await workspaces.show(workspace)) await offerPath(say('worktreeNotShown', path), path);
     },
 
     revealInFileManager: async path => {

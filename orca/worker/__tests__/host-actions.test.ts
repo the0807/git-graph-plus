@@ -38,8 +38,8 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const editorHost = { resolveRepoRelativePath: (file: string) => join(root, 'repo', file), post } as unknown as EditorHost;
-const inTab = <T>(run: (actions: ReturnType<typeof orcaHostActions>) => T, host = localRepoHost) =>
-  runInScope({ folder: join(root, 'repo'), host, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api, new Workspaces(orca.api, orcaCli(null)))));
+const inTab = <T>(run: (actions: ReturnType<typeof orcaHostActions>) => T, host = localRepoHost, cli = orcaCli(null)) =>
+  runInScope({ folder: join(root, 'repo'), host, themeKind: ColorThemeKind.Dark, themeChanged: new EventEmitter(), notify, runTask }, () => run(orcaHostActions(orca.api, new Workspaces(orca.api, cli))));
 const opened = () => orca.calls.filter(([method]) => !['workspace.list', 'workspace.readContext'].includes(method));
 
 describe('orcaHostActions', () => {
@@ -74,6 +74,19 @@ describe('orcaHostActions', () => {
     expect(opened()).toEqual([['workspace.open', { workspaceId: 'inner' }]]);
     await inTab(a => a.openWorktree('/elsewhere'));
     expect(runTask).toHaveBeenCalledWith(expect.objectContaining({ message: text('worktreeNotOpen', 'en', '/elsewhere') }));
+  });
+
+  it('shows a worktree on a server that Orca runs on through the CLI, and its path when that fails', async () => {
+    const showWorktree = vi.fn(async () => true);
+    const cli = { ...orcaCli(null), environments: async () => [{ id: 'e1', host: 'ssh:t1' }], worktrees: async () => [{ id: 'r::/srv/a', path: '/srv/a' }], showWorktree };
+    const open = () => inTab(a => a.openWorktree('/srv/a'), { ...localRepoHost, id: 'ssh:t1' }, cli);
+    await open();
+    expect(showWorktree).toHaveBeenCalledExactlyOnceWith('e1', 'r::/srv/a');
+    expect(opened()).toEqual([]);
+    expect(runTask).not.toHaveBeenCalled();
+    showWorktree.mockResolvedValue(false);
+    await open();
+    expect(runTask).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: text('worktreeNotShown', 'en', '/srv/a') }));
   });
 
   it('shows a file in WSL in the file manager, but not one on a server', async () => {
