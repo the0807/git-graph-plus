@@ -50,10 +50,7 @@
 <div class="info-section">
   <div class="info-columns">
     <CommitPerson label={t('details.author')} person={commit.author} {signature} />
-    <!-- Only when it differs from the author -->
-    {#if commit.author.email !== commit.committer.email || commit.author.name !== commit.committer.name}
-      <CommitPerson label={t('details.committer')} person={commit.committer} />
-    {/if}
+    <CommitPerson label={t('details.committer')} person={commit.committer} />
   </div>
 
   <!-- Refs, SHA, Parents -->

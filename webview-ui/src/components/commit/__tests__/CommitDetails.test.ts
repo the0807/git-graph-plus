@@ -1,6 +1,7 @@
 import { tick } from 'svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { dateFormatStore } from '../../../lib/stores/date-format.svelte';
 import CommitDetails from '../CommitDetails.svelte';
 import { HOVER_DELAY_MS } from '../../../lib/hover-delay';
 import { commitStore } from '../../../lib/stores/commits.svelte';
@@ -101,19 +102,14 @@ describe('CommitDetails — commit info rendering', () => {
     expect(container.querySelector('.person-date')?.textContent).toMatch(/^3d ago · /);
   });
 
-  it('shows the committer column only when the committer is not the author', async () => {
-    const labels = (container: HTMLElement) => Array.from(container.querySelectorAll('.info-label')).map(el => el.textContent?.trim());
-    const same = render(CommitDetails, { commit: commit() });
-    await openCommitTab(same.container);
-    expect(labels(same.container)).toContain('Author');
-    expect(labels(same.container)).not.toContain('Committer');
-    same.unmount();
-
-    const { container } = render(CommitDetails, {
-      commit: commit({ committer: { name: 'Bob', email: 'b@x.com', date: '2024-01-15T11:00:00Z' } }),
-    });
+  it('shows the author and the committer, each with their own date, also when they are the same person', async () => {
+    const author = { name: 'Alice', email: 'alice@example.com', date: '2024-01-15T10:00:00Z' };
+    const committer = { ...author, date: '2024-02-20T10:00:00Z' };
+    const { container } = render(CommitDetails, { commit: commit({ author, committer }) });
     await openCommitTab(container);
-    expect(labels(container)).toContain('Committer');
+    const texts = (selector: string) => Array.from(container.querySelectorAll(selector)).map(el => el.textContent?.trim());
+    expect(texts('.info-label').slice(0, 2)).toEqual(['Author', 'Committer']);
+    expect(texts('.person-date')).toEqual([author, committer].map(({ date }) => dateFormatStore.relativeAndLong(date)));
   });
 });
 
