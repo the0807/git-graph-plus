@@ -264,7 +264,7 @@ The graph and its features are the same as in VS Code. What differs:
 | **File preview** | Not available: Orca has no way for a plugin to open a file's preview |
 | **Terminal commands** | Classic rebase and the git-flow-next install show the command to copy instead of running it |
 | **Colors and icons** | The interface follows your Orca theme, and diffs the font of Orca's editor; syntax colors and file icons are built in |
-| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `showWorktreeChanges`, `showPullRequests` and `showCommitBody` are not among them: the changes of other worktrees and pull requests always show, and the message body never does in the graph. |
+| **Settings** | Under Git Graph+ in Orca's plugin settings. Lists and maps, such as `branchColors`, are written as JSON. `showWorktreeChanges`, `showPullRequests`, `showCommitBody` and `dateSource` are not among them: the changes of other worktrees and pull requests always show, the message body never does in the graph, and commits have their author date. |
 
 ---
 
@@ -293,6 +293,7 @@ The graph and its features are the same as in VS Code. What differs:
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase mode (`ui` visual editor, `classic` `git rebase -i` in a terminal) |
 | `gitGraphPlus.avatars`                 | `online`      | Author avatars: `online` (Gravatar, or GitHub for noreply emails, cached; people without one get the `local` avatar), `local` (generated pixel avatars, nothing sent over the network), `off` (names only) |
 | `gitGraphPlus.dateType`               | `absolute`    | Graph date column: `absolute` date/time or `relative` time (e.g. "5m ago"); hover shows the full date |
+| `gitGraphPlus.dateSource`             | `author`      | Commit date shown in the graph and in lists of commits: `author` (first written) or `committer` (last rewritten, e.g. by an amend or a rebase, as on GitHub) |
 | `gitGraphPlus.dateFormatPattern`      | `""`          | Pattern for absolute dates, e.g. `YYYY-MM-DD HH:mm` (tokens like `YYYY MM DD HH mm ss A`; `[text]` is literal); empty uses the locale's format |
 | `gitGraphPlus.dateLocale`             | `""`          | Locale for dates, e.g. `en-CA`; empty uses VS Code's default |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | Show GPG/SSH signature status in the graph: verified, unverified, or invalid (the commit was changed after signing, or the key was revoked) |

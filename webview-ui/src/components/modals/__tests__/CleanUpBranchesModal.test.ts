@@ -3,9 +3,10 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import type { BranchCleanup } from '../../../../../src/git/types';
 import { replyToLatest } from '../../../__tests__/host-reply';
+import { dateFormatStore } from '../../../lib/stores/date-format.svelte';
 import CleanUpBranchesModal from '../CleanUpBranchesModal.svelte';
 
-const by = { subject: 'Fix login', author: 'Ann', authorEmail: 'ann@example.com', date: '2024-01-01T00:00:00Z' };
+const by = { subject: 'Fix login', author: 'Ann', authorEmail: 'ann@example.com', authorDate: '2024-01-01T00:00:00Z', committerDate: '2024-02-02T00:00:00Z' };
 const cleanup: BranchCleanup = {
   base: 'main',
   merged: [{ name: 'a', hash: '1', ...by, atBase: false }, { name: 'b', hash: '2', ...by, atBase: false }],
@@ -35,6 +36,16 @@ describe('CleanUpBranchesModal', () => {
     expect(container.querySelector('.modal-warning')).not.toBeNull();
     await fireEvent.click(button());
     expect(onDelete).toHaveBeenCalledWith([{ name: 'a', hash: '1' }, { name: 'b', hash: '2' }, { name: 'squashed', hash: '3' }]);
+  });
+
+  it('shows the date the user picked', async () => {
+    dateFormatStore.set({ type: 'absolute', pattern: 'YYYY-MM', locale: 'en', source: 'author' });
+    const { container } = await mount(cleanup);
+    const date = () => container.querySelector('.commit-meta-date')?.textContent;
+    expect(date()).toBe('2024-01');
+    dateFormatStore.set({ type: 'absolute', pattern: 'YYYY-MM', locale: 'en', source: 'committer' });
+    await tick();
+    expect(date()).toBe('2024-02');
   });
 
   it('leaves a branch that may be new for the user to pick', async () => {

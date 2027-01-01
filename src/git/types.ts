@@ -319,7 +319,7 @@ export type UndoPlan =
 export interface CleanupBranch { name: string; hash: string }
 
 /** The same as listed, with its last commit. */
-export interface CleanupCandidate extends CleanupBranch { subject: string; author: string; authorEmail: string; date: string }
+export interface CleanupCandidate extends CleanupBranch { subject: string; author: string; authorEmail: string; authorDate: string; committerDate: string }
 
 /** The local branches that are no longer needed. */
 export interface BranchCleanup {

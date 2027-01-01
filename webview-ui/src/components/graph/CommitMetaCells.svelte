@@ -26,6 +26,7 @@
   let { commit, statusWidth, tabStop }: Props = $props();
 
   const isCommit = $derived(!isUncommittedRow(commit.hash));
+  const date = $derived(dateFormatStore.commitDate(commit));
 </script>
 
 {#if statusWidth > 0}
@@ -48,7 +49,7 @@
   {/if}
 </div>
 <div class="col-hash" role="gridcell" use:tooltip={isCommit ? commit.hash : ''}>{isCommit ? commit.abbreviatedHash : ''}</div>
-<div class="col-date" role="gridcell" use:tooltip={isCommit ? dateFormatStore.tooltip(commit.author.date) : ''}>{isCommit ? dateFormatStore.short(commit.author.date) : ''}</div>
+<div class="col-date" role="gridcell" use:tooltip={isCommit ? dateFormatStore.tooltip(date) : ''}>{isCommit ? dateFormatStore.short(date) : ''}</div>
 
 <style>
   .col-status { flex-shrink: 0; }

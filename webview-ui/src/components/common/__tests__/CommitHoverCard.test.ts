@@ -73,6 +73,13 @@ describe('CommitHoverCard', () => {
     expect(container.querySelector('.commit-date')?.textContent).toBe(dateFormatStore.relativeAndLong(commit.author.date));
   });
 
+  it('shows the committer date when the user picked it', () => {
+    dateFormatStore.set({ type: 'absolute', pattern: '', locale: '', source: 'committer' });
+    const date = '2024-03-04T10:00:00Z';
+    const { container } = render(CommitHoverCard, { commit: { ...commit, committer: { ...commit.committer, date } }, at, onClose: vi.fn() });
+    expect(container.querySelector('.commit-date')?.textContent).toBe(dateFormatStore.relativeAndLong(date));
+  });
+
   it('shows the message body below the subject, and nothing when it is empty', () => {
     const { container } = render(CommitHoverCard, {
       commit: { ...commit, body: 'Explain why.\n\nSigned-off-by: Alice' }, at, onClose: vi.fn(),

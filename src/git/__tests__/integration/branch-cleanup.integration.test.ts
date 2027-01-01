@@ -33,7 +33,8 @@ describe('cleaning up branches', () => {
     git('push', '-q', '-u', 'origin', 'squashed');
     git('push', '-q', 'origin', '--delete', 'squashed');
     branchWith('active', 'x.txt');
-    const by = { author: 'Test Author', authorEmail: 'author@example.com', date: git('for-each-ref', '--format=%(authordate:iso-strict)', 'refs/heads/squashed') };
+    const dateOf = (field: string) => git('for-each-ref', `--format=%(${field}:iso-strict)`, 'refs/heads/squashed');
+    const by = { author: 'Test Author', authorEmail: 'author@example.com', authorDate: dateOf('authordate'), committerDate: dateOf('committerdate') };
     const cleanup = await svc.branchCleanup();
     expect(cleanup).toEqual({
       base: 'main',

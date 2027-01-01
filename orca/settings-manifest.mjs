@@ -6,7 +6,7 @@ import ownSettings from './own-settings.json' with { type: 'json' };
 const MAX_SETTINGS = 64;
 
 /** Left at their default in Orca, as there is no room for more. */
-export const LEFT_OUT = ['showWorktreeChanges', 'showCommitBody', 'showPullRequests'];
+export const LEFT_OUT = ['showWorktreeChanges', 'showCommitBody', 'showPullRequests', 'dateSource'];
 
 const PREFIX = 'gitGraphPlus.';
 

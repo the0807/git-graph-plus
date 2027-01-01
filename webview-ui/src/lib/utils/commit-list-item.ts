@@ -1,4 +1,5 @@
 import { commitStore } from '../stores/commits.svelte';
+import { dateFormatStore } from '../stores/date-format.svelte';
 import type { Commit } from '../types';
 import { isCommitHash } from './git-ref';
 import { shortHash } from './hash-abbrev.svelte';
@@ -11,7 +12,7 @@ export interface CommitListItem {
   subject: string;
   author?: string;
   authorEmail?: string;
-  /** Author date (ISO string); shown per the user's date settings. */
+  /** ISO string; shown per the user's date settings. */
   date?: string;
 }
 
@@ -23,7 +24,7 @@ export function toCommitListItem(commit: Commit): CommitListItem {
     subject: commit.subject,
     author: commit.author.name,
     authorEmail: commit.author.email,
-    date: commit.author.date,
+    date: dateFormatStore.commitDate(commit),
   };
 }
 

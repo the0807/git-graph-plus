@@ -34,8 +34,8 @@ describe('applyStoreMessage', () => {
         () => [uiStore.treeIndent, uiStore.treeIndentGuides], [14, 'always']],
       [{ type: 'setAvatarMode', payload: { mode: 'off' } }, () => [avatarStore.mode, avatarStore.enabled], ['off', false]],
       [{ type: 'setAvatarMode', payload: { mode: 'local' } }, () => [avatarStore.mode, avatarStore.enabled], ['local', true]],
-      [{ type: 'setDateFormat', payload: { type: 'relative', pattern: 'YYYY/MM/DD', locale: 'en-CA' } },
-        () => [dateFormatStore.type, dateFormatStore.pattern, dateFormatStore.locale], ['relative', 'YYYY/MM/DD', 'en-CA']],
+      [{ type: 'setDateFormat', payload: { type: 'relative', pattern: 'YYYY/MM/DD', locale: 'en-CA', source: 'committer' } },
+        () => [dateFormatStore.type, dateFormatStore.pattern, dateFormatStore.locale, dateFormatStore.source], ['relative', 'YYYY/MM/DD', 'en-CA', 'committer']],
       [{ type: 'setFileIconTheme', payload: { theme, kind: 'light' } }, () => [fileIconStore.theme, fileIconStore.kind], [theme, 'light']],
     ];
     for (const [message, read, expected] of cases) {

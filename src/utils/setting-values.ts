@@ -14,8 +14,13 @@ export type CommitDetailsLayout = 'tabs' | 'combined';
 /** Commit dates shown as absolute date/time or relative time (issue #125). */
 export type DateType = 'absolute' | 'relative';
 
+/** Which of a commit's dates is shown: when it was written, or when it was
+ *  last rewritten, as by an amend or a rebase (issue #147). */
+export type DateSource = 'author' | 'committer';
+
 export interface DateFormatSettings {
   type: DateType;
+  source: DateSource;
   /** For absolute dates; empty = the locale's own format. */
   pattern: string;
   locale: string;

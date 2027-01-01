@@ -8,18 +8,19 @@ import {
   resolveLocale,
   type DateType,
 } from '../utils/date-format';
-import type { DateFormatSettings } from '../types';
+import type { Commit, DateFormatSettings, DateSource } from '../types';
 
 /** Relative times are re-rendered on this interval so "5m ago" ages. */
 const TICK_MS = 30_000;
 
 /**
- * Mirrors `gitGraphPlus.dateType`, `dateFormatPattern` and `dateLocale`
- * (issue #125). `short()` drives the graph's date column;
+ * Mirrors `gitGraphPlus.dateType`, `dateSource`, `dateFormatPattern` and
+ * `dateLocale` (issues #125, #147). `short()` drives the graph's date column;
  * `long()` is the full date used by tooltips, hover cards and commit details.
  */
 class DateFormatStore {
   type = $state<DateType>('absolute');
+  source = $state<DateSource>('author');
   /** For absolute dates; empty = the locale's own format. */
   pattern = $state('');
   locale = $state<string | undefined>(undefined);
@@ -29,6 +30,7 @@ class DateFormatStore {
 
   set(settings: DateFormatSettings): void {
     this.type = settings.type;
+    this.source = settings.source;
     this.pattern = settings.pattern;
     this.locale = resolveLocale(settings.locale);
     this.now = Date.now();
@@ -41,6 +43,15 @@ class DateFormatStore {
       if (this.timer) clearInterval(this.timer);
       this.timer = null;
     };
+  }
+
+  /** The one of a commit's two dates to show where there is room for one. */
+  pick(authorDate: string, committerDate: string): string {
+    return this.source === 'committer' ? committerDate : authorDate;
+  }
+
+  commitDate({ author, committer }: { author: Pick<Commit['author'], 'date'>; committer: Pick<Commit['committer'], 'date'> }): string {
+    return this.pick(author.date, committer.date);
   }
 
   short(dateStr: string): string {

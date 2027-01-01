@@ -46,7 +46,7 @@ export const WEBVIEW_SETTINGS: readonly WebviewSetting[] = [
   { keys: ['gitGraphPlus.doubleClickCheckout'], message: () => ({ type: 'setDoubleClickCheckout', payload: readDoubleClickCheckout() }) },
   { keys: ['gitGraphPlus.avatars'], message: () => ({ type: 'setAvatarMode', payload: { mode: readAvatarMode() } }) },
   {
-    keys: ['gitGraphPlus.dateType', 'gitGraphPlus.dateFormatPattern', 'gitGraphPlus.dateLocale'],
+    keys: ['gitGraphPlus.dateType', 'gitGraphPlus.dateSource', 'gitGraphPlus.dateFormatPattern', 'gitGraphPlus.dateLocale'],
     message: () => ({ type: 'setDateFormat', payload: readDateFormat() }),
   },
   HOST_FEATURES,

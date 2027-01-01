@@ -4,6 +4,7 @@
   import type { BranchCleanup, CleanupBranch, CleanupCandidate } from '../../../../src/git/types';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { t, tHtml } from '../../lib/i18n/index.svelte';
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
   import { requestFromHost } from '../../lib/utils/host-request';
   import CommitMeta from '../common/CommitMeta.svelte';
@@ -94,7 +95,7 @@
                     <span class="clean-up-line clean-up-commit">
                       <span class="clean-up-hash" use:tooltip={row.hash}>{shortHash(row.hash)}</span>
                       <span class="clean-up-subject" use:tooltip={ifCut(row.subject)}>{row.subject}</span>
-                      <CommitMeta author={row.author} authorEmail={row.authorEmail} date={row.date} />
+                      <CommitMeta author={row.author} authorEmail={row.authorEmail} date={dateFormatStore.pick(row.authorDate, row.committerDate)} />
                     </span>
                   </span>
                 </label>

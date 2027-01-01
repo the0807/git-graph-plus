@@ -185,9 +185,10 @@ export function readAvatarMode(): AvatarMode {
 
 /**
  * Reads `gitGraphPlus.dateType` (`absolute` | `relative`, unknown values fall
- * back to `absolute`), `gitGraphPlus.dateFormatPattern` (for absolute dates;
- * empty = the locale's format) and `gitGraphPlus.dateLocale` (BCP 47 tag;
- * empty = VS Code's default).
+ * back to `absolute`), `gitGraphPlus.dateSource` (`author` | `committer`,
+ * unknown values fall back to `author`), `gitGraphPlus.dateFormatPattern` (for
+ * absolute dates; empty = the locale's format) and `gitGraphPlus.dateLocale`
+ * (BCP 47 tag; empty = VS Code's default).
  */
 export function readDateFormat(): DateFormatSettings {
   const config = cfg();
@@ -195,6 +196,7 @@ export function readDateFormat(): DateFormatSettings {
   const locale = config.get<string>('dateLocale', '');
   return {
     type: config.get<string>('dateType', 'absolute') === 'relative' ? 'relative' : 'absolute',
+    source: config.get<string>('dateSource', 'author') === 'committer' ? 'committer' : 'author',
     pattern: typeof pattern === 'string' ? pattern.trim() : '',
     locale: typeof locale === 'string' ? locale.trim() : '',
   };

@@ -79,13 +79,20 @@ describe('readAvatarMode', () => {
 });
 
 describe('readDateFormat', () => {
-  it('defaults to absolute, with an empty pattern and locale', () => {
-    expect(readDateFormat()).toEqual({ type: 'absolute', pattern: '', locale: '' });
+  it('defaults to absolute author dates, with an empty pattern and locale', () => {
+    expect(readDateFormat()).toEqual({ type: 'absolute', pattern: '', locale: '', source: 'author' });
   });
 
   it('passes through the relative type', () => {
     h.values.dateType = 'relative';
     expect(readDateFormat()).toMatchObject({ type: 'relative' });
+  });
+
+  it('reads the source, falling back for an unknown one', () => {
+    h.values.dateSource = 'committer';
+    expect(readDateFormat()).toMatchObject({ source: 'committer' });
+    h.values.dateSource = 'tagger';
+    expect(readDateFormat()).toMatchObject({ source: 'author' });
   });
 
   it('falls back for an unknown type', () => {

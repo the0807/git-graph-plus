@@ -12,6 +12,7 @@
   import { RebaseRowDrag } from '../../lib/utils/rebase-row-drag';
   import { followReorder } from '../../lib/utils/reorder-motion.svelte';
   import { isSubmitEnter } from '../../lib/utils/submit-enter';
+  import { dateFormatStore } from '../../lib/stores/date-format.svelte';
   import { surfaceFailure } from '../../lib/utils/surface';
   import { getVsCodeApi } from '../../lib/vscode-api';
   import Modal from '../common/Modal.svelte';
@@ -63,7 +64,7 @@
         body: c.body,
         author: c.author?.name,
         authorEmail: c.author?.email,
-        date: c.author?.date,
+        date: dateFormatStore.commitDate(c),
       }));
       loading = false;
       plan.load(picks);

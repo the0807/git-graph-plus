@@ -5,7 +5,7 @@
   import { remoteAddress } from '../../lib/remote-address';
   import { t } from '../../lib/i18n/index.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
-  import { tagChoices } from '../../lib/tag-clash';
+  import { tagChoices, tagCommitDate } from '../../lib/tag-clash';
   import { shortHash } from '../../lib/utils/hash-abbrev.svelte';
 
   // The tags that a fetch would leave alone, to pick those that become the
@@ -30,7 +30,7 @@
     else for (const { name, remotes } of clashes) if (!picked.has(name)) picked.set(name, remotes[0].remote);
   }
 
-  const about = ({ hash, subject, author, date }: TagCommit) => `${subject}\n${shortHash(hash)} · ${author} · ${dateFormatStore.long(date)}`;
+  const about = (commit: TagCommit) => `${commit.subject}\n${shortHash(commit.hash)} · ${commit.author} · ${dateFormatStore.long(tagCommitDate(commit))}`;
 </script>
 
 {#snippet side(where: string, address: string, commit: TagCommit | null, newer: boolean, used: boolean)}
@@ -39,7 +39,7 @@
     <span class="tag-clash-subject" class:is-used={used} use:tooltip={about(commit)}>{commit.subject}</span>
     <span class="tag-clash-date">
       {#if newer}<span class="tag-clash-newer">{t('tagClash.newer')}</span>{/if}
-      {dateFormatStore.relative(commit.date)}
+      {dateFormatStore.relative(tagCommitDate(commit))}
     </span>
   {:else}
     <span class="tag-clash-subject tag-clash-rest">{t('tagClash.unknown')}</span>

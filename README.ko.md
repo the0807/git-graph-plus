@@ -264,7 +264,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **파일 미리보기** | Orca에는 플러그인이 파일의 미리보기를 여는 방법이 없어 지원하지 않습니다 |
 | **터미널 명령** | classic rebase와 git-flow-next 설치는 명령을 실행하지 않고, 복사할 수 있게 보여 줍니다 |
 | **색과 아이콘** | 화면은 Orca 테마를, diff는 Orca 편집기의 글꼴을 따르고, 구문 강조 색과 파일 아이콘은 내장된 것을 사용합니다 |
-| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. `showWorktreeChanges`, `showPullRequests`, `showCommitBody`는 없으며, 다른 worktree의 변경사항과 pull request는 항상 표시되고 그래프에 메시지 본문은 표시되지 않습니다. |
+| **설정** | Orca 플러그인 설정의 Git Graph+에 있습니다. `branchColors` 같은 목록과 맵은 JSON으로 입력합니다. `showWorktreeChanges`, `showPullRequests`, `showCommitBody`, `dateSource`는 없으며, 다른 worktree의 변경사항과 pull request는 항상 표시되고, 그래프에 메시지 본문은 표시되지 않으며, 커밋 날짜는 작성자 날짜로 표시됩니다. |
 
 ---
 
@@ -293,6 +293,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | `gitGraphPlus.interactiveRebase.mode`  | `ui`          | Interactive rebase 모드 (`ui` 시각적 편집기, `classic` 터미널에서 `git rebase -i`) |
 | `gitGraphPlus.avatars`                 | `online`      | 작성자 아바타: `online` (Gravatar, noreply 이메일은 GitHub, 캐시됨; 없으면 `local` 아바타), `local` (생성된 픽셀 아바타, 네트워크 전송 없음), `off` (이름만) |
 | `gitGraphPlus.dateType`               | `absolute`    | 그래프 날짜 열: `absolute` 날짜/시간 또는 `relative` 상대 시간 (예: "5분 전"), 마우스를 올리면 전체 날짜 표시 |
+| `gitGraphPlus.dateSource`             | `author`      | 그래프와 커밋 목록에 표시할 커밋 날짜: `author` (처음 작성한 날짜) 또는 `committer` (amend, rebase 등으로 마지막에 다시 작성된 날짜, GitHub과 같음) |
 | `gitGraphPlus.dateFormatPattern`      | `""`          | 절대 날짜 패턴, 예: `YYYY-MM-DD HH:mm` (`YYYY MM DD HH mm ss A` 등의 토큰, `[text]`는 그대로 출력). 비워 두면 로케일 형식 사용 |
 | `gitGraphPlus.dateLocale`             | `""`          | 날짜 로케일 (예: `en-CA`), 비우면 VS Code 기본값 사용 |
 | `gitGraphPlus.showSignatureStatus`     | `true`        | 그래프에 GPG/SSH 서명 상태 표시: 검증됨, 검증 안 됨, 잘못된 서명(서명 뒤에 커밋이 바뀌었거나 키가 폐기됨) |

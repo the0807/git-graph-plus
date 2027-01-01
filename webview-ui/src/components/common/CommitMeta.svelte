@@ -7,7 +7,7 @@
     author?: string;
     /** Author email: shown on hover, like the graph's author column. */
     authorEmail?: string;
-    /** Author date (ISO string); shown per the user's date settings. */
+    /** ISO string; shown per the user's date settings. */
     date?: string;
   }
 

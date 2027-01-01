@@ -1046,17 +1046,31 @@
             "markdownDescription": "%config.dateType%",
             "order": 1
           },
+          "gitGraphPlus.dateSource": {
+            "type": "string",
+            "enum": [
+              "author",
+              "committer"
+            ],
+            "enumDescriptions": [
+              "%config.dateSource.enum.author%",
+              "%config.dateSource.enum.committer%"
+            ],
+            "default": "author",
+            "markdownDescription": "%config.dateSource%",
+            "order": 2
+          },
           "gitGraphPlus.dateFormatPattern": {
             "type": "string",
             "default": "",
             "markdownDescription": "%config.dateFormatPattern%",
-            "order": 2
+            "order": 3
           },
           "gitGraphPlus.dateLocale": {
             "type": "string",
             "default": "",
             "markdownDescription": "%config.dateLocale%",
-            "order": 3
+            "order": 4
           }
         }
       },

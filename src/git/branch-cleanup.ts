@@ -33,11 +33,11 @@ export class BranchCleaner {
 
   private async localBranches(): Promise<ListedBranch[]> {
     const out = await this.git.exec([
-      'for-each-ref', '--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%00%(authorname)%00%(authoremail:trim)%00%(authordate:iso-strict)%00%(contents:subject)', 'refs/heads',
+      'for-each-ref', '--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%00%(authorname)%00%(authoremail:trim)%00%(authordate:iso-strict)%00%(committerdate:iso-strict)%00%(contents:subject)', 'refs/heads',
     ]);
     return out.split('\n').filter(Boolean).map(line => {
-      const [ref, hash, upstream, track, head, author, authorEmail, date, subject] = line.split('\0');
-      return { name: ref.slice(HEADS_PREFIX.length), hash, upstream, gone: track === 'gone', current: head === '*', subject, author, authorEmail, date };
+      const [ref, hash, upstream, track, head, author, authorEmail, authorDate, committerDate, subject] = line.split('\0');
+      return { name: ref.slice(HEADS_PREFIX.length), hash, upstream, gone: track === 'gone', current: head === '*', subject, author, authorEmail, authorDate, committerDate };
     });
   }
 
@@ -55,7 +55,7 @@ export class BranchCleaner {
     const gone = candidates.filter(b => b.gone && !merged.has(b.name));
     // A squash-merged branch is among these: git can't tell that it was merged.
     const unmerged = await mapLimit(gone, COUNTS_AT_ONCE, b => this.unmergedCount(b.hash, base));
-    const pick = ({ name, hash, subject, author, authorEmail, date }: ListedBranch): CleanupCandidate => ({ name, hash, subject, author, authorEmail, date });
+    const pick = ({ name, hash, subject, author, authorEmail, authorDate, committerDate }: ListedBranch): CleanupCandidate => ({ name, hash, subject, author, authorEmail, authorDate, committerDate });
     return {
       base,
       merged: candidates.filter(b => merged.has(b.name)).map(b => ({ ...pick(b), atBase: tips.has(b.hash) })),

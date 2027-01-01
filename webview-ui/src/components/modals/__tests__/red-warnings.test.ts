@@ -49,7 +49,7 @@ describe('what a modal says is lost is red', () => {
 
   it('Clean up of a branch with unmerged commits', async () => {
     const { container } = render(CleanUpBranchesModal, { onClose, onDelete: vi.fn() });
-    const by = { subject: 's', author: 'Ann', authorEmail: 'ann@example.com', date: '2024-01-01T00:00:00Z' };
+    const by = { subject: 's', author: 'Ann', authorEmail: 'ann@example.com', authorDate: '2024-01-01T00:00:00Z', committerDate: '2024-02-02T00:00:00Z' };
     replyToLatest('getBranchCleanup', 'branchCleanupData', { cleanup: { base: 'main', merged: [], gone: [{ name: 'squashed', hash: '3', ...by, unmerged: 2 }] } });
     await settle();
     await fireEvent.click(container.querySelector('.clean-up-row input')!);

@@ -130,12 +130,12 @@ export class TagSync {
     const known = [...new Set(hashes.filter(hash => hash !== null))];
     if (known.length === 0) return new Map();
     const log = await this.git.exec(
-      ['log', '--no-walk=unsorted', '--stdin', '--format=%H%x00%s%x00%an%x00%ae%x00%aI'],
+      ['log', '--no-walk=unsorted', '--stdin', '--format=%H%x00%s%x00%an%x00%ae%x00%aI%x00%cI'],
       { stdin: known.map(hash => `${hash}\n`).join('') },
     );
     const commits = new Map(log.split('\n').filter(Boolean).map((line): [string, TagCommit] => {
-      const [hash, subject, author, authorEmail, date] = line.split('\0');
-      return [hash, { hash, subject, author, authorEmail, date }];
+      const [hash, subject, author, authorEmail, authorDate, committerDate] = line.split('\0');
+      return [hash, { hash, subject, author, authorEmail, authorDate, committerDate }];
     }));
     const byOid = new Map<string, TagCommit>();
     oids.forEach((oid, i) => {

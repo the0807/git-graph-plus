@@ -1,4 +1,5 @@
 import type { TagClash, TagCommit, TagReplacement } from '../../../src/git/types';
+import { dateFormatStore } from './stores/date-format.svelte';
 
 /** A tag as one remote has it, next to the local one. */
 export interface TagChoice {
@@ -12,8 +13,11 @@ export interface TagChoice {
   sameCommit: boolean;
 }
 
+/** The date shown for the commit of a tag. */
+export const tagCommitDate = (commit: TagCommit): string => dateFormatStore.pick(commit.authorDate, commit.committerDate);
+
 function newerSide(local: TagCommit | null, theirs: TagCommit | null): TagChoice['newer'] {
-  const diff = local && theirs ? Date.parse(theirs.date) - Date.parse(local.date) : 0;
+  const diff = local && theirs ? Date.parse(tagCommitDate(theirs)) - Date.parse(tagCommitDate(local)) : 0;
   if (!diff) return null; // also NaN, for a date that can't be read
   return diff > 0 ? 'remote' : 'local';
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { commitStore } from '../../stores/commits.svelte';
+import { dateFormatStore } from '../../stores/date-format.svelte';
 import { commitListItem, commitRow, toCommitListItem } from '../commit-list-item';
 import type { Commit, CommitGraphData } from '../../types';
 
@@ -31,6 +32,13 @@ describe('toCommitListItem', () => {
     expect(toCommitListItem(data().commits[0])).toEqual({
       hash: FULL, abbreviatedHash: 'abcdef1', subject: 'Fix login redirect', author: 'Kim', authorEmail: 'k@x.com', date: '2026-03-04T10:00:00Z',
     });
+  });
+
+  it('has the committer date when the user picked it', () => {
+    const commit = data().commits[0];
+    commit.committer.date = '2026-05-06T10:00:00Z';
+    dateFormatStore.set({ type: 'absolute', pattern: '', locale: '', source: 'committer' });
+    expect(toCommitListItem(commit).date).toBe('2026-05-06T10:00:00Z');
   });
 });
 

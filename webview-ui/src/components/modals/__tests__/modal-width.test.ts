@@ -59,7 +59,7 @@ describe('a modal is wide only with something to list', () => {
   });
 
   it('Clean Up Branches', async () => {
-    const row = { name: 'a', hash: '1', subject: 'Fix', author: 'Ann', authorEmail: 'ann@example.com', date: '2024-01-01T00:00:00Z', atBase: false };
+    const row = { name: 'a', hash: '1', subject: 'Fix', author: 'Ann', authorEmail: 'ann@example.com', authorDate: '2024-01-01T00:00:00Z', committerDate: '2024-02-02T00:00:00Z', atBase: false };
     for (const merged of [[row], []]) {
       const { container } = render(CleanUpBranchesModal, { onClose: noop, onDelete: noop });
       replyToLatest('getBranchCleanup', 'branchCleanupData', { cleanup: { base: 'main', merged, gone: [] } });
