@@ -73,9 +73,10 @@ export type Requests = {
   'gg.sidebar.run': { input: SidebarTarget & { command: string }; output: null };
   /** What a click on the row does. */
   'gg.sidebar.click': { input: SidebarTarget & { id: string }; output: null };
-  /** The server the user picked for the SSH workspace in view; null to pick
-   *  again. Answers with why it can't be used, else the panel opens again. */
-  'gg.sidebar.server': { input: { session: string; alias: string | null }; output: ServerProblem | null };
+  /** How the user said to reach the server of the workspace in view (an ssh
+   *  alias, or a command for a paired one); null to say it again. Answers with
+   *  why it can't be used, else the panel opens again. */
+  'gg.sidebar.server': { input: { session: string; choice: string | null }; output: ServerProblem | null };
   /** Null when the user cancelled. */
   'gg.answer': { input: { session: string; id: number; answer: string | null }; output: null };
 };
@@ -139,17 +140,18 @@ export type ServerProblem = {
 };
 
 /** The server of an SSH workspace: the ones to pick from, or the one picked. */
-export type ServerState = {
-  aliases: string[];
-  suggested: string | null;
-  chosen: string | null;
-  problem?: ServerProblem;
-};
+type SshServer = { kind: 'ssh'; aliases: string[]; suggested: string | null; chosen: string | null };
+
+/** A paired Orca server. `command`: what the user gave to open a shell there.
+ *  `name`: what Orca calls it. */
+type PairedServer = { kind: 'paired'; command: string | null; name?: string };
+
+export type ServerState = (SshServer | PairedServer) & { problem?: ServerProblem };
 
 /** The sidebar session's messages, sent as the graph tab's are. */
 export type SidebarMessage =
   /** `host`: the machine `repo` is on, as two can have the same path.
-   *  `message`: why no repository is shown. `server`: of an SSH workspace;
+   *  `message`: why no repository is shown. `server`: of a workspace on one;
    *  without `repo` and `message` it has to be picked, or can't be used. */
   | { type: 'sidebar.state'; repo: string | null; host?: string; message?: string; server?: ServerState; hasUpstream: boolean; collapsed: SidebarView[]; animations: boolean }
   /** `reveal`: the row to scroll to. */

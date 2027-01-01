@@ -254,7 +254,8 @@ The graph and its features are the same as in VS Code. What differs:
 
 | In Orca | |
 | --- | --- |
-| **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers and paired Orca servers are not supported. |
+| **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers are not supported. |
+| **Paired Orca servers** | Orca does not let plugins run Git there, so Git Graph+ needs its own way in. Enter a command that opens a shell on the server once in the sidebar panel, such as `ssh -T -o ServerAliveInterval=15 my-server sh` or `docker exec -i my-container sh`. It runs on this computer and must not ask for anything. Servers that Orca set up over SSH work as SSH workspaces do. The same limits apply. |
 | **WSL workspaces** | Open like local ones, with nothing to set up. Git has to be installed in the distribution. The external diff tool is not available, and changes made outside Git Graph+ show up within about 5 seconds. |
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
 | **Auto fetch** | Built in, as Orca has none: it fetches the current branch's remote every 3 minutes while the graph is in view (Auto Fetch can take all remotes), and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with Auto Fetch and Auto Fetch Period in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn Auto Fetch off or make the period longer. |

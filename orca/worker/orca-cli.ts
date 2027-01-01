@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { pairedHost } from './place';
 import { distroOf, wslHost } from './wsl/wsl-path';
 
 // What Orca's plugin API leaves out: its `workspace.list` lacks the workspaces
@@ -20,9 +21,8 @@ export interface CliWorktree {
 export interface OrcaCli {
   /** The SSH servers set up in Orca. */
   sshHosts(): Promise<{ id: string; name: string }[]>;
-  /** The Orcas that run on other machines or in WSL. `host`: how to reach that
-   *  machine without Orca (`ssh:<id>` or `wsl:<distribution>`), if it can be. */
-  environments(): Promise<{ id: string; host: string | null }[]>;
+  /** The Orcas that run on other machines or in WSL. `host`: as in `Place`. */
+  environments(): Promise<{ id: string; name: string; host: string }[]>;
   worktrees(environment: string): Promise<CliWorktree[]>;
   /** Shows a worktree of another Orca in this computer's window. False when it
    *  wasn't shown here: before 1.4.329 only that Orca's own window was asked. */
@@ -77,10 +77,11 @@ export function orcaCli(command: string | null): OrcaCli {
   return {
     sshHosts: async () => (await run('hosts', ['host', 'list'])).filter(host => host.kind === 'ssh')
       .map(({ id, name }) => ({ id: String(id), name: String(name) })),
-    environments: async () => (await run('environments', ['environment', 'list'])).map(({ id, orcadDeployment }) => {
+    environments: async () => (await run('environments', ['environment', 'list'])).map(({ id, name, orcadDeployment }) => {
       const target = (orcadDeployment as { sshTargetId?: unknown } | null | undefined)?.sshTargetId;
       const distro = distroOf(String(id));
-      return { id: String(id), host: typeof target === 'string' ? `ssh:${target}` : distro && wslHost(distro) };
+      const host = typeof target === 'string' ? `ssh:${target}` : distro === null ? pairedHost(String(id)) : wslHost(distro);
+      return { id: String(id), name: String(name), host };
     }),
     worktrees: async environment => (await run('worktrees', ['worktree', 'list', '--environment', environment]))
       .map(({ id, path, instanceId }) => ({ id: String(id), path: String(path), ...(typeof instanceId === 'string' && { instanceId }) })),

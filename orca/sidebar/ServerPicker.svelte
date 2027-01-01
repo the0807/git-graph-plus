@@ -8,23 +8,24 @@
     server: ServerState;
     language: string;
     /** Resolves with why it didn't work. Null: choose again. */
-    onChoose(alias: string | null): Promise<ServerProblem | null>;
+    onChoose(choice: string | null): Promise<ServerProblem | null>;
     onRetry(): void;
     onCopy(command: string): void;
   }
 
   let { server, language, onChoose, onRetry, onCopy }: Props = $props();
 
-  let picked = $state(untrack(() => server.suggested ?? ''));
+  // A command that doesn't work is there to be corrected.
+  let picked = $state(untrack(() => (server.kind === 'paired' ? server.command : server.suggested) ?? ''));
   let connecting = $state(false);
   let failed = $state<ServerProblem | null>(null);
   const problem = $derived(failed ?? server.problem ?? null);
 
-  async function choose(alias: string | null) {
+  async function choose(choice: string | null) {
     failed = null;
     connecting = true;
     try {
-      failed = await onChoose(alias);
+      failed = await onChoose(choice);
     } finally {
       connecting = false;
     }
@@ -42,8 +43,20 @@
   </div>
 {/snippet}
 
+{#snippet connect(choice: string)}
+  <button type="button" disabled={connecting || !choice} onclick={() => surfaceFailure(choose(choice))}>
+    {text(connecting ? 'connecting' : 'connect', language)}
+  </button>
+  {#if problem}{@render why(problem)}{/if}
+{/snippet}
+
 <div class="picker">
-  {#if server.chosen !== null}
+  {#if server.kind === 'paired'}
+    <label for="gg-server">{text('serverCommand', language)}</label>
+    <p class="hint">{text('serverCommandHint', language, 'ssh -T -o ServerAliveInterval=15 my-server sh')}</p>
+    <textarea id="gg-server" rows="4" spellcheck="false" autocapitalize="off" bind:value={picked} disabled={connecting}></textarea>
+    {@render connect(picked.trim())}
+  {:else if server.chosen !== null}
     {#if problem}{@render why(problem)}{/if}
     <div class="buttons">
       <button type="button" disabled={connecting} onclick={onRetry}>{text('tryAgain', language)}</button>
@@ -59,10 +72,7 @@
       <option value="" disabled hidden></option>
       {#each server.aliases as alias (alias)}<option value={alias}>{alias}</option>{/each}
     </select>
-    <button type="button" disabled={connecting || !picked} onclick={() => surfaceFailure(choose(picked))}>
-      {text(connecting ? 'connecting' : 'connect', language)}
-    </button>
-    {#if problem}{@render why(problem)}{/if}
+    {@render connect(picked)}
   {/if}
 </div>
 
@@ -73,7 +83,7 @@
   label { font-weight: 600; }
   .hint { margin-top: 0.4rem; color: var(--vscode-descriptionForeground); }
 
-  select {
+  select, textarea {
     display: block;
     width: 100%;
     margin-bottom: 1.2rem;
@@ -84,6 +94,8 @@
     color: var(--vscode-input-foreground);
     font: inherit;
   }
+
+  textarea { resize: vertical; font-family: var(--vscode-editor-font-family, monospace); }
 
   button {
     padding: 0.4rem 1.2rem;
@@ -96,7 +108,7 @@
 
   button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
   button:disabled { opacity: 0.5; cursor: default; }
-  select:focus-visible, button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
   .buttons { display: flex; flex-wrap: wrap; gap: 0.8rem; }
   [role=alert] { margin-top: 1.2rem; }

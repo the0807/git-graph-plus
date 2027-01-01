@@ -78,7 +78,7 @@ describe('orcaHostActions', () => {
 
   it('shows a worktree on a server that Orca runs on through the CLI, and its path when that fails', async () => {
     const showWorktree = vi.fn(async () => true);
-    const cli = { ...orcaCli(null), environments: async () => [{ id: 'e1', host: 'ssh:t1' }], worktrees: async () => [{ id: 'r::/srv/a', path: '/srv/a' }], showWorktree };
+    const cli = { ...orcaCli(null), environments: async () => [{ id: 'e1', name: 'web', host: 'ssh:t1' }], worktrees: async () => [{ id: 'r::/srv/a', path: '/srv/a' }], showWorktree };
     const open = () => inTab(a => a.openWorktree('/srv/a'), { ...localRepoHost, id: 'ssh:t1' }, cli);
     await open();
     expect(showWorktree).toHaveBeenCalledExactlyOnceWith('e1', 'r::/srv/a');

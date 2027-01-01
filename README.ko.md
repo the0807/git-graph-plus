@@ -254,7 +254,8 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 | Orca에서는 | |
 | --- | --- |
-| **SSH 작업 공간** | 사이드바 패널에서 `~/.ssh/config`의 서버를 한 번 선택합니다. 비밀번호 없이 로그인되는 키나 agent가 필요합니다. 외부 diff 도구와 파일 관리자에서 보기는 로컬 리포지토리에서만 됩니다. Windows 서버와 페어링한 Orca 서버는 지원하지 않습니다. |
+| **SSH 작업 공간** | 사이드바 패널에서 `~/.ssh/config`의 서버를 한 번 선택합니다. 비밀번호 없이 로그인되는 키나 agent가 필요합니다. 외부 diff 도구와 파일 관리자에서 보기는 로컬 리포지토리에서만 됩니다. Windows 서버는 지원하지 않습니다. |
+| **페어링한 Orca 서버** | Orca는 플러그인이 그 서버에서 Git을 실행하게 해 주지 않으므로 Git Graph+가 직접 접속할 방법이 필요합니다. 사이드바 패널에서 그 서버의 셸을 여는 명령을 한 번 입력합니다. 예: `ssh -T -o ServerAliveInterval=15 my-server sh` 또는 `docker exec -i my-container sh`. 명령은 이 컴퓨터에서 실행되며 아무것도 묻지 않아야 합니다. Orca가 SSH로 설치한 서버는 SSH 작업 공간과 똑같이 동작합니다. 제한 사항도 같습니다. |
 | **WSL 작업 공간** | 로컬처럼 설정 없이 열립니다. 배포판에 Git이 설치되어 있어야 합니다. 외부 diff 도구는 쓸 수 없고, Git Graph+ 밖에서 바뀐 내용은 약 5초 안에 표시됩니다. |
 | **리모트 로그인** | Git Graph+가 비밀번호를 물어볼 수 없으므로 Git credential helper나 SSH agent를 사용합니다 |
 | **자동 fetch** | Orca에는 없는 기능이라 내장되어 있습니다. 그래프가 보이는 동안 3분마다 현재 브랜치의 리모트에서 fetch하고(Auto Fetch에서 모든 리모트로 변경 가능), 리모트에서 삭제된 브랜치의 추적 브랜치도 정리합니다. 남겨 두려면 `git config --global fetch.prune false`를 실행합니다. 플러그인 설정의 Auto Fetch와 Auto Fetch Period에서 바꿀 수 있습니다. SSH agent가 키를 쓸 때마다 승인을 요청한다면 fetch할 때마다 승인 창이 뜨니, Auto Fetch를 끄거나 주기를 늘리세요. |

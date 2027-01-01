@@ -39,7 +39,7 @@ beforeEach(() => {
 describe('Servers', () => {
   it('does not connect before the user has chosen, whatever it suggests', async () => {
     const servers = await open(async () => 'db');
-    expect(await servers.choices('ssh:1')).toEqual({ aliases: ['web', 'db'], suggested: 'db', chosen: null });
+    expect(await servers.choices('ssh:1')).toEqual({ kind: 'ssh', aliases: ['web', 'db'], suggested: 'db', chosen: null });
     await expect(servers.host('ssh:1')).rejects.toThrow(ServerNotChosenError);
     expect(connect).not.toHaveBeenCalled();
   });
@@ -86,6 +86,28 @@ describe('Servers', () => {
     arrive();
     await first;
     expect(stored.get('sshServers')).toEqual({ 'ssh:1': 'web' });
+  });
+
+  it('takes any command for a paired server, and keeps it until another one works', async () => {
+    const servers = await open();
+    const command = 'docker exec -i dev sh';
+    expect(await servers.choices('runtime:e1')).toEqual({ kind: 'paired', command: null });
+    await servers.choose('runtime:e1', command, FOLDER);
+    expect(connect).toHaveBeenCalledExactlyOnceWith('runtime:e1', command);
+    await servers.forget('runtime:e1');
+    expect(connections[0].dispose).toHaveBeenCalled();
+    await expect(servers.host('runtime:e1')).rejects.toThrow(ServerNotChosenError);
+    failure = new Error('typo');
+    await expect(servers.choose('runtime:e1', 'dcoker', FOLDER)).rejects.toThrow('typo');
+    failure = null;
+    expect(await servers.choices('runtime:e1')).toEqual({ kind: 'paired', command });
+    // Orca was closed before another one was given.
+    await (await open()).host('runtime:e1');
+    expect(connect).toHaveBeenLastCalledWith('runtime:e1', command);
+
+    await servers.choose('runtime:e1', 'docker exec -i other sh', FOLDER);
+    await servers.host('runtime:e1');
+    expect(stored.get('sshServers')).toEqual({ 'runtime:e1': 'docker exec -i other sh' });
   });
 
   it('closes the connection when the folder cannot be looked up', async () => {

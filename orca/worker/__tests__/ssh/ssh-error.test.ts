@@ -8,6 +8,7 @@ describe('sshProblem', () => {
     ['No ED25519 host key is known for x and you have requested strict checking.\nHost key verification failed.', 'hostKeyUnknown'],
     ['@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\nHost key verification failed.', 'hostKeyChanged'],
     ['dev@x: Permission denied (publickey).', 'loginRefused'],
+    ['permission denied while trying to connect to the Docker daemon socket', 'connectionFailed'],
     ['Received disconnect: Too many authentication failures', 'loginRefused'],
     ['ssh: connect to host x port 22: Connection timed out', 'unreachable'],
     ['ssh: connect to host x port 22: Connection refused', 'unreachable'],

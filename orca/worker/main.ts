@@ -18,7 +18,7 @@ import { GraphTabs, placeOfScope } from './graph-tabs';
 import { findOrcaCli, OrcaCliError, orcaCli, type OrcaCli } from './orca-cli';
 import { openStorage } from './open-storage';
 import type { OrcaWorkerApi, PanelRequestContext } from './orca-api';
-import { isLocal, isOnServer, placeOnThisComputer, samePlace, type Place } from './place';
+import { isLocal, isOnServer, isPairedHost, placeOnThisComputer, samePlace, type Place } from './place';
 import type { Events, OpenRequest, Requests, ServerState } from './protocol';
 import { onPlaceOf, serverProblem, ServerUnavailableError } from './server-problem';
 import { GraphSession } from './session';
@@ -68,7 +68,10 @@ interface StartOptions extends Omit<ServerOptions, 'nameOf'> {
 
 export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = process.platform, ...connecting }: StartOptions): Promise<void> {
   setLogSink(message => orca.log(message));
-  const nameOf = async (hostId: string) => (await cli.sshHosts()).find(({ id }) => `ssh:${id}` === hostId)?.name ?? null;
+  const nameOf = async (hostId: string) => {
+    const servers = isPairedHost(hostId) ? await cli.environments() : (await cli.sshHosts()).map(({ id, name }) => ({ host: `ssh:${id}`, name }));
+    return servers.find(({ host }) => host === hostId)?.name ?? null;
+  };
   const { storage, isReadable } = await openStorage(orca.storage);
   const [memento, language, layouts, servers] = await Promise.all([
     loadMemento(storage), storage.get(LANGUAGE_KEY), SidebarLayouts.load(storage), Servers.load(storage, { nameOf, ...connecting }),
@@ -240,20 +243,19 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
     try {
       const workspace = workspaceId === null ? null : await located(workspaces.byId(workspaceId));
       if (!workspace) return nothing('noWorkspace');
-      if (!workspace.place) return nothing('workspaceNotSupported');
+      if (!workspace.place) return nothing('machineUnknown');
       ({ place } = workspace);
     } catch (err) {
       return { place: null, repoHost: null, repo: null, message: errorMessageOf(err) };
     }
     const { folder } = place;
     if (isLocal(place) && !await isGitAvailable()) return nothing('gitNotFound');
-    const chosen = servers.chosenFor(place.host);
     try {
       return await onPlace(place, async () => {
         const repoHost = currentRepoHost();
         const shown = sessions.all().find(({ graph, scope }) => graph && scope && samePlace(placeOfScope(scope), place))?.graph?.repoPath;
         const repo = shown ?? await findRepo(folder);
-        const server = isOnServer(place) ? { aliases: [], suggested: null, chosen } : undefined;
+        const server = isOnServer(place) ? await servers.inUse(place.host) : undefined;
         if (repo) return { place, repoHost, repo, server };
         // It may be another server than the one Orca means.
         if (!isLocal(place) && !await repoHost.stat(folder)) throw new FolderNotOnServerError(folder);
@@ -299,14 +301,14 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
     if (!(session instanceof SidebarSession)) throw sessionOver();
     return session;
   };
-  handle('gg.sidebar.server', async ({ session, alias }) => {
+  handle('gg.sidebar.server', async ({ session, choice }) => {
     const { place } = sidebarOf(session);
     if (!place || !isOnServer(place)) throw sessionOver();
     try {
-      if (alias === null) await servers.forget(place.host);
-      else await servers.choose(place.host, alias, place.folder);
+      if (choice === null) await servers.forget(place.host);
+      else await servers.choose(place.host, choice, place.folder);
     } catch (err) {
-      return serverProblem(err, alias ?? '', host.language);
+      return serverProblem(err, place.host, choice ?? '', host.language);
     }
     // They use the connection that was closed. Each opens again by itself.
     for (const open of sessions.all()) if (open.graph && open.scope?.host.id === place.host) open.dispose();
@@ -361,7 +363,7 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
     const id = await workspaces.inView();
     const workspace = id === null ? null : await located(workspaces.byId(id));
     if (!workspace) throw fail('noWorkspace');
-    if (!workspace.place) throw fail('workspaceNotSupported');
+    if (!workspace.place) throw fail('machineUnknown');
     await tabs.openWorkspace(workspace, workspace.place);
   });
 }

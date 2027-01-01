@@ -1,5 +1,5 @@
 import { localRepoHost } from '../../src/git/local-repo-host';
-import { isLocal, type Place } from './place';
+import { isLocal, isPairedHost, type Place } from './place';
 import type { ServerProblem } from './protocol';
 import { ConnectionLostError, RemoteTimeoutError } from './ssh/remote-shell';
 import { FolderNotOnServerError, ServerNotChosenError, type Servers } from './ssh/servers';
@@ -10,14 +10,15 @@ import { wslProblem } from './wsl/wsl-error';
 import type { WslHosts } from './wsl/wsl-hosts';
 import { distroOf } from './wsl/wsl-path';
 
-/** Why a server can't be used, in the user's language and with what to do. */
-export function serverProblem(err: unknown, alias: string, language: string): ServerProblem {
+/** Why a server can't be used, in the user's language and with what to do.
+ *  @param chosen How the user said to reach `host`. */
+export function serverProblem(err: unknown, host: string, chosen: string, language: string): ServerProblem {
   const { key, detail } = sshProblem(err);
   if (err instanceof FolderNotOnServerError) return { message: text(key, language, detail), detail: '' };
   return {
     message: text(key === 'connectionFailed' ? 'serverFailed' : key, language), detail,
     // Nothing that would get around a changed key.
-    ...(key === 'hostKeyUnknown' && { command: `ssh ${alias}` }),
+    ...(key === 'hostKeyUnknown' && { command: isPairedHost(host) ? chosen : `ssh ${chosen}` }),
   };
 }
 
@@ -50,7 +51,7 @@ export function onPlaceOf({ servers, wsl }: { servers: Servers; wsl: WslHosts },
     const unavailable = (err: unknown) => {
       if (distro !== null) return new ServerUnavailableError(distroProblem(err, distro, language()), undefined, { cause: err });
       if (err instanceof ServerNotChosenError) return new ServerUnavailableError(text('serverNotChosen', language()));
-      const problem = serverProblem(err, servers.chosenFor(place.host) ?? '', language());
+      const problem = serverProblem(err, place.host, servers.chosenFor(place.host) ?? '', language());
       const line = [problem.message, problem.command, problem.detail].filter(Boolean).join(' ');
       return new ServerUnavailableError(line, problem, { cause: err });
     };

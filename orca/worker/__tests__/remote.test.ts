@@ -111,7 +111,7 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await waitFor(() => expect(orca.stateOf()).toMatchObject({ repo: null, server: { aliases: ['web', 'db'], suggested: null, chosen: null } }));
     expect(connect).not.toHaveBeenCalled();
 
-    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', alias: 'web' })).toBeNull();
+    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', choice: 'web' })).toBeNull();
     await orca.openSidebar('again');
     await waitFor(() => expect(orca.branches('again')).toEqual(['branch:main']));
     expect(orca.stateOf('again')).toMatchObject({ repo, server: { chosen: 'web' } });
@@ -122,7 +122,7 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     const orca = await start({ stored: null });
     await orca.openSidebar();
     expect(orca.eventsOf('gg.notify', 'side').map(n => n.message)).toEqual([text('storageUnreadable', 'en')]);
-    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', alias: 'web' })).toBeNull();
+    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', choice: 'web' })).toBeNull();
     await orca.openSidebar('again');
     await waitFor(() => expect(orca.branches('again')).toEqual(['branch:main']));
     expect(orca.eventsOf('gg.notify')).toHaveLength(1);
@@ -133,7 +133,7 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     const orca = await start({ stored: {} });
     await orca.openSidebar();
     const problem = { message: text('hostKeyUnknown', 'en'), detail: 'Host key verification failed.', command: 'ssh web' };
-    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', alias: 'web' })).toEqual(problem);
+    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', choice: 'web' })).toEqual(problem);
     deactivate();
 
     const later = await start();
@@ -180,7 +180,7 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     const orca = await start();
     await orca.openSidebar();
     await orca.open();
-    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', alias: null })).toBeNull();
+    expect(await orca.request('side', 'gg.sidebar.server', { session: 'side', choice: null })).toBeNull();
     expect(await orca.request('p1', 'gg.ping', { session: 's1' })).toEqual({ status: 'unknown' });
     await expect(orca.open('s2')).rejects.toThrow(text('serverNotChosen', 'en'));
   });
@@ -266,13 +266,13 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     const cli: OrcaCli = {
       ...NO_CLI,
       sshHosts: async () => [{ id: 't1', name: 'db' }],
-      environments: async () => [{ id: 'e1', host: 'ssh:t1' }],
+      environments: async () => [{ id: 'e1', name: 'db', host: 'ssh:t1' }],
       worktrees: async () => [{ id: 'w1', path: repo }],
     };
     const orca = await start({ listed: false, cli, stored: {} });
     await orca.openSidebar();
     await waitFor(() => expect(orca.stateOf()).toMatchObject({ server: { suggested: 'db' } }));
-    await orca.request('side', 'gg.sidebar.server', { session: 'side', alias: 'db' });
+    await orca.request('side', 'gg.sidebar.server', { session: 'side', choice: 'db' });
     await orca.commands.get('open')!();
     expect(orca.opened()).toMatchObject([['editor.open', { workspaceId: 'w1' }]]);
     await orca.open();
@@ -291,12 +291,52 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await waitFor(() => expect(orca.stateOf()).toMatchObject({ repo: null, message: `${text('workspaceNotFound', 'en')} no CLI` }));
     await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('workspaceNotFound', 'en'));
   });
+});
 
-  it('is not one on a paired server', async () => {
-    const orca = await start({ hostId: 'runtime:mac', cli: { ...NO_CLI, environments: async () => [{ id: 'mac', host: null }] } });
-    await orca.openSidebar();
-    await waitFor(() => expect(orca.stateOf()).toMatchObject({ repo: null, message: text('workspaceNotSupported', 'en') }));
-    await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('workspaceNotSupported', 'en'));
+describe.skipIf(!sh)('a workspace on a paired server', () => {
+  const PAIRED: OrcaCli = {
+    sshHosts: noCli,
+    environments: async () => [{ id: 'mac', name: 'Studio', host: 'runtime:mac' }],
+    worktrees: async () => [{ id: 'w1', path: repo }],
+    showWorktree: noCli,
+  };
+  /** With the worker's own way to connect. */
+  const startPaired = async () => {
+    const orca = fakeOrca([], { language: 'en' });
+    orca.state.focused = 'w1';
+    await startWorker(orca.api, { cli: PAIRED });
+    const openSidebar = (session: string) => orca.request('side', 'gg.sidebar.open', { session, workspaceId: 'w1', language: 'en' });
+    const states = (session: string) => (orca.messages(session) as unknown as SidebarMessage[]).filter(m => m.type === 'sidebar.state');
+    return { ...orca, openSidebar, stateOf: (session: string) => states(session).at(-1) };
+  };
+
+  it('opens in the graph and the sidebar through the command the user gives', async () => {
+    const orca = await startPaired();
+    await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('serverNotChosen', 'en'));
+    await orca.openSidebar('first');
+    await waitFor(() => expect(orca.stateOf('first')).toMatchObject({ repo: null, server: { kind: 'paired', command: null } }));
+
+    // A line for the shell, also Windows': quotes, and more than one command.
+    const choice = `echo hello there&& "${sh}"`;
+    expect(await orca.request('side', 'gg.sidebar.server', { session: 'first', choice })).toBeNull();
+    await orca.openSidebar('again');
+    await waitFor(() => expect(orca.stateOf('again')).toMatchObject({ repo, server: { kind: 'paired', command: choice, name: 'Studio' } }));
+
+    await orca.commands.get('open')!();
+    expect(orca.calls.filter(([method]) => method === 'editor.open')).toMatchObject([['editor.open', { workspaceId: 'w1' }]]);
+    await orca.request('p1', 'gg.open', { session: 's1', repo, folder: repo, host: 'runtime:mac', language: 'en', theme: 'dark' });
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.messages('s1').filter(m => m.type === 'logData')).toHaveLength(1));
+  });
+
+  it('shows what a command that does not work says, and does not keep it', async () => {
+    const orca = await startPaired();
+    await orca.openSidebar('first');
+    const server = (choice: string) => orca.request('side', 'gg.sidebar.server', { session: 'first', choice });
+    expect(await server('echo no such container >&2; exit 1')).toEqual({ message: text('serverFailed', 'en'), detail: 'no such container' });
+    const asked = 'echo Host key verification failed. >&2; exit 255';
+    expect(await server(asked)).toEqual({ message: text('hostKeyUnknown', 'en'), detail: 'Host key verification failed.', command: asked });
+    await expect((async () => orca.commands.get('open')!())()).rejects.toThrow(text('serverNotChosen', 'en'));
   });
 });
 

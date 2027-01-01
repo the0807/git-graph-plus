@@ -216,7 +216,7 @@ describe('messages and languages', () => {
   it('has every plugin string in every language', () => {
     expect(Object.keys(STRINGS.ko).sort()).toEqual(Object.keys(STRINGS.en).sort());
     expect(Object.keys(STRINGS.zh).sort()).toEqual(Object.keys(STRINGS.en).sort());
-    expect(text('workspaceNotSupported', 'zh-CN')).toBe(STRINGS.zh.workspaceNotSupported);
-    expect(text('workspaceNotSupported', 'fr')).toBe(STRINGS.en.workspaceNotSupported);
+    expect(text('machineUnknown', 'zh-CN')).toBe(STRINGS.zh.machineUnknown);
+    expect(text('machineUnknown', 'fr')).toBe(STRINGS.en.machineUnknown);
   });
 });

@@ -70,8 +70,9 @@ export class RemoteShell {
   private readonly ready: Promise<void>;
   readonly closed: Promise<void>;
 
-  constructor(command: string, args: string[], env: NodeJS.ProcessEnv) {
-    this.process = spawn(command, args, { env, windowsHide: true });
+  /** @param shell Whether `command` is a line for this computer's own shell. */
+  constructor(command: string, args: string[], env: NodeJS.ProcessEnv, shell = false) {
+    this.process = spawn(command, args, { env, shell, windowsHide: true });
     const { stdin, stdout, stderr } = this.process;
     stdin.on('error', () => { /* the close says it */ });
     stdout.on('data', (chunk: Buffer) => this.job?.out(chunk));
