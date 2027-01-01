@@ -243,10 +243,11 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
         const repoHost = currentRepoHost();
         const shown = sessions.all().find(({ graph, scope }) => graph && scope && samePlace(placeOfScope(scope), place))?.graph?.repoPath;
         const repo = shown ?? await findRepo(folder);
-        if (repo) return { place, repoHost, repo, server: isOnServer(place) ? { aliases: [], suggested: null, chosen } : undefined };
+        const server = isOnServer(place) ? { aliases: [], suggested: null, chosen } : undefined;
+        if (repo) return { place, repoHost, repo, server };
         // It may be another server than the one Orca means.
         if (!isLocal(place) && !await repoHost.stat(folder)) throw new FolderNotOnServerError(folder);
-        return { place, repoHost, repo, message: text('notARepository', host.language) };
+        return { place, repoHost, repo, server, message: text('notARepository', host.language) };
       });
     } catch (err) {
       if (!(err instanceof ServerUnavailableError)) throw err;
@@ -277,8 +278,7 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
     });
     sessions.add(session);
     if (content.repo !== null) session.showRepo(content.repo);
-    else if (content.server) session.showNoRepo({ server: content.server });
-    else session.showNoRepo({ message: content.message ?? '' });
+    else session.showNoRepo({ server: content.server, message: content.message ?? (content.server ? undefined : '') });
     return null;
   });
 

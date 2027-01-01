@@ -17,6 +17,13 @@ describe('sshProblem', () => {
     expect(sshProblem(new ConnectionLostError(stderr, false))).toEqual({ key, detail: stderr });
   });
 
+  it('passes on what came on stdout, as from an account without a login shell', () => {
+    const said = 'This account is currently not available.';
+    expect(sshProblem(new ConnectionLostError('', false, false, `${said}\n`))).toEqual({ key: 'connectionFailed', detail: said });
+    const warning = 'Warning: Permanently added \'web\' to the list of known hosts.';
+    expect(sshProblem(new ConnectionLostError(`${warning}\r\n`, false, false, `${said}\n`)).detail).toBe(`${warning}\n${said}`);
+  });
+
   it('knows what is not said by ssh', () => {
     expect(sshProblem(new ConnectionLostError('', false, true)).key).toBe('sshNotFound');
     expect(sshProblem(new RemoteTimeoutError('late')).key).toBe('unreachable');

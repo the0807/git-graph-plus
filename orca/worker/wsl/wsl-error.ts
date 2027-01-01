@@ -7,13 +7,11 @@ export type WslProblem = 'wslNotFound' | 'distroNotFound' | 'noGitInDistro' | 'f
 /** The code is in the message in every language, but older versions have none. */
 const NO_DISTRO = /WSL_E_DISTRO_NOT_FOUND|There is no distribution with the supplied name/i;
 
-/** `wsl.exe` writes its own errors to stdout. */
-export const saidByWsl = ({ stderr, stdout }: ConnectionLostError): string => [stderr, stdout].map(said => said.trim()).filter(Boolean).join(' ');
-
 /** Why a distribution can't be used, and what was said about it. */
 export function wslProblem(err: unknown): { key: WslProblem; detail: string } {
   if (err instanceof ConnectionLostError) {
-    const detail = saidByWsl(err);
+    // `wsl.exe` writes its own errors to stdout.
+    const detail = err.said(' ');
     if (err.notFound) return { key: 'wslNotFound', detail };
     return { key: NO_DISTRO.test(detail) ? 'distroNotFound' : 'wslFailed', detail };
   }

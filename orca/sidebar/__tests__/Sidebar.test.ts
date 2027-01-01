@@ -53,6 +53,17 @@ describe('the sidebar', () => {
     expect(document.querySelector('select')).not.toBeNull();
   });
 
+  it('lets the server be changed when it has the folder but no repository', () => {
+    state({ repo: null, message: 'No repository', server: { aliases: [], suggested: null, chosen: 'web' } });
+    expect(document.body.textContent).toContain('No repository');
+    const button = (key: 'tryAgain' | 'chooseOtherServer') => [...document.querySelectorAll('button')].find(b => b.textContent === text(key, 'en'));
+    click(button('chooseOtherServer')!);
+    expect(actions.chooseServer).toHaveBeenCalledWith(null);
+    state({ repo: null, message: 'No repository' });
+    expect(button('tryAgain')).toBeDefined();
+    expect(button('chooseOtherServer')).toBeUndefined();
+  });
+
   it('drops the rows of the same path on another machine', () => {
     state({ host: 'ssh:1' });
     rows('branches', BRANCHES);

@@ -144,6 +144,14 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     }));
   });
 
+  it('names the server when its folder has no repository, as it may be the wrong one', async () => {
+    const path = join(root, 'empty');
+    mkdirSync(path);
+    const orca = await start({ path });
+    await orca.openSidebar();
+    await waitFor(() => expect(orca.stateOf()).toMatchObject({ repo: null, message: text('notARepository', 'en'), server: { chosen: 'web' } }));
+  });
+
   it('explains a connection lost after it was made', async () => {
     const orca = await start();
     await orca.openSidebar();

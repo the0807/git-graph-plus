@@ -23,15 +23,15 @@ const STAT = { gnu: "-c '%s %Y'", bsd: "-f '%z %m'" };
 
 /** What is said about a connection that ended while a command ran, or that
  *  could not be made. */
-export interface ConnectionTexts { lost: StringKey; notConnected: StringKey; reason(err: ConnectionLostError): string }
+export interface ConnectionTexts { lost: StringKey; notConnected: StringKey }
 
-const SERVER_TEXTS: ConnectionTexts = { lost: 'connectionLost', notConnected: 'notConnected', reason: err => err.stderr };
+const SERVER_TEXTS: ConnectionTexts = { lost: 'connectionLost', notConnected: 'notConnected' };
 
 /** A repository's machine reached through a shell, a Unix one. */
 export async function connectShellHost(id: string, pool: ShellPool, says = SERVER_TEXTS): Promise<RepoHost> {
   const run = (script: string, options: RemoteRun) => pool.run(script, options).catch((err: unknown) => {
     if (!(err instanceof ConnectionLostError)) throw err;
-    const message = err.started ? text(says.lost, editor.language) : `${text(says.notConnected, editor.language)} ${says.reason(err)}`.trim();
+    const message = err.started ? text(says.lost, editor.language) : `${text(says.notConnected, editor.language)} ${err.said(' ')}`.trim();
     throw Object.assign(new ConnectionLostError(err.stderr, err.started, err.notFound, err.stdout), { message });
   });
   /** The stdout of a small script; rejects with its stderr when it fails. */

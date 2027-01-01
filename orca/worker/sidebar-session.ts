@@ -67,7 +67,7 @@ export class SidebarSession implements TabSession {
     runInScope(scope, () => views.start());
   }
 
-  showNoRepo(why: { message: string } | { server: ServerState }): void {
+  showNoRepo(why: { message?: string; server?: ServerState }): void {
     this.channel.send({ type: 'sidebar.state', repo: null, ...why, hasUpstream: true, collapsed: [], animations: readAnimations() });
   }
 

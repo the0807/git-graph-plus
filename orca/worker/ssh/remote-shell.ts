@@ -19,6 +19,11 @@ export class ConnectionLostError extends Error {
   ) {
     super(started ? 'The connection to the server was lost' : `Could not connect to the server. ${stderr}`.trim());
   }
+
+  /** All that was said about it, as either can have the reason. */
+  said(separator: string): string {
+    return [this.stderr, this.stdout].map(said => said.trim()).filter(Boolean).join(separator);
+  }
 }
 export class RemoteTimeoutError extends Error {}
 export class RemoteOverflowError extends Error {
@@ -77,7 +82,9 @@ export class RemoteShell {
     this.closed = new Promise(resolve => {
       const end = (notFound: boolean) => {
         this.job?.flush();
-        this.lost ??= new ConnectionLostError(this.notes, this.job?.written ?? false, notFound, decode(this.greeting));
+        this.lost ??= new ConnectionLostError(this.notes, this.job?.written ?? false, notFound,
+          // Once connected it is only how the server greets.
+          this.connected ? '' : decode(this.greeting));
         this.job?.fail(this.lost);
         resolve();
       };
