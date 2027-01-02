@@ -48,9 +48,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Follow Messages**     | When the graph is wide, scrolling moves it sideways to keep the commit messages in view. The pin button in the search bar, shown for such graphs, turns this off |
 | **Pinned Branches**     | Keep branches such as `main` and `develop` in the leftmost lanes: right-click a branch and choose Pin to Left, then Move Left / Move Right to order them. A branch and its upstream are pinned as one. A pin above the node marks them; remembered per repository |
 | **Reflog Commits**      | Optionally show reflog-only commits (e.g. pre-rebase originals) in the graph, drawn with gray lines and dashed nodes |
-| **Commit Ordering**     | Topological ordering like Fork for clear branch history                                                               |
-| **Four Views**          | Graph for visual history, Pipelines for CI, Reflog for git reference log history, Statistics for analytics |
-| **Commit Details**      | Click any commit to view metadata, signature, changed files, lines added and deleted, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
+| **Commit Details**      | Click any commit to view its author and committer, signature, changed files, lines added and deleted, and full diffs in a resizable bottom panel, as tabs or side by side; hover a parent SHA for a preview card |
 | **Markdown Messages**   | Commit messages containing Markdown render formatted in the details panel, with a Markdown/Plain toggle; graph subjects render inline Markdown too, and can be followed by the start of the message body (`gitGraphPlus.showCommitBody`, off by default) |
 | **Commit Links**        | Issue, PR, and merge-request references in commit messages become clickable links - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee auto-detected from the remote, plus custom regex rules |
 | **Commit Comparison**   | Select a base commit, then click another to compare - select multiple commits to toggle a combined changes panel, or compare any commit to your working tree |
@@ -61,6 +59,7 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | **Uncommitted Changes** | Shows pending uncommitted changes as a virtual node with the number of files, which stays in view at the top while you scroll. Hover over it for how many are staged, modified, added and deleted. Clicking it opens the VS Code SCM view for staging/committing. |
 | **Changes in Worktrees** | Shows the uncommitted changes of the other worktrees above the commit each has checked out, and says when one is rebasing or on a detached HEAD. Click to see the files and their diffs, double-click to open the worktree. |
 | **Push Status**         | Blue dot for local-only commits (not pushed), gray dot for remote-only commits (remote ahead)                         |
+| **Signature Status**    | An icon says whether a commit's GPG or SSH signature is verified, unverified or invalid |
 
 ### Branch & Tag Management
 
@@ -97,14 +96,12 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 
 | Feature                 | Description                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------ |
-| **Fetch / Pull / Push** | Push any local branch, not only the checked-out one. With remote selection dialog and progress notification - fetch skips the dialog when only one remote exists. Fetch gets every tag, and when some differ from the remote's, lets you pick those to replace |
+| **Fetch / Pull / Push** | Push any local branch, not only the checked-out one. With remote selection dialog and progress notification - fetch skips the dialog when only one remote exists. Fetch gets every tag, and when some differ from the remote's, lets you pick those to replace. Force push with `--force-with-lease` (safe) or `--force` (override), with a visual warning |
 | **Push up to Here**     | Push a branch, checked out or not, only up to a selected commit, keeping later commits local       |
 | **Remote Management**   | Add, edit URL, remove, and open remotes in the browser from the toolbar's menu |
-| **Force Push**          | `--force-with-lease` (safe) or `--force` (override) modes, with visual warning |
 | **Pull Requests on Branches** | See on a branch's badge whether its pull or merge request is open, a draft, merged (also when squashed) or closed, or has conflicts or requested changes, and click it to open it in the browser - on GitHub and GitLab |
 | **Create Pull Request** | Open the page that creates a pull or merge request from a pushed branch, from its menu in the graph or the sidebar - on GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo and Gitee |
-| **Remote Checkout**     | Checkout remote branches with local tracking branch creation dialog            |
-| **Pull Prompt**         | Automatic pull suggestion when checking out a branch that is behind its remote |
+| **Checkout**            | Double-click a commit, branch or tag to check it out, or use its menu. A remote branch gets a local one that tracks it, and a branch that is behind its remote offers to pull |
 | **User Details**        | View and edit the `user.name`/`user.email` git will use, for this repository or globally |
 
 ### Conflict Resolution
@@ -197,8 +194,6 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 - **Tree Views** - Branches, Remotes, Tags, Stashes, and Worktrees in VS Code's Source Control panel
 - **Own Container** - Drag any view header onto the Activity Bar for a dedicated sidebar
 - **Show in Graph** - Click a branch, remote branch, tag, or stash to show it in the graph; right-click for the full context menu
-- **Branch Order** - `main`, `master`, `develop`, `dev` and `trunk` come first, then the other branches alphabetically
-- **Remote Folders** - Remote branches grouped into folders by `/`, like the Branches view
 
 ### Appearance & Layout
 
@@ -217,11 +212,10 @@ A modern, full-featured Git GUI for VS Code and [Orca](https://github.com/stably
 | Feature            | Description |
 | ------------------ | ----------- |
 | **Graph Style**    | Rails and merge lines drawn with rounded curves or angular elbows (`gitGraphPlus.graphStyle`) |
-| **Color Schemes**  | Built-in `default`, `highContrast`, and `colorblind` palettes for rails, modal pills, and tag/worktree badges (`gitGraphPlus.graphColorScheme`), or your own rail palette (`gitGraphPlus.graphColors`). The default palette is darker on light themes |
-| **Branch Colors**  | Fixed colors for branches whose name matches a pattern (`gitGraphPlus.branchColors`) |
+| **Color Schemes**  | Built-in `default`, `highContrast`, and `colorblind` palettes for rails, modal pills, and tag/worktree badges (`gitGraphPlus.graphColorScheme`), or your own rail palette (`gitGraphPlus.graphColors`). The default palette is darker on light themes. Branches whose name matches a pattern can have a fixed color (`gitGraphPlus.branchColors`) |
 | **Commit Details Layout** | Details and changed files in separate tabs with the diff in the panel, or side by side with the diff opening in the editor (`gitGraphPlus.commitDetails.layout`) |
 | **Font & Size**    | Diffs use your editor's font and size; the rest of the interface grows or shrinks slightly with `editor.fontSize` |
-| **Avatars & Dates**     | Gravatar/GitHub avatars next to author names, locally generated ones for offline use, or names only; absolute, relative, or custom-format dates |
+| **Avatars & Dates**     | Gravatar/GitHub avatars next to author names, locally generated ones for offline use, or names only; absolute, relative, or custom-format dates, of the author or the committer (`gitGraphPlus.dateSource`) |
 | **Themes & Languages**  | Full support for light, dark, and high-contrast VS Code themes; English, Korean, and Simplified Chinese UI |
 
 ---
@@ -255,10 +249,10 @@ The graph and its features are the same as in VS Code. What differs:
 | In Orca | |
 | --- | --- |
 | **SSH workspaces** | Pick the server once from your `~/.ssh/config` in the sidebar panel. It needs a key or agent that logs in without a password. The external diff tool and showing a file in the file manager work only for local repositories. Windows servers are not supported. |
-| **Paired Orca servers** | Orca does not let plugins run Git there, so Git Graph+ needs its own way in. Enter a command that opens a shell on the server once in the sidebar panel, such as `ssh -T -o ServerAliveInterval=15 my-server sh` or `docker exec -i my-container sh`. It runs on this computer and must not ask for anything. It gets only a few of your environment variables, so set others it needs, such as `DOCKER_HOST`, in the command. Servers that Orca set up over SSH work as SSH workspaces do. The same limits apply. |
+| **Paired Orca servers** | Orca does not let plugins run Git there. Enter a command that opens a shell on the server once in the sidebar panel, such as `ssh -T -o ServerAliveInterval=15 my-server sh` or `docker exec -i my-container sh`. It runs on this computer, must not ask for anything, and gets few of your environment variables: set others, such as `DOCKER_HOST`, in the command. Servers that Orca set up over SSH work as SSH workspaces do. The same limits apply. |
 | **WSL workspaces** | Open like local ones, with nothing to set up. Git has to be installed in the distribution. The external diff tool is not available, and changes made outside Git Graph+ show up within about 5 seconds. |
 | **Signing in to a remote** | Git Graph+ can't ask for a password: use a Git credential helper or an SSH agent |
-| **Auto fetch** | Built in, as Orca has none: it fetches the current branch's remote every 3 minutes while the graph is in view (Auto Fetch can take all remotes), and removes remote-tracking branches deleted there. To keep those, run `git config --global fetch.prune false`. Change it with Auto Fetch and Auto Fetch Period in the plugin settings. If your SSH agent asks you to approve each use of a key, it asks at every fetch: turn Auto Fetch off or make the period longer. |
+| **Auto fetch** | Built in, as Orca has none: every 3 minutes while the graph is in view, it fetches the current branch's remote and removes remote-tracking branches deleted there (to keep those, run `git config --global fetch.prune false`). Auto Fetch and Auto Fetch Period in the plugin settings change it, for example when your SSH agent asks you to approve every fetch. |
 | **Pipelines** | There is no GitHub sign-in button: use `gh`, `glab` or the login Git has saved. `gh` and `glab` have to be on this computer, also for SSH and WSL workspaces. |
 | **Pull requests** | Opened or merged in the browser, they show up on the badges within about 30 seconds, or 5 minutes without a login. VS Code looks as soon as you are back in its window, which Orca doesn't tell plugins about. |
 | **Conflicts** | Conflicting files open in Orca's editor, which has no 3-way merge view |

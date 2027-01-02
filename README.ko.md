@@ -48,9 +48,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **메시지 따라가기** | 그래프가 넓으면 스크롤할 때 그래프를 옆으로 움직여 커밋 메시지가 계속 보이게 함. 이런 그래프에서 검색창 옆에 나타나는 핀 버튼으로 끌 수 있음 |
 | **브랜치 고정**   | `main`, `develop` 같은 브랜치를 그래프 맨 왼쪽 레인에 고정: 브랜치 우클릭 후 왼쪽에 고정을 선택하고, 왼쪽으로 이동/오른쪽으로 이동으로 순서 변경. 로컬 브랜치와 업스트림은 하나로 고정. 노드 위에 핀으로 표시하고 저장소별로 기억 |
 | **Reflog 커밋**   | reflog에만 남은 커밋(rebase 전 원본 등)을 회색 선과 점선 노드로 그래프에 표시 (선택) |
-| **커밋 정렬**     | Fork와 같은 위상순 정렬로 명확한 브랜치 히스토리 표시                                     |
-| **네 가지 뷰**    | 그래프로 시각적 히스토리, Pipelines로 CI, Reflog로 git 참조 로그 탐색, 통계로 분석            |
-| **커밋 상세**     | 커밋 클릭으로 메타데이터, 서명, 변경 파일, 추가·삭제된 줄 수, 전체 diff를 크기 조절 가능한 하단 패널에서 탭 또는 나란히 놓인 화면으로 확인, 부모 SHA에 마우스를 올리면 미리보기 카드 표시 |
+| **커밋 상세**     | 커밋 클릭으로 작성자와 커미터, 서명, 변경 파일, 추가·삭제된 줄 수, 전체 diff를 크기 조절 가능한 하단 패널에서 탭 또는 나란히 놓인 화면으로 확인, 부모 SHA에 마우스를 올리면 미리보기 카드 표시 |
 | **마크다운 메시지** | 마크다운이 포함된 커밋 메시지를 상세 패널에서 서식 렌더링, 마크다운/일반 텍스트 토글 제공, 그래프 커밋 제목도 inline 마크다운으로 렌더링하고, 제목 뒤에 본문 앞부분도 표시 가능 (`gitGraphPlus.showCommitBody`, 기본 꺼짐) |
 | **커밋 링크**     | 커밋 메시지의 이슈·PR·머지 리퀘스트 참조를 클릭 가능한 링크로 변환 - 리모트에서 GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 자동 감지 및 사용자 정의 정규식 규칙 지원 |
 | **커밋 비교**     | 기준 커밋 선택 후 다른 커밋 클릭으로 비교 - 여러 커밋을 선택해 합쳐진 변경 패널 토글, 또는 커밋과 작업 트리 비교 |
@@ -61,6 +59,7 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | **미커밋 변경사항** | 미커밋 변경사항을 파일 수와 함께 가상 노드로 표시하며, 스크롤해도 맨 위에 계속 보입니다. 마우스를 올리면 staged, 수정, 추가, 삭제된 파일 수를 보여 줍니다. 클릭 시 VS Code SCM 뷰를 열어 스테이징 및 커밋이 가능합니다. |
 | **Worktree의 변경**      | 다른 worktree의 미커밋 변경사항을 그 worktree가 checkout한 커밋 위에 표시하고, rebase 중이거나 detached HEAD이면 함께 표시. 클릭하면 바뀐 파일과 diff를 보고, 더블클릭하면 worktree를 열기 |
 | **Push 상태**     | 로컬 전용 커밋은 파란 점 (push 안 됨), 리모트 전용 커밋은 회색 점 (리모트가 앞서감)       |
+| **서명 상태**     | 커밋의 GPG/SSH 서명이 검증됨, 검증 안 됨, 잘못된 서명 중 무엇인지 아이콘으로 표시 |
 
 ### 브랜치 & 태그 관리
 
@@ -97,14 +96,12 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 
 | 기능                    | 설명                                                                     |
 | ----------------------- | ------------------------------------------------------------------------ |
-| **Fetch / Pull / Push** | Checkout하지 않은 로컬 브랜치도 push 가능, 리모트 선택 다이얼로그 및 진행 상태 알림 - 리모트가 하나뿐이면 fetch는 다이얼로그 생략. Fetch는 모든 태그를 가져오고, 리모트와 다른 태그가 있으면 리모트의 것으로 바꿀 태그를 선택 가능 |
+| **Fetch / Pull / Push** | Checkout하지 않은 로컬 브랜치도 push 가능, 리모트 선택 다이얼로그 및 진행 상태 알림 - 리모트가 하나뿐이면 fetch는 다이얼로그 생략. Fetch는 모든 태그를 가져오고, 리모트와 다른 태그가 있으면 리모트의 것으로 바꿀 태그를 선택 가능. 강제 push는 `--force-with-lease` (안전) 또는 `--force` (강제) 중에서 고르며 경고를 표시 |
 | **여기까지 Push**       | 브랜치(checkout하지 않은 것도 가능)를 선택한 커밋까지만 push하고 이후 커밋은 로컬에 유지 |
 | **리모트 관리**         | 툴바 메뉴에서 리모트 추가, URL 수정, 제거, 브라우저에서 열기         |
-| **강제 Push**           | `--force-with-lease` (안전) 또는 `--force` (강제) 모드, 시각적 경고 표시 |
 | **브랜치의 Pull Request** | 브랜치 배지에서 pull request(merge request)가 열림, 초안, merge됨(squash merge 포함), 닫힘 중 무엇인지, 충돌이나 수정 요청이 있는지 확인하고 클릭해 브라우저로 열기 - GitHub, GitLab 지원 |
 | **Pull Request 생성** | 그래프나 사이드바의 브랜치 메뉴에서 pull request(merge request) 생성 페이지를 브라우저로 열기 - GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Gitee 지원 |
-| **리모트 Checkout**     | 로컬 트래킹 브랜치 생성 다이얼로그와 함께 리모트 브랜치 checkout         |
-| **Pull 제안**           | 리모트보다 뒤처진 브랜치 checkout 시 자동 pull 제안                      |
+| **Checkout**            | 커밋, 브랜치, 태그를 더블클릭하거나 메뉴에서 checkout. 리모트 브랜치는 그 브랜치를 추적하는 로컬 브랜치를 만들고, 리모트보다 뒤처진 브랜치는 pull을 제안 |
 | **사용자 정보**         | git이 사용할 `user.name`/`user.email`을 이 리포지토리 또는 전역으로 확인 및 수정 |
 
 ### 충돌 해결
@@ -197,8 +194,6 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 - **트리 뷰** - VS Code 소스 제어 패널에 Branches, Remotes, Tags, Stashes, Worktrees 트리 뷰 제공
 - **전용 사이드바** - 뷰 헤더를 액티비티 바로 드래그해 별도 컨테이너로 분리 가능
 - **그래프에서 표시** - 브랜치, 리모트 브랜치, 태그, stash를 클릭하면 그래프에서 표시, 우클릭으로 전체 컨텍스트 메뉴
-- **브랜치 순서** - `main`, `master`, `develop`, `dev`, `trunk`를 먼저, 나머지 브랜치는 알파벳순으로 표시
-- **리모트 폴더** - 리모트 브랜치도 Branches 뷰처럼 `/` 기준 폴더로 그룹화
 
 ### 외관 & 레이아웃
 
@@ -217,11 +212,10 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | 기능               | 설명 |
 | ------------------ | ---- |
 | **그래프 스타일**  | 레일과 머지 라인을 곡선 또는 직각 꺾임으로 표시 (`gitGraphPlus.graphStyle`) |
-| **색 구성**        | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 팔레트 `default`, `highContrast`, `colorblind` (`gitGraphPlus.graphColorScheme`), 또는 직접 지정한 레일 팔레트 (`gitGraphPlus.graphColors`). 기본 팔레트는 라이트 테마에서 더 진한 색을 사용 |
-| **브랜치 색상**    | 이름이 패턴과 일치하는 브랜치에 고정 색 지정 (`gitGraphPlus.branchColors`) |
+| **색 구성**        | 레일, 모달 pill, 태그·worktree 배지에 쓰는 기본 제공 팔레트 `default`, `highContrast`, `colorblind` (`gitGraphPlus.graphColorScheme`), 또는 직접 지정한 레일 팔레트 (`gitGraphPlus.graphColors`). 기본 팔레트는 라이트 테마에서 더 진한 색을 사용. 이름이 패턴과 일치하는 브랜치에는 고정 색 지정 가능 (`gitGraphPlus.branchColors`) |
 | **커밋 상세 레이아웃** | 상세 정보와 변경 파일을 탭으로 나누고 diff를 패널에서 보거나, 둘을 나란히 두고 diff를 에디터에서 열기 (`gitGraphPlus.commitDetails.layout`) |
 | **글꼴 & 크기**    | diff는 에디터의 글꼴과 크기를 그대로 따르고, 나머지 화면은 `editor.fontSize`에 맞춰 조금만 커지거나 작아짐 |
-| **아바타 & 날짜** | 작성자명 옆에 Gravatar/GitHub 아바타, 오프라인용 로컬 생성 아바타, 또는 이름만 표시; 절대/상대/사용자 정의 형식 날짜 |
+| **아바타 & 날짜** | 작성자명 옆에 Gravatar/GitHub 아바타, 오프라인용 로컬 생성 아바타, 또는 이름만 표시; 절대/상대/사용자 정의 형식 날짜, 작성자 또는 커미터 기준 (`gitGraphPlus.dateSource`) |
 | **테마 & 언어**   | 라이트, 다크, 고대비 VS Code 테마 완벽 지원; 영어, 한국어, 중국어 간체 UI |
 
 ---
@@ -255,10 +249,10 @@ VS Code와 [Orca](https://github.com/stablyai/orca)를 위한 모던 Git GUI. �
 | Orca에서는 | |
 | --- | --- |
 | **SSH 작업 공간** | 사이드바 패널에서 `~/.ssh/config`의 서버를 한 번 선택합니다. 비밀번호 없이 로그인되는 키나 agent가 필요합니다. 외부 diff 도구와 파일 관리자에서 보기는 로컬 리포지토리에서만 됩니다. Windows 서버는 지원하지 않습니다. |
-| **페어링한 Orca 서버** | Orca는 플러그인이 그 서버에서 Git을 실행하게 해 주지 않으므로 Git Graph+가 직접 접속할 방법이 필요합니다. 사이드바 패널에서 그 서버의 셸을 여는 명령을 한 번 입력합니다. 예: `ssh -T -o ServerAliveInterval=15 my-server sh` 또는 `docker exec -i my-container sh`. 명령은 이 컴퓨터에서 실행되며 아무것도 묻지 않아야 합니다. 환경 변수는 일부만 전달되므로 `DOCKER_HOST`처럼 더 필요한 변수는 명령 안에서 설정하세요. Orca가 SSH로 설치한 서버는 SSH 작업 공간과 똑같이 동작합니다. 제한 사항도 같습니다. |
+| **페어링한 Orca 서버** | Orca는 플러그인이 그 서버에서 Git을 실행하게 해 주지 않습니다. 사이드바 패널에서 그 서버의 셸을 여는 명령을 한 번 입력합니다. 예: `ssh -T -o ServerAliveInterval=15 my-server sh` 또는 `docker exec -i my-container sh`. 명령은 이 컴퓨터에서 실행되고 아무것도 묻지 않아야 하며, 환경 변수는 일부만 전달되므로 `DOCKER_HOST` 같은 변수는 명령 안에서 설정하세요. Orca가 SSH로 설치한 서버는 SSH 작업 공간과 똑같이 동작합니다. 제한 사항도 같습니다. |
 | **WSL 작업 공간** | 로컬처럼 설정 없이 열립니다. 배포판에 Git이 설치되어 있어야 합니다. 외부 diff 도구는 쓸 수 없고, Git Graph+ 밖에서 바뀐 내용은 약 5초 안에 표시됩니다. |
 | **리모트 로그인** | Git Graph+가 비밀번호를 물어볼 수 없으므로 Git credential helper나 SSH agent를 사용합니다 |
-| **자동 fetch** | Orca에는 없는 기능이라 내장되어 있습니다. 그래프가 보이는 동안 3분마다 현재 브랜치의 리모트에서 fetch하고(Auto Fetch에서 모든 리모트로 변경 가능), 리모트에서 삭제된 브랜치의 추적 브랜치도 정리합니다. 남겨 두려면 `git config --global fetch.prune false`를 실행합니다. 플러그인 설정의 Auto Fetch와 Auto Fetch Period에서 바꿀 수 있습니다. SSH agent가 키를 쓸 때마다 승인을 요청한다면 fetch할 때마다 승인 창이 뜨니, Auto Fetch를 끄거나 주기를 늘리세요. |
+| **자동 fetch** | Orca에는 없는 기능이라 내장되어 있습니다. 그래프가 보이는 동안 3분마다 현재 브랜치의 리모트에서 fetch하고, 리모트에서 삭제된 브랜치의 추적 브랜치도 정리합니다(남겨 두려면 `git config --global fetch.prune false` 실행). SSH agent가 fetch할 때마다 승인을 요청하는 경우 등에는 플러그인 설정의 Auto Fetch와 Auto Fetch Period에서 바꿀 수 있습니다. |
 | **Pipelines** | GitHub 로그인 버튼이 없으므로 `gh`, `glab` 또는 Git에 저장된 로그인을 사용합니다. SSH와 WSL 작업 공간에서도 `gh`와 `glab`은 이 컴퓨터에 있어야 합니다. |
 | **Pull request** | 브라우저에서 만들거나 merge하면 약 30초(로그인이 없으면 5분) 안에 배지에 표시됩니다. VS Code는 창으로 돌아오면 바로 확인하지만, Orca는 이를 플러그인에 알려주지 않습니다. |
 | **충돌** | 충돌 파일은 Orca 편집기에서 열리며, 3-way 병합 화면은 없습니다 |
