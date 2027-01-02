@@ -53,6 +53,33 @@ describe('Workspaces', () => {
     expect(await listed(cli({ environments: async () => [] })).byId('w6')).toEqual({ id: 'w6', place: null });
   });
 
+  describe('the place a view file names', () => {
+    const inView = (id: string | undefined, from = cli()) => {
+      const orca = fakeOrca(LISTED);
+      orca.state.focused = id;
+      return new Workspaces(orca.api, from);
+    };
+    const local = { host: 'local', folder: '/srv/a' };
+
+    it('is the one in view when the server itself, or another computer, wrote the file', async () => {
+      expect(await inView('w6').placeOfView({ host: 'local', folder: '/srv/p' })).toEqual({ host: 'runtime:mac', folder: '/srv/p' });
+      expect(await inView('w2').placeOfView({ host: 'runtime:other', folder: '/srv/l' })).toEqual({ host: 'local', folder: '/srv/l' });
+      expect(await inView('w6').placeOfView({ host: 'runtime:other', folder: '/srv/p' })).toEqual({ host: 'runtime:mac', folder: '/srv/p' });
+    });
+
+    it('is what the file says when that is open, whatever is in view', async () => {
+      const known = { host: 'ssh:t2', folder: '/srv/a' };
+      expect(await inView('w1').placeOfView(known)).toEqual(known);
+      for (const id of ['w3', 'w6', undefined]) expect(await inView(id).placeOfView(local)).toEqual(local);
+      const fails = () => Promise.reject(new OrcaCliError('no CLI'));
+      expect(await inView('unlisted', cli({ environments: fails })).placeOfView(local)).toEqual(local);
+    });
+
+    it('is nowhere when it is not open', async () => {
+      for (const host of ['local', 'runtime:other']) expect(await inView('w6').placeOfView({ host, folder: '/srv/x' })).toBeNull();
+    });
+  });
+
   it('goes on with the ones Orca lists when the CLI fails', async () => {
     const fails = () => Promise.reject(new OrcaCliError('no CLI'));
     const workspaces = new Workspaces(fakeOrca(LISTED.slice(0, 3)).api, { sshHosts: fails, environments: fails, worktrees: fails, showWorktree: fails });

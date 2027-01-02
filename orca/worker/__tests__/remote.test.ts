@@ -101,6 +101,14 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     await expect(orca.open('s2', 'p2', 'ssh:of-the-other')).rejects.toThrow(text('unknownRepository', 'en'));
   });
 
+  it('opens from a view file that Orca on the server wrote, for which the folder is a local one', async () => {
+    const orca = await start();
+    await orca.request('p1', 'gg.open', { session: 's1', repo, folder: repo, language: 'en', theme: 'dark' });
+    await orca.send('p1', 's1', { type: 'getLog', payload: {} });
+    await waitFor(() => expect(orca.ofType('s1', 'logData')).toHaveLength(1));
+    expect(connect.mock.calls.map(([id]) => id)).toEqual(['ssh:t1']);
+  });
+
   it('refuses a linked view file', async () => {
     const elsewhere = join(root, 'elsewhere');
     mkdirSync(elsewhere);
@@ -110,8 +118,9 @@ describe.skipIf(!sh)('an SSH workspace', () => {
     expect(existsSync(join(elsewhere, "it's a repo.gitgraphplus"))).toBe(false);
   });
 
-  it('is not opened by a view file that names another host', async () => {
+  it('is not opened out of view by a view file that names another host', async () => {
     const orca = await start({ stored: { ...CHOSEN, sshServers: { 'ssh:t1': 'web', 'ssh:t2': 'db' } } as never });
+    orca.state.focused = undefined;
     for (const host of ['ssh:t2', undefined]) await expect(orca.request('p1', 'gg.open', { session: 's1', repo, folder: repo, host, language: 'en', theme: 'dark' })).rejects.toThrow();
     expect(connect).not.toHaveBeenCalled();
   });

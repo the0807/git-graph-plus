@@ -102,8 +102,9 @@ describe('the graph tab', () => {
     }
   });
 
-  it.each([['another path', 'local'], ['an SSH workspace with the same path', 'ssh:1']])('refuses %s', async (what, hostId) => {
+  it.each([['another path', 'local'], ['an SSH workspace with the same path, out of view', 'ssh:1']])('refuses %s', async (what, hostId) => {
     const orca = await start(hostId);
+    if (hostId !== 'local') orca.state.focused = undefined;
     const target = what === 'another path' ? root : repo;
     await expect(orca.request('p1', 'gg.open', { session: 's1', repo: target, folder: target, language: 'ko', theme: 'dark' })).rejects.toThrow(text('unknownRepository', 'ko'));
   });
