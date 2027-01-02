@@ -80,7 +80,7 @@ export const STRINGS: Record<'en' | 'ko' | 'zh', Record<StringKey, string>> = {
     chooseServer: '이 작업 공간의 서버를 고르세요',
     chooseServerHint: 'Orca는 서버에 접속하는 방법을 플러그인에 알려 주지 않습니다. ~/.ssh/config에서 한 번 고르면 저장됩니다.',
     serverCommand: '서버 접속 명령',
-    serverCommandHint: 'Orca는 플러그인이 원격 서버에서 Git을 실행하는 기능을 아직 지원하지 않습니다. 이 서버의 셸을 여는 명령을 입력하면 Git Graph+가 직접 접속합니다.',
+    serverCommandHint: 'Orca는 플러그인이 서버에서 Git을 실행하는 기능을 아직 지원하지 않습니다. 이 서버의 셸을 여는 명령을 입력하면 Git Graph+가 직접 접속합니다.',
     serverCommandExample: '예:',
     serverCommandLogin: 'SSH는 키로 로그인되어야 합니다. 명령은 이 컴퓨터에 저장되고 여기서 실행됩니다.',
     connect: '연결',
