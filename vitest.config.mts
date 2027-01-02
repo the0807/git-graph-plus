@@ -70,8 +70,11 @@ export default defineConfig({
           // Most files take milliseconds, less than the new process each would
           // get. Not the webview's vmThreads: Node crashed in one of some 30
           // runs with it, for 3 seconds less. Orca's stay in processes of their
-          // own, as its worker does.
-          pool: 'threads',
+          // own, as its worker does. So do these on Windows: threads that start
+          // processes at the same time there can hand one's pipe to the other's
+          // (libuv#1490, fixed in 1.53), and a git whose pipe a longer running
+          // process holds never seems to end.
+          pool: process.platform === 'win32' ? 'forks' : 'threads',
           // Integration tests spawn real git/git-flow/git-lfs processes and
           // can exceed the default 5s budget on slower runners (CI). Raise
           // both the test timeout and the per-hook timeout for setup/cleanup.
