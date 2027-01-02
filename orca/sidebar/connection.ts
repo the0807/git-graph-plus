@@ -105,8 +105,9 @@ export class SidebarConnection {
     } catch (err) {
       return { message: text('serverFailed', this.language), detail: err instanceof Error ? err.message : String(err) };
     }
-    // Unless another workspace came into view.
-    if (session === this.session) void this.open();
+    // Also when another workspace came into view meanwhile: one on the same
+    // server asks for it too.
+    void this.open();
     return null;
   }
 
