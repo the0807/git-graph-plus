@@ -77,9 +77,9 @@ describe('ServerPicker', () => {
     };
     type('  ');
     expect(button('connect').disabled).toBe(true);
-    type(' ssh `\n-T \\\n  right\nsh\n');
+    type(' export A=1\nssh -T right sh\n');
     button('connect').click();
-    expect(onChoose).toHaveBeenCalledExactlyOnceWith('ssh -T right sh');
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith('export A=1\nssh -T right sh');
     await settle();
   });
 

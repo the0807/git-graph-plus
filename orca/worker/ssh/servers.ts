@@ -2,6 +2,7 @@ import type { RepoHost } from '../../../src/git/repo-host';
 import type { StorageApi } from '../orca-api';
 import { isPairedHost } from '../place';
 import type { ServerState } from '../protocol';
+import { commandLine } from './command-line';
 import { Connections, type ServerConnection } from './connections';
 import { ShellPool, sshArgs } from './shell-pool';
 import { sshAliases } from './ssh-config';
@@ -25,7 +26,7 @@ const KEY = 'sshServers';
 
 async function connectTo(hostId: string, chosen: string, closed: AbortSignal): Promise<ServerConnection> {
   closed.throwIfAborted();
-  const pool = isPairedHost(hostId) ? new ShellPool(chosen, [], { shell: true }) : new ShellPool('ssh', sshArgs(chosen));
+  const pool = isPairedHost(hostId) ? new ShellPool(commandLine(chosen, process.platform), [], { shell: true }) : new ShellPool('ssh', sshArgs(chosen));
   const dispose = () => {
     closed.removeEventListener('abort', dispose);
     pool.dispose();

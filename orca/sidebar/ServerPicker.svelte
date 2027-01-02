@@ -19,9 +19,6 @@
   let picked = $state(untrack(() => (server.kind === 'paired' ? server.command : server.suggested) ?? ''));
   let connecting = $state(false);
   let failed = $state<ServerProblem | null>(null);
-  /** On one line: Windows runs only the first, and a pasted command can be
-   *  split, with the mark its shell has for that. */
-  const onOneLine = (command: string) => command.replace(/\s*[\\^`]?\r?\n\s*/g, ' ').trim();
   const problem = $derived(failed ?? server.problem ?? null);
 
   async function choose(choice: string | null) {
@@ -56,9 +53,13 @@
 <div class="picker">
   {#if server.kind === 'paired'}
     <label for="gg-server">{text('serverCommand', language)}</label>
-    <p class="hint">{text('serverCommandHint', language, 'ssh -T -o ServerAliveInterval=15 my-server sh')}</p>
+    <div class="hint">
+      <p>{text('serverCommandHint', language)}</p>
+      <p>{text('serverCommandExample', language)} <code>ssh -T -o ServerAliveInterval=15 my-server sh</code></p>
+      <p>{text('serverCommandLogin', language)}</p>
+    </div>
     <textarea id="gg-server" rows="4" spellcheck="false" autocapitalize="off" bind:value={picked} disabled={connecting}></textarea>
-    {@render connect(onOneLine(picked))}
+    {@render connect(picked.trim())}
   {:else if server.chosen !== null}
     {#if problem}{@render why(problem)}{/if}
     <div class="buttons">
