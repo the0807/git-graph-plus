@@ -49,7 +49,7 @@ export class SidebarModel {
   private host: string | null = null;
   /** Why there is none; null while it is being opened. */
   problem = $state<string | null>(null);
-  /** Of an SSH workspace. */
+  /** Of a workspace on a server. */
   server = $state.raw<ServerState | null>(null);
   hasUpstream = $state(true);
   /** The item to bring into view, each time another one is named. */

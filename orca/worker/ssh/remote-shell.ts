@@ -1,5 +1,6 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'child_process';
 import { randomBytes } from 'crypto';
+import { win32 } from 'path';
 import { MarkScanner } from './mark-scanner';
 
 export interface RemoteResult { code: number; stdout: Buffer; stderr: Buffer }
@@ -31,6 +32,7 @@ export class RemoteOverflowError extends Error {
 }
 
 const MAX_NOTES = 4_000;
+const LAST_OUTPUT_MS = 1_000;
 
 /** Windows' own programs can write UTF-16. */
 const decode = (bytes: Buffer) => bytes.toString(bytes.includes(0) ? 'utf16le' : 'utf8');
@@ -44,6 +46,23 @@ fi
 PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
 export PATH
 `;
+
+const isWindows = process.platform === 'win32';
+
+/** Ends this computer's shell that runs a command line, with all it started:
+ *  a program can go on when its stdin closes. Elsewhere than on Windows the
+ *  shell has to lead a process group. */
+function endCommandLine(pid: number): void {
+  if (isWindows) {
+    // Waited for: Orca can stop the worker next, and `taskkill` with it.
+    const taskkill = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+    spawnSync(taskkill, ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', timeout: 5_000, windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(-pid);
+  } catch { /* all ended by themselves */ }
+}
 
 interface Job {
   written: boolean;
@@ -70,8 +89,9 @@ export class RemoteShell {
   private readonly ready: Promise<void>;
   readonly closed: Promise<void>;
 
-  constructor(command: string, args: string[], env: NodeJS.ProcessEnv) {
-    this.process = spawn(command, args, { env, windowsHide: true });
+  /** @param shell Whether `command` is a line for this computer's own shell. */
+  constructor(command: string, args: string[], env: NodeJS.ProcessEnv, private readonly shell = false) {
+    this.process = spawn(command, args, { env, shell, detached: shell && !isWindows, windowsHide: true });
     const { stdin, stdout, stderr } = this.process;
     stdin.on('error', () => { /* the close says it */ });
     stdout.on('data', (chunk: Buffer) => this.job?.out(chunk));
@@ -91,6 +111,7 @@ export class RemoteShell {
       this.process.on('error', err => end((err as NodeJS.ErrnoException).code === 'ENOENT'));
       this.process.on('close', () => end(false));
     });
+    if (shell) this.process.on('exit', () => this.endLeftovers());
     // What the server's startup files print comes before its answer.
     this.ready = this.execute(mark => `${SETUP}printf '%s B\\n%s 0\\n' ${mark} ${mark}\nprintf '%s B\\n%s E\\n' ${mark} ${mark} >&2\n`, Infinity)
       .then(() => { this.connected = true; });
@@ -141,9 +162,25 @@ printf '%s E\\n' ${mark} >&2
   }
 
   end(): void {
-    this.lost ??= new ConnectionLostError(this.notes, this.job?.written ?? false);
+    if (this.lost) return;
+    this.lost = new ConnectionLostError(this.notes, this.job?.written ?? false);
+    // First: without the shell, nothing tells what it started.
+    if (this.shell && this.process.pid !== undefined) endCommandLine(this.process.pid);
     this.process.stdin.destroy();
     this.process.kill();
+  }
+
+  /** The command line is over, but what it left in the background can hold the
+   *  pipes: `close` would not come, and a running command would wait. */
+  private endLeftovers(): void {
+    // On Windows nothing tells whose they were any more.
+    if (!isWindows && this.process.pid !== undefined) endCommandLine(this.process.pid);
+    // By then what the line itself said has come.
+    const timer = setTimeout(() => {
+      this.process.stdout.destroy();
+      this.process.stderr.destroy();
+    }, LAST_OUTPUT_MS);
+    void this.closed.then(() => clearTimeout(timer));
   }
 
   private note(chunk: Buffer): void {

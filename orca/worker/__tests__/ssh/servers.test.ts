@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localRepoHost } from '../../../../src/git/local-repo-host';
 import type { RepoHost } from '../../../../src/git/repo-host';
 import type { JsonValue, StorageApi } from '../../orca-api';
 import type { ServerConnection } from '../../ssh/connections';
 import { FolderNotOnServerError, ServerNotChosenError, Servers } from '../../ssh/servers';
+import { stayingProgram, type StayingProgram } from './test-shell';
 
 const FOLDER = '/srv/repo';
 let stored: Map<string, JsonValue>;
@@ -39,7 +40,7 @@ beforeEach(() => {
 describe('Servers', () => {
   it('does not connect before the user has chosen, whatever it suggests', async () => {
     const servers = await open(async () => 'db');
-    expect(await servers.choices('ssh:1')).toEqual({ aliases: ['web', 'db'], suggested: 'db', chosen: null });
+    expect(await servers.choices('ssh:1')).toEqual({ kind: 'ssh', aliases: ['web', 'db'], suggested: 'db', chosen: null });
     await expect(servers.host('ssh:1')).rejects.toThrow(ServerNotChosenError);
     expect(connect).not.toHaveBeenCalled();
   });
@@ -86,6 +87,28 @@ describe('Servers', () => {
     arrive();
     await first;
     expect(stored.get('sshServers')).toEqual({ 'ssh:1': 'web' });
+  });
+
+  it('takes any command for a paired server, and keeps it until another one works', async () => {
+    const servers = await open();
+    const command = 'docker exec -i dev sh';
+    expect(await servers.choices('runtime:e1')).toEqual({ kind: 'paired', command: null });
+    await servers.choose('runtime:e1', command, FOLDER);
+    expect(connect).toHaveBeenCalledExactlyOnceWith('runtime:e1', command, expect.any(AbortSignal));
+    await servers.forget('runtime:e1');
+    expect(connections[0].dispose).toHaveBeenCalled();
+    await expect(servers.host('runtime:e1')).rejects.toThrow(ServerNotChosenError);
+    failure = new Error('typo');
+    await expect(servers.choose('runtime:e1', 'dcoker', FOLDER)).rejects.toThrow('typo');
+    failure = null;
+    expect(await servers.choices('runtime:e1')).toEqual({ kind: 'paired', command });
+    // Orca was closed before another one was given.
+    await (await open()).host('runtime:e1');
+    expect(connect).toHaveBeenLastCalledWith('runtime:e1', command, expect.any(AbortSignal));
+
+    await servers.choose('runtime:e1', 'docker exec -i other sh', FOLDER);
+    await servers.host('runtime:e1');
+    expect(stored.get('sshServers')).toEqual({ 'runtime:e1': 'docker exec -i other sh' });
   });
 
   it('closes the connection when the folder cannot be looked up', async () => {
@@ -156,5 +179,23 @@ describe('Servers', () => {
     await servers.choose('ssh:1', 'web', FOLDER);
     servers.dispose();
     await vi.waitFor(() => expect(connections[0].dispose).toHaveBeenCalled());
+  });
+});
+
+describe('a command that is still connecting', () => {
+  let stays: StayingProgram;
+  beforeEach(() => { stays = stayingProgram(); });
+  afterEach(() => stays.remove());
+  const load = () => Servers.load(storage, { nameOf: async () => null });
+
+  it.each(['given', 'kept', 'forgotten'])('is ended with the servers, or when another is asked for: %s', async how => {
+    if (how !== 'given') stored.set('sshServers', { 'runtime:e1': stays.command });
+    const servers = await load();
+    const connecting = (how === 'given' ? servers.choose('runtime:e1', stays.command, FOLDER) : servers.host('runtime:e1')).then(() => 'connected', () => 'failed');
+    await stays.started();
+    if (how === 'forgotten') await servers.forget('runtime:e1');
+    else servers.dispose();
+    await stays.ended();
+    expect(await connecting).toBe('failed');
   });
 });

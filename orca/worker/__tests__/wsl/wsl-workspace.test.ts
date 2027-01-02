@@ -84,7 +84,7 @@ describe.skipIf(!sh)('a WSL workspace', () => {
     const message = text('distroNotFound', 'en', 'ubuntu');
     await waitFor(() => expect(orca.stateOf('side')).toMatchObject({ repo: null, message }));
     expect(orca.stateOf('side')).not.toHaveProperty('server');
-    await expect(orca.request('side', 'gg.sidebar.server', { session: 'side', alias: 'web' })).rejects.toThrow();
+    await expect(orca.request('side', 'gg.sidebar.server', { session: 'side', choice: 'web' })).rejects.toThrow();
     await expect(orca.open('s1', 'p1', 'wsl:ubuntu')).rejects.toThrow(message);
     gone.clear();
     await orca.openSidebar('again', 'w1');

@@ -59,7 +59,7 @@ describe('SidebarConnection', () => {
     expect(await t.connection.chooseServer('web')).toBeNull();
     await t.settle();
     expect(t.opens()).toEqual(['w1', 'w1']);
-    expect(t.requests.find(([name]) => name === 'gg.sidebar.server')?.[1]).toMatchObject({ alias: 'web' });
+    expect(t.requests.find(([name]) => name === 'gg.sidebar.server')?.[1]).toMatchObject({ choice: 'web' });
     t.message({ type: 'sidebar.state' });
     await t.settle();
     t.state.fail['gg.sidebar.server'] = failure('unavailable', 'gone');

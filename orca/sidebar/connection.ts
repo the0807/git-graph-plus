@@ -92,15 +92,15 @@ export class SidebarConnection {
     void this.request('gg.sidebar.click', session => ({ session, view, id }), key => this.report(key));
   }
 
-  /** The server the user picked, null to pick again. Resolves with why it
-   *  can't be used. */
-  async chooseServer(alias: string | null): Promise<ServerProblem | null> {
+  /** How the user said to reach the server, null to say it again. Resolves
+   *  with why it can't be used. */
+  async chooseServer(choice: string | null): Promise<ServerProblem | null> {
     const { session } = this;
     try {
       if (!session) throw new Error();
       // The picker the user sees is of another workspace.
       if (session !== this.showing) return { message: text('serverNotChanged', this.language), detail: '' };
-      const problem = await this.plugin.request('gg.sidebar.server', { session: session.id, alias }, { timeoutMs: REQUEST_TIMEOUT_MS });
+      const problem = await this.plugin.request('gg.sidebar.server', { session: session.id, choice }, { timeoutMs: REQUEST_TIMEOUT_MS });
       if (problem) return problem;
     } catch (err) {
       return { message: text('serverFailed', this.language), detail: err instanceof Error ? err.message : String(err) };

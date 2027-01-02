@@ -41,17 +41,19 @@ export class ShellPool {
   private readonly idleMs: number;
   private readonly killMs: number;
   private readonly env: NodeJS.ProcessEnv;
+  private readonly shell: boolean;
 
   constructor(
     private readonly command: string,
     private readonly args: string[],
-    { max = MAX_SHELLS, idleMs = IDLE_MS, killMs = KILL_MS, env = sshEnv(process.env, process.platform, homedir()) }:
-    { max?: number; idleMs?: number; killMs?: number; env?: NodeJS.ProcessEnv } = {},
+    { max = MAX_SHELLS, idleMs = IDLE_MS, killMs = KILL_MS, env = sshEnv(process.env, process.platform, homedir()), shell = false }:
+    { max?: number; idleMs?: number; killMs?: number; env?: NodeJS.ProcessEnv; shell?: boolean } = {},
   ) {
     this.max = max;
     this.idleMs = idleMs;
     this.killMs = killMs;
     this.env = env;
+    this.shell = shell;
   }
 
   /** @throws {ConnectionLostError | RemoteTimeoutError | RemoteOverflowError} */
@@ -99,7 +101,7 @@ export class ShellPool {
   }
 
   private connect(): RemoteShell {
-    const shell = new RemoteShell(this.command, this.args, this.env);
+    const shell = new RemoteShell(this.command, this.args, this.env, this.shell);
     this.shells.add(shell);
     void shell.closed.then(() => this.forget(shell));
     return shell;

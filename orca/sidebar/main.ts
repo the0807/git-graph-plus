@@ -45,7 +45,7 @@ mount(Sidebar, {
       run: (command, view, id) => connection.run(command, view, id),
       click: (view, id) => connection.click(view, id),
       retry: () => connection.retry(),
-      chooseServer: alias => connection.chooseServer(alias),
+      chooseServer: choice => connection.chooseServer(choice),
       copy: value => surfaceFailure(runTask({ kind: 'copy', text: value }, orca, language, new AbortController().signal)),
     },
   },

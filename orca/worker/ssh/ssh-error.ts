@@ -7,11 +7,13 @@ export type SshProblem =
   | 'noGitOnServer' | 'serverNotSupported' | 'folderNotOnServer' | 'connectionFailed';
 
 /** By what `ssh` says, which it says in English only. A changed host key is
- *  also said to have failed verification, so it comes first. */
+ *  also said to have failed verification, so it comes first. A paired server's
+ *  command can be another program: only ssh names the ways to log in, as in
+ *  `Permission denied (publickey).` */
 const SAID: [RegExp, SshProblem][] = [
   [/HOST IDENTIFICATION HAS CHANGED/, 'hostKeyChanged'],
   [/Host key verification failed|host key is known/i, 'hostKeyUnknown'],
-  [/Permission denied|Too many authentication failures/i, 'loginRefused'],
+  [/Permission denied \(|Too many authentication failures/i, 'loginRefused'],
   [/timed out|refused|Could not resolve|No route to host|unreachable|Connection (closed|reset)/i, 'unreachable'],
 ];
 

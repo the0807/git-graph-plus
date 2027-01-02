@@ -4,12 +4,17 @@ import { parseWslPath, wslHost } from './wsl/wsl-path';
 export const LOCAL = 'local';
 
 /** A folder, and the machine it is on: `local`, `ssh:<Orca's id of the
- *  server>` or `wsl:<distribution>`. */
+ *  server>`, `wsl:<distribution>` or, for a paired Orca server that Orca did
+ *  not set up over SSH, `runtime:<Orca's id of it>`. */
 export interface Place { readonly host: string; readonly folder: string }
 
 const SSH = 'ssh:';
+/** Also what Orca's `hostId` of such a workspace starts with. */
+export const RUNTIME = 'runtime:';
 
-export const isOnServer = ({ host }: Pick<Place, 'host'>) => host.startsWith(SSH);
+export const pairedHost = (environment: string) => RUNTIME + encodeURIComponent(environment);
+export const isPairedHost = (host: string) => host.startsWith(RUNTIME);
+export const isOnServer = ({ host }: Pick<Place, 'host'>) => host.startsWith(SSH) || isPairedHost(host);
 export const isLocal = ({ host }: Pick<Place, 'host'>) => host === LOCAL;
 
 /** Where a path that Orca has for this computer is: Windows' paths into WSL are

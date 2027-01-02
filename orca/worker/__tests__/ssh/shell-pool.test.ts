@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { shellQuote } from '../../ssh/quote';
 import { ConnectionLostError, RemoteOverflowError, RemoteTimeoutError } from '../../ssh/remote-shell';
 import { ShellPool, sshArgs, sshEnv, type RemoteRun } from '../../ssh/shell-pool';
-import { localSh, SSH_CONFIG, SSH_SERVERS } from './test-shell';
+import { localSh, SSH_CONFIG, SSH_SERVERS, stayingProgram, type StayingProgram } from './test-shell';
 
 const sh = localSh();
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -18,9 +18,10 @@ describe('shellQuote', () => {
   });
 });
 
-const targets: [string, string, string[]][] = [
-  ...(sh ? [['a local shell', sh, []] as [string, string, string[]]] : []),
-  ...SSH_SERVERS.map((name): [string, string, string[]] => [name, 'ssh', ['-F', SSH_CONFIG!, ...sshArgs(name)]]),
+type Target = [name: string, command: string, args: string[], shell?: boolean];
+const targets: Target[] = [
+  ...(sh ? [['a local shell', sh, []], ['a command line', `"${sh}"`, [], true]] as Target[] : []),
+  ...SSH_SERVERS.map((name): Target => [name, 'ssh', ['-F', SSH_CONFIG!, ...sshArgs(name)]]),
 ];
 
 describe.skipIf(!sh)('what is said about a connection', () => {
@@ -43,12 +44,12 @@ describe.skipIf(!sh)('what is said about a connection', () => {
   });
 });
 
-describe.each(targets)('ShellPool on %s', (_name, command, args) => {
+describe.each(targets)('ShellPool on %s', (_name, command, args, shell) => {
   let pool: ShellPool;
   const run = (script: string, options: Partial<RemoteRun> = {}) => pool.run(script, { timeoutMs: 20_000, maxBytes: 50_000_000, ...options });
   const text = async (script: string, options?: Partial<RemoteRun>) => (await run(script, options)).stdout.toString();
 
-  beforeEach(() => { pool = new ShellPool(command, args); });
+  beforeEach(() => { pool = new ShellPool(command, args, { shell }); });
   afterEach(() => pool.dispose());
 
   it('passes arguments as they are', async () => {
@@ -192,6 +193,37 @@ describe.skipIf(!sh)('ShellPool', () => {
     const run = open();
     pools[0].dispose();
     await expect(run('true')).rejects.toThrow(ConnectionLostError);
+  });
+});
+
+describe('a command line', () => {
+  let stays: StayingProgram;
+  beforeEach(() => { stays = stayingProgram(); });
+  afterEach(() => stays.remove());
+  const connect = (line: string) => {
+    const pool = new ShellPool(line, [], { shell: true });
+    return { pool, lost: pool.run('true', { timeoutMs: 20_000, maxBytes: 1_000 }).catch((err: unknown) => err) };
+  };
+
+  it('ends with all it started, also a program that stays when its stdin closes', async () => {
+    const { pool, lost } = connect(`${stays.command} && echo next`);
+    await stays.started();
+    pool.dispose();
+    await stays.ended();
+    expect(await lost).toBeInstanceOf(ConnectionLostError);
+  });
+
+  it('is over when its last program ends, whatever it left in the background', async () => {
+    const isWindows = process.platform === 'win32';
+    const waits = `"${process.execPath}" -e "setTimeout(() => {}, 1500)"`;
+    const { pool, lost } = connect(isWindows ? `start "" /b ${stays.command} & ${waits}` : `${stays.command} & ${waits}`);
+    await stays.started();
+    const since = Date.now();
+    expect(await lost).toBeInstanceOf(ConnectionLostError);
+    expect(Date.now() - since).toBeLessThan(10_000);
+    // Windows doesn't tell whose it was once the shell is gone.
+    if (!isWindows) await stays.ended();
+    pool.dispose();
   });
 });
 

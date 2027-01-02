@@ -9,7 +9,7 @@ import { fakeOrca } from './fake-orca';
 
 const cli = (change: Partial<OrcaCli> = {}): OrcaCli => ({
   sshHosts: async () => [{ id: 't1', name: 'web' }],
-  environments: async () => [{ id: 'env 1', host: 'ssh:t1' }, { id: 'wsl:ubuntu', host: 'wsl:ubuntu' }, { id: 'mac', host: null }],
+  environments: async () => [{ id: 'env 1', name: 'web', host: 'ssh:t1' }, { id: 'wsl:ubuntu', name: 'Ubuntu', host: 'wsl:ubuntu' }, { id: 'mac', name: 'mac', host: 'runtime:mac' }],
   worktrees: async env => (env === 'env 1' ? [{ id: 'r::/srv/a', path: '/srv/a' }, { id: 'r::/srv/b', path: '/srv/b' }] : []),
   showWorktree: async () => true,
   ...change,
@@ -47,7 +47,10 @@ describe('Workspaces', () => {
   it('names the server of a paired one that Orca lists itself, and no other', async () => {
     const workspaces = listed(cli());
     expect(await workspaces.byId('w4')).toEqual({ id: 'w4', place: { host: 'ssh:t1', folder: '/srv/c' } });
-    expect(await workspaces.byId('w6')).toEqual({ id: 'w6', place: null });
+    const paired = { id: 'w6', place: { host: 'runtime:mac', folder: '/srv/p' } };
+    expect(await workspaces.byId('w6')).toEqual(paired);
+    expect(await workspaces.at(paired.place)).toEqual(paired);
+    expect(await listed(cli({ environments: async () => [] })).byId('w6')).toEqual({ id: 'w6', place: null });
   });
 
   it('goes on with the ones Orca lists when the CLI fails', async () => {
@@ -57,10 +60,12 @@ describe('Workspaces', () => {
     await expect(workspaces.on('ssh:t1')).rejects.toThrow('no CLI');
   });
 
-  it('finds one in WSL, and one on a paired server, which has no place', async () => {
+  it('finds one in WSL, and one on a paired server', async () => {
     const only = (id: string) => listed(cli({ worktrees: async env => (env === id ? [{ id: 'r::/home/a', path: '/home/a' }] : []) }));
     expect(await only('wsl:ubuntu').byId('r::/home/a')).toEqual({ id: 'r::/home/a', place: { host: 'wsl:ubuntu', folder: '/home/a' } });
-    expect(await only('mac').byId('r::/home/a')).toEqual({ id: 'r::/home/a', place: null });
+    const paired = { id: 'r::/home/a', place: { host: 'runtime:mac', folder: '/home/a' }, environment: 'mac' };
+    expect(await only('mac').byId('r::/home/a')).toEqual(paired);
+    expect(await only('mac').at(paired.place)).toEqual(paired);
   });
 
   it('needs no CLI for one in WSL that Orca lists', async () => {
@@ -121,7 +126,7 @@ describe('Workspaces', () => {
 
   it('is not held up by one server that does not answer', async () => {
     const workspaces = listed(cli({
-      environments: async () => [{ id: 'off', host: 'ssh:t9' }, { id: 'env 1', host: 'ssh:t1' }],
+      environments: async () => [{ id: 'off', name: 'off', host: 'ssh:t9' }, { id: 'env 1', name: 'web', host: 'ssh:t1' }],
       worktrees: async env => (env === 'off' ? Promise.reject(new OrcaCliError('off')) : [{ id: 'x', path: '/x' }]),
     }));
     expect(await workspaces.byId('x')).toMatchObject({ place: { host: 'ssh:t1' } });
@@ -170,7 +175,7 @@ describe('orcaCli', () => {
     writeFileSync(command, `#!/bin/sh
 case "$*" in
 'host list --json') echo '{"ok":true,"result":{"hosts":[{"kind":"local","id":"local","name":"x"},{"kind":"ssh","id":"t1","name":"web"}]}}' ;;
-'environment list --json') echo '{"ok":true,"result":{"environments":[{"id":"e1","orcadDeployment":{"sshTargetId":"t1"}},{"id":"e2"},{"id":"wsl:ubuntu","orcadDeployment":{"kind":"wsl","distro":"Ubuntu"}},{"id":"relayed-wsl:e2:x"}]}}' ;;
+'environment list --json') echo '{"ok":true,"result":{"environments":[{"id":"e1","name":"web","orcadDeployment":{"sshTargetId":"t1"}},{"id":"e2","name":"pod"},{"id":"wsl:ubuntu","name":"Ubuntu","orcadDeployment":{"kind":"wsl","distro":"Ubuntu"}},{"id":"relayed-wsl:e2:x","name":"x"}]}}' ;;
 'worktree list --environment e1 --json') echo '{"ok":true,"result":{"worktrees":[{"id":"r::/a","path":"/a","instanceId":"i1"}]}}' ;;
 'worktree activate --environment e1 --worktree id:r::/a --json') echo '{"ok":true,"result":{"worktreeId":"r::/a","activated":true}}' ;;
 'worktree activate --environment e1 --worktree id:r::/b --json') echo '{"ok":true,"result":{"worktreeId":"r::/b","activated":true,"hostWindow":"none"}}' ;;
@@ -181,7 +186,8 @@ esac
     const run = orcaCli(command);
     expect(await run.sshHosts()).toEqual([{ id: 't1', name: 'web' }]);
     expect(await run.environments()).toEqual([
-      { id: 'e1', host: 'ssh:t1' }, { id: 'e2', host: null }, { id: 'wsl:ubuntu', host: 'wsl:ubuntu' }, { id: 'relayed-wsl:e2:x', host: null },
+      { id: 'e1', name: 'web', host: 'ssh:t1' }, { id: 'e2', name: 'pod', host: 'runtime:e2' },
+      { id: 'wsl:ubuntu', name: 'Ubuntu', host: 'wsl:ubuntu' }, { id: 'relayed-wsl:e2:x', name: 'x', host: 'runtime:relayed-wsl%3Ae2%3Ax' },
     ]);
     expect(await run.worktrees('e1')).toEqual([{ id: 'r::/a', path: '/a', instanceId: 'i1' }]);
     await expect(run.worktrees('e2')).rejects.toThrow('not reachable');

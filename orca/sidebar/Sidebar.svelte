@@ -25,7 +25,7 @@
       run(command: string, view: SidebarView, id: string | null): void;
       click(view: SidebarView, id: string): void;
       retry(): void;
-      chooseServer(alias: string | null): Promise<ServerProblem | null>;
+      chooseServer(choice: string | null): Promise<ServerProblem | null>;
       copy(text: string): void;
     };
   }
@@ -167,7 +167,11 @@
     {#if model.server}
       <div class="server">
         <i class="icon codicon codicon-remote"></i>
-        <span class="text">{model.server.chosen}</span>
+        {#if model.server.kind === 'paired'}
+          <span class="text" use:tooltip={model.server.name ? model.server.command ?? undefined : ifCut(model.server.command ?? '')}>{model.server.name ?? model.server.command}</span>
+        {:else}
+          <span class="text">{model.server.chosen}</span>
+        {/if}
         <button
           type="button" class="action codicon codicon-gear" aria-label={text('changeServer', language)} use:tooltip={text('changeServer', language)}
           onclick={() => surfaceFailure(actions.chooseServer(null))}

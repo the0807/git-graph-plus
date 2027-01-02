@@ -1,12 +1,12 @@
 import { logWarning } from '../../src/utils/log';
 import type { CliWorktree, OrcaCli } from './orca-cli';
 import type { OrcaWorkerApi, OrcaWorkspace, WorkspaceList } from './orca-api';
-import { isLocal, isOnServer, LOCAL, placeOnThisComputer, samePlace, type Place } from './place';
+import { isLocal, isOnServer, LOCAL, placeOnThisComputer, RUNTIME, samePlace, type Place } from './place';
 import { distroOf, toWindowsNames, wslHost } from './wsl/wsl-path';
 
 export interface Workspace {
   readonly id: string;
-  /** Null when it is on a machine that only Orca can reach: a paired server. */
+  /** Null when it can't be told which machine it is on. */
   readonly place: Place | null;
   /** Orca has a folder in WSL by its Windows path. */
   readonly byWindowsPath?: true;
@@ -20,7 +20,6 @@ export const inEditor = ({ id, byWindowsPath }: Pick<Workspace, 'id' | 'byWindow
   ({ workspaceId: id, path: byWindowsPath ? toWindowsNames(path) : path });
 
 const SSH = 'ssh:';
-const RUNTIME = 'runtime:';
 const environmentOf = (hostId: string) => decodeURIComponent(hostId.slice(RUNTIME.length));
 
 /** The first host API whose `workspace.list` has the workspaces in WSL. */
@@ -111,7 +110,7 @@ export class Workspaces {
   private async listedOn(host: string, { workspaces: all }: WorkspaceList): Promise<Workspace[]> {
     const rows = all.filter(row => {
       const known = this.knownPlace(row);
-      return known === undefined ? host.startsWith(SSH) : known?.host === host;
+      return known === undefined ? isOnServer({ host }) : known?.host === host;
     });
     const workspaces = await Promise.all(rows.map(row => this.workspaceOf(row)));
     return workspaces.filter(({ place }) => place?.host === host);
@@ -141,10 +140,9 @@ export class Workspaces {
     return host ? { host, folder: row.path } : null;
   }
 
-  /** The first that `matches` among the workspaces of the servers `asks` for;
-   *  the host of one that can't be reached without Orca is null. `wanted`: the
-   *  id it is asked by, which the CLI can have in its older form. */
-  private async search(asks: (host: string | null) => boolean, matches: (workspace: Workspace) => boolean, wanted?: string): Promise<Workspace | undefined> {
+  /** The first that `matches` among the workspaces of the servers `asks` for.
+   *  `wanted`: the id it is asked by, which the CLI can have in its older form. */
+  private async search(asks: (host: string) => boolean, matches: (workspace: Workspace) => boolean, wanted?: string): Promise<Workspace | undefined> {
     const servers = (await this.cli.environments()).filter(({ host }) => asks(host));
     const failures: unknown[] = [];
     // One that is off must not hold up what another has.
@@ -165,11 +163,11 @@ export class Workspaces {
     });
   }
 
-  private async ofServer(environment: string, host: string | null, wanted?: string): Promise<Workspace[]> {
+  private async ofServer(environment: string, host: string, wanted?: string): Promise<Workspace[]> {
     return (await this.cli.worktrees(environment)).map(worktree => ({
       id: wanted !== undefined && pluginId(environment, worktree) === wanted ? wanted : worktree.id,
-      place: host === null ? null : { host, folder: worktree.path },
-      ...(host !== null && isOnServer({ host }) && { environment }),
+      place: { host, folder: worktree.path },
+      ...(isOnServer({ host }) && { environment }),
     }));
   }
 }

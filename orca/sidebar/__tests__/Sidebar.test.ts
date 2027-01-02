@@ -42,7 +42,7 @@ const menu = () => [...document.querySelectorAll('[role=menuitem]')].map(el => e
 
 describe('the sidebar', () => {
   it('shows the server of an SSH workspace, and lets it be changed', () => {
-    const server = { aliases: ['web'], suggested: null, chosen: 'web' };
+    const server = { kind: 'ssh' as const, aliases: ['web'], suggested: null, chosen: 'web' };
     state({ server });
     expect(document.querySelector('.server')!.textContent).toContain('web');
     click(document.querySelector('.server button')!);
@@ -54,7 +54,7 @@ describe('the sidebar', () => {
   });
 
   it('lets the server be changed when it has the folder but no repository', () => {
-    state({ repo: null, message: 'No repository', server: { aliases: [], suggested: null, chosen: 'web' } });
+    state({ repo: null, message: 'No repository', server: { kind: 'ssh', aliases: [], suggested: null, chosen: 'web' } });
     expect(document.body.textContent).toContain('No repository');
     const button = (key: 'tryAgain' | 'chooseOtherServer') => [...document.querySelectorAll('button')].find(b => b.textContent === text(key, 'en'));
     click(button('chooseOtherServer')!);

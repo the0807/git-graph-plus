@@ -24,7 +24,7 @@ afterEach(async () => {
 
 describe('ServerPicker', () => {
   it('has the suggested server selected, and connects only when told to', async () => {
-    show({ aliases: ['web', 'db'], suggested: 'db', chosen: null });
+    show({ kind: 'ssh', aliases: ['web', 'db'], suggested: 'db', chosen: null });
     expect(document.querySelector('select')!.value).toBe('db');
     expect(onChoose).not.toHaveBeenCalled();
     button('connect').click();
@@ -35,7 +35,7 @@ describe('ServerPicker', () => {
   });
 
   it('asks to choose when nothing is suggested', () => {
-    show({ aliases: ['web', 'db'], suggested: null, chosen: null });
+    show({ kind: 'ssh', aliases: ['web', 'db'], suggested: null, chosen: null });
     expect(button('connect').disabled).toBe(true);
     const select = document.querySelector('select')!;
     select.value = 'web';
@@ -46,7 +46,7 @@ describe('ServerPicker', () => {
 
   it('shows why a choice failed, and lets another be made', async () => {
     onChoose.mockResolvedValueOnce(PROBLEM);
-    show({ aliases: ['web', 'db'], suggested: 'web', chosen: null });
+    show({ kind: 'ssh', aliases: ['web', 'db'], suggested: 'web', chosen: null });
     button('connect').click();
     await settle();
     expect(document.body.textContent).toContain('Check the key');
@@ -57,7 +57,7 @@ describe('ServerPicker', () => {
   });
 
   it('offers to try a chosen server again, or another one', () => {
-    show({ aliases: ['web'], suggested: null, chosen: 'web', problem: PROBLEM });
+    show({ kind: 'ssh', aliases: ['web'], suggested: null, chosen: 'web', problem: PROBLEM });
     expect(document.querySelector('select')).toBeNull();
     button('tryAgain').click();
     expect(onRetry).toHaveBeenCalled();
@@ -65,8 +65,26 @@ describe('ServerPicker', () => {
     expect(onChoose).toHaveBeenCalledWith(null);
   });
 
+  it('asks for a command for a paired server, and keeps one that failed to be corrected', async () => {
+    show({ kind: 'paired', command: 'ssh -T wrong sh', problem: PROBLEM });
+    const field = document.querySelector('textarea')!;
+    expect(field.value).toBe('ssh -T wrong sh');
+    expect(document.body.textContent).toContain('Check the key');
+    const type = (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+    };
+    type('  ');
+    expect(button('connect').disabled).toBe(true);
+    type(' export A=1\nssh -T right sh\n');
+    button('connect').click();
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith('export A=1\nssh -T right sh');
+    await settle();
+  });
+
   it('says what to do without any server', () => {
-    show({ aliases: [], suggested: null, chosen: null });
+    show({ kind: 'ssh', aliases: [], suggested: null, chosen: null });
     expect(document.body.textContent).toContain(text('noSshServers', 'en'));
     expect(document.querySelector('select')).toBeNull();
     button('tryAgain').click();
