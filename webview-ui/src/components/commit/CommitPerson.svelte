@@ -3,19 +3,16 @@
   import { fadeOnChange } from '../../lib/actions/fade-on-change';
   import { avatarStore } from '../../lib/stores/avatars.svelte';
   import { dateFormatStore } from '../../lib/stores/date-format.svelte';
-  import type { Commit, CommitSignature } from '../../lib/types';
+  import type { Commit } from '../../lib/types';
   import { ifCut, tooltip } from '../../lib/actions/tooltip';
   import { displayName, personTooltip } from '../../lib/utils/github-login';
-  import SignatureIcon from '../common/SignatureIcon.svelte';
 
   interface Props {
     label: string;
     person: Commit['author'];
-    /** Shown as a glyph after the name. */
-    signature?: CommitSignature | null;
   }
 
-  let { label, person, signature = null }: Props = $props();
+  let { label, person }: Props = $props();
 </script>
 
 <div class="info-column">
@@ -30,9 +27,6 @@
           <span class="truncate">{displayName(person.name, person.email)}</span>
           <span class="person-email truncate">&lt;{person.email}&gt;</span>
         </span>
-        {#if signature && signature.status !== 'none'}
-          <SignatureIcon status={signature.status} />
-        {/if}
       </div>
       <div class="person-date">{dateFormatStore.relativeAndLong(person.date)}</div>
     </div>
@@ -101,6 +95,4 @@
     color: var(--text-secondary);
     margin-top: 0.2rem;
   }
-
-  .person-name > :global(.sig-icon) { font-size: 0.95em; }
 </style>

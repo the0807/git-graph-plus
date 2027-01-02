@@ -35,8 +35,19 @@ describe('CommitDetails — signature', () => {
     const text = container.querySelector('.sig-detail')?.textContent ?? '';
     expect(text).toContain('Alice <a@x.com>');
     expect(text).toContain('GPG Key ID: ABCD1234');
-    // The status glyph next to the email reflects the good status.
-    expect(container.querySelector('.sig-icon.sig-icon-good')).toBeTruthy();
+    // The status glyph stands by the signer, not by the author, who may be someone else.
+    expect(container.querySelectorAll('.sig-icon')).toHaveLength(1);
+    expect(container.querySelector('.sig-value > .sig-icon-good')).toBeTruthy();
+  });
+
+  it.each([['unverified', 'Unverified'], ['bad', 'Invalid signature']] as const)('says in words that a signature is %s, also when git names neither a signer nor a key', async (status, words) => {
+    const { container } = render(CommitDetails, { commit: commit({ hash: 'h1' }) });
+    await openCommitTab(container);
+    await waitUntil(() => container.querySelector('.person-name'));
+    deliverSignature('h1', { status });
+    await waitFor(() => expect(container.querySelector(`.sig-value > .sig-icon-${status}`)).toBeTruthy());
+    expect(container.querySelector('.sig-value')?.textContent?.trim()).toBe(words);
+    expect(container.querySelector('.sig-detail')).toBeFalsy();
   });
 
   it('labels an SSH key fingerprint as "SSH Key" instead of "GPG Key ID"', async () => {

@@ -16,6 +16,7 @@
   import { tooltip } from '../../lib/actions/tooltip';
   import LineCounts from '../common/LineCounts.svelte';
   import RefBadge from '../common/RefBadge.svelte';
+  import SignatureIcon from '../common/SignatureIcon.svelte';
   import CommitMessage, { type MessageOverride } from './CommitMessage.svelte';
   import CommitPerson from './CommitPerson.svelte';
 
@@ -49,7 +50,7 @@
 
 <div class="info-section">
   <div class="info-columns">
-    <CommitPerson label={t('details.author')} person={commit.author} {signature} />
+    <CommitPerson label={t('details.author')} person={commit.author} />
     <CommitPerson label={t('details.committer')} person={commit.committer} />
   </div>
 
@@ -90,16 +91,19 @@
     </div>
     {#if signature && signature.status !== 'none'}
       {@const who = signerDisplay(signature, commit)}
-      {#if who || signature.keyId}
-        <div class="meta-row">
-          <span class="meta-label">{t('details.signature')}</span>
-          <span class="meta-value sig-value">
+      <div class="meta-row">
+        <span class="meta-label">{t('details.signature')}</span>
+        <span class="meta-value sig-value">
+          <SignatureIcon status={signature.status} />
+          <!-- A good one says so with its signer; the others may have none to name. -->
+          {#if signature.status !== 'good'}<span class="sig-status">{t(signature.status === 'bad' ? 'signature.bad' : 'signature.unverified')}</span>{/if}
+          {#if who || signature.keyId}
             <span class="sig-detail">
               {#if who}{who}{/if}{#if signature.keyId}{@const keyLabel = t(signature.keyId.startsWith('SHA256:') ? 'details.sshKey' : 'details.gpgKeyId')}{#if who}{' ' /* a bare space here would be trimmed */}{/if}({keyLabel}: <span class="mono">{signature.keyId}</span>){/if}
             </span>
-          </span>
-        </div>
-      {/if}
+          {/if}
+        </span>
+      </div>
     {/if}
     {#if commit.parents.length > 0}
       <div class="meta-row">
@@ -188,8 +192,22 @@
     font-family: var(--vscode-editor-font-family, monospace);
   }
 
+  /* The icon stays on the first line of a long signer. */
   .sig-value {
-    gap: 0.8rem;
+    align-items: baseline;
+    flex-wrap: nowrap;
+    gap: 0.6rem;
+  }
+
+  .sig-value > :global(.sig-icon) {
+    font-size: 0.95em;
+    align-self: flex-start;
+    line-height: inherit;
+  }
+
+  .sig-status {
+    flex-shrink: 0;
+    font-size: var(--text-sm);
   }
 
   .sig-detail {
