@@ -59,16 +59,27 @@ const GIT = resolveGitOnPath();
 // GitService spawns getGitBinaryPath(); point it at the same resolved binary.
 setGitBinaryPath(GIT);
 
+/** While execFileSync waits, vitest's own time limits can't fire: a git that
+ *  never ends would hold up the whole run. */
+const GIT_TIMEOUT_MS = 60_000;
+
 // execFileSync, not execSync: no shell per call and no POSIX quoting, which
 // cmd.exe on Windows would not understand.
 export function runGit(cwd: string, args: string[], input?: string): string {
-  return execFileSync(GIT, args, {
-    cwd,
-    encoding: 'utf-8',
-    input,
-    env: { ...process.env, ...NOISY_ENV_OVERRIDES },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  try {
+    return execFileSync(GIT, args, {
+      cwd,
+      encoding: 'utf-8',
+      input,
+      env: { ...process.env, ...NOISY_ENV_OVERRIDES },
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: GIT_TIMEOUT_MS,
+    });
+  } catch (err) {
+    // Node's own message doesn't say which command it was.
+    if ((err as NodeJS.ErrnoException).code !== 'ETIMEDOUT') throw err;
+    throw new Error(`git ${args.join(' ')} took over ${GIT_TIMEOUT_MS / 1000} seconds`, { cause: err });
+  }
 }
 
 const REPO_CONFIG = `[commit]
