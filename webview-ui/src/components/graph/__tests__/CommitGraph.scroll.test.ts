@@ -333,6 +333,13 @@ describe('CommitGraph while its rows change', () => {
     // Added up, the two are always as strong as one.
     const both = container.querySelector('.scroll-content > .graph-ghost-lines')!;
     const [now, before] = [...both.children] as SVGSVGElement[];
+    const live = container.querySelector('.scroll-content > svg.graph-lines')!;
+    const maskIds = [live, now, before].map(svg => {
+      const mask = svg.querySelector('mask')!;
+      expect(svg.querySelector('.graph-rails')!.getAttribute('mask')).toBe(`url(#${mask.id})`);
+      return mask.id;
+    });
+    expect(new Set(maskIds).size).toBe(maskIds.length);
     const fades = (svg: Element) => animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === svg).map(([frames]) => frames);
     expect([fades(now), fades(before)]).toEqual([[[{ opacity: 0 }, { opacity: 1 }]], [[{ opacity: 1 }, { opacity: 0 }]]]);
     expect(before.style.mixBlendMode).toBe('plus-lighter');
@@ -350,7 +357,7 @@ describe('CommitGraph while its rows change', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       return new DOMRect(0, this.matches('.scroll-content') ? -graph.scrollTop : 0, 0, 0);
     });
-    const dots = () => pinned()!.querySelectorAll('circle').length;
+    const dots = () => pinned()!.querySelectorAll('.graph-lines > circle').length;
     graph.scrollTop = 1215;
     await fireEvent.scroll(graph);
     await new Promise<void>(r => requestAnimationFrame(() => r()));

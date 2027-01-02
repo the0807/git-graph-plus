@@ -23,6 +23,24 @@ describe('leaveCopy', () => {
     expect(copy.querySelector('[id]')).toBeNull();
   });
 
+  it('keeps a copied SVG mask usable after the original is removed', () => {
+    node.insertAdjacentHTML('beforeend', `
+      <svg>
+        <defs><mask id="rail-cutouts"><rect width="10" height="10" fill="white" /></mask></defs>
+        <path mask="url(#rail-cutouts)" d="M 5 0 L 5 10" />
+      </svg>
+    `);
+    leaveCopy(node);
+    const [copy] = copies();
+    const mask = copy.querySelector('mask')!;
+    expect(mask).not.toBeNull();
+    expect(mask.id).not.toBe('');
+    expect(mask.id).not.toBe('rail-cutouts');
+    node.remove();
+    expect(document.getElementById(mask.id)).toBe(mask);
+    expect(copy.querySelector('path')!.getAttribute('mask')).toBe(`url(#${mask.id})`);
+  });
+
   it('keeps the line height of smaller text, and the look of what has the focus', () => {
     node.style.cssText = 'font-size: 10px; line-height: 14px';
     const input = node.querySelector('input')!;

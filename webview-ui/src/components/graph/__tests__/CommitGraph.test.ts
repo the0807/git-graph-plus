@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { packPaths } from '../../../../../src/git/graph-paths';
 import ModalHost from '../../modals/ModalHost.svelte';
 import { commitStore } from '../../../lib/stores/commits.svelte';
 import { branchStore } from '../../../lib/stores/branches.svelte';
@@ -9,7 +10,7 @@ import { signatureStore } from '../../../lib/stores/signatures.svelte';
 import { avatarStore } from '../../../lib/stores/avatars.svelte';
 import { modalStore } from '../../../lib/stores/modals.svelte';
 import { postFromHost } from '../../../__tests__/host-reply';
-import { renderCommitGraph, makeCommit, makeGraphData, makeStyledGraphData, renderedPathDs } from './CommitGraph.helpers';
+import { renderCommitGraph, makeCommit, makeGraphData, makeStyledGraphData, renderedPathDs, lanes } from './CommitGraph.helpers';
 
 beforeEach(() => {
   // The shared setup resets the stores; only what differs from their defaults
@@ -298,6 +299,42 @@ describe('CommitGraph smoke', () => {
 });
 
 describe('CommitGraph graph line style', () => {
+  it('masks connecting lines around every kind of node without painting over row backgrounds', async () => {
+    const commits = ['default', 'head', 'merge', 'fold', 'unreachable', 'uncommitted'].map((kind, i) => makeCommit(`h${i}`, kind));
+    const data = makeGraphData(commits);
+    const points = lanes(1, 0.5, 1, commits.length - 0.5);
+    data.paths = packPaths([{ points, color: 0 }]);
+    data.dots!.x.fill(points[0]);
+    data.dots!.marks = {
+      1: { type: 'head' },
+      2: { type: 'merge' },
+      3: { type: 'merge', fold: 'expanded' },
+      4: { unreachable: true },
+      5: { uncommitted: true },
+    };
+    commitStore.setData(data);
+    const { container } = renderCommitGraph();
+    await tick();
+
+    const mask = container.querySelector<SVGMaskElement>('.graph-lines mask')!;
+    const holes = [...mask.querySelectorAll<SVGCircleElement>('circle')];
+    const nodes = [...container.querySelectorAll<SVGCircleElement>('.graph-lines > circle')];
+    expect(container.querySelector('.graph-lines .graph-rails path')).not.toBeNull();
+    expect(container.querySelector('.graph-lines .graph-rails')!.getAttribute('mask')).toBe(`url(#${mask.id})`);
+    expect(holes).toHaveLength(commits.length);
+    for (const hole of holes) {
+      const circlesAtCenter = nodes.filter(
+        node => node.getAttribute('cx') === hole.getAttribute('cx') && node.getAttribute('cy') === hole.getAttribute('cy'),
+      );
+      expect(circlesAtCenter.length).toBeGreaterThan(0);
+      const outerRadius = Math.max(...circlesAtCenter.map(
+        node => Number(node.getAttribute('r')) + Number(node.getAttribute('stroke-width') ?? 0) / 2,
+      ));
+      expect(hole.getAttribute('fill')).toBe('black');
+      expect(Number(hole.getAttribute('r'))).toBeGreaterThan(outerRadius);
+    }
+  });
+
   it('renders straight right-angled elbows (L only, no Q/C) when graphStyle is angular', async () => {
     uiStore.graphStyle = 'angular';
     commitStore.setData(makeStyledGraphData());

@@ -1,3 +1,4 @@
+import { prepareAnimationCopy } from './animation-copy';
 import { motionOff } from './motion.svelte';
 import { removeAfterAnimation } from './remove-after-animation';
 
@@ -16,12 +17,10 @@ const TOUCHED = ['color', 'backgroundColor', 'borderColor', 'outline', 'outlineO
  *  scrolled to, which cloning leaves out. It must be on the page for the last. */
 function lookalike(node: HTMLElement): { copy: HTMLElement; scroll: () => void } {
   const copy = node.cloneNode(true) as HTMLElement;
+  prepareAnimationCopy(copy);
   const copies = [...copy.querySelectorAll<HTMLElement>('*')];
   const scrolled: Array<() => void> = [];
   [...node.querySelectorAll<HTMLElement>('*')].forEach((el, i) => {
-    // Looked up by these, and not to be found in the copy.
-    copies[i].removeAttribute('id');
-    copies[i].removeAttribute('data-hash');
     if (el.scrollTop > 0) {
       const { scrollTop } = el;
       scrolled.push(() => { copies[i].scrollTop = scrollTop; });
