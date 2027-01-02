@@ -1,5 +1,56 @@
 # Changelog
 
+## 2.3.0 (2027-01-02)
+
+### New Features
+- **Job Diagram** - A pipeline run shows its jobs as cards, with lines for what waits for what. Click a job for its log in a panel below the diagram.
+- **Earlier Attempts** - A rerun says which attempt it is, and earlier ones can be opened with their jobs and logs. On GitLab, a retried job lists its earlier attempts.
+- **Manual GitLab Jobs** - Start a manual job from Pipelines. A job that is held says what it waits for.
+- **Pipelines of a Commit** - When a commit has several pipelines, its menu lets you pick which one to open.
+- **Column Widths** - Drag the line before the author, SHA or date column to resize it, and double-click it to fit the column again. (#146)
+- **Committer Date** - Set `gitGraphPlus.dateSource` to `committer` to show when commits were last rewritten, as on GitHub. Not in Orca. (#147)
+- **Pull in Another Worktree** - Pull the branch of another worktree from the sidebar without opening it (fast-forward only).
+- **Paired Servers in Orca** - Workspaces on a paired Orca server work through a command that opens a shell there, which the sidebar panel asks for once. (#155)
+
+### Improvements
+- **Commit Details** - The committer always shows next to the author, and the signature has its own row that says when it is unverified or invalid.
+- **Push and Pull Motion** - The dots go one after another, and badges move and fill as branches meet, gain an upstream or lose it.
+- **Warnings** - Dialogs mark in red what would be lost.
+- **GitLab Stages** - The stages of a pipeline are set apart.
+
+### Performance
+- **Large Repositories** - Much less is sent to the graph. With 100,000 commits loaded, the commits take 15.5 MB instead of 45, and a refresh after one new commit sends under 1 KB of them.
+- **Scrolling** - Only the rows that come into view are drawn.
+- **Long Diffs** - A diff is colored only as far as it is drawn, and what both sides share is colored once.
+- **In the Background** - A hidden graph waits until it is shown to refresh, and other worktrees, pull requests and pipelines are checked less often while you are in another app.
+- **Servers in Orca** - A server is asked less while nothing changes.
+- **Markdown Messages** - A commit message with thousands of blank lines no longer takes seconds to show.
+
+### Bug Fixes
+- **Deleting a Branch** - When git refuses to delete an unmerged branch, its worktree and the uncommitted changes in it are kept.
+- **Fast-Forward** - Fast-forwarding a branch no longer deletes other local branches when `fetch.prune` is on.
+- **Shared Upstreams** - Several local branches that track one remote branch are handled on checkout, push, fast-forward and delete. Pushing a branch whose upstream has another name keeps that upstream.
+- **Checkout** - Checking out the remote branch of the current branch with local changes stays on the branch.
+- **Push** - The commits to push are listed even when a local branch is named like the remote one (`origin/main`).
+- **Squash** - Squashing with uncommitted changes offers to stash them instead of failing.
+- **Detached HEAD** - Its commits show when only local branches are listed.
+- **Uncommitted Changes** - Their counts update when a merge starts or is aborted.
+- **Conflicts** - A resolved conflict no longer comes back from a late read.
+- **Stashes and Staging** - Removing several stashes, or staging, in quick succession runs one at a time.
+- **Bisect** - A bisect that was only started in a terminal shows.
+- **LFS** - Clicking a commit no longer changes the config of a repository without LFS files.
+- **git-svn Branches** - Remote branches without a remote are no longer listed as local.
+- **Remote Addresses** - Editing a remote keeps an address shortened with `insteadOf`.
+- **User Name and Email** - They can be saved when the config sets them more than once.
+- **Error Messages** - git's error shows instead of a warning before it.
+- **Reflog** - Messages with an address in them are no longer cut.
+- **Compare with Working Tree** - Previewing a file opens the one in the working tree, not the older commit's.
+- **Pipelines** - The filters and the picked job stay when you switch views, and opening the tab doesn't ask again each time.
+- **Pull Request Icons** - The message no longer jumps when a badge gets its icon or moves on a pull.
+- **Servers in Orca** - A server choice no longer reaches another workspace, and can be changed when the folder has no repository. The panel says why a connection failed. (#150, #151, #157)
+- **Graph Tab in Orca** - It opens from a view file written by another computer or by Orca on the server, and for worktrees of a server that Orca runs on. (#153, #156)
+- **Starting in Orca** - The plugin starts when Orca can't read what was saved, and finds WSL workspaces in Orca 1.4.328.
+
 ## 2.2.0 (2026-12-31)
 
 ### New Features
