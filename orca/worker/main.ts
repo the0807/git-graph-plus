@@ -164,9 +164,10 @@ export async function start(orca: OrcaWorkerApi, { cli, connectWsl, platform = p
     // The path comes from a file anyone could have committed: open only what
     // the user has open in Orca.
     const { host: on, resume } = request;
-    const locate = (folder: string): Place => (on === undefined ? placeOnThisComputer(folder, platform) : { host: on, folder });
-    const place = locate(request.folder);
-    if (!await located(workspaces.at(place))) throw fail('unknownRepository');
+    const named = on === undefined ? placeOnThisComputer(request.folder, platform) : { host: on, folder: request.folder };
+    const place = await located(workspaces.placeOfView(named));
+    if (!place) throw fail('unknownRepository');
+    const locate = (folder: string): Place => (on === undefined ? placeOnThisComputer(folder, platform) : { host: place.host, folder });
     return onPlace(place, () => openGraph({
       ...request, folder: place.folder, repo: locate(request.repo).folder, ...(resume && { resume: { ...resume, repo: locate(resume.repo).folder } }),
     }, panel.id, place));

@@ -85,6 +85,17 @@ export class Workspaces {
     return await this.search(host => host === place.host, isThere) ?? null;
   }
 
+  /** Where the folder that a view file names is, or null when it isn't open.
+   *  Another computer, which has its own id for the server, can have written
+   *  the file: then it is the workspace in view, as the file is in that one.
+   *  @throws {OrcaCliError} as byId does. */
+  async placeOfView(named: Place): Promise<Place | null> {
+    if (await this.at(named)) return named;
+    const id = isOnServer(named) ? await this.inView() : null;
+    const place = id === null ? null : (await this.byId(id))?.place;
+    return place && isOnServer(place) && samePlace(place, { ...named, host: place.host }) ? place : null;
+  }
+
   /** Those on one machine. @throws {OrcaCliError} when it knows of none
    *  because the server could not be asked. */
   async on(host: string): Promise<Workspace[]> {
